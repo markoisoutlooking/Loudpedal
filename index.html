@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
 <title>Loud Pedal</title>
+<meta name="claude:search" content="Loud Pedal, a pixel-art car driving game played in the browser. Pick a car, shift gears with a clutch, gas and brake, and drive free roam, drag, drift, taxi and police chase modes. Run your own repair shop with customers, a junkyard, a dyno and engine swaps, and take a road trip over changing roads. Has hands-on engine repair games, a paint and looks tab, a personal garage with a neon name sign, a separate repair shop with a dyno, and a car dealer. Also known as Car Simulator, car sim, racing game.">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
@@ -2595,210 +2596,7 @@
 <script src="js/02.js"></script>
 
 
-<script>
-/* ================= Debug / Dev menu + speaker toggle =================
-   Session only: nothing here persists across a reload. */
-(function(){
-"use strict";
-var $ = function(id){ return document.getElementById(id); };
-S.level = S.level || 1; S.xp = S.xp || 0;
-var prevPaused = true, resetArmed = false;
-
-function status(){
-  var owned = ENGINES.filter(function(e){ return S.ownedEngines[e.id]; }).length;
-  $("dbgStatus").textContent =
-    "Balance " + fmtMoney(S.money) + (S.loan > 0 ? " · loan " + fmtMoney(S.loan) : "") +
-    " · License " + (S.license.S ? "S" : S.license.A ? "A" : S.license.B ? "B" : "Learner") +
-    " · Level " + S.level + " (" + S.xp + " XP)" +
-    " · Engines " + owned + "/" + ENGINES.length +
-    " · Traffic " + S.traffic.length +
-    " · " + S.mode + " / " + S.cond;
-}
-function openDebug(){
-  prevPaused = !!S.uiPaused;
-  $("uiDebug").classList.add("open");
-  S.uiPaused = true;
-  var cond = $("condSelect"); if (cond) $("dbgCond").value = cond.value;
-  status();
-}
-function closeDebug(){
-  $("uiDebug").classList.remove("open");
-  S.uiPaused = prevPaused;
-  resetArmed = false; $("dbgReset").textContent = "Reset session";
-}
-window.__openDebug = openDebug;
-["uiDebugBtn"].forEach(function(id){
-  var b = $(id); if (b) b.addEventListener("click", openDebug);
-});
-$("uiDebugClose").addEventListener("click", closeDebug);
-$("dbgClose2").addEventListener("click", closeDebug);
-$("uiDebugScrim").addEventListener("click", closeDebug);
-$("dbgEdgeBtn").addEventListener("click", openDebug);
-window.addEventListener("keydown", function(e){
-  if (e.code === "Backquote" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){
-    if ($("uiDebug").classList.contains("open")) closeDebug(); else openDebug();
-  }
-});
-
-/* money: direct balance edits, no loan skim */
-function addMoney(n){ S.money = Math.max(0, Math.round(S.money + n)); refreshMoneyUI(); status(); }
-document.querySelectorAll("[data-dbg-money]").forEach(function(b){
-  b.addEventListener("click", function(){ addMoney(+b.dataset.dbgMoney); chirp(1); });
-});
-$("dbgMoneyAdd").addEventListener("click", function(){
-  var v = parseFloat($("dbgMoneyCustom").value); if (isFinite(v)) addMoney(v);
-});
-$("dbgMoneySet").addEventListener("click", function(){
-  var v = parseFloat($("dbgMoneyCustom").value);
-  if (isFinite(v)){ S.money = Math.max(0, Math.round(v)); refreshMoneyUI(); status(); }
-});
-$("dbgClearLoan").addEventListener("click", function(){ S.loan = 0; refreshMoneyUI(); status(); });
-
-$("dbgUnlockAll").addEventListener("click", function(){
-  ENGINES.forEach(function(e){ S.ownedEngines[e.id] = true; });
-  Object.keys(LOOKS.PARTS).forEach(function(k){ LOOKS.PARTS[k].forEach(function(p){ S.ownedLooks[k + ":" + p[0]] = true; }); });
-  S.license.B = S.license.A = S.license.S = true;
-  S.insurance = true; S.chains = true; S.intercooler = true; S.e85 = true;
-  S.methKit = true; S.methTank = 100; S.weightStage = 3;
-  S.rollCage = true; S.harness = true;
-  S.jumpPack = true; S.extinguisher = 2; S.turboSize = 2; S.tireSet = "slick"; S.tireWear = 0;
-  buildEnginePicker(); renderShop(); renderLicense(); refreshMoneyUI(); refreshSpecs();
-  chirp(3); status(); say("Debug: everything unlocked — all engines, paints, licenses and shop gear.", true);
-});
-$("dbgMaxTune").addEventListener("click", function(){
-  __tune.max(); S.exhaustType = "titanium"; status();
-  say("Debug: every performance part fitted to this car.", true);
-});
-$("dbgRepair").addEventListener("click", function(){
-  S.damage = 0; S.engDmg = 0; S.pads = 0; S.discs = 0; S.brakesOut = false; S.align = 0; S.gearboxDmg = 0; S.clutchWear = 0; S.tireWear = 0; S.flatTire = false;
-  S.spikeDamage = 0; S.fuel = 100; S.temp = Math.min(S.temp, 90); S.oilLevel = 1;
-  S.coolantLow = false; S.plugFoul = 0; S.battery = 12.7; S.chargeTemp = 32;
-  S.dirtLevel = 0; S.headlightOut = false; S.engineFire = false;
-  S.slowMeter = 100; S.extinguisher = 2; status();
-  say("Debug: repaired, tank full, slow-mo refilled.", true);
-});
-$("dbgGod").addEventListener("click", function(){
-  DBG.god = !DBG.god;
-  this.textContent = "God / no damage: " + (DBG.god ? "On" : "Off");
-  this.setAttribute("aria-pressed", String(DBG.god)); status();
-});
-$("dbgLevelSet").addEventListener("click", function(){
-  var lv = parseInt($("dbgLevel").value, 10), xp = parseInt($("dbgXp").value, 10);
-  if (isFinite(lv)) S.level = Math.min(99, Math.max(1, lv));
-  if (isFinite(xp)) S.xp = Math.max(0, xp);
-  status(); say("Debug: level " + S.level + ", " + S.xp + " XP.", true);
-});
-
-/* world */
-function slider(id, out, fmt, apply){
-  var inp = $(id);
-  inp.addEventListener("input", function(){
-    var v = +inp.value; $(out).textContent = fmt(v); apply(v); status();
-  });
-}
-slider("dbgTraffic","dbgTrafficOut",function(v){ return (v/100).toFixed(1) + "×"; },
-  function(v){ DBG.traffic = v/100; });
-slider("dbgTime","dbgTimeOut",function(v){ return (v/100).toFixed(2) + "×"; },
-  function(v){ DBG.timeScale = v/100; });
-slider("dbgFov","dbgFovOut",function(v){ return (v >= 0 ? "+" : "") + v + "°"; },
-  function(v){ DBG.fov = v; });
-slider("dbgGrip","dbgGripOut",function(v){ return (v/100).toFixed(2) + "×"; },
-  function(v){ DBG.grip = v/100; });
-slider("dbgPower","dbgPowerOut",function(v){ return (v/100).toFixed(2) + "×"; },
-  function(v){ DBG.power = v/100; });
-slider("dbgBrake","dbgBrakeOut",function(v){ return (v/100).toFixed(2) + "×"; },
-  function(v){ DBG.brake = v/100; });
-$("dbgSpawnTraffic").addEventListener("click", function(){
-  for (var i = 0; i < 14; i++) spawnTraffic(55 + i * 19);
-  status();
-});
-$("dbgClearTraffic").addEventListener("click", function(){ S.traffic.length = 0; status(); });
-(function(){
-  var src = $("condSelect"), dst = $("dbgCond");
-  if (src && dst){
-    for (var i = 0; i < src.options.length; i++){
-      var o = document.createElement("option");
-      o.value = src.options[i].value; o.textContent = src.options[i].textContent;
-      dst.appendChild(o);
-    }
-    dst.value = src.value;
-    dst.addEventListener("change", function(){
-      src.value = dst.value;
-      src.dispatchEvent(new Event("change", { bubbles:true }));
-      status();
-    });
-  }
-})();
-$("dbgSlow").addEventListener("click", function(){
-  S.slowMo = !S.slowMo; S.slowMeter = 100;
-  this.textContent = "Slow-mo: " + (S.slowMo ? "On" : "Off");
-  this.setAttribute("aria-pressed", String(S.slowMo));
-  var b = $("slowBtn"); if (b) b.setAttribute("aria-pressed", String(S.slowMo));
-});
-
-/* display */
-var fpsOn = false, fpsFrames = 0, fpsLast = performance.now();
-window.__dbgFpsTick = function(now){
-  if (!fpsOn) return;
-  fpsFrames++;
-  if (now - fpsLast >= 500){
-    $("dbgFpsBox").textContent = Math.round(fpsFrames * 1000 / (now - fpsLast)) + " FPS";
-    fpsFrames = 0; fpsLast = now;
-  }
-};
-$("dbgFps").addEventListener("click", function(){
-  fpsOn = !fpsOn; fpsFrames = 0; fpsLast = performance.now();
-  $("dbgFpsBox").hidden = !fpsOn;
-  this.textContent = "FPS counter: " + (fpsOn ? "On" : "Off");
-  this.setAttribute("aria-pressed", String(fpsOn));
-});
-var clutchDbgOn = false;
-function clutchDbgText(){
-  var ptr = ["clutch","brake","gas"].map(function(n){
-    return n + (sliderState[n].pointer !== null ? ":finger" :
-      sliderState[n].value !== null ? ":held" : ":—"); }).join(" ");
-  return "rpm " + Math.round(S.rpm) + " gear " + effGear() +
-    (S.pendingGear !== null ? "→" + S.pendingGear : "") +
-    " spd " + (S.speed*3.6).toFixed(1) + "km/h\n" +
-    "clutch pedal " + Math.round(S.clutchPedal*100) + "% engage " +
-    Math.round((S.engagement||0)*100) + "% slip " + Math.round(S.slipRpm||0) + "rpm\n" +
-    "clutch torque " + Math.round(S.clutchTorque||0) + "Nm thr " +
-    Math.round(S.throttle*100) + "% brk " + Math.round(S.brake*100) +
-    "% hb " + (S.handbrake ? "ON" : "off") + "\n" +
-    "engine " + (S.engineOn ? "on" : S.stalled ? "STALLED" : "off") +
-    " fuel " + Math.round(S.fuel) + "% temp " + Math.round(S.temp) + "°C\n" +
-    ptr + (S.launchBlocker ? "\nblocker: " + S.launchBlocker : "");
-}
-setInterval(function(){
-  if (clutchDbgOn) $("clutchDbgBox").textContent = clutchDbgText();
-}, 140);
-$("dbgClutch").addEventListener("click", function(){
-  clutchDbgOn = !clutchDbgOn;
-  $("clutchDbgBox").hidden = !clutchDbgOn;
-  this.textContent = "Clutch overlay: " + (clutchDbgOn ? "On" : "Off");
-  this.setAttribute("aria-pressed", String(clutchDbgOn));
-});
-$("dbgEdge").addEventListener("click", function(){
-  var btn = $("dbgEdgeBtn");
-  btn.hidden = !btn.hidden;
-  this.textContent = "DEV edge button: " + (btn.hidden ? "Off" : "On");
-  this.setAttribute("aria-pressed", String(!btn.hidden));
-});
-$("dbgReset").addEventListener("click", function(){
-  if (!resetArmed){
-    resetArmed = true;
-    this.textContent = "Tap again — resets money, unlocks, everything";
-    return;
-  }
-  location.reload();
-});
-
-document.querySelectorAll("[data-sndout]").forEach(function(b){
-  b.addEventListener("click", function(){ initAudio(); applySpeakerMode(b.dataset.sndout); });
-});
-applySpeakerMode(SND_OUT);
-})();
-</script>
+<script src="js/03.js"></script>
 
 
 <div id="uiLayoutBar" role="dialog" aria-label="Button layout editor">
@@ -2806,295 +2604,7 @@ applySpeakerMode(SND_OUT);
   <button id="uiLayoutReset" type="button">Reset</button>
   <button id="uiLayoutDone" type="button" class="primary">Done</button>
 </div>
-<script>
-/* ===== Exhaust + mobile interface (thumb zones, clean
-   screen, HUD fit, steering choice, layout editor). Session only. ===== */
-(function(){
-"use strict";
-var $ = function(id){ return document.getElementById(id); };
-var root = document.documentElement;
-
-/* ---- exhaust picker ---- */
-function syncExhaust(){
-  document.querySelectorAll("[data-exhaust]").forEach(function(b){
-    b.setAttribute("aria-pressed", String(b.dataset.exhaust === S.exhaustType)); });
-}
-function setExhaust(v){
-  S.exhaustType = v;
-  SND.straight = v === "straight";
-  syncExhaust();
-  try{ say("Exhaust: " + (v === "straight" ? "straight-pipe — loud, rough, pops hard."
-        : v === "sport" ? "sport — opens up under load." : v === "titanium" ? "titanium — bright and sharp." : "stock — quiet, few pops.")); }catch(e){}
-}
-document.querySelectorAll("[data-exhaust]").forEach(function(b){
-  b.addEventListener("click", function(){ try{ initAudio(); }catch(e){} setExhaust(b.dataset.exhaust); });
-});
-/* keep picker honest if garage / sound drawer changed it */
-setInterval(syncExhaust, 900);
-syncExhaust();
-
-/* ---- backfire mode picker ---- */
-function syncBackfire(){
-  document.querySelectorAll("[data-backfire]").forEach(function(b){
-    b.setAttribute("aria-pressed", String(b.dataset.backfire === (S.backfireMode || "realistic"))); });
-}
-document.querySelectorAll("[data-backfire]").forEach(function(b){
-  b.addEventListener("click", function(){
-    try{ initAudio(); }catch(e){}
-    S.backfireMode = b.dataset.backfire;
-    syncBackfire();
-    try{ say("Backfire: " + (S.backfireMode === "off" ? "off."
-      : S.backfireMode === "aggressive" ? "aggressive — hot exhaust, big clusters."
-      : "realistic — earned on lift-off and downshifts.")); }catch(e){}
-  });
-});
-syncBackfire();
-
-/* ---- drive mode + drivetrain pickers ---- */
-function syncDrivePickers(){
-  document.querySelectorAll("[data-drivemode]").forEach(function(b){
-    b.setAttribute("aria-pressed", String(b.dataset.drivemode === (S.driveMode || "sport"))); });
-  document.querySelectorAll("[data-drivetrain]").forEach(function(b){
-    b.setAttribute("aria-pressed", String(b.dataset.drivetrain === (S.drivetrain || "rwd"))); });
-}
-document.querySelectorAll("[data-drivemode]").forEach(function(b){
-  b.addEventListener("click", function(){
-    S.driveMode = b.dataset.drivemode; syncDrivePickers();
-    try{ say("Drive mode: " + (S.driveMode === "eco" ? "Eco — soft throttle, sips fuel."
-      : S.driveMode === "track" ? "Track — full attack, anti-lag allowed."
-      : "Sport — the normal map.")); }catch(e){}
-  });
-});
-document.querySelectorAll("[data-drivetrain]").forEach(function(b){
-  b.addEventListener("click", function(){
-    S.drivetrain = b.dataset.drivetrain; syncDrivePickers();
-    try{ say("Drivetrain: " + S.drivetrain.toUpperCase() + "."); }catch(e){}
-  });
-});
-syncDrivePickers();
-
-/* ---- clean drive screen ---- */
-document.body.classList.add("clean-drive");
-if ($("uiCleanBtn")) $("uiCleanBtn").addEventListener("click", function(){
-  var on = document.body.classList.toggle("clean-drive");
-  this.textContent = on ? "On" : "Off";
-  this.setAttribute("aria-pressed", String(on));
-});
-
-/* top bar auto-hides while driving; tap the ··· pill to bring it back */
-var hudTouchAt = Date.now();
-function hudWake(){ hudTouchAt = Date.now(); document.body.classList.remove("hud-idle"); }
-if ($("uiHudReveal")) $("uiHudReveal").addEventListener("click", hudWake);
-["uiMenuBtn","uiCameraBtn","uiAbBtn","uiSoundBtn"].forEach(function(id){
-  var b = $(id); if (b) b.addEventListener("click", hudWake);
-});
-if ($("uiDrive")) $("uiDrive").addEventListener("click", hudWake);
-setInterval(function(){
-  var drivingNow = !document.body.classList.contains("ui-home") &&
-    !document.querySelector(".ui-overlay.open") &&
-    !document.body.classList.contains("layout-edit");
-  if (drivingNow && document.body.classList.contains("clean-drive") &&
-      Date.now() - hudTouchAt > 4000)
-    document.body.classList.add("hud-idle");
-  else if (!drivingNow) hudTouchAt = Date.now();
-}, 600);
-
-/* ---- HUD size + opacity sliders ---- */
-function bindSlider(id, out, apply){
-  var inp = $(id); if (!inp) return;
-  inp.addEventListener("input", function(){
-    $(out).textContent = inp.value + "%";
-    apply(+inp.value / 100);
-  });
-}
-bindSlider("uiHudScale", "uiHudScaleOut", function(v){
-  root.style.setProperty("--hud-scale", v); });
-bindSlider("uiHudOpacity", "uiHudOpacityOut", function(v){
-  root.style.setProperty("--hud-opacity", v); });
-bindSlider("uiSteerSize", "uiSteerSizeOut", function(v){
-  root.style.setProperty("--steer-scale", v); });
-
-/* ---- steering choice: arrows (default) / tilt ---- */
-var steerMode = "arrows";
-function syncSteerMode(){
-  document.querySelectorAll("[data-steermode]").forEach(function(b){
-    b.setAttribute("aria-pressed", String(b.dataset.steermode === steerMode)); });
-  document.body.classList.toggle("steer-tilt", steerMode === "tilt");
-  document.body.classList.toggle("steer-arrows", steerMode === "arrows");
-}
-function setSteerMode(mode){
-  if (mode !== "tilt") mode = "arrows";
-  steerMode = mode;
-  S.steerBtn = 0;
-  if (mode === "tilt"){
-    syncSteerMode();
-    (async function(){
-      try{
-        if (typeof DeviceOrientationEvent !== "undefined" &&
-            typeof DeviceOrientationEvent.requestPermission === "function"){
-          var res = await DeviceOrientationEvent.requestPermission();
-          if (res !== "granted") throw new Error("denied");
-        }
-        S.tiltSteer = 0; S.tiltOn = true;
-        try{ say("Tilt steering on — hold the phone how you like, then tilt to steer."); }catch(e){}
-      }catch(e){
-        S.tiltOn = false; S.tiltSteer = 0;
-        steerMode = "arrows"; syncSteerMode();
-        try{ say("Tilt not available — arrows back on."); }catch(e2){}
-      }
-    })();
-  } else {
-    try{ S.tiltOn = false; S.tiltSteer = 0; }catch(e){}
-    syncSteerMode();
-    try{ say("Arrow steering — hold ◀ ▶."); }catch(e){}
-  }
-}
-document.querySelectorAll("[data-steermode]").forEach(function(b){
-  b.addEventListener("click", function(){ setSteerMode(b.dataset.steermode); });
-});
-syncSteerMode();
-
-/* ---- button layout editor: drag groups, saved on this device ---- */
-var layout = { steer:[0,0], pedals:[0,0], shifter:[0,0] }, LAYKEY = "carsim.layout.v1";
-try{ var lay = JSON.parse(localStorage.getItem(LAYKEY) || "{}"); Object.keys(layout).forEach(function(k){ if (Array.isArray(lay[k]) && lay[k].every(isFinite)) layout[k] = lay[k].slice(0, 2); }); }catch(e){}
-function groupEls(){
-  return {
-    steer: [$("steerLeft"), $("steerRight"), $("signalPad")],
-    pedals: [document.querySelector(".pedals-card"), $("pedalClutch")],
-    shifter: [document.querySelector(".shifter")]
-  };
-}
-function applyLayout(){
-  var g = groupEls();
-  Object.keys(layout).forEach(function(k){
-    g[k].forEach(function(el){
-      if (el) el.style.translate = layout[k][0] + "px " + layout[k][1] + "px";
-    });
-  });
-}
-applyLayout();
-function enterLayout(){
-  ["uiSettings","uiPause"].forEach(function(id){
-    var el = $(id); if (el) el.classList.remove("open"); });
-  if (document.body.classList.contains("ui-home")){
-    var d = $("uiDrive"); if (d) d.click();   /* edit on the real drive screen */
-  }
-  setTimeout(function(){
-    document.body.classList.add("layout-edit");
-    try{ S.uiPaused = true; }catch(e){}
-  }, 60);
-}
-function exitLayout(){
-  document.body.classList.remove("layout-edit");
-  try{ S.uiPaused = false; }catch(e){}
-  try{ localStorage.setItem(LAYKEY, JSON.stringify(layout)); }catch(e){}
-  try{ say("Layout saved."); }catch(e){}
-}
-["uiLayoutBtn"].forEach(function(id){
-  var b = $(id); if (b) b.addEventListener("click", enterLayout);
-});
-if ($("uiLayoutDone")) $("uiLayoutDone").addEventListener("click", exitLayout);
-if ($("uiLayoutReset")) $("uiLayoutReset").addEventListener("click", function(){
-  layout = { steer:[0,0], pedals:[0,0], shifter:[0,0] };
-  applyLayout();
-});
-(function(){
-  var drag = null;
-  function groupOf(target){
-    if (!target.closest) return null;
-    if (target.closest(".pedals-card") || target.closest("#pedalClutch")) return "pedals";
-    if (target.closest(".shifter")) return "shifter";
-    if (target.closest(".steer-btn") || target.closest("#signalPad")) return "steer";
-    return null;
-  }
-  document.addEventListener("pointerdown", function(e){
-    if (!document.body.classList.contains("layout-edit")) return;
-    var g = groupOf(e.target);
-    if (!g) return;
-    drag = { g:g, pid:e.pointerId, x:e.clientX, y:e.clientY,
-             ox:layout[g][0], oy:layout[g][1] };
-    e.preventDefault(); e.stopPropagation();
-  }, true);
-  document.addEventListener("pointermove", function(e){
-    if (!drag || e.pointerId !== drag.pid) return;
-    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (document.body.classList.contains("rot")){ var t = dx; dx = dy; dy = -t; }
-    layout[drag.g][0] = Math.max(-180, Math.min(180, drag.ox + dx));
-    layout[drag.g][1] = Math.max(-140, Math.min(140, drag.oy + dy));
-    applyLayout();
-    e.preventDefault();
-  }, true);
-  ["pointerup","pointercancel"].forEach(function(ev){
-    document.addEventListener(ev, function(e){
-      if (drag && e.pointerId === drag.pid){ drag = null; e.preventDefault(); e.stopPropagation(); }
-    }, true);
-  });
-  document.addEventListener("click", function(e){
-    if (document.body.classList.contains("layout-edit") && groupOf(e.target)){
-      e.preventDefault(); e.stopPropagation();
-    }
-  }, true);
-})();
-applyLayout();
-
-/* ---------- changing, buying, selling and test driving cars. The screen for it is 96h-dealer.html ---------- */
-(function(){
-  window.equipBody = function(i, quiet){
-    if (S.testDriveBody >= 0 && i !== S.testDriveBody) S.testDriveBody = -1;   /* picked another car: test over */
-    var changed = i !== S.bodyIdx, left = S.bodyIdx;
-    S.bodyIdx = i;
-    if (changed){ if (!bodyOwned(left)) CARS.fresh(left); CARS.settle(); }      /* each car keeps its own damage and wear */
-    S.drivetrain = BODIES[i].drive || S.drivetrain;
-    var dtBtns = document.querySelectorAll("[data-drivetrain]");
-    dtBtns.forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.drivetrain === S.drivetrain)); });
-    LOOKS.wear(LOOKS.lookOf(i), i);
-    var sel = $("bodySelect"); if (sel) sel.value = String(i);
-    if (!quiet) say(BODIES[i].name + " — " + BODIES[i].trait + ". " + S.drivetrain.toUpperCase() +
-      ", " + BODIES[i].massKg.toLocaleString() + " kg, sounds like " + BODIES[i].snd.label +
-      " with the " + eng().name + ". Its own engine is the " +
-      (ENGINES.find(function(e){ return e.id === BODIES[i].sig; }) || eng()).name + ".");
-    try{ refreshSpecs(); }catch(e){}
-    try{ syncHome(); }catch(e){}
-    if (window.renderShowroom) renderShowroom();
-  };
-  var owned = function(){ return BODIES.map(function(_, i){ return i; }).filter(bodyOwned); };
-  window.CARLOT = {
-    /* 60% of the price and half of the parts. The free first car is worth nothing. */
-    worth:function(i){ return BODIES[i].price > 0 ? Math.round(BODIES[i].price * 0.6) + (window.__tune ? __tune.partsBack(i) : 0) : 0; },
-    canSell:function(i){ return bodyOwned(i) && CARLOT.worth(i) > 0 && owned().length > 1; },
-    /* your own car, also while you sit in a test car */
-    mine:function(){ return bodyOwned(S.bodyIdx) ? S.bodyIdx : bodyOwned(S.testDrivePrev) ? S.testDrivePrev : owned()[0] || 0; },
-    /* buy car i in a look; trade = the car you hand in, or -1 */
-    buy:function(i, look, trade){
-      var back = trade >= 0 && trade !== i && bodyOwned(trade) ? CARLOT.worth(trade) : 0, price = BODIES[i].price;
-      if (bodyOwned(i) || S.money + back < price) return false;
-      if (back) drop(trade, back);
-      if (price) spendMoney(price, BODIES[i].name);
-      S.ownedBodies[i] = true; S.testDriveBody = -1; clearTimeout(S._testTimer); if (look) S.carCustom[i] = Object.assign({}, look);
-      CARS.fresh(i); if (S.bodyIdx === i) CARS.settle();
-      equipBody(i, true); if (back) CARS.fresh(trade); chirp(2);
-      say(BODIES[i].name + " is yours. Balance " + fmtMoney(S.money) + "."); if (window.__saveGame) __saveGame(); return true;
-    },
-    sell:function(i){
-      if (!CARLOT.canSell(i)) return 0; var val = CARLOT.worth(i); drop(i, val);
-      if (S.bodyIdx === i) equipBody(owned()[0], true); CARS.fresh(i);
-      say("Sold the " + BODIES[i].name + " for " + fmtMoney(val) + ". Cash " + fmtMoney(S.money) + "."); if (window.__saveGame) __saveGame(); return val;
-    },
-    /* 30 seconds in a car you don't own; done runs when the time is up */
-    test:function(i, look, done){
-      if (bodyOwned(i)) return false; S.testDrivePrev = CARLOT.mine();   /* a second test still goes back to your own car */
-      S.testDriveBody = i; equipBody(i, true); CARS.fresh(i); CARS.settle(); if (look) LOOKS.wear(look, i);
-      S.testDriveUntil = performance.now() + 30000; clearTimeout(S._testTimer);
-      S._testTimer = setTimeout(function(){ if (S.testDriveBody !== i || bodyOwned(i)) return; CARLOT.endTest(); say("Test drive over. Back in your " + BODIES[S.bodyIdx].name + "."); if (done) done(i); }, 30500);
-      return true;
-    },
-    endTest:function(){ clearTimeout(S._testTimer); if (S.testDriveBody >= 0){ var back = CARLOT.mine(); S.testDriveBody = -1; equipBody(back, true); } },
-    hear:function(i){ try{ initAudio(); }catch(e){} S.hearEng = null; S.hearBodyIdx = i; S.hearRevAt = performance.now(); }
-  };
-  function drop(i, val){ [S.ownedBodies, S.carTune, S.carCustom].forEach(function(o){ if (o) delete o[i]; }); S.money += val; refreshMoneyUI(); }
-})();
-})();
-</script>
+<script src="js/04.js"></script>
 <style>
 #hudNos{ position:relative; overflow:hidden; display:none; touch-action:none; }
 body.has-nos #hudNos{ display:block; }
@@ -3103,66 +2613,8 @@ body.has-nos #hudNos{ display:block; }
 #hudNos.held{ border-color:#7fd0ff; } #hudNos.held i{ background:#39a9ff; opacity:1; }
 #hudNos.empty b{ color:var(--faint); }
 </style>
-<script src="js/03.js"></script>
-<script>
-/* ================================================================
-   Which gearbox the car has. It belongs to the car and its engine:
-   - a car with its own engine: old classics are manual, newer cars automatic
-   - a swapped engine brings its own gearbox and number of gears
-   - the gearbox alone can be swapped too; a bought one stays with that car
-   In the car's record (S.carTune): gb = gearboxes bought, box = the one
-   fitted by hand, boxFor = the engine it was fitted to.
-   (fit.box and own.box are something else: the faster-shift stages.)
-   ================================================================ */
-(function(){
-"use strict";
-var OLD = OLD_CARS;      /* 34: car styles that left the factory with a manual */
-var STICK = { bbv8:4, v8:5, rotary:5, na4:6, flat4t:5, i8:4, vtwin:5, sb4:6 };                                  /* engines that bring a manual, and its gears */
-var SHORT = { i3t:5 };                                                          /* automatics have six gears, except these */
-var COST = { manual:1200, auto:1800 };
-var other = function(k){ return k === "auto" ? "manual" : "auto"; }, word = function(k){ return k === "auto" ? "automatic" : "manual"; };
-
-function stock(i){ var b = BODIES[i] || {}; return factoryEngine(i) === "ev" ? "auto" : b.gearbox ? b.gearbox : OLD.indexOf(b.like || b.style) >= 0 ? "manual" : "auto"; }
-/* the gearbox that comes with this engine in this car */
-function comes(id, i){ if (i === undefined) i = S.bodyIdx; return id === factoryEngine(i) ? stock(i) : STICK[id] ? "manual" : "auto"; }
-/* how many gears it has; 0 = whatever the car always had */
-function gears(id, i){ return id === factoryEngine(i === undefined ? S.bodyIdx : i) ? 0 : STICK[id] || SHORT[id] || 6; }
-function fitted(){ var id = eng().id, t = __tune.now(); return id !== "ev" && t.boxFor === id && (t.box === "manual" || t.box === "auto") ? t.box : comes(id); }
-function has(k){ var g = __tune.now().gb; return k === comes(eng().id) || !!(g && g[k]); }
-function cost(k){ var m = { Exotic:3, Special:1.5, Sport:1.5 }[(BODIES[S.bodyIdx] || {}).tier] || 1; return has(k) ? 0 : COST[k] * m; }
-
-/* buy one without putting it in */
-function stockUp(k){ if (!bodyOwned(S.bodyIdx)) return say("This is a test drive. Buy the car first."), false; var c = cost(k), t = __tune.now(); if (c && !spendMoney(c, "the " + word(k) + " gearbox")) return false; if (c){ if (!t.gb || typeof t.gb !== "object") t.gb = {}; t.gb[k] = 1; } __tune.waiting(t).gearbox = k; return true; }
-
-/* put the right gearbox in; true if it changed */
-function fit(){
-  var auto = fitted() === "auto"; if (S.auto === auto) return false;
-  var talk = say; say = function(){}; try{ setAuto(auto); } finally{ say = talk; }
-  return true;
-}
-function how(){ return S.auto ? "It shifts by itself: pick D and drive." : "You shift now: clutch in, pick a gear, ease the clutch out."; }
-function swap(k){
-  if (eng().electric) return say("Electric cars have one speed and no gearbox to swap."), false;
-  if (k === fitted()) return false;
-  if (!bodyOwned(S.bodyIdx)) return say("This is a test drive. Buy the car first."), false;
-  var c = cost(k), t = __tune.now(), id = eng().id;
-  if (c && !spendMoney(c, "the " + word(k) + " gearbox")) return false;
-  if (c){ if (!t.gb || typeof t.gb !== "object") t.gb = {}; t.gb[k] = 1; }
-  if (k === comes(id)){ delete t.box; delete t.boxFor; } else { t.box = k; t.boxFor = id; }
-  delete __tune.waiting(t).gearbox; fit(); say((k === "auto" ? "Automatic" : "Manual") + " gearbox fitted. " + how(), true);
-  if (typeof chirp === "function") chirp(2); if (window.__saveGame) __saveGame(); return true;
-}
-
-var changingCar = false, equip = window.equipBody;
-window.equipBody = function(i, quiet){ changingCar = true; try{ equip(i, quiet); } finally{ changingCar = false; } fit(); };
-var changed = onEngineChanged;
-onEngineChanged = function(){
-  changed(); if (changingCar) return;
-  if (fit()) say(eng().name + " fitted with its " + word(fitted()) + " gearbox. " + how(), true);
-};
-window.__box = { fitted:fitted, comes:comes, stock:stock, gears:gears, has:has, cost:cost, price:function(k){ return COST[k] * ({ Exotic:3, Special:1.5, Sport:1.5 }[(BODIES[S.bodyIdx] || {}).tier] || 1); }, stockUp:stockUp, swap:swap, fit:fit, other:other, word:word };
-})();
-</script>
+<script src="js/05.js"></script>
+<script src="js/06.js"></script>
 <script>
 /* A swapped engine or gearbox does not take over the wear of the old one. The records are in 50a-car-condition.js. */
 (function(){
@@ -3364,112 +2816,8 @@ body.ui-home #startBtn{ display:none !important; }
 @media (max-width:760px) and (orientation:landscape){ #dashX{ --dash-scale:.88; } .shifter{ width:176px !important; } }
 @media (prefers-reduced-motion:reduce){ *{ animation:none !important; } }
 </style>
-<script>
-/* ===== Interface wiring: new dash, home layout, automatic-gearbox view ===== */
-(function(){
-"use strict";
-var $ = function(id){ return document.getElementById(id); };
-var mk = function(tag, id, html){ var e = document.createElement(tag); if (id) e.id = id; if (html) e.innerHTML = html; return e; };
-/* icons */
-var ic = function(d){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; };
-$("uiMenuBtn").innerHTML = ic('<path d="M4 7h16M4 12h16M4 17h16"/>') + "Menu";
-$("uiCameraBtn").innerHTML = ic('<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.4"/>');
-function soundIcon(){ var on = S.sound !== false, b = $("uiSoundBtn"); if (b._on === on) return; b._on = on;
-  b.innerHTML = ic('<path d="M4 9.5v5h4l5 4v-13l-5 4z"/>' + (on ? '<path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>' : '<path d="M17 9.5l5 5M22 9.5l-5 5"/>')); }
-/* ---- dash ---- */
-var N = 26, segs = ""; for (var i = 0; i < N; i++) segs += "<i></i>";
-var dash = mk("div", "dashX", '<div class="plate"></div><div class="tach">' + segs + '</div><div class="side L"><b id="dxR">0.0</b><span>k rpm</span></div><div class="side R"><b id="dxS">0</b><span id="dxU">mph</span></div><div class="mini t" id="dxT"><i></i></div><div class="mini f" id="dxF"><i></i></div><div class="gear n" id="dxG"><b>N</b></div>');
-dash.setAttribute("aria-hidden", "true"); document.body.appendChild(dash);
-var tells = mk("div", "dashTells"); tells.appendChild($("telltaleRow")); document.body.appendChild(tells);
-document.body.appendChild($("startBtn"));
-var seg = [].slice.call(dash.querySelectorAll(".tach i")), gB = $("dxG").firstChild, last = {};
-var put = function(k, el, v){ if (last[k] !== v){ last[k] = v; el.textContent = v; } };
-function tick(){
-  requestAnimationFrame(tick);
-  if (document.body.classList.contains("ui-home")) return;
-  var E = eng(), f = clamp(S.rpm / (E.redline * 1.06), 0, 1), n = Math.round(f * N), red = Math.round(N / 1.06);
-  if (last.n !== n || last.e !== E.id){ last.n = n; last.e = E.id;
-    for (var i = 0; i < N; i++) seg[i].className = (i < n ? "on " : "") + (i >= red - 1 ? "r" : i >= red - 6 ? "a" : ""); }
-  put("r", $("dxR"), (S.rpm / 1000).toFixed(1)); put("s", $("dxS"), String(Math.round(Math.abs(S.speed) * (S.units === "mph" ? 2.237 : 3.6)))); put("u", $("dxU"), S.units === "mph" ? "mph" : "km/h");
-  var g = effGear(), t = S.auto && S.autoSel === 1 ? "D" + S.gear : g < 0 ? "R" : g === 0 ? "N" : String(g); put("g", gB, t);
-  var cl = "gear" + (g === 0 ? " n" : "") + (S.rpm > E.redline * .955 && g > 0 && g < 6 && !S.auto ? " shift" : ""); if (last.gc !== cl){ last.gc = cl; $("dxG").className = cl; gB.style.fontSize = t.length > 1 ? "25px" : ""; }
-  var tp = Math.round(clamp((S.temp - 40) / 80, 0, 1) * 50) * 2, fu = Math.round((S.fuel === undefined ? 100 : S.fuel) / 2) * 2;
-  if (last.tp !== tp){ last.tp = tp; $("dxT").firstChild.style.width = tp + "%"; $("dxT").classList.toggle("hot", S.temp > 108); }
-  if (last.fu !== fu){ last.fu = fu; $("dxF").firstChild.style.width = fu + "%"; $("dxF").classList.toggle("low", fu < 18); }
-  if (last.au !== S.auto){ last.au = S.auto; document.body.classList.toggle("auto-box", !!S.auto); var d = document.querySelector('.gear-btn[data-gear="1"]'); if (d) d.firstChild.textContent = S.auto ? " D " : " 1 "; }
-  soundIcon();
-}
-requestAnimationFrame(tick); soundIcon();
-$("startBtn").insertAdjacentHTML("afterbegin", ic('<path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/>')); $("startBtn").title = "Engine on or off";
-$("shiftDown").textContent = "− Down"; $("shiftUp").textContent = "Up +"; 
-[["pedalBrake","Brake"],["pedalGas","Gas"],["pedalClutch","Clutch"]].forEach(function(p){ var l = $(p[0]).querySelector(".plabel"); if (l) l.textContent = p[1]; });
-var hb = $("stageBrake").querySelector("small"); if (hb) hb.textContent = "Handbrake";
-/* HUD size setting now scales the dash */
-var hs = function(){ var b = document.body.classList; document.documentElement.style.setProperty("--dash-scale", b.contains("hud-large") ? 1.22 : b.contains("hud-normal") ? 1.1 : 1); };
-document.querySelectorAll("[data-hudsize]").forEach(function(b){ b.addEventListener("click", function(){ setTimeout(hs, 0); }); }); hs();
-/* ---- home: car controls live with the car, choices sit in labelled rows ---- */
-var P = $("uiHomePanel"), H = $("uiHome");
-var car = mk("div", "homeCar"); car.appendChild(P.querySelector(".ui-carousel")); H.appendChild(car);
-var pt = mk("div", "homePaint"); pt.appendChild($("uiPaintDots")); H.appendChild(pt);
-var row = function(label, nodes, scroll){ var r = mk("div"); r.className = "hrow"; var l = mk("label"); l.textContent = label; r.appendChild(l);
-  var b = mk("div"); if (scroll) b.className = "scr"; nodes.forEach(function(n){ b.appendChild(n); }); r.appendChild(b); return r; };
-$("uiModeTop3").appendChild($("uiMoreModesBtn")); $("uiMoreModesBtn").textContent = "All places…";
-var eng3 = $("uiEngineSlot"), hear = $("uiHearBtn").parentNode, man = $("uiManualBtn").parentNode;
-$("uiManualBtn").textContent = "Manual"; $("uiAutoBtn").textContent = "Automatic"; $("uiHearBtn").textContent = "Hear engine"; $("uiPistonsBtn").textContent = "Look inside";
-man.appendChild($("uiHearBtn")); man.appendChild($("uiPistonsBtn")); hear.remove();
-var rows = [row("Place", [$("uiModeTop3")]), row("Weather", [$("uiCondChips")], true), row("Engine", [eng3], true), row("Gearbox", [man])];
-rows.forEach(function(r){ P.appendChild(r); });
-/* bring the chosen weather/engine into view in its row */
-function reveal(){ document.querySelectorAll("#uiHomePanel .scr").forEach(function(s){ var a = s.querySelector('[aria-pressed="true"]'); if (!a) return; var x = a.getBoundingClientRect(), b = s.getBoundingClientRect(); var hid = document.body.classList.contains("rot") ? false : x.right > b.right - 30; if (hid) s.scrollLeft += x.right - b.right + 60; }); }
-/* ---- progress is saved on this device ---- */
-var KEY = "carsim.save.v1", KEEP = ["playerName","keyTurn","season","money","loan","insurance","earned","bills","ownedEngines","engFactory","engSecond","license","ownedBodies","carCustom","carDirt","ownedLooks","lookSlots","paintMix","carTune","achievements","tireSet","tirePressure","suspStiff","suspHeight","aeroAngle","absOn","tractionOn","exhaustType","limiterType","gearboxType","heelToe","backfireMode","driveMode","drivetrain","turboSize","intercooler","methKit","e85","weightStage","rollCage","harness","chains","jumpPack","extinguisher","trunk","odometer","assist","viewDist","laneAssist","signalClick","signalAutoCancel","headlights","warnBeep","tempUnit","launchRpmFrac","hillBest","driftBest","career","eventsOn","carCond","engYard","engUsed"];
-var wiped = false, lastSave = "";
-function save(){
-  if (wiped) return;
-  try{
-    if (window.__tune) __tune.sync();
-    var bk = window.__career && __career.RUN.back;
-    var d = { v:1, eng:S.engIdx, body:S.testDriveBody >= 0 ? S.testDrivePrev : S.bodyIdx, auto:S.auto, units:S.units, sound:S.sound !== false, mode:(bk ? bk.mode : S.mode), cond:(bk ? bk.cond : S.evt && S.evt.was || S.cond), records:RECORDS, snd:{ antilag:SND.antilag }, s:{} };
-    KEEP.forEach(function(k){ if (S[k] !== undefined && S[k] !== null) d.s[k] = S[k]; });
-    var j = JSON.stringify(d); if (j !== lastSave){ localStorage.setItem(KEY, j); lastSave = j; }
-  }catch(e){}
-}
-function load(){
-  var d; try{ d = JSON.parse(localStorage.getItem(KEY) || "null"); }catch(e){ return; }
-  if (!d || d.v !== 1 || !d.s) return;
-  try{
-    __tune.forget();
-    KEEP.forEach(function(k){ var v = d.s[k]; if (v === undefined || v === null) return; if (S[k] !== undefined && S[k] !== null && typeof S[k] !== typeof v) return; if (typeof v === "number" && !isFinite(v)) return; S[k] = v; });
-    S.runEarnedFrom = S.earned || 0;
-    if (d.snd && d.snd.antilag === true){ SND.antilag = true; $("antilagBtn").setAttribute("aria-pressed", "true"); $("antilagBtn").textContent = "Anti-lag: On"; }
-    SND.straight = S.exhaustType === "straight";
-    Object.assign(RECORDS, d.records || {});
-    S.ownedBodies = S.ownedBodies || {}; if (!Object.keys(S.ownedBodies).length) S.ownedBodies[0] = true;
-    LOOKS.restore(d.s, d.body);
-    var drv = S.drivetrain, b = BODIES[d.body] && S.ownedBodies[d.body] ? d.body : +Object.keys(S.ownedBodies)[0];
-    S.bodyIdx = b; if (window.equipBody) equipBody(b, true); var own = (S.carTune || {})[b] || {}; if (drv && !own.drv) S.drivetrain = drv;
-    if (!own.eng && ENGINES[d.eng] && S.ownedEngines[ENGINES[d.eng].id] && d.eng !== S.engIdx) selectEngine(d.eng);
-    if (typeof buildEnginePicker === "function") buildEnginePicker();
-    if (d.units) setUnits(d.units); __box.fit(); if (d.sound === false && S.sound !== false) $("soundBtn").click();
-    [["condSelect", d.cond], ["modeSelect", d.mode]].forEach(function(p){ var el = $(p[0]); if (el && p[1] && [].some.call(el.options, function(o){ return o.value === p[1]; }) && el.value !== p[1]){ el.value = p[1]; el.dispatchEvent(new Event("change", { bubbles:true })); } });
-    if (typeof refreshMoneyUI === "function") refreshMoneyUI(); if (typeof refreshGearUI === "function") refreshGearUI();
-  }catch(e){ console.warn("save not fully restored", e); }
-}
-var fresh = false; try{ fresh = !localStorage.getItem(KEY); }catch(e){ fresh = true; }
-window.__saveGame = save; load(); if (fresh) __box.fit();          /* the first car is an automatic, so the gas moves it */
-window.__freshStart = fresh; setTimeout(reveal, 400);
-/* the place shown on Home is the place you get */
-(function(){ var ms = $("modeSelect"); if (ms && ms.value !== S.mode) ms.dispatchEvent(new Event("change", { bubbles:true })); })();
-/* an automatic is ready to go: DRIVE puts it in D */
-$("uiDrive").addEventListener("click", function(){ if (S.auto && S.autoSel === 0 && Math.abs(S.speed) < 1) requestGear(1); });
-setInterval(save, 4000); document.addEventListener("visibilitychange", function(){ if (document.hidden) save(); }); window.addEventListener("pagehide", save);
-/* reset, with a second tap to confirm */
-var sheet = document.querySelector("#uiSettings .ui-sheet"), rs = mk("div", null, '<div class="lab"><b>Progress</b><span>Money, cars, upgrades and records save on this device by themselves.</span></div><button class="ui-btn ui-danger" id="uiResetSave">Erase progress</button>');
-rs.className = "ui-setting"; sheet.appendChild(rs); var armed = 0;
-$("uiResetSave").addEventListener("click", function(){ var b = this; if (!armed){ armed = 1; b.textContent = "Tap again to erase"; setTimeout(function(){ armed = 0; b.textContent = "Erase progress"; }, 3500); return; } wiped = true; try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); });
-})();
-</script>
-<script src="js/04.js"></script>
+<script src="js/07.js"></script>
+<script src="js/08.js"></script>
 <style>
 /* =====================================================================
    GARAGE. The car stands live on the whole screen (96-garage-stage.html),
@@ -3552,7 +2900,7 @@ $("uiResetSave").addEventListener("click", function(){ var b = this; if (!armed)
     <div id="gPay"><button id="gBuy"></button><button id="gUndo">Put back</button></div>
   </div>
 </div>
-<script src="js/05.js"></script>
+<script src="js/09.js"></script>
 <script>
 /* The list of engines for the parts store (96j), and the ways in to it. */
 (function(){
@@ -3579,70 +2927,7 @@ window.openEngines = function(){ PARTS_STORE.open("engine"); };
 <style>
 #uiManualBtn small,#uiAutoBtn small{ display:block; margin-top:2px; font-size:14px; font-weight:600; line-height:1.15; } #boxNote{ margin:0 0 8px; font-size:15px; line-height:1.3; color:var(--dim); }
 </style>
-<script>
-/* Where the gearbox shows and can be swapped: the parts store, the Gearbox list on the main screen, and Settings. */
-(function(){
-"use strict";
-var B = window.__box, $ = function(i){ return document.getElementById(i); }; if (!B || !window.GARAGE) return;
-function mk(tag, cls, html){ var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
-var NAME = { manual:"Manual", auto:"Automatic" };
-function count(){ return window.carGears ? carGears() : 6; }
-function story(){
-  var n = BODIES[S.bodyIdx].name, id = eng().id;
-  if (eng().electric) return "Electric motors have one speed, so there is no gearbox to swap.";
-  return id === factoryEngine(S.bodyIdx) ? "The " + n + " came with " + (B.stock(S.bodyIdx) === "auto" ? "an automatic" : "a manual") + ". It has " + count() + " gears."
-    : "The " + eng().name + " brought " + (B.comes(id) === "auto" ? "an automatic" : "a manual") + " into the " + n + ". It has " + count() + " gears.";
-}
-function line(k){
-  if (eng().electric) return k === "auto" ? "One speed" : "Not for electric cars";
-  if (B.fitted() === k) return "Fitted"; var c = B.cost(k);
-  return !c ? "On your shelf" : "Buy one for " + fmtMoney(c);
-}
-function off(k){ return eng().electric; }
-/* one you own goes in at the workshop, one you don't is in the store */
-function tap(k){ if (off(k) || B.fitted() === k) return; if (B.cost(k)) PARTS_STORE.open("gearbox", k); else WORKSHOP.open("fit", "gearbox", k); }
-
-/* the lever, moving: a manual goes through its gears, an automatic changes them by itself */
-function gate(cv, k){
-  var c = cv.getContext("2d"), t = performance.now() / 1000, n = Math.max(4, count()), q = function(col, x, y, w, h){ c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
-  q("#14171c", 0, 0, 98, 60); q("#23262b", 1, 1, 96, 58); q("#3b4048", 2, 1, 94, 1); c.font = "700 9px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-  var txt = function(s, x, y, col){ c.fillStyle = col; c.fillText(s, x, y); }, step = t / 1.1, at = Math.floor(step) % n, go = Math.min(1, (step % 1) / .34);
-  if (k === "auto"){
-    ["P","R","N","D"].forEach(function(s, i){ txt(s, 18, 11 + i * 13, i === 3 ? "#ffc82e" : "#8a93a0"); }); q("#07080b", 30, 7, 5, 46); q("#8a919b", 25, 45, 15, 9); q("#c9ced6", 25, 45, 15, 3);
-    q("#07080b", 52, 9, 34, 42); c.font = "800 26px sans-serif"; txt(String(at + 1), 69, 32, "#8df0a0"); for (var i = 0; i < n; i++) q(i <= at ? "#ffc82e" : "#3b4048", 54 + i * 5, 46, 3, 2); return;
-  }
-  var cols = Math.ceil(n / 2), x = function(g){ return 49 + (Math.floor(g / 2) - (cols - 1) / 2) * 24; }, y = function(g){ return g % 2 ? 44 : 16; };
-  q("#07080b", x(0) - 3, 27, (cols - 1) * 24 + 6, 6); for (var g = 0; g < n; g++) q("#07080b", x(g) - 3, Math.min(30, y(g)), 6, Math.abs(y(g) - 30));
-  for (g = 0; g < n; g++) txt(String(g + 1), x(g), g % 2 ? 54 : 7, g === at ? "#ffc82e" : "#e9ecf1");
-  /* out of the old gear, across neutral, into the next */
-  var p = (at + n - 1) % n, X, Y; if (go < .35){ X = x(p); Y = y(p) + (30 - y(p)) * go / .35; } else if (go < .65){ X = x(p) + (x(at) - x(p)) * (go - .35) / .3; Y = 30; } else { X = x(at); Y = 30 + (y(at) - 30) * (go - .65) / .35; }
-  c.fillStyle = "#07080b"; c.beginPath(); c.arc(Math.round(X), Math.round(Y), 7.5, 0, 7); c.fill(); c.fillStyle = "#c9ced6"; c.beginPath(); c.arc(Math.round(X), Math.round(Y), 6, 0, 7); c.fill(); q("#ffffff", X - 3, Y - 4, 3, 2);
-}
-/* main screen: the two buttons say what is fitted and what a swap costs */
-var note = mk("p"); note.id = "boxNote"; $("uiManualBtn").parentNode.insertAdjacentElement("beforebegin", note); var was = "";
-function home(){
-  var now = [story(), line("manual"), line("auto"), off("manual"), off("auto"), S.auto].join("|"); if (now === was) return; was = now; note.textContent = story();
-  [["uiManualBtn","manual"],["uiAutoBtn","auto"]].forEach(function(p){ var b = $(p[0]); b.innerHTML = NAME[p[1]] + "<small></small>"; b.lastChild.textContent = line(p[1]); b.disabled = off(p[1]); b.setAttribute("aria-pressed", String(B.fitted() === p[1])); });
-}
-function label(){ return eng().electric ? "One speed" : S.auto ? "Automatic" : "Manual"; }
-function paint(){
-  home(); $("uiSetGearbox").textContent = label();
-}
-setInterval(function(){ if (document.body.classList.contains("ui-home")) home(); }, 300);
-$("uiManualBtn").addEventListener("click", function(){ tap("manual"); }); $("uiAutoBtn").addEventListener("click", function(){ tap("auto"); });
-$("uiSetGearbox").addEventListener("click", function(){ PARTS_STORE.open("gearbox"); });
-
-/* engine lists say which gearbox comes along, before you buy */
-function brings(id, i){
-  if (id === "ev") return "One speed, no gearbox."; if (id === factoryEngine(i === undefined ? S.bodyIdx : i)) return "Uses this car's own " + B.word(B.comes(id, i)) + ".";
-  var k = B.comes(id, i), turns = k !== (S.auto ? "auto" : "manual") && id !== eng().id; return "Brings a " + B.gears(id, i) + "-speed " + B.word(k) + (turns ? ", so this car becomes " + B.word(k) : "") + ".";
-}
-var build = buildEnginePicker;
-buildEnginePicker = function(){ build(); document.querySelectorAll("#enginePicker [data-eng] span").forEach(function(s){ var id = ENGINES[+s.parentNode.dataset.eng].id; if (id !== "ev") s.textContent += " · " + B.word(B.comes(id)); }); };
-buildEnginePicker();
-Object.assign(B, { label:label, brings:brings, paint:paint, gate:gate, story:story }); paint();
-})();
-</script>
+<script src="js/10.js"></script>
 <style>
 .pf-top{ display:flex; gap:10px; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:6px 9px; margin-bottom:8px; }
 .pf-top .cls{ flex:0 0 auto; min-width:62px; text-align:center; background:var(--accent); color:#191400; border-radius:6px; padding:3px 6px; font-weight:900; font-size:19px; line-height:1.1; white-space:nowrap; }
@@ -3662,91 +2947,7 @@ Object.assign(B, { label:label, brings:brings, paint:paint, gate:gate, story:sto
 .pf-pre{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:7px; } .pf-pre button{ text-align:left; min-height:62px; padding:8px 10px; border-radius:9px; border:1px solid var(--line); border-bottom:3px solid #0a0c10; background:var(--panel2); color:var(--ink); }
 .pf-pre b{ display:block; font-size:15.5px; } .pf-pre span{ font-size:13.5px; color:var(--dim); line-height:1.3; display:block; } .pf-pre button.on{ background:#2c2611; border-color:var(--accent); }
 </style>
-<script>
-/* Garage tabs for tuning. Parts are bought in the store (96j) and fitted in the workshop (96i). The rules live in 92-tuning.html. */
-(function(){
-"use strict";
-if (!window.GARAGE || !window.__tune) return;
-var K = __tune;
-var STAT = [["t60","0–60",function(v){ return v.toFixed(1) + "s"; },-1,0.05],["q","1/4 mile",function(v){ return v.toFixed(1) + "s"; },-1,0.05],["top","Top",function(v){ return S.units === "kmh" ? Math.round(v * 1.609) + "" : Math.round(v) + ""; },1,0.5],["lat","Grip",function(v){ return v.toFixed(2) + "g"; },1,0.005],["stop","60–0",function(v){ return Math.round(v) + "ft"; },-1,0.5],["hp","Power",function(v){ return Math.round(v) + " hp"; },1,0.5],["kg","Weight",function(v){ return Math.round(v) + " kg"; },-1,0.5]];
-function mk(tag, cls, html){ var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
-function top(el, a){
-  var t = el.querySelector(".pf-top"); if (!t){ t = mk("div", "pf-top"); el.insertBefore(t, el.firstChild); }
-  a = a || K.stats();
-  t.innerHTML = '<div class="cls">' + a.cls + "<small>" + a.pts + '</small></div><div class="pf-st">' + STAT.slice(0, 4).map(function(s){ return "<div>" + s[1] + "<b>" + s[2](a[s[0]]) + "</b></div>"; }).join("") + "</div>"; }
-/* what changes between two setups, in words */
-function diff(a, b){
-  var o = STAT.filter(function(s){ return Math.abs(b[s[0]] - a[s[0]]) >= s[4]; }).map(function(s){ var good = (b[s[0]] - a[s[0]]) * s[3] > 0; return s[1] + ' <span class="' + (good ? "up" : "dn") + '">' + s[2](a[s[0]]) + " → " + s[2](b[s[0]]) + "</span>"; });
-  if (b.pts !== a.pts) o.unshift('Rating <span class="' + (b.pts > a.pts ? "up" : "dn") + '">' + a.cls + a.pts + " → " + b.cls + b.pts + "</span>");
-  return o.join(", ");
-}
-/* moving pictures of the parts: engine, gearbox and brakes, or suspension, whichever this part belongs to */
-var VIEWS = [], looping = false;
-function view(el, p, t, mark){
-  var cv = mk("canvas", "pf-view"), kind = ["cal","disc","pads","duct"].indexOf(p) >= 0 ? "brake" : K.PARTS[p] && ["box","clutch","diff"].indexOf(p) >= 0 || p === "pf-gears" ? "drive" : ["susp","weight","aero","cage","pf-grip"].indexOf(p) >= 0 ? "chassis" : "engine";
-  cv.dataset.view = kind; cv.setAttribute("aria-label", { engine:"Your engine, running", brake:"Your brakes, working", drive:"Your gearbox and brakes, working", chassis:"Your suspension, working" }[kind]); el.appendChild(cv);
-  VIEWS.push({ cv:cv, kind:kind, t:t, E:t ? K.engine(t) : null, mark:mark, demo:true }); if (!looping){ looping = true; requestAnimationFrame(loop); }
-}
-var odd = 0;
-function loop(){
-  VIEWS = VIEWS.filter(function(v){ return v.cv.isConnected; }); if (!VIEWS.length){ looping = false; return; } requestAnimationFrame(loop); odd ^= 1;
-  var box = $("gBody").getBoundingClientRect(); VIEWS.forEach(function(v){ var r = v.cv.getBoundingClientRect(); if (!r.width || r.bottom < box.top || r.top > box.bottom || r.right < box.left || r.left > box.right) return;
-    v.kind === "engine" ? drawEngineBay(v) : odd ? 0 : v.kind === "brake" ? drawBrakeView(v) : v.kind === "drive" ? drawDriveView(v) : drawChassisView(v); });
-}
-var COVER = [["","Standard"],["#b3261e","Red"],["#1f5fb8","Blue"],["#d8a02c","Gold"],["#2f9a55","Green"],["#7a3fb0","Purple"],["#d8dde3","White"],["#e0641c","Orange"]];
-function colours(el, g){
-  if (eng().electric) return; var t = K.now(), box = mk("div", "pf-part", "<b>Engine colors</b><p>Free. Shows on your engine everywhere.</p>");
-  [["cover","Cover"],["hose","Hoses"]].forEach(function(k){ var row = mk("div", "pf-sw", "<span>" + k[1] + "</span>"); COVER.forEach(function(c){ var b = mk("button"), on = ((t.dress || {})[k[0]] || "") === c[0]; b.style.background = c[0] || (k[0] === "hose" ? "#14171c" : "#4b5462"); b.dataset.dress = k[0] + c[0]; b.setAttribute("aria-label", k[1] + " " + c[1]); b.setAttribute("aria-pressed", String(on)); b.addEventListener("click", function(){ (t.dress = t.dress || {})[k[0]] = c[0]; g.refresh(); }); row.appendChild(b); }); box.appendChild(row); });
-  el.appendChild(box);
-}
-var ENDS = { boost:["Cooler, less power","More power and heat"], timing:["Safe and cool","More power, runs hot"], cam:["Pulls early, low revs","Pulls late, high revs"], rev:["Kinder to the engine","All the way up"], mix:["Lean, runs hot","Rich, pops more"], shot:["Mild and long","Strong and short"], launch:["Gentle start","Hard start"], final:["Longer, more top speed","Shorter, quicker"], spacing:["Close top gears lower","Top gears shorter"],
-  psi:["Launches better","Steers quicker"], stiff:["Soft, better on dirt","Stiff, quicker steering"], height:["Low, corners better","High, better on dirt"], bal:["Safe, runs wide","Tail comes round"], wing:["Less drag","More grip at speed"], bias:["Rear, turns in on the brakes","Front, stays straight"], lock:["Easy to turn","Holds slides, grips on launch"] };
-function show(k, v){ return k === "mix" ? (14.7 * 100 / v).toFixed(1) + " AFR" : (v > 0 && (k === "timing" || k === "bal") ? "+" : "") + v + K.SET[k].unit; }
-function sliders(el, g, keys, live){
-  var t = K.now(), locked = [];
-  keys.forEach(function(k){
-    if (!K.usefulSet(k, t)){ if (K.SET[k].need) locked.push(K.SET[k].name); return; }
-    var r = K.range(t, k); if (r[0] === r[1]){ locked.push(K.SET[k].name); return; }
-    var E = ENDS[k] || ["Longer","Shorter"], row = mk("div", "pf-set", '<div class="l"><span>' + K.SET[k].name + "</span><output>" + show(k, K.val(t, k)) + '</output></div><input type="range" step="1" min="' + r[0] + '" max="' + r[1] + '" value="' + K.val(t, k) + '" aria-label="' + K.SET[k].name + '" data-set="' + k + '"><div class="e"><span>' + E[0] + "</span><span>" + E[1] + "</span></div>");
-    var due = 0; row.querySelector("input").addEventListener("input", function(){ K.set(k, +this.value); row.querySelector("output").textContent = show(k, +this.value); if (!due) due = setTimeout(function(){ due = 0; if (!el.isConnected) return; top(el); if (live) live(); }, 90); });
-    el.appendChild(row);
-  });
-  if (locked.length) el.appendChild(mk("p", "pf-lock", "Better parts unlock: " + locked.join(", ") + "."));
-}
-function canvas(el, h){ var c = mk("canvas", "pf-cv"), w = Math.max(280, Math.min(700, el.clientWidth || 380)), d = 2; c.width = w * d; c.height = h * d; c.style.height = h + "px"; el.appendChild(c); var x = c.getContext("2d"); x.scale(d, d); x.w = w; x.h = h; x.font = '13px "Roboto Condensed","Arial Narrow",sans-serif'; return x; }
-function stock(){ var t = JSON.parse(JSON.stringify(K.now())); t.fit = {}; t.set = {}; t.tire = "street"; return t; }
-
-K.sliders = sliders; K.show = show; K.view = view; K.top = top; K.diff = diff;      /* the dyno, the brakes page and the parts store (96j) use these too */
-GARAGE.addTab({ id:"pf-power", group:"tune", name:"Tune power", render:function(el, g){
-  el.innerHTML = ""; top(el); var x = canvas(el, 120), base = K.curve(stock());
-  el.appendChild(mk("div", "pf-key", '<span><i style="background:#ffc82e"></i>Power now</span><span><i style="background:#59b6ff"></i>Pull (torque) now</span><span><i style="background:#6b7280"></i>Power when standard</span>'));
-  function draw(){
-    var c = K.curve(), mp = 0, mt = 0, pk = c[0]; c.concat(base).forEach(function(q){ mp = Math.max(mp, q[2]); mt = Math.max(mt, q[1]); }); c.forEach(function(q){ if (q[2] > pk[2]) pk = q; });
-    var X = function(r){ return 8 + r / eng().redline * (x.w - 16); }, line = function(d, i, m, col, w){ x.strokeStyle = col; x.lineWidth = w; x.beginPath(); d.forEach(function(q, n){ var y = x.h - 18 - q[i] / m * (x.h - 42); n ? x.lineTo(X(q[0]), y) : x.moveTo(X(q[0]), y); }); x.stroke(); };
-    x.clearRect(0, 0, x.w, x.h); x.fillStyle = "#868d99"; x.strokeStyle = "#232933"; x.lineWidth = 1; x.textAlign = "center";
-    for (var r = 2000; r < eng().redline; r += 2000){ x.beginPath(); x.moveTo(X(r), 22); x.lineTo(X(r), x.h - 18); x.stroke(); x.fillText(r / 1000 + "k", X(r), x.h - 4); }
-    line(base, 2, mp, "#6b7280", 1.5); line(c, 1, mt, "#59b6ff", 1.8); line(c, 2, mp, "#ffc82e", 2.6);
-    x.textAlign = "left"; x.fillStyle = "#f4f2ec"; x.fillText(Math.round(pk[2]) + " hp at " + Math.round(pk[0] / 100) * 100 + " rpm", 9, 15);
-  }
-  var go = mk("button", "pf-go", "Run it on the dyno"); go.id = "pfDyno"; go.style.width = "100%"; go.addEventListener("click", function(){ GARAGE.close(); driveNow("dyno"); }); el.appendChild(go);
-  draw(); sliders(el, g, ["boost","timing","mix","cam","rev","shot","launch"], draw); colours(el, g);
-} });
-GARAGE.addTab({ id:"pf-gears", group:"tune", name:"Tune gears", render:function(el, g){
-  el.innerHTML = ""; top(el); view(el, "pf-gears"); var x = canvas(el, 118);
-  function draw(){
-    var v = K.gearSpeeds(), kmh = S.units === "kmh", m = kmh ? 3.6 : 2.23694, mx = Math.max.apply(null, v), n = v.length - 1, H = (x.h - 10) / 6; x.clearRect(0, 0, x.w, x.h);
-    for (var i = 1; i <= n; i++){ var y = 5 + (i - 1) * H, w = v[i] / mx * (x.w - 104), from = i > 1 ? Math.min(1, v[i - 1] / v[i]) : 0; x.fillStyle = "#3a3213"; x.fillRect(24, y + 2, w, H - 4); x.fillStyle = "#ffc82e"; x.fillRect(24 + w * from, y + 2, w * (1 - from), H - 4); x.fillStyle = "#f4f2ec"; x.textAlign = "left"; x.fillText(i, 9, y + H - 5); x.fillText(Math.round(v[i] * m) + (kmh ? " km/h" : " mph"), 30 + w, y + H - 5); }
-  }
-  draw(); el.appendChild(mk("p", "pf-lock", "Speed in each gear at the red line. Yellow is where you use it.")); var n = window.carGears ? carGears() : 6; sliders(el, g, ["final"].concat(n > 1 ? ["spacing"] : [], ["g1","g2","g3","g4","g5","g6"].slice(0, n)), draw);
-} });
-GARAGE.addTab({ id:"pf-grip", group:"tune", name:"Tune handling", render:function(el, g){ el.innerHTML = ""; top(el); view(el, "pf-grip"); sliders(el, g, ["psi","stiff","height","bal","wing","bias","lock"]); } });
-GARAGE.addTab({ id:"pf-setups", group:"tune", name:"Quick setups", render:function(el, g){
-  el.innerHTML = ""; top(el); var t = K.now(), same = function(p){ var a = p.set, b = t.set; return Object.keys(K.SET).every(function(k){ return (a[k] === undefined ? K.SET[k].def : a[k]) === (b[k] === undefined ? K.SET[k].def : b[k]); }); };
-  el.appendChild(mk("p", "pf-lock", "One tap sets every slider for the job, as far as your parts allow.")); var grid = mk("div", "pf-pre"); grid.style.marginTop = "8px"; el.appendChild(grid);
-  K.PRESETS.forEach(function(p){ var b = mk("button", same(p) ? "on" : "", "<b>" + p.name + "</b><span>" + p.note + "</span>"); b.dataset.preset = p.id; b.setAttribute("aria-pressed", String(same(p))); b.addEventListener("click", function(){ var a = K.stats(); K.preset(p.id); g.refresh(); var d = K.stats(); g.say(p.name + " set. Rating " + a.cls + a.pts + " to " + d.cls + d.pts + "."); }); grid.appendChild(b); });
-} });
-})();
-</script>
+<script src="js/11.js"></script>
 <style>
 .bk-go{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:2px 0 6px; } .bk-go button{ min-height:46px; border-radius:8px; border:1px solid var(--line); border-bottom:3px solid #0a0c10; background:var(--panel2); color:var(--ink); font-weight:800; font-size:14.5px; line-height:1.15; padding:4px; } .bk-go button.on{ background:#2c2611; border-color:var(--accent); }
 #gBody:has(.bk-now) .pf-top{ display:none; }
@@ -3754,49 +2955,7 @@ GARAGE.addTab({ id:"pf-setups", group:"tune", name:"Quick setups", render:functi
 .bk-out{ font-size:14.5px; line-height:1.4; color:var(--ink); min-height:42px; margin:7px 2px 2px; } .bk-out em{ font-style:normal; font-weight:800; color:var(--go); } .bk-out i{ font-style:normal; font-weight:800; color:var(--danger); }
 .bk-abs{ display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); } .bk-abs div{ flex:1; font-size:14px; line-height:1.35; color:var(--dim); } .bk-abs div b{ font-size:16.5px; color:var(--ink); display:block; } .bk-abs button{ min-width:72px; min-height:46px; border-radius:8px; border:1px solid var(--line); border-bottom:3px solid #0a0c10; background:var(--panel2); color:var(--ink); font-weight:900; font-size:15.5px; } .bk-abs button[aria-pressed="true"]{ background:#2c2611; border-color:var(--accent); color:var(--accent); }
 </style>
-<script>
-/* Garage page for the brakes: a brake test that uses the same rules as the road (34-chassis.js), ABS and balance.
-   The picture is drawBrakeView in 56-moving-parts.js. */
-(function(){
-"use strict";
-if (!window.GARAGE || !window.__tune || !__tune.view) return;
-var K = __tune, kind = 0, ticking = false;
-var TESTS = [["60 to 0", 26.82, 1], ["100 to 0", 44.7, 1], ["5 stops in a row", 40, 5]];
-var kmh = function(){ return S.units === "kmh"; }, dist = function(m){ return kmh() ? m.toFixed(1) + " m" : Math.round(m * 3.28084) + " ft"; }, temp = function(t){ return S.tempUnit === "F" ? Math.round(t * 1.8 + 32) + "°F" : Math.round(t) + "°C"; };
-function mk(tag, cls, html){ var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
-/* before a test: what these brakes can do */
-function rest(){ var r = K.inside(K.now(), function(){ return [CHASSIS.sim(26.82).m, CHASSIS.sim(44.7).m, CHASSIS.kit().at]; }), s = K.stats(); return cells([kmh() ? "97 to 0" : "60 to 0", dist(r[0])], [kmh() ? "161 to 0" : "100 to 0", dist(r[1])], ["Fade starts", temp(r[2])], ["Rating", s.cls + " " + s.pts]); }
-function cells(){ return Array.prototype.map.call(arguments, function(q){ return "<div>" + q[0] + "<b>" + q[1] + "</b></div>"; }).join(""); }
-function verdict(R){ return (S.brakesOut ? "<i>Your brakes have failed.</i> This is how they stop once they are repaired. " : "") + result(R); }
-function result(R){
-  var a = R.a.stops, b = R.b.stops, i = a.length - 1, d = b[i] - a[i], fresh = Math.abs(d) < .15;
-  if (R.n === 1) return "Stopped in " + dist(a[0]) + ". " + (fresh ? "These are the standard brakes. The gray car stops in the same place until you fit something better." : "Standard brakes need " + dist(b[0]) + ", so you stop <em>" + dist(d) + " shorter</em>.");
-  var worse = a[i] / a[0] > 1.06;
-  return "First stop " + dist(a[0]) + ", fifth stop " + dist(a[i]) + ". " + (worse ? "<i>They got too hot and faded.</i> Better pads, bigger discs or air ducts fix that." : "<em>No fade.</em>") + (fresh ? "" : " Standard brakes: " + dist(b[0]) + ", then " + dist(b[i]) + ".");
-}
-function tick(){
-  var box = document.getElementById("bkNow"); if (!box || !BRK_ART.run){ ticking = false; return; }
-  var q = brakeFrame(), f = q.a, at = BRK_ART.run.a.at, b = box.querySelectorAll("b");
-  b[0].textContent = Math.round(f[0] * (kmh() ? 3.6 : 2.23694)) + (kmh() ? " km/h" : " mph"); b[1].textContent = dist(f[1]); b[2].textContent = temp(f[2]); b[2].className = f[2] > at ? "bad" : f[2] > 430 ? "hot" : ""; b[3].textContent = f[4].toFixed(2) + " g";
-  if (q.done){ document.getElementById("bkOut").innerHTML = verdict(BRK_ART.run); ticking = false; return; }
-  if (BRK_ART.run.n > 1) document.getElementById("bkOut").textContent = "Stop " + (f[6] + 1) + " of " + BRK_ART.run.n;
-  requestAnimationFrame(tick);
-}
-function start(i){ kind = i; var nw = document.getElementById("bkNow"); if (nw) nw.innerHTML = cells(["Speed", ""], ["Distance", ""], ["Front disc", ""], ["Pull", ""]); brakeTest(TESTS[i][1], TESTS[i][2]); document.querySelectorAll(".bk-go button").forEach(function(b, n){ b.classList.toggle("on", n === i); }); var o = document.getElementById("bkOut"); if (o) o.textContent = "Braking. Yours is the front car, the gray one has standard brakes."; if (!ticking){ ticking = true; requestAnimationFrame(tick); } }
-GARAGE.addTab({ id:"pf-brakes", group:"tune", after:"pf-grip", name:"Tune brakes", render:function(el, g){
-  BRK_ART.run = null; el.innerHTML = ""; K.top(el); K.view(el, "cal"); var cv = el.querySelector(".pf-view"), t = K.now(), box = mk("div");
-  var row = mk("div", "bk-go"); TESTS.forEach(function(q, i){ var b = mk("button", "", kmh() && i < 2 ? ["97 to 0", "161 to 0"][i] : q[0]); b.dataset.bk = i; b.addEventListener("click", function(){ start(i); cv.scrollIntoView({ block:"nearest" }); }); row.appendChild(b); });
-  var now = mk("div", "bk-now", rest()); now.id = "bkNow";
-  var out = mk("p", "bk-out", "Run a brake test to see your car against the same car with standard brakes. Yellow lines mark where your pads start to fade."); out.id = "bkOut"; out.setAttribute("role", "status");
-  [row, out].forEach(function(e){ box.appendChild(e); }); el.insertBefore(box, cv.nextSibling); el.insertBefore(now, el.firstChild);
-  var has = carHasAids(), abs = mk("div", "bk-abs", "<div><b>ABS</b>" + (has ? "On: stamp on the pedal and you can still steer. Off: press too hard and the wheels lock and slide." : "This car is too old to have it. Press too hard and the wheels lock and slide, so ease off until they roll. The test above brakes right at that edge.") + "</div>"), sw = mk("button", "");
-  var paint = function(){ sw.textContent = !has ? "None" : S.absOn ? "On" : "Off"; sw.setAttribute("aria-pressed", String(has && !!S.absOn)); };
-  sw.id = "bkAbs"; sw.disabled = !has; sw.addEventListener("click", function(){ S.absOn = !S.absOn; paint(); }); paint(); abs.appendChild(sw); el.appendChild(abs);
-  K.sliders(el, g, ["bias"]);
-  var lk = mk("button", "ui-btn", "Caliper color and finish"); lk.id = "bkLook"; lk.style.cssText = "width:100%;margin-top:10px"; lk.addEventListener("click", function(){ GARAGE.open("look", "wheels"); }); el.appendChild(lk);
-} });
-})();
-</script>
+<script src="js/12.js"></script>
 <style>
 /* =====================================================================
    REALISTIC DRIVING. Pixel dials, a gear lever in a gate, and the logic
@@ -3824,7 +2983,7 @@ body.realism.rl-seq:not(.auto-box) #rlShift{ display:none; } body.rl-seq #rlShif
 body.realism.rl-seq .paddle{ height:56px !important; }
 body.realism .shifter,body.realism.rot .shifter,body.realism .left .shifter{ width:196px !important; }
 </style>
-<script src="js/06.js"></script>
+<script src="js/13.js"></script>
 <style>
 /* ---- Race style warnings: lamps and turn arrows on the dash, the banner under it ---- */
 #rlWarn{ position:fixed; z-index:23; top:calc(4px + var(--st)); left:50%; transform:translateX(-50%); pointer-events:none; image-rendering:pixelated; display:none; opacity:var(--hud-opacity,1); }
@@ -3838,98 +2997,7 @@ body.warned .stage .stage-msg{ opacity:0 !important; }                      /* t
 @media (max-width:820px) and (orientation:landscape){ #warnX{ transform:translateX(-50%) skewX(-8deg) scale(.82); transform-origin:50% 0; } } @media (max-height:820px) and (orientation:portrait){ body.rot #warnX{ transform:translateX(-50%) skewX(-8deg) scale(.82); transform-origin:50% 0; } }     /* small phones */
 @media (orientation:portrait){ body:not(.rot) #warnX{ top:calc(290px + var(--st)) !important; } }
 </style>
-<script>
-(function(){
-"use strict";
-var $ = function(i){ return document.getElementById(i); }, W = 328, H = 80, K = 2;          /* 30 dash pixels wider than the dials on each side, at twice the detail */
-/* pictures on a 24 grid; "cut" is taken out again */
-var PIC = {
-  cel:{ f:"M7 5h8v2h-2v2h3l2 2h1V9h3v9h-3v-2h-1l-3 3H9l-3-3H4v2H2V9h2v3h2V9h3V7H7z", cut:"M13 10l-4 4h2.500l-1.500 3 4.500-4.200H12z" },
-  oil:{ f:"M1 8l4 1.500 2-1.500h2V6H7V4h7v2h-2v2h2l1.500 1.500L22 7l1 1.500L15 18H5v-6L1 10z M21.500 12c1.400 2.200 2 3.200 0 4.200-2-1-1.400-2 0-4.200z", cut:"M7 11.500v4h6.500l2-3.500-2.500-0.500z" },
-  temp:{ f:"M10 2h4v2h4v2h-4v1.500h4v2h-4V13a4 4 0 1 1-4 0z M1 19.500q2-2 4 0t3 0v2.500q-1.500 1-3.500 0T1 22z M16 19.500q2-2 4 0t3 0V22q-1.500 1-3.500 0T16 22z" },
-  batt:{ f:"M2 7h3V4h5v3h4V4h5v3h3v13H2z", cut:"M5 12h5v2H5z M14 12h5v2h-5z M15.500 10.500h2v5h-2z" },
-  brake:{ f:"M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16z M4 4.500l1.500 1.300a9.500 9.500 0 0 0 0 12.400L4 19.500A11.500 11.500 0 0 1 4 4.500z M20 4.500a11.500 11.500 0 0 1 0 15l-1.500-1.300a9.500 9.500 0 0 0 0-12.400z", cut:"M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z", f2:"M11 7.500h2.200v5.500H11z M11 14.500h2.200v2.200H11z" },
-  tire:{ f:"M5 3h2.500c-3 5-3 9 0 13h9c3-4 3-8 0-13H19c4 5 3.500 10 0.500 14v3h-15v-3C1.500 13 1 8 5 3z M10.900 4h2.300v7h-2.300z M10.900 12.500h2.300v2.200h-2.300z", cut:"M7 18h1.500v2H7z M11.200 18h1.500v2h-1.500z M15.500 18H17v2h-1.500z" },
-  fuel:{ f:"M4 3h10v8h2.500v6.500c0 1.300 1.700 1.300 1.700 0V10L15.500 7l1.200-1.300L20.500 9.500v8.500c0 3.800-6 3.800-6 0v-5H14v8H4z", cut:"M6 5h6v5H6z" },
-  lights:{ f:"M13 4c11 0 11 16 0 16-3-4-3-12 0-16z M1 5l8-1v2L1 7z M1 11h7v2H1z M1 17l8 1v2l-8-1z", cut:"M14 6.500c6 0.500 6 10.500 0 11-1.500-3-1.500-8 0-11z" },
-  car:{ f:"M6 5h12l2.500 5.500H22v7h-2V20h-4v-2.500H8V20H4v-2.500H2v-7h1.500z", cut:"M7.500 7h9l1.500 3.500H6z M4 12.500h4v2H4z M16 12.500h4v2h-4z" },
-  person:{ f:"M12 2a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z M10 8h4.500l4 4-1.500 1.500-3-2.500v3l3.500 7h-2.700L12 16l-2.500 5.500H7L10 14v-3l-2.500 3.500L6 13z" },
-  curve:{ f:"M6 22V13q0-6 6-6h3V3l7 6-7 6v-4h-3q-2 0-2 3v8z" }, bang:{ f:"M10 3h4.500l-0.700 11h-3z M10.300 16.500h3.800V21h-3.800z" },
-  hole:{ f:"M1 13h6v2h1.500v4h7v-4H17v-2h6v3h-3v6H4v-6H1z M12 2.500a5 5 0 1 1 0 10 5 5 0 0 1 0-10z", cut:"M12 5.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" },
-  turn:{ f:"M10 3v5h12v8H10v5L1 12z" }
-};
-var TELL = { cel:"tellCel", oil:"tellOil", temp:"tellTemp", batt:"tellBatt", brake:"tellBrake", tire:"tellTire", fuel:"tellFuel", lights:"tellLights" }, IDS = Object.keys(TELL);
-var AMB = "#ffb52e", RED = "#ff4335", GRN = "#43e07b", YEL = "#ffd21f", made = {};
-/* a picture turned into hard pixels, n wide, in one colour */
-function pic(id, n, col, flip){
-  var key = [id, n, col, flip].join(); if (made[key]) return made[key];
-  var a = document.createElement("canvas"); a.width = a.height = n; var c = a.getContext("2d"), p = PIC[id]; c.scale(n / 24, n / 24); if (flip){ c.translate(24, 0); c.scale(-1, 1); }
-  c.fillStyle = "#fff"; c.fill(new Path2D(p.f)); if (p.cut){ c.globalCompositeOperation = "destination-out"; c.fill(new Path2D(p.cut)); c.globalCompositeOperation = "source-over"; } if (p.f2) c.fill(new Path2D(p.f2));
-  var d = c.getImageData(0, 0, n, n), q = d.data, r = parseInt(col.substr(1, 2), 16), g = parseInt(col.substr(3, 2), 16), b = parseInt(col.substr(5, 2), 16);
-  for (var i = 0; i < q.length; i += 4){ var on = q[i + 3] > 115, up = on && (i < n * 4 || q[i - n * 4 + 3] < 1), k = up ? 50 : 0; q[i] = Math.min(255, r + k); q[i + 1] = Math.min(255, g + k); q[i + 2] = Math.min(255, b + k); q[i + 3] = on ? 255 : 0; }
-  c.putImageData(d, 0, 0); return made[key] = a;
-}
-var cv = document.createElement("canvas"); cv.id = "rlWarn"; cv.width = W * K; cv.height = H * K; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv); var c = cv.getContext("2d");
-var isOn = function(i){ var e = $(i); return !!e && /\bon\b/.test(e.className); };
-function glow(x, y, r){ var g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, YEL + "66"); g.addColorStop(1, YEL + "00"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
-function skew(x, y, w, h, col){ c.fillStyle = col; for (var j = 0; j < h; j++) c.fillRect(Math.round(x + (h - j) * .16), y + j, w, 1); }
-/* turn arrows: three chevrons that run outward, beside the dash, or in its corners when the screen is narrow */
-function arrows(q, out, on, step){
-  [-1, 1].forEach(function(d, k){
-    var s = out ? 1 : .42, x = out ? (d < 0 ? 26 : W - 26) * K : (30 + q.al[k]) * K, y = (out ? 26 : q.lay === "screen" ? 9 : 7) * K, h = Math.round(17 * s), th = Math.max(2, Math.round(9 * s));
-    for (var i = 0; i < 3; i++){ var lit = on[k] && step >= i; if (lit && out) glow(x + d * i * 14, y, 26); c.fillStyle = lit ? ["#d9a400","#ffc81a","#ffe45c"][i] : out ? "#15171dcc" : "#262b33";
-      for (var j = -h; j <= h; j++) c.fillRect(Math.round(x + d * (i * 14 * s + (h - Math.abs(j)) * .6) - (d < 0 ? th : 0)), Math.round(y + j), th, 1); }
-  });
-}
-/* lamps: a lit one is a slanted colour tile */
-function lamps(q, st){
-  var x0 = (30 + q.x) * K - 4, y0 = (q.lay === "screen" ? 65 : 41) * K;
-  IDS.forEach(function(id, i){ var x = x0 + 22 * i, on = st[id]; skew(x, y0, 20, 22, on || "#20242c"); if (on) skew(x, y0 + 20, 20, 2, "#ffffff"); c.drawImage(pic(id, 17, on ? "#0d0f13" : "#444b57"), x + 3, y0 + 2); });
-}
-var since = 0, was = false, key = "", ban = "";
-function banner(now){
-  var h = window.__hazard, w = $("warnX"); if (!h || !w || !w.classList.contains("on")){ ban = ""; return; }
-  var step = Math.floor(now / 110) % 6, k = [h.label, h.level, h.dir, step].join(); if (k === ban) return; ban = k;
-  var a = w.querySelectorAll("canvas"), x = a[0].getContext("2d"), y = a[1].getContext("2d"), t = h.label, id = h.bend ? "curve" : /pothole|rough/i.test(t) ? "hole" : /person|sheep/i.test(t) ? (/person/i.test(t) ? "person" : "bang") : /car\b|truck|police|rival|racer/i.test(t) ? "car" : "bang", i, j;
-  x.clearRect(0, 0, 24, 24); x.drawImage(pic(id, 24, h.level === 3 ? "#ffffff" : "#15130a", h.bend && /left/i.test(t)), 0, 0); y.clearRect(0, 0, 48, 24);
-  if (!h.dir){ y.fillStyle = step % 3 ? RED : "#7a1f18"; for (i = 0; i < 3; i++) y.fillRect(6 + i * 13, 6, 9, 12); return; }
-  for (i = 0; i < 3; i++){ y.fillStyle = step >= i && step < i + 4 ? YEL : "#4a4632"; for (j = -10; j <= 10; j++){ var u = 3 + i * 14 + (10 - Math.abs(j)) * .6; y.fillRect(Math.round(h.dir > 0 ? u : 48 - u - 6), 12 + j, 6, 1); } }
-}
-function frame(now){
-  requestAnimationFrame(frame); if (document.body.classList.contains("ui-home")) return; banner(now);
-  var q = window.__rlWarn; if (!q || !document.body.classList.contains("rl-dials")) return;
-  var l = isOn("tellLeft"), r = isOn("tellRight"), st = {}, step; if ((l || r) && !was) since = now; was = l || r; step = Math.floor((now - since) / 85);
-  IDS.forEach(function(id){ var e = $(TELL[id]), on = isOn(TELL[id]), cls = e ? e.className : ""; if (id === "cel" && /flash/.test(cls) && Math.floor(now / 250) % 2) on = false; if (on) st[id] = /red|flash/.test(cls) ? RED : /green/.test(cls) ? GRN : AMB; else if (q.bulb) st[id] = AMB; });
-  var k = (parseFloat($("rlDash").style.width) || 402) / 268, out = !document.body.classList.contains("rl-cock") && W * k < (document.body.classList.contains("rot") ? innerHeight : innerWidth) - 380;
-  var now2 = [q.lay, q.x, k, out, l, r, was ? Math.min(step, 3) : 0, IDS.map(function(i){ return st[i]; })].join(); if (now2 === key) return; key = now2;
-  cv.style.width = W * k + "px"; cv.style.height = H * k + "px"; c.clearRect(0, 0, W * K, H * K); arrows(q, out, [l, r], step); lamps(q, st);
-}
-requestAnimationFrame(frame);
-
-/* ---- cars about to appear: a marker in each lane at the right edge of the road (called from 62).
-   near: 0 far away, 1 about to appear. In your lane it turns amber, orange, then red, and the lane lights up ---- */
-/* the lower lanes run behind the brake and gas pedals: there the marker sits just left of them */
-var ped = { at:-9, x:1, y:1 };
-function pedals(){
-  var t = performance.now(); if (t - ped.at < 400) return ped; ped.at = t; var rot = document.body.classList.contains("rot"), w = rot ? innerHeight : innerWidth, h = rot ? innerWidth : innerHeight; ped.x = ped.y = 1;
-  ["pedalBrake","pedalGas"].forEach(function(i){ var e = $(i), b = e && e.getBoundingClientRect(); if (!b || !b.width) return; ped.x = Math.min(ped.x, (rot ? b.top : b.left) / w); ped.y = Math.min(ped.y, (rot ? innerWidth - b.right : b.top) / h); }); return ped;
-}
-window.pxLaneArt = function(c, by, lanes, FULL, yAt, lanePx){
-  var now = performance.now() / 1000, pd = pedals(), VH = FULL * road.clientHeight / road.clientWidth; c.save(); c.imageSmoothingEnabled = false; c.textBaseline = "middle";
-  by.forEach(function(h, li){
-    var y = yAt(li) - 1, low = y + 11 > pd.y * VH && pd.x > .5, VW = low ? Math.round(pd.x * FULL) - 4 : FULL, mine = Math.abs(lanes[li] - S.lat) < .42, near = clamp((6.5 - h.ttc) / 5, 0, 1), hot = mine && near > .72, flash = hot && now * 5 % 1 > .6;
-    var txt = String(Math.round(S.units === "mph" ? h.gap * 3.28 : h.gap)), icon = /person/i.test(h.label) ? "person" : /pothole/i.test(h.label) ? "hole" : /car\b|truck|police|rival|racer/i.test(h.label) ? "car" : "bang", col = hot ? RED : mine ? (near > .4 ? "#ff8a1f" : AMB) : "#2b303a", ink = hot || !mine ? "#ffffff" : "#15130a", i, j;
-    if (mine){ var len = 40 + 120 * near; for (i = 0; i < 12; i++){ c.globalAlpha = (hot ? .5 : .32) * near * (1 - i / 12); c.fillStyle = col; c.fillRect(VW - len * (i + 1) / 12, y - lanePx * .42, len / 12, lanePx * .84); } }
-    c.globalAlpha = mine ? 1 : .6 + .35 * near;
-    var n = Math.round(13 + 5 * near), hh = Math.round(16 + 6 * near), cnt = mine ? 1 + Math.round(2 * near) : 1; c.font = "800 " + (11 + 4 * near) + "px 'Barlow Game', sans-serif"; var w = n + Math.ceil(c.measureText(txt).width) + 14, x = VW - w;
-    var tile = function(x, w, q){ c.fillStyle = q; for (var j = 0; j < hh; j++) c.fillRect(Math.round(x + (hh - j) * .16), Math.round(y - hh / 2) + j, w, 1); };
-    tile(x - 3, low ? w + 1 : 60, flash ? "#ffffff" : "#15171d"); tile(x - 1, low ? w - 3 : 60, col); c.drawImage(pic(icon, n * 2, ink), x + 5, Math.round(y - n / 2), n, n); c.fillStyle = ink; c.fillText(txt, x + n + 8, y + 1);
-    for (i = 0; i < cnt; i++){ var lit = !mine || Math.floor(now * (5 + 6 * near)) % (cnt + 1) !== cnt - 1 - i, k = Math.round(hh * .36), cx = x - 8 - i * 8; c.fillStyle = !mine ? "#c3c7d0" : lit ? col : "#15171dcc"; for (j = -k; j <= k; j++) c.fillRect(cx - (k - Math.abs(j)) * .6 + 2, Math.round(y) + j, 5, 1); }
-  });
-  c.restore();
-};
-})();
-</script>
+<script src="js/14.js"></script>
 <style>
 /* the start control: a key you turn in older cars, a push button in newer ones */
 body #startBtn:not(.on){ width:132px !important; min-width:0; height:132px !important; padding:0 !important; bottom:calc(10px + var(--bo)) !important; background:none !important; border:0 !important; color:#fff !important; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; animation:none !important; touch-action:none; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
@@ -3939,147 +3007,9 @@ body.rl-cock #startBtn:not(.on){ bottom:calc(140px + var(--bo)) !important; }
 /* nothing to turn on a blown engine, and the action button stays clear of the key */
 body.eng-dead #startBtn:not(.on){ display:none !important; } body.eng-off:not(.eng-dead):not(.rl-cock) #contextBtn{ bottom:calc(150px + var(--bo)) !important; top:auto !important; }
 </style>
-<script src="js/07.js"></script>
-<script>
-/* ================================================================
-   STARTING: how the engine turns over.
-   The starter motor fights the compression, the cold oil and whatever
-   is broken, so every engine cranks its own way:
-     cold    slow at first, then faster, and it nearly fires once
-     hot     heavy and slow
-     worn    lost compression: turns easily, needs longer
-     dead    one cylinder without compression: turns in a limp
-     weak    low battery: drags and gets slower
-     flat    the relay only clicks
-     nofuel  turns over nicely and never fires
-     blown   nothing holds it back: spins too fast, never fires
-     locked  the bearings seized: one jerk, then nothing
-   S.startKind has the name for the sound (24c). The shake, the needle
-   and the false catches are made here, the puff of smoke in 65.
-   The key: S.keyTurn "auto" turns it by itself, "manual" asks the
-   player to drag it to START and hold it until the engine fires (96c2).
-   ================================================================ */
-(function(){
-"use strict";
-var run = null, stumble = [];
-var clear = function(){ if (run) run = null; };
-function parts(){ return window.ENGINE_PARTS ? ENGINE_PARTS.state() : {}; }
-
-/* what this engine will do when the starter turns it */
-function plan(base){
-  var E = eng(), p = parts(), cold = clamp((45 - S.temp) / 45, 0, 1.2), hot = clamp((S.temp - 104) / 24, 0, 1), volts = clamp((S.battery - 11.4) / .9, 0, 1);
-  var worn = Math.max(p.pistons || 0, (p.valves || 0) * .8, (p.gasket || 0) * .7), plugs = clamp(((S.plugFoul || 0) - .4) / .5, 0, 1), dur = base, rpm = E.diesel ? 190 : E.rotors ? 260 : 235 - 5 * Math.min(8, E.cyl || 4), why = "ok", fires = true;
-  if (cold > .25) why = "cold"; if (hot > .15) why = "hot"; if (worn > .3) why = "worn"; if (volts < .7) why = "weak"; if (S.pistonBroken) why = "dead"; if (S.beltBroken && volts >= .7 && !S.pistonBroken) why = "belt";
-  rpm *= (1 - .45 * Math.min(1, cold)) * (1 - .3 * hot) * (.5 + .5 * volts) * (1 - .35 * (p.bearings || 0)) * (1 + .15 * worn);
-  dur = clamp(dur * (1 + .7 * plugs + .5 * worn + .6 * hot + .5 * (1 - volts)), .4, 5);
-  var near = Math.round(plugs * 2 + worn * 1.4 + (cold > .75 ? 1 : 0) + (S.pistonBroken ? 1 : 0)), at = [];
-  if (S.battery < 11.4){ why = "flat"; fires = false; rpm = 0; dur = .9; near = 0; }
-  else if (S.engBlown){ fires = false; near = 0; if (CARS.now().wBearing > CARS.now().wPiston){ why = "locked"; dur = .8; } else { why = "blown"; rpm = 330; dur = 1.7; } }
-  else if (S.fuel <= 0){ why = "nofuel"; fires = false; dur = 2.4; near = 0; }
-  if (near && dur < .5 + .45 * near) dur = .5 + .45 * near;
-  for (var i = 0; i < Math.min(4, near); i++) at.push(dur * (.3 + .55 * (i + .5 * Math.random()) / near));
-  return { why:why, fires:fires, dur:dur, t:0, rpm:rpm, cold:Math.min(1, cold), hot:hot, worn:worn, plugs:plugs, volts:volts, dead:!!S.pistonBroken, near:at, kick:0, turn:0, smoke:S.pistonBroken || (p.pistons || 0) > .15 ? "blue" : (p.gasket || 0) > .25 || S.coolantLow ? "white" : plugs > .1 ? "black" : cold > .3 ? "cold" : "" };
-}
-var LINE = { dead:"It cranks in a limp. One cylinder has no compression.", worn:"It cranks long. The engine is worn.", weak:"It turns over slowly. The battery is low.", hot:"It's too hot to start easily.", nofuel:"It cranks but won't fire.", blown:"It spins, but nothing catches.", locked:"Clunk. The engine is seized." };
-function begin(r){
-  run = window.CRANK = r; stumble = []; S.startKind = r.why; S.cranking = r.dur;
-  if (LINE[r.why]) say(LINE[r.why], true);
-}
-
-/* the older code thumps when it refuses; the starter has been heard already */
-function quietly(f){ var c = audioClunk; audioClunk = function(){}; try{ f(); }finally{ audioClunk = c; } }
-/* one try at starting; what can't start still turns the starter, then says why */
-var inner = toggleEngine, audio0 = audioStarter, pend = null;
-audioStarter = function(){ if (!pend) { S.startKind = eng().electric ? "" : plan(.7).why; } audio0(); };
-toggleEngine = function(){
-  if (S.engineOn || S.cranking > 0 || eng().electric){ clear(); return inner(); }
-  var r = plan(.7);
-  if (!r.fires){
-    initAudio(); S.stalled = false; pend = r; S.startKind = r.why; audioStarter(); pend = null;
-    begin(r); refreshStartUI(); return;
-  }
-  inner(); if (S.cranking > 0) begin(plan(S.cranking));
-};
-
-/* ---------- every step ---------- */
-var core = physicsCore;
-physicsCore = function(dt){
-  if (S.cranking > 0 && !run && !S.engineOn && !eng().electric) begin(plan(S.cranking));      /* started some other way, such as the clutch */
-  if (run && !(S.cranking > 0)) clear();                                        /* the key was let go */
-  var r = run; if (r) S.cranking = r.fires ? Math.max(dt * .5, r.dur - r.t) : 9;
-  core(dt); if (!r) return after(dt);
-  r.t += dt;
-  if (r.fires && S.engineOn){ run = null; S.cranking = 0; return caught(r); }
-  if (!r.fires && r.t >= r.dur){ run = null; S.cranking = 0; S.rpm = 0; quietly(inner); refreshStartUI(); return; }     /* the older code says what is wrong and offers help */
-  turnOver(r, dt);
-};
-function turnOver(r, dt){
-  var E = eng(), n = E.cyl || 4, up = r.why === "locked" ? 0 : 1 - Math.exp(-r.t / (.07 + .5 * r.cold)), want = r.rpm * up * (r.volts < .7 ? 1 - .25 * r.t / r.dur : 1);
-  if (r.why === "locked" && r.t < .12) want = 90;
-  /* a false catch: the revs jump and die back */
-  if (r.near.length && r.t >= r.near[0]){ r.near.shift(); r.kick = 1; S.startPuff = { at:S.time, k:.5, c:r.smoke || "black" }; S.shake = Math.max(S.shake, .3); if (window.startCough) startCough(.4 + .5 * Math.random()); else if (window.engineCough) engineCough(.5); }
-  r.kick *= Math.exp(-dt / .11);
-  r.turn += want / 60 * dt * n / 2; var beat = Math.floor(r.turn), gap = r.dead && beat % n === 0;                /* the dead cylinder doesn't hold the starter back */
-  if (beat !== r.beat && want){ r.beat = beat; S.shake = Math.max(S.shake, r.why === "blown" ? .16 : gap ? .2 : .05 + .05 * r.cold); }
-  S.rpm = want * (gap ? 1.2 : 1) * (1 + .05 * Math.sin(r.turn * Math.PI * 2)) + 420 * r.kick;
-  S.voltage = Math.max(8.5, (S.battery || 12.6) - (r.why === "flat" ? 3 : 1.6 + r.cold + (r.why === "locked" ? 1.5 : 0)));
-  S.battery = Math.max(10.2, S.battery - dt * .004);
-}
-/* it fires: healthy engines flare up and settle, the others shake themselves awake */
-function caught(r){
-  var rough = Math.max(.55 * r.cold, .6 * r.worn, .5 * r.plugs, .35 * r.hot, r.dead ? .8 : 0, S.hurt || 0); r.rough = rough;
-  S.rpm = eng().idle + 420 * (1 - .75 * rough); S.shake = Math.max(S.shake, .1 + .35 * rough);
-  if (r.smoke || rough > .3) S.startPuff = { at:S.time, k:Math.max(.35, rough), c:r.smoke || "gray" };
-  for (var i = 0, n = Math.round(rough * 5); i < n; i++) stumble.push(S.time + .25 + i * .3 + Math.random() * .2);
-}
-function after(){
-  while (stumble.length && S.time >= stumble[0]){ stumble.shift(); if (S.engineOn && S.throttle < .5 && window.__engine) __engine.misfire(.35 + .3 * Math.random()); }
-}
-
-/* ---------- the setting ---------- */
-if (S.keyTurn !== "manual") S.keyTurn = "auto";
-function paint(){ document.querySelectorAll("[data-keyturn]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.keyturn === S.keyTurn)); }); }
-document.querySelectorAll("[data-keyturn]").forEach(function(b){ b.addEventListener("click", function(){ S.keyTurn = b.dataset.keyturn; paint(); say(S.keyTurn === "manual" ? "Turn the key yourself: drag it to Start and hold it until the engine fires." : "One tap turns the key for you."); }); });
-addEventListener("load", paint); var menu = document.getElementById("uiSettings"); if (menu) new MutationObserver(paint).observe(menu, { attributes:true, attributeFilter:["class"] });
-})();
-</script>
-<script>
-/* ===== Settings are remembered on this device. Whatever the player touches
-   is stored by control, and replayed through the same control on the next start. ===== */
-(function(){
-"use strict";
-var KEY = "carsim.settings.v1", $ = function(id){ return document.getElementById(id); }, mem = {}, loading = true;
-var PICK = ["orient","quality","gauge","hudsize","sndout"];
-var RANGE = ["uiHudScale","uiHudOpacity","uiSteerSize","sliderCurve","sndExhaust","sndTurbo","sndIntake","sndCrackle","sndRadio"];
-var TOGGLE = ["uiCleanBtn","sliderSpringBtn"];
-var on = function(b){ return b.getAttribute("aria-pressed") === "true"; };
-function put(k, v){ if (loading) return; mem[k] = v; try{ localStorage.setItem(KEY, JSON.stringify(mem)); }catch(e){} }
-try{ mem = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; }catch(e){}
-var speak = window.say; try{ say = function(){}; }catch(e){}      /* restoring is silent */
-PICK.forEach(function(k){
-  var all = document.querySelectorAll("[data-" + k + "]");
-  if (typeof mem[k] === "string"){ if (k === "sndout"){ if (mem[k] === "headphones" || mem[k] === "speaker") applySpeakerMode(mem[k]); }
-    else for (var i = 0; i < all.length; i++) if (all[i].dataset[k] === mem[k]){ all[i].click(); break; } }
-  all.forEach(function(b){ b.addEventListener("click", function(){ put(k, b.dataset[k]); }); });
-});
-RANGE.forEach(function(id){
-  var r = $(id); if (!r) return;
-  if (isFinite(mem[id]) && mem[id] !== null && String(mem[id]) !== r.value){ r.value = mem[id]; r.dispatchEvent(new Event("input", { bubbles:true })); }
-  r.addEventListener("input", function(){ put(id, +r.value); });
-});
-TOGGLE.forEach(function(id){
-  var b = $(id); if (!b) return;
-  if (typeof mem[id] === "boolean" && on(b) !== mem[id]) b.click();
-  b.addEventListener("click", function(){ put(id, on(b)); });
-});
-try{ say = speak; }catch(e){}
-/* these live in the main save, which loads after their buttons were first painted */
-__ui.syncOptions();
-[["drivemode", S.driveMode], ["drivetrain", S.drivetrain], ["backfire", S.backfireMode], ["exhaust", S.exhaustType]].forEach(function(p){
-  document.querySelectorAll("[data-" + p[0] + "]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset[p[0]] === p[1])); }); });
-loading = false;
-})();
-</script>
+<script src="js/15.js"></script>
+<script src="js/16.js"></script>
+<script src="js/17.js"></script>
 <style>
 #meetBar{ position:fixed; z-index:23; left:50%; bottom:calc(20px + var(--bo,0px)); transform:translateX(-50%); width:min(340px,46vw); display:none; pointer-events:none; background:var(--glass); border:1px solid var(--glass-line); border-radius:7px; padding:6px 9px 8px; color:var(--ink); }
 #meetBar.on{ display:block; } body.ui-home #meetBar{ display:none !important; }
@@ -4089,32 +3019,7 @@ loading = false;
 #meetBar u{ position:absolute; top:0; bottom:0; width:4px; margin-left:-2px; background:#fff; }
 @media (orientation:portrait){ body:not(.rot) #meetBar{ bottom:calc(236px + var(--bo,0px)); width:80vw; } }
 </style>
-<script>
-/* ===== Two on-screen helpers: "why am I not moving?" and the Car Meet rev band ===== */
-(function(){
-"use strict";
-var bar = document.createElement("div"); bar.id = "meetBar"; bar.innerHTML = "<div><span></span><b></b></div><p><i></i><u></u></p>"; document.body.appendChild(bar);
-var txt = bar.querySelector("span"), hype = bar.querySelector("b"), band = bar.querySelector("i"), pin = bar.querySelector("u");
-var held = 0, said = -99, last = performance.now(), shown = null, text = "";
-function hint(dt){
-  /* gas held in neutral on the road: the engine only revs, so say what to do */
-  var stuck = !S.uiPaused && S.engineOn && effGear() === 0 && S.pendingGear === null && Math.abs(S.speed) < 1.5 && S.throttle > 0.3
-    && ["meet","dyno","mechanic"].indexOf(S.mode) < 0 && !$("uiCoach").classList.contains("open") && !((S.mode === "drag" || S.mode === "pinkslip") && S.dragState !== "green");
-  held = stuck ? held + dt : 0;
-  if (held < 0.9 || S.time - said < 7) return;
-  said = S.time;
-  say(S.auto ? "You are in neutral. Move the lever to D." : "You are in neutral. Push the clutch up, pick 1st gear, then ease the clutch down.", true);
-}
-function meet(){
-  var on = S.mode === "meet" && !S.uiPaused; if (on !== shown){ shown = on; bar.classList.toggle("on", on); } if (!on) return;
-  var max = eng().redline * 1.06, lo = S.meetTarget[0], hi = S.meetTarget[1], inside = S.rpm >= lo && S.rpm <= hi && S.throttle > 0.08;
-  band.style.left = lo / max * 100 + "%"; band.style.width = (hi - lo) / max * 100 + "%"; pin.style.left = clamp(S.rpm / max, 0, 1) * 100 + "%";
-  bar.classList.toggle("in", inside); var t = inside ? "Hold it there!" : S.rpm < lo ? "More gas" : "Less gas"; if (t !== text){ text = t; txt.textContent = t; }
-  hype.textContent = "Round " + (S.meetRound + 1) + " · " + Math.ceil(14 - S.meetTimer) + " s · hype " + Math.round(S.hype) + "%";
-}
-(function tick(){ requestAnimationFrame(tick); var n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; hint(dt); meet(); })();
-})();
-</script>
+<script src="js/18.js"></script>
 <style>
 /* digital money numbers: sized in em, so each one follows the text around it */
 .mnyline{ display:inline; } .mny{ display:inline-block; position:relative; white-space:nowrap; line-height:1; } .mny .mt{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
@@ -4131,65 +3036,7 @@ function meet(){
 #cashTotal{ color:#ffb52e; } #cashTotal svg{ height:17px; } #cashChange{ color:#4df07a; } #cashChange.dn{ color:#ff5a4c; } #cashChange svg{ height:11px; }
 #cashDash.solo #cashTotal svg{ height:20px; } #cashDash.long #cashTotal svg{ height:14px; } #cashDash.long #cashChange svg{ height:10px; }
 </style>
-<script>
-/* Money numbers. Every dollar amount on the page is drawn as digital dashboard digits.
-   The digits are vector shapes that take the size and colour of the text they replace;
-   the amount itself stays next to them as hidden text, so code and screen readers still
-   read it. While driving, a small panel by the Menu button shows the balance and the
-   change for a few seconds after the money moves. */
-(function(){
-"use strict";
-var $ = function(i){ return document.getElementById(i); }, FIND = /[+\-−]?\$\d[\d,]*(?![\dkK])/g, BOX = { uiHomeCash:1, gCash:1, uiResCash:1, shopMoney:1 }, COIN = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEMAAABDCAMAAADwFEhBAAAAwFBMVEUVEhy3aRf+ykUVEhz+2Wv+6aL+01T71Yn+9M72tjSSUxBvRw77wTuoXBL+4nz+5pOUZBb++urvpSbNlynNnGnNoHXlliC2dxnrvEH/8LmCTw52UBLfjRzKojStfSCugyX5zHe9gB29jmOVcB/4zoP97skAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC6w1QmAAAAQHRSTlMA/////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATiD8QwAAA3JJREFUeJyt2ItWozAQBmCBBJpwKbaI1lp70X3/V9yZZHIlKdXd/7TaesjnTEiw+PS0lmr1iHuDw/wL8Pw7hgaH+RFjgI2KITaGeZCwABr0/QAPzTwmbLw8O2KjmFUFiSWgDfx6OPA1JChiu/Ve6jdocCzlLmFGDRAOecHQG3xut/Dc5BFH4KDhxaSHTBPHn22VkUcCou9xdIMRkMs0AYQIElnEEgMRTeOICxNCI1hKDvEJONoImmBMqOhScggQBxXGGBCNTzBDIAJvNDLECBCcCBCEI6SUt9vNEF3XoYLCMLAIQYMnCCGLaZoKKxCC88IiQxGQBSEkEgW3gkEYQj5SVRtF1HXtEZPERpAoCnzpEDiuBoTVHuKMgICxkyZ0tFCWZa8IgJzxIKGQUgURLMYhZKhO7hEFCcqAwAvfwBO+ShS89JA3jDE8wq5OS/AgZYTYZpzhFrhMEqFRe4VYw9tm0hLmXMQJmkkRtLQKTSSEqBkwcAOUW2PgmqSlxXMCGGWpNoA11Ga0l5yuY7cpOpvLXtA4nU6eAVcnIuBXM3YzpzMn4Oo4nQKDG6NTBJN2TcggVlgaMP+NaoWIThbpWAFWQrfHGIMbwxBZgxshMKrqjyLQsESZNWrP8JFnqsMQUO+6wVQd5zP1QkavCT1t4RpfGHjlVmWcg/kQPRJNmTJ4aOB6gkv9Yk7hut+xplkuBU16BmNknEOjgUWHF4/sipLGYMwZEGOosUJMGUKVbwzmGV9fX3ZOmwZ2IP5Zzgpp43OEmM2PF4LmcumzQi0XhhDjJ8RegzQhFkYdE6Exjp4hhNrzvY+Ee61IGF4rNKswI0EhyZXKeboVNL6/33aY3nWRMrgzdjus4tUzLgjsraHm4AHCtYIIEntCaB75feIYEmjsFQGI29zeRqFdw/wyjsfAAEQJ+8DAqxuXnmGEgTo5xh9idlSKQeh4GS9P+Oiy2x2xiDEkqJvr9UqIGxJ1MRARd0LdXFWgJU+IjMERx2NMIPKqM89zz5JRn8DnudVJf8h1yJwX7hEWKYpUKZGQIQgBQpcyJ4RVQiNowNmcZ+fQeCfcIRCBffQKp17KcfwI07YPEep+zhjqAfmAZ9sGwvpNIZVhDNmGxoN3p1RGynj8Jrmq5Ps7PFTaFp8E/OxuvYqM3/7bAPP+f/598UvAo1aP+AuUq25Ndc91DwAAAABJRU5ErkJggg==";
-/* ---- one digit is 58 wide and 100 high, bars are 15 thick (18 in small text, so they stay readable) ---- */
-var W = 58, G = 1.8, STEP = { ",":24, "+":56, "-":50 }, ON = { 0:"abcdef", 1:"bc", 2:"abged", 3:"abgcd", 4:"fgbc", 5:"afgcd", 6:"afgedc", 7:"abc", 8:"abcdefg", 9:"abcdfg", $:"afgcd", "-":"g", "+":"g" };
-function bar(x0, y0, x1, y1, T){ var h = T / 2 - .4, a = x0 + G, b = x1 - G;
-  if (y0 === y1) return "M" + [a, y0, a + h, y0 - h, b - h, y0 - h, b, y0, b - h, y0 + h, a + h, y0 + h].join(" ") + "Z";
-  a = y0 + G; b = y1 - G; return "M" + [x0, a, x0 + h, a + h, x0 + h, b - h, x0, b, x0 - h, b - h, x0 - h, a + h].join(" ") + "Z"; }
-function segs(x, T){ var l = x + T / 2, r = x + W - T / 2, t = T / 2, m = 50, d = 100 - T / 2; return { a:bar(l, t, r, t, T), g:bar(l, m, r, m, T), d:bar(l, d, r, d, T), f:bar(l, t, l, m, T), e:bar(l, m, l, d, T), b:bar(r, t, r, m, T), c:bar(r, m, r, d, T) }; }
-var made = {};
-function digits(txt, ghost){
-  var key = txt + (ghost ? "g" : ""); if (made[key]) return made[key]; var T = ghost ? 15 : 18, on = "", off = "", x = 0, s = txt.replace("−", "-"), i, c;
-  for (i = 0; i < s.length; i++){ c = s[i];
-    if (c === ","){ on += "M" + [x + 1, 87, x + 13, 87, x + 13, 101, x + 4, 116, x - 3, 116, x + 1, 101].join(" ") + "Z"; x += STEP[c]; continue; }
-    if (c === "+" || c === "-"){ on += "M" + [x, 43, x + 40, 43, x + 40, 57, x, 57].join(" ") + "Z"; if (c === "+") on += "M" + [x + 13, 30, x + 27, 30, x + 27, 41.5, x + 13, 41.5].join(" ") + "Z" + "M" + [x + 13, 58.5, x + 27, 58.5, x + 27, 70, x + 13, 70].join(" ") + "Z"; x += STEP[c]; continue; }
-    if (c === "1" && !ghost) x -= W - T; var g = segs(x, T), k; for (k in g) if (ON[c].indexOf(k) >= 0) on += g[k]; else if (ghost && c !== "$") off += g[k];
-    if (c === "$") on += "M" + [x + 24, -11, x + 34, -11, x + 34, -1.5, x + 24, -1.5].join(" ") + "Z" + "M" + [x + 24, 101.5, x + 34, 101.5, x + 34, 111, x + 24, 111].join(" ") + "Z"; x += W + 15; }
-  if (Object.keys(made).length > 400) made = {};
-  return made[key] = '<svg viewBox="0 0 ' + (x - 15 + 9) + ' 100" aria-hidden="true"><g transform="translate(9 0) skewX(-5)">' + (off ? '<path class="off" d="' + off + '"/>' : "") + '<path d="' + on + '"/></g></svg>';
-}
-function bright(el){   /* is it sitting on a light button? then keep the button's own ink */
-  for (; el && el !== document.body; el = el.parentElement){ var c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g); if (c && (c.length < 4 || +c[3] > .6)) return c[0] * .3 + c[1] * .59 + c[2] * .11 > 120; } return false;
-}
-function swap(node){
-  var p = node.parentElement, t = node.nodeValue; if (!p || t.indexOf("$") < 0 || p.className === "mt" || p.id === "uiMoney" || /^(SCRIPT|STYLE|OPTION|TITLE|TEXTAREA)$/.test(p.tagName) || p.closest("svg")) return;
-  FIND.lastIndex = 0; var m, at = 0, f = document.createDocumentFragment(), alone, box = BOX[p.id]; while (m = FIND.exec(t)){
-    if (m.index > at) f.appendChild(document.createTextNode(t.slice(at, m.index))); at = m.index + m[0].length; alone = m[0].length === t.trim().length;
-    var e = document.createElement("x-cash"); e.className = "mny" + (alone && !box && !bright(p) ? " price" + (m[0][0] === "+" ? " up" : m[0][0] === "$" ? "" : " dn") : ""); e.innerHTML = '<x-t class="mt">' + m[0] + "</x-t>" + digits(m[0], box); f.appendChild(e); }
-  if (!at) return; if (at < t.length) f.appendChild(document.createTextNode(t.slice(at)));
-  if (box){ p.classList.add("mnybox"); var c = new Image(); c.className = "mc"; c.alt = ""; c.src = COIN; f.insertBefore(c, f.firstChild); }
-  else if (!alone && /flex|grid/.test(getComputedStyle(p).display)){ var l = document.createElement("x-line"); l.className = "mnyline"; l.appendChild(f); f = l; }
-  p.replaceChild(f, node);
-}
-function look(n){
-  if (!n.isConnected) return; if (n.nodeType === 3) return swap(n); if (n.nodeType !== 1 || n.textContent.indexOf("$") < 0) return;
-  var w = document.createTreeWalker(n, 4), a = [], x; while (x = w.nextNode()) if (x.nodeValue.indexOf("$") >= 0) a.push(x); a.forEach(swap);
-}
-var ob = new MutationObserver(function(list){ list.forEach(function(m){ if (m.type === "characterData") look(m.target); else m.addedNodes.forEach(look); }); ob.takeRecords(); });
-look(document.body); ob.observe(document.body, { childList:true, characterData:true, subtree:true });
-/* ---- while driving ---- */
-var box = document.createElement("div"); box.id = "cashDash"; box.innerHTML = '<span id="cashTotal"></span><span id="cashChange"></span>'; $("uiMenuBtn").parentNode.appendChild(box);
-var last = null, sum = 0, until = 0;
-setInterval(function(){
-  var now = performance.now(), m = Math.round(S.money);
-  if (last === null || document.body.classList.contains("ui-home") || document.querySelector(".ui-overlay.open")){ last = m; sum = 0; until = 0; box.classList.remove("on"); return; }
-  if (m !== last){
-    sum = now < until ? sum + m - last : m - last; last = m; until = now + 3600; box.classList.toggle("long", m >= 1e6); box.classList.toggle("solo", !sum);
-    $("cashTotal").innerHTML = digits("$" + m.toLocaleString("en-US"), true); $("cashChange").innerHTML = sum ? digits((sum > 0 ? "+$" : "-$") + Math.abs(sum).toLocaleString("en-US")) : ""; $("cashChange").classList.toggle("dn", sum < 0);
-  }
-  box.classList.toggle("on", now < until);
-}, 120);
-})();
-</script>
+<script src="js/19.js"></script>
 <style>
 /* =====================================================================
    DYNO SCREEN. Car on the rollers on the left, the measured curves on the
@@ -4231,8 +3078,8 @@ body.on-dyno #dyno{ display:block; } body.ui-home #dyno{ display:none !important
   </div>
   <div id="dyL"><button id="dyRun">Run</button><button id="dyGas">Gas<small>Hold</small></button><button id="dyNos" aria-pressed="false">N2O<small>Off</small></button></div>
 </div>
-<script src="js/08.js"></script>
-<script src="js/09.js"></script>
+<script src="js/20.js"></script>
+<script src="js/21.js"></script>
 <style>
 .brand-logo{ vertical-align:-3px; margin-right:7px; flex:none; }
 #testChip{ position:fixed; left:50%; top:calc(6px + env(safe-area-inset-top)); transform:translateX(-50%); z-index:60; padding:5px 12px; background:#14181fe6; border:1px solid #f5c542; border-radius:4px; color:#fff; font:700 13px/1.2 system-ui; pointer-events:none; white-space:nowrap; }
@@ -4318,109 +3165,12 @@ body.rot #testChip{ position:absolute; } #testChip[hidden]{ display:none; }
     <div id="dAsk" role="alertdialog" aria-labelledby="dAskT"></div>
   </div>
 </div>
-<script src="js/10.js"></script>
-<script src="js/11.js"></script>
-<script src="js/12.js"></script>
-<script>
-/* =====================================================================
-   THE SHOP AS A PLACE. SHOP_ART draws the smooth things for the garage
-   (96i): the engine on its stand, and what stands in the shop room.
-   Everything here works in CSS pixels on one canvas.
-   ===================================================================== */
-window.SHOP_ART = (function(){
-"use strict";
-var fine = 1, shelf = null, beat = 0, RED = "#c22d25", YEL = "#ffd21f", box = null, view = null, c = null, K = null;
-/* the running engine on a canvas of its own, with nothing behind it */
-function engine(host, w, h){
-  if (!box){ box = document.createElement("canvas"); box.style.cssText = "position:absolute;left:-4000px;top:0;visibility:hidden"; view = { cv:box, bare:true, fill:true }; }
-  if (box.parentNode !== host) host.appendChild(box); var W = Math.round(w) + "px", H = Math.round(h) + "px"; if (box.style.width !== W) box.style.width = W; if (box.style.height !== H) box.style.height = H;
-  view.demo = !S.engBlown; drawEngineBay(view); return view.areas || {};
-}
-function start(cv){
-  var w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, window.devicePixelRatio || 1) * fine, W = Math.round(w * d), H = Math.round(h * d); if (!w) return null;
-  if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; } if (c !== cv.getContext("2d")){ c = cv.getContext("2d"); K = engKit(c); }
-  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); return { w:w, h:h };
-}
-function glow(x, y, r, a){ var g = c.createRadialGradient(x, y, 4, x, y, r); g.addColorStop(0, "rgba(255,232,185," + a + ")"); g.addColorStop(1, "rgba(255,232,185,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
-/* a red stand on casters; the engine hangs in it */
-function rig(x, y, w, h){
-  var fy = y + h - 10, t = Math.max(5, w * .022), a = x + w * .24, b = x + w * .75;
-  c.fillStyle = "rgba(4,6,10,.45)"; c.beginPath(); c.ellipse(x + w / 2, y + h - 2, w * .44, 6, 0, 0, 7); c.fill();
-  K.tube([[a, fy], [a, y + h * .66]], t, RED); K.tube([[b, fy], [b, y + h * .66]], t, RED); K.tube([[x + w * .10, fy], [x + w * .90, fy]], t * .9, RED); K.barH(a - t, y + h * .845, b - a + t * 2, t * .9, RED, 1);
-  [.12, .5, .88].forEach(function(k){ K.wheel(x + w * k, y + h - 4, t * .62, 4, "#3a414b"); });
-}
-/* what comes out of the pipe tells what is wrong inside */
-function smoke(x, y, s, t){
-  if (eng().electric) return; var p = ENGINE_PARTS.state(), col = p.pistons > .3 ? "130,160,225" : p.gasket > .4 || p.cooling ? "235,240,245" : p.plugs > .5 || S.engBlown ? "44,46,52" : S.engDmg > 20 ? "140,144,152" : null; if (!col) return;
-  for (var i = 0; i < 10; i++){ var q = (t * .35 + i / 10) % 1; c.fillStyle = "rgba(" + col + "," + .26 * (1 - q) + ")"; c.beginPath(); c.arc(x + q * 34 * s + Math.sin(i * 5 + t) * 6 * s, y - q * 44 * s, (4 + q * 17) * s, 0, 7); c.fill(); }
-}
-/* one part, about 120 wide around x, y */
-function part(id, bad, x, y, s, t){ c.save(); c.translate(x, y); c.scale(s, s); if (id === "engine") PART_ART.item(K, "engine", eng().id, t); else ENGINE_ART.part(K, id, bad, t, eng()); c.restore(); }
-
-/* ---------- the engine stand. tags: [{ id, bad, x, y, on }], where each tag's line starts.
-   fx: { sel, since: the picked part and when, fixed, fixedAt: a part just made new } ---------- */
-function stand(cv, host, r, tags, t, tone, fx){
-  var f = start(cv); if (!f) return {}; var h = r.h * .86, a = engine(host, r.w, h), hang = Math.sin(t * .9) * .6; fx = fx || {}; glow(r.x + r.w / 2, r.y + r.h * .42, Math.max(r.w, r.h) * .62, .26);
-  /* the hoist that holds it: two chains from the ceiling */
-  [.36, .66].forEach(function(k, n){ var X = r.x + r.w * k, y0 = -4, y1 = r.y + h * .10; for (var y = y0, i = 0; y < y1; y += 7, i++){ c.beginPath(); c.ellipse(X + hang * (y1 - y) / 80, y + 3.5, i % 2 ? 1.1 : 2.6, 4.6, 0, 0, 7); c.lineWidth = 1.5; c.strokeStyle = i % 2 ? "#6d7783" : "#aab4c0"; c.stroke(); } if (!n) return; });
-  K.barH(r.x + r.w * .31, r.y + h * .075, r.w * .40, 6, "#f2b91e", 1); rig(r.x, r.y, r.w, r.h); c.drawImage(box, r.x, r.y, r.w, h); smoke(r.x + r.w * .93, r.y + r.h * .55, r.w / 440, t);
-  /* the red stand shines back from the floor */
-  c.save(); c.globalAlpha = .16; c.beginPath(); c.rect(r.x, r.y + r.h, r.w, 60); c.clip(); c.translate(0, (r.y + r.h) * 2 - 6); c.scale(1, -1); rig(r.x, r.y, r.w, r.h); c.restore();
-  /* the picked part lights up where it sits */
-  var z0 = a[fx.sel], q0 = tags.find(function(q){ return q.on; }); if (z0){ var g = c.createRadialGradient(r.x + z0[0] + z0[2] / 2, r.y + z0[1] + z0[3] / 2, 4, r.x + z0[0] + z0[2] / 2, r.y + z0[1] + z0[3] / 2, Math.max(z0[2], z0[3]) * .62), rgb = q0 && q0.bad > .6 ? "255,70,50" : q0 && q0.bad > .25 ? "255,205,40" : "70,220,130"; c.save(); c.globalCompositeOperation = "lighter"; g.addColorStop(0, "rgba(" + rgb + "," + (.20 + .10 * Math.sin(t * 4)) + ")"); g.addColorStop(1, "rgba(" + rgb + ",0)"); c.fillStyle = g; c.fillRect(r.x, r.y, r.w, h); c.restore(); }
-  tags.forEach(function(q){ var z = a[q.id]; if (!z) return; var X = r.x + z[0] + Math.min(z[2] * .5, 40), Y = r.y + z[1] + z[3] / 2; c.lineWidth = q.on ? 2 : 1.1; c.strokeStyle = q.on ? "#ffd21f" : "rgba(255,255,255,.30)";
-    c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x + 9, q.y); c.lineTo(X, Y); c.stroke(); if (q.on){ var k = (t * .9) % 1; c.beginPath(); c.arc(q.x + 9 + (X - q.x - 9) * k, q.y + (Y - q.y) * k, 2.6, 0, 7); c.fillStyle = "#fff6c8"; c.fill(); c.globalAlpha = 1 - k; c.beginPath(); c.arc(X, Y, 6 + k * 20, 0, 7); c.lineWidth = 2; c.stroke(); c.globalAlpha = 1; } c.beginPath(); c.arc(X, Y, q.on ? 5.5 + Math.sin(t * 5) : 3.4, 0, 7); c.fillStyle = tone(q.bad); c.fill(); c.lineWidth = 1.5; c.strokeStyle = "#07090c"; c.stroke(); });
-  /* the part comes out of the engine and flies over to the panel */
-  var p = (t - (fx.since || 0)) / .42; if (z0 && p >= 0 && p < 1){ var e = 1 - Math.pow(1 - p, 3), sx = r.x + z0[0] + z0[2] / 2, sy = r.y + z0[1] + z0[3] / 2; c.save(); c.globalAlpha = Math.min(1, (1 - p) * 2.2); part(fx.sel, q0 ? q0.bad : 0, sx + (f.w - sx) * e, sy + (f.h * .4 - sy) * e - Math.sin(p * Math.PI) * 26, .45 + e * .65, t); c.restore(); }
-  /* just made new: a ring and stars */
-  var zz = a[fx.fixed], n = (t - (fx.fixedAt || -9)) / 1.3; if (zz && n >= 0 && n < 1){ var cx = r.x + zz[0] + zz[2] / 2, cy = r.y + zz[1] + zz[3] / 2, o = 1 - Math.pow(1 - n, 3); c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = 1 - n; c.lineWidth = 7 * (1 - n) + 1; c.strokeStyle = "#4dffa0"; c.beginPath(); c.arc(cx, cy, 14 + o * 120, 0, 7); c.stroke(); for (var i = 0; i < 18; i++){ var w = i / 18 * 6.283, d = 20 + o * (60 + i * 7 % 60), X = cx + Math.cos(w) * d, Y = cy + Math.sin(w) * d, s = 5 * (1 - n); c.fillStyle = i % 2 ? "#ffffff" : "#ffe27a"; c.beginPath(); c.moveTo(X, Y - s * 1.8); c.lineTo(X + s * .4, Y); c.lineTo(X, Y + s * 1.8); c.lineTo(X - s * .4, Y); c.moveTo(X - s * 1.8, Y); c.lineTo(X, Y + s * .4); c.lineTo(X + s * 1.8, Y); c.lineTo(X, Y - s * .4); c.fill(); } c.restore(); }
-  return a;
-}
-
-/* ---------- the shop room: what stands in it, drawn on the room itself. first: the counter and the dyno, then the engine ---------- */
-function room(cx, at, t, px, first){
-  var RM = SHOP_ROOM, K = RM.kit(cx), c = cx, q = function(v){ return v / px; }, V, s, i, k; if (!RM.lit) return; var glow = function(x, y, r, col, a){ c.save(); c.globalCompositeOperation = "lighter"; var g = c.createRadialGradient(x, y, .5, x, y, r); g.addColorStop(0, "rgba(" + col + "," + a + ")"); g.addColorStop(1, "rgba(" + col + ",0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.restore(); }, star = function(x, y, z){ c.beginPath(); c.moveTo(x, y - z); c.lineTo(x + z * .2, y); c.lineTo(x, y + z); c.lineTo(x - z * .2, y); c.moveTo(x - z, y); c.lineTo(x, y + z * .2); c.lineTo(x + z, y); c.lineTo(x, y - z * .2); c.fill(); };
-  if (first){
-    V = at.parts.V; s = V.s / px; var X = function(v){ return q(V.x(v)); }, Y = function(v){ return q(V.y(v)); };
-    /* one thing on the shelves at a time catches the light; the till counts */
-    var L = [[982, 112], [1022, 112], [1062, 112], [1102, 112], [984, 158], [1048, 158], [1108, 158], [978, 198], [1040, 198], [1100, 198], [1164, 186], [1226, 186], [1286, 186], [1058, 354], [1148, 354], [1237, 354]], n = L[Math.floor(t / 1.2) * 7 % L.length]; k = Math.sin(t / 1.2 % 1 * Math.PI); glow(X(n[0]), Y(n[1]), 34 * s, "255,240,205", .55 * k); c.fillStyle = "rgba(255,255,255," + k + ")"; star(X(n[0] + 9), Y(n[1] - 12), 9 * s * k); star(X(n[0] - 12), Y(n[1] + 6), 6 * s * k); glow(X(1300), Y(257), 22 * s, "110,255,160", .35 + .15 * Math.sin(t * 5)); return dyno(c, at.dyno.V, px, t, glow); }
-  /* your own engine on the red stand */
-  V = at.stand.V; s = V.s / px; var gy = q(at.stand.y + at.stand.h) + 3, mid = q(at.stand.x + at.stand.w / 2), H = Math.min(290 * s, gy - 60), w = H * .957, x = mid - w / 2, y = gy - H, A = RM.atlas(), a = SHOP_PICS.at.engstand, e = PART_ART.sprite("engine", eng().id), z = a[2] / w, sh = Math.sin(t * 38) * .35; if (!A || !e) return; c.fillStyle = "rgba(4,6,10,.45)"; c.beginPath(); c.ellipse(mid, gy - 2, w * .5, 4, 0, 0, 7); c.fill(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
-  [[0, 0, .235, 1], [.235, .70, .765, .30]].forEach(function(b){ c.drawImage(A, a[0] + a[2] * b[0], a[1] + a[3] * b[1], a[2] * b[2], a[3] * b[3], x + w * b[0], y + H * b[1], w * b[2], H * b[3]); });
-  var ew = w * .90, eh = ew * e.height / e.width; if (eh > H * .74){ ew *= H * .74 / eh; eh = H * .74; } var ex = x + w * .20, ey = y + H * .745 - eh + sh; c.save(); c.fillStyle = "rgba(4,6,10,.35)"; c.drawImage(e, ex, ey, ew, eh); c.restore(); glow(ex + ew * .4, ey + eh * .55, ew * .34, "255,110,40", .10 + .08 * Math.sin(t * 3)); smokeAt(c, ex + ew * .1, ey + eh * .5, w / 300, t);
-}
-function smokeAt(cx, x, y, s, t){ var o = c; c = cx; smoke(x, y, s, t); c = o; }
-/* ---------- the dyno: a customer's car on the rollers, pulling to the red line again and again ---------- */
-var guest = null;
-function visitor(){ var i = Math.floor(Math.random() * BODIES.length), n = 0; while (n++ < 40 && (i === S.bodyIdx || /van|bus|truck|pickup|semi|wagon/i.test(BODIES[i].style + BODIES[i].name) || factoryEngine(i) === "ev")) i = (i + 7) % BODIES.length; guest = { i:i, paint:["#e5352b", "#f2b91e", "#2f7fd0", "#3fae5a", "#7a3fd0", "#e9eef4"][Math.floor(Math.random() * 6)], spin:0, hp:220 + Math.floor(Math.random() * 520) }; }
-function dyno(c, V, px, t, glow){
-  if (!guest) visitor(); var RM = SHOP_ROOM, K = RM.kit(c), s = V.s / px, X = function(v){ return V.x(v) / px; }, Y = function(v){ return V.y(v) / px; }, cyc = t % 7, rise = cyc < 4.6 ? Math.pow(cyc / 4.6, 1.25) : cyc < 5.2 ? 1 - Math.abs(Math.sin(cyc * 30)) * .03 : Math.max(0, 1 - (cyc - 5.2) / 1.1), run = cyc < 5.2, dt = clamp(t - (guest.t || t), 0, .06), i, k; guest.t = t; guest.spin += dt * (3 + rise * 60);
-  /* the rollers turn */
-  c.save(); c.globalCompositeOperation = "lighter"; [[1440, 408, 84, 22], [1424, 434, 92, 28], [1688, 408, 84, 22], [1696, 434, 92, 28]].forEach(function(r){ c.save(); c.beginPath(); c.rect(X(r[0]), Y(r[1]), r[2] * s, r[3] * s); c.clip(); for (i = 0; i < 4; i++){ k = (guest.spin * .35 + i / 4) % 1; c.fillStyle = "rgba(235,245,255," + (.10 + .30 * rise) * Math.sin(k * Math.PI) + ")"; c.fillRect(X(r[0]), Y(r[1] + k * r[3]), r[2] * s, 2.4 * s); } c.restore(); }); c.restore();
-  /* the big screen on the wall, live */
-  var sx = X(1768), sy = Y(124), sw = 146 * s, hh = 88 * s, reach = run ? clamp(rise, .03, 1) : 1, F = function(k){ return Math.pow(k, .92) * (k > .86 ? 1 - (k - .86) * .8 : 1); }, Q = function(k){ return .42 + Math.sin(Math.min(1, k * 1.5) * 1.57) * .30 - Math.max(0, k - .6) * .5; }; K.rr(sx - 3 * s, sy - 3 * s, sw + 6 * s, hh + 6 * s, 2 * s, "#14171c", .8); c.fillStyle = K.lin(0, sy, 0, sy + hh, ["#0a2f44", "#051a27"]); c.fillRect(sx, sy, sw, hh); c.strokeStyle = "rgba(90,200,240,.25)"; c.lineWidth = .5; for (i = 1; i < 6; i++){ c.beginPath(); c.moveTo(sx + sw * i / 6, sy); c.lineTo(sx + sw * i / 6, sy + hh); c.moveTo(sx, sy + hh * i / 6); c.lineTo(sx + sw, sy + hh * i / 6); c.stroke(); }
-  [[F, "#ff5540"], [Q, "#55d0ff"]].forEach(function(z){ c.beginPath(); for (i = 0; i <= 24; i++){ k = reach * i / 24; c.lineTo(sx + 2 + k * (sw - 4), sy + hh - 2 - z[0](k) * hh * .62); } c.lineWidth = 1.3; c.strokeStyle = z[1]; c.stroke(); glow(sx + 2 + reach * (sw - 4), sy + hh - 2 - z[0](reach) * hh * .62, 6 * s + 2, "255,255,255", .7); }); c.font = "800 " + Math.max(7, 30 * s) + "px 'Barlow Race','Barlow Game',sans-serif"; c.textAlign = "left"; c.textBaseline = "top"; c.fillStyle = "#fff"; c.fillText(Math.round(guest.hp * (run ? F(clamp(rise, 0, 1)) : 1)) + " hp", sx + 3 * s + 1, sy + 3 * s); glow(sx + sw / 2, sy + hh / 2, sw, "60,170,230", .16);
-  /* the car, wheels on the rollers, strapped and shaking */
-  var dots = RM.scale(c), night = /night|storm/.test(RM.sky()), z = RM.car(430 * s * dots, { i:guest.i, paint:guest.paint, rot:Math.floor(guest.spin * 1.7) % 6, lit:true }), k1 = 257 * s / Math.max(1, z.at.wxF - z.at.wxR), most = 440 * s / (z.cv.width - z.m * 2); k1 = Math.min(k1, most); var jx = Math.sin(t * 61) * rise * .5, jy = Math.sin(t * 47) * rise * .5 - rise * .8, fl = Y(447), x1 = Math.min(X(1608) - (z.at.wxR + z.at.wxF) / 2 * k1, X(1880) - (z.cv.width - z.m) * k1) + jx, y1 = fl - z.h * k1 + jy, wr = (z.h - z.at.wy) * k1, P = function(v){ return x1 + v * k1; };
-  c.fillStyle = "rgba(2,4,8,.5)"; c.beginPath(); c.ellipse(X(1608), fl + 2 * s, 200 * s, 8 * s, 0, 0, 7); c.fill();
-  var ex = (z.at.ex || [])[0]; if (ex){ var EX = P(ex[0]), EY = y1 + ex[1] * k1; for (i = 0; i < 8; i++){ k = (t * (1 + rise) + i / 8) % 1; c.fillStyle = "rgba(200,212,226," + .24 * rise * (1 - k) + ")"; c.beginPath(); c.arc(EX - k * 70 * s, EY - k * 34 * s, (4 + k * 22) * s, 0, 7); c.fill(); } if (cyc > 5.15 && cyc < 6 && pxHash(Math.floor(t * 22)) > .4){ var n = (22 + pxHash(Math.floor(t * 40)) * 34) * s; c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = K.rad(EX - n * .3, EY, n, ["#fff8e0", "#ffc24a", "rgba(255,90,20,.7)", "rgba(255,60,10,0)"]); c.beginPath(); c.ellipse(EX - n * .5, EY, n, n * .34, 0, 0, 7); c.fill(); c.restore(); } }
-  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(z.cv, x1, y1, z.cv.width * k1, z.cv.height * k1);
-  if (rise > .35) [z.at.wxR, z.at.wxF].forEach(function(v){ c.save(); c.globalAlpha = (rise - .35) * .55; c.beginPath(); c.arc(P(v), y1 + z.at.wy * k1, wr * .60, 0, 7); c.fillStyle = K.rad(P(v), y1 + z.at.wy * k1, wr * .62, ["#d5dce4", "#7d8794", "#c3ccd6", "#3a414b"]); c.fill(); c.restore(); });
-  glow(P(z.at.noseX), y1 + z.at.beltY * k1, 90 * s, "255,245,212", night ? .5 : .25);
-}
-/* a part on its own little canvas, for the panel */
-function single(cv, id, bad, t, since){
-  var f = start(cv); if (!f) return; var p = clamp((t - (since || 0) - .22) / .38, 0, 1), e = p >= 1 ? 1 : 1 + 2.4 * Math.pow(p - 1, 3) + 1.4 * Math.pow(p - 1, 2), i, cx = f.w / 2, cy = f.h / 2, R = Math.min(f.w, f.h) * .46; glow(cx, cy, f.w * .5, .30);
-  /* a turntable of light under it */
-  c.save(); c.translate(cx, f.h * .86); c.scale(1, .26); c.lineWidth = 2; c.strokeStyle = "rgba(255,210,31,.55)"; c.setLineDash([9, 7]); c.lineDashOffset = -t * 22; c.beginPath(); c.arc(0, 0, R * 1.05, 0, 7); c.stroke(); c.setLineDash([]); c.strokeStyle = "rgba(255,210,31,.20)"; c.beginPath(); c.arc(0, 0, R * .8, 0, 7); c.stroke(); c.restore();
-  if (e > .01){ c.save(); c.translate(cx, cy); c.rotate(Math.sin(t * 1.1) * .045 + (1 - e) * .5); part(id, bad, 0, Math.sin(t * 1.9) * 2, Math.min(f.w / 150, f.h / 144) * Math.max(.05, e), t); c.restore(); }
-  for (i = 0; i < 7; i++){ var k = (t * .3 + i / 7) % 1; c.fillStyle = bad > .6 ? "rgba(255,120,60," + .6 * (1 - k) + ")" : "rgba(255,240,200," + .5 * (1 - k) + ")"; c.beginPath(); c.arc(cx + Math.sin(i * 2.4 + t * .6) * R, f.h * .86 - k * f.h * .8, 1.2, 0, 7); c.fill(); }
-}
-return { stand:stand, room:room, single:single, next:visitor, quality:function(k){ fine = k; } };
-})();
-</script>
-<script src="js/13.js"></script>
-<script src="js/14.js"></script>
+<script src="js/22.js"></script>
+<script src="js/23.js"></script>
+<script src="js/24.js"></script>
+<script src="js/25.js"></script>
+<script src="js/26.js"></script>
+<script src="js/27.js"></script>
 <style>
 /* ===== the player's own garage: their cars, one in front, the neighbors in the bays beside it. Repairs, fitting and the dyno are in the shop (96i) ===== */
 #uiMyGarage{ z-index:60; background:#0e1116; color:var(--ink); overflow:hidden; }
@@ -4449,8 +3199,8 @@ body.rot #mgCount{ z-index:4; left:46%; top:auto; bottom:calc(11px + var(--bo));
   <button class="mga" id="mgPrev" aria-label="Previous car"><i></i></button><button class="mga" id="mgNext" aria-label="Next car"><i></i></button>
   <div id="mgBar"><div id="mgCar"><b></b><span></span></div><button id="mgFix"></button><button id="mgGo">DRIVE</button></div>
 </div>
-<script src="js/15.js"></script>
-<script src="js/16.js"></script>
+<script src="js/28.js"></script>
+<script src="js/29.js"></script>
 <style>
 /* =====================================================================
    WORKSHOP. The car on the lift on the left, what is wrong on the right.
@@ -4499,7 +3249,7 @@ body.rot #mgCount{ z-index:4; left:46%; top:auto; bottom:calc(11px + var(--bo));
   <div id="wStage"><canvas id="wCanvas" aria-label="Your car on the lift"></canvas><canvas id="wHi" aria-hidden="true"></canvas><div id="wRoom"></div><div id="wTags"></div><div id="wTop"><b id="wName"></b><span id="wCash"></span></div><div id="wStep" role="status"><b id="wStepT"></b><div id="wBar"><i></i></div></div></div>
   <div id="wPanel"><div id="wHead"><div id="wTabs"></div><h2 id="wTitle">Garage</h2><button id="wClose">Done</button></div><div id="wBody"></div><div id="wFoot"></div></div>
 </div>
-<script src="js/17.js"></script>
+<script src="js/30.js"></script>
 <style>
 /* =====================================================================
    GAS STATION. Your car at the pump on the left, the pump's buttons and
@@ -4536,7 +3286,7 @@ body.rs-on :is(.right,.left,.pedals){ pointer-events:none !important; } #rsHelp 
   <div id="gsPanel"><div id="gsHead"><h2 id="gsTitle">Gas station</h2><span id="gsCash"></span></div>
     <div id="gsBody"></div><button id="gsGo">Drive off</button></div>
 </div>
-<script src="js/18.js"></script>
+<script src="js/31.js"></script>
 <style>
 /* =====================================================================
    PARTS STORE. The shop on the left, what it sells on the right.
@@ -4562,97 +3312,12 @@ body.rs-on :is(.right,.left,.pedals){ pointer-events:none !important; } #rsHelp 
   <div id="sStage"><canvas id="sCanvas" aria-label="Inside the parts store"></canvas><div id="sTv"></div><div id="sTop"><b>Parts store</b><span id="sCash"></span></div></div>
   <div id="sPanel"><div id="sHead"><h2 id="sTitle"></h2><button id="sClose">Done</button></div><div id="sBody"></div><div id="sFoot"></div></div>
 </div>
-<script src="js/19.js"></script>
+<script src="js/32.js"></script>
 <style>
 #glassX{ position:fixed; left:0; top:0; width:var(--lw,100vw); height:var(--lh,100vh); z-index:1; pointer-events:none; image-rendering:pixelated; display:none; }
 body.glass-on:not(.ui-home):not(.on-dyno) #glassX{ display:block; }
 </style>
-<script>
-/* =====================================================================
-   WIPERS. S.wipe is 0 off, 1 slow, 2 fast; the switch is #hudWipe.
-   With the dashboard or the cockpit camera you look through a windshield:
-   rain and snow collect on it and the blades clear it. The other cameras
-   are outside the car: the same drops land on the camera, without blades.
-   Drops are kept in a list (drops). They hit, sit, join up, run down and
-   are pushed back by the speed. WIPERS.splash(n, "water" or "mud") throws
-   some on the screen; 61p calls it for puddles and mud.
-   ===================================================================== */
-(function(){
-"use strict";
-var $ = function(id){ return document.getElementById(id); }, bc = document.body.classList, pad = $("signalPad"); if (!pad) return;
-var b = document.createElement("button"); b.className = "sig-btn"; b.id = "hudWipe"; b.setAttribute("aria-label", "Wipers, tap for slow, fast, off"); b.setAttribute("aria-pressed", "false"); b.innerHTML = "<span>W</span>"; pad.appendChild(b);
-S.wipe = 0;
-b.addEventListener("click", function(){ S.wipe = (S.wipe + 1) % 3; b.setAttribute("aria-pressed", String(S.wipe > 0)); say(power() || !S.wipe ? "Wipers " + ["off", "slow", "fast"][S.wipe] + "." : "Wipers need the key on."); });
-/* power from the key: accessory or on; without key positions, the running engine */
-var power = function(){ return S.engineOn || S.cranking > 0 || (S.keyPos || 0) >= 1; };
-
-var cv = document.createElement("canvas"); cv.id = "glassX"; cv.setAttribute("aria-hidden", "true"); var road = $("roadCanvas"); road.parentElement.insertBefore(cv, road.nextSibling);
-var c = cv.getContext("2d"), W = 0, H = 0, py = 0, u = 0, wait = 0, last = 0, was = 0, drops = [], hits = [], due = 0, told = false, R = Math.random;
-var REST = .05, SWING = 2.05, angle = function(){ return -REST - (1 - Math.cos(u * Math.PI * 2)) / 2 * SWING; };      /* u: 0 parked, 1 one full stroke there and back */
-
-/* ---- pictures of drops, by kind, size and shape. A drop shows the world upside down: dark at the top, sky at the bottom ---- */
-var pics = {}, MUD = [[58, 40, 24], [92, 66, 40], [126, 94, 60]];
-function pic(kind, r, v, dark){
-  var key = kind + r + "|" + v + (dark ? "d" : ""); if (pics[key]) return pics[key];
-  var q = r + 2, w = q * 2 + 1, o = pics[key] = document.createElement("canvas"), hs = function(n){ return pxHash(n + v * 17.3 + r * 3.1); }; o.width = o.height = w; var g = o.getContext("2d"), P = function(x, y, col){ g.fillStyle = col; g.fillRect(q + x, q + y, 1, 1); };
-  for (var y = -q; y <= q; y++) for (var x = -q; x <= q; x++){
-    var a = Math.atan2(y, x), rag = kind === "mud" ? .62 + .5 * hs(Math.floor((a + 3.2) * 1.9)) : 1 + .14 * Math.sin(a * 2 + v * 2), d = Math.hypot(x, y * (kind === "water" ? .88 : 1)) / (r * rag);
-    if (kind === "mud"){ if (d > 1.04) continue; var m = MUD[d > .8 ? 0 : hs(x * 7 + y * 31) > .72 || y < -r * .3 ? 2 : 1], k = dark ? .5 : 1; P(x, y, "rgba(" + m.map(function(n){ return Math.round(n * k); }) + "," + (d > .8 ? .8 : .93) + ")"); continue; }
-    if (kind === "snow"){ if (d > 1) continue; P(x, y, y > r * .35 ? "rgba(176,196,220,.62)" : "rgba(246,250,255,.78)"); continue; }
-    if (d > 1.04){ if (d < 1.42 && y > 0) P(x, y, "rgba(10,16,26,.20)"); continue; }
-    var t = (y / r + 1) / 2;
-    if (d > .74) P(x, y, t < .5 ? "rgba(14,22,34,.50)" : dark ? "rgba(150,172,206,.50)" : "rgba(226,238,248,.62)");      /* rim */
-    else P(x, y, t > .60 ? dark ? "rgba(112,134,172,.30)" : "rgba(206,224,238,.36)" : t < .34 ? "rgba(26,38,52,.24)" : "rgba(130,152,172,.14)"); }
-  if (kind === "water"){ g.fillStyle = dark ? "rgba(255,236,196,.85)" : "rgba(255,255,255,.95)"; g.fillRect(q - Math.round(r * .5), q - Math.round(r * .5), Math.max(1, r >> 1), Math.max(1, r >> 2)); }
-  return o;
-}
-function land(x, y, r, kind, hit){ if (drops.length > 420) drops.shift(); drops.push({ x:x, y:y, r:r, kind:kind, v:R() * 4 | 0, vy:0, t:0, life:kind === "mud" ? 7 + R() * 6 : (r < 3 ? 1.8 : 4) + R() * (r < 3 ? 3.4 : 5), fresh:0 }); if (hit && hits.length < 40) hits.push([x, y, r, 0, kind]); }
-/* the part of the screen where the car is stays clearer, so it is always easy to see */
-function atCar(x, y){ return x > W * .24 && x < W * .47 && y > py * .60; }
-function splash(n, kind){
-  if (!W || bc.contains("ui-home") || S.mode === "dyno") return; kind = kind || "water";
-  for (var i = 0; i < n; i++){ var x = R() * W, y = py * (.25 + .72 * Math.sqrt(R())), r = kind === "mud" ? 2 + R() * R() * 8 : 2 + R() * R() * 7; if (atCar(x, y)){ if (R() < .8) continue; r = 2; }
-    land(x, y, Math.round(r), kind, true); if (kind === "mud") for (var k = 0; k < 3; k++) land(x + (R() - .5) * r * 6, y + (R() - .5) * r * 5, 1, kind);
-    else drops[drops.length - 1].vy = r > 4 ? 30 + R() * 50 : 0; }
-}
-
-function frame(now){
-  requestAnimationFrame(frame); var dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (bc.contains("ui-home") || S.uiPaused) return;
-  var glass = window.DASH && DASH.on() && !bc.contains("cd-clear") || bc.contains("rl-cock"), indoor = ["tunnel", "dyno", "mechanic", "meet"].indexOf(S.mode) >= 0, rain = indoor ? 0 : S.cond === "storm" ? 2 : S.cond === "rain" ? 1 : 0, snow = !indoor && S.cond === "snow", fall = rain || (snow ? .5 : 0), go = S.wipe && power();
-  /* the motor: slow waits between strokes, and a switched-off wiper finishes its stroke and parks */
-  if (u > 0 || go && (wait -= dt) <= 0){ var u0 = u; u += dt / (S.wipe === 2 ? .85 : 1.35); if (Math.floor(u0 * 2) !== Math.floor(u * 2) || !u0) dispatchEvent(new CustomEvent("wiper", { detail:{ back:u >= .5, dry:!fall && !drops.length, fast:S.wipe === 2 } })); if (u >= 1){ u = go && S.wipe === 2 ? u - 1 : 0; wait = S.wipe === 2 ? 0 : fall > 1 ? .35 : 1.1; } }
-  var show = fall > 0 || drops.length > 0 || glass && (u > 0 || S.wipe > 0); if (show !== bc.contains("glass-on")) bc.toggle("glass-on", show);
-  if (fall && glass && !S.wipe && !told && Math.abs(S.speed) > 3){ told = true; say(snow ? "Snow on the glass. The wipers are on the dash." : "Rain on the glass. The wipers are on the dash."); }
-  if (!show){ if (S.mode === "dyno") drops = []; if (W && cv.offsetWidth) return; }
-  var w = cv.offsetWidth, h = cv.offsetHeight; if (!w) return; if (w !== W || h !== H){ W = w; H = h; cv.width = w; cv.height = h; drops = []; }
-  var i, j, p, k = window.DASH && DASH.scale() || 1, v = Math.abs(S.speed || 0), dark = PX.dark && S.cond !== "rain" || S.cond === "storm"; py = glass ? H - (bc.contains("rl-cock") ? 112 : 84 * k) : H;
-  var L = Math.min(py * .98, W * .24), P = [W * .27, W * .55], a = angle();
-  /* rain lands: harder in a storm and the faster you drive into it */
-  if (fall){ due = Math.min(12, due + dt * W / 915 * (snow ? 16 : 26 * rain) * (1 + Math.min(1, v / 30))); while (due >= 1){ due--; var x = R() * W, y = R() * py, q = R(), r = snow ? 1 + (R() * 3 | 0) : q < .55 ? 1 : q < .82 ? 2 : q < .95 ? 3 : 4 + (R() * 3 | 0); if (atCar(x, y)){ if (R() < .55) continue; r = Math.min(r, 2); } land(x, y, r, snow ? "snow" : "water", !snow && r > 1); } }
-  for (i = drops.length; i--;){ p = drops[i]; p.t += dt; p.fresh += dt;
-    if (p.t > p.life || p.y > py + 8 || p.x < -10){ drops.splice(i, 1); continue; }
-    if (p.kind === "snow"){ if (p.t > p.life * .6 && p.r > 1 && R() < dt * 3) p.r--; continue; }
-    if (p.kind === "mud"){ if (rain) p.t += dt * rain; if (p.r > 4) p.y += dt * 2; continue; }
-    /* heavy drops let go in fits and starts and leave small beads behind; the wind leans them back */
-    if (p.r >= 4 || p.vy > 0){ if (R() < dt * 2.2) p.vy = p.r >= 4 ? 14 + R() * 30 * (p.r - 2) : p.vy * .3; p.vy = Math.max(0, p.vy - dt * 16); var s = p.vy * dt; p.y += s; p.x -= s * Math.min(1.4, v * .032); p.run = (p.run || 0) + s;
-      if (p.run > 7){ p.run = 0; if (drops.length < 380) land(p.x + (R() - .5) * 2, p.y - p.r - 2, R() < .3 ? 2 : 1, "water"); drops[drops.length - 1].life = 1.2 + R() * 1.4; if (p.r > 3 && R() < .16) p.r--; }
-      if (s > 0) for (j = drops.length; j--;){ var o = drops[j]; if (o === p || o.kind !== "water" || o.r > p.r || o.fresh < .35) continue; if (Math.abs(o.x - p.x) < p.r + o.r && o.y > p.y - p.r && o.y - p.y < p.r + o.r + 1){ o.t = 1e9; p.t = Math.max(0, p.t - 1); if (o.r > 1 && p.r < 7 && R() < .5) p.r++; } } } }
-  /* the blade takes the water with it */
-  if (glass && u > 0){ var a0 = Math.min(a, was) - .02, a1 = Math.max(a, was) + .02; drops = drops.filter(function(p){ return !P.some(function(x){ var d = Math.hypot(p.x - x, p.y - py), z = Math.atan2(p.y - py, p.x - x); return d < L && d > L * .16 && z > a0 && z < a1; }); });
-    if (fall) P.forEach(function(x){ if (R() < .5){ var e = .25 + R() * .7; land(x + Math.cos(a) * L * e, py + Math.sin(a) * L * e, 1, snow ? "snow" : "water"); drops[drops.length - 1].life = .35; } }); }
-  was = a; c.clearRect(0, 0, W, H);
-  for (i = 0; i < drops.length; i++){ p = drops[i]; var im = pic(p.kind, p.r, p.v, dark), z = (im.width - 1) / 2, st = p.vy > 6 ? Math.min(6, p.vy * .10) : 0, left = p.life - p.t; c.globalAlpha = left < .6 ? Math.max(0, left / .6) : 1;
-    if (p.fresh < .05 && p.r > 1){ c.drawImage(im, Math.round(p.x - z * 1.4), Math.round(p.y - z * .7), Math.round(im.width * 1.4), Math.round(im.height * .7)); }      /* flattened as it hits */
-    else c.drawImage(im, Math.round(p.x - z), Math.round(p.y - z - st), im.width, Math.round(im.height + st)); }
-  /* the hit itself: a small crown of spray */
-  for (i = hits.length; i--;){ p = hits[i]; p[3] += dt / .16; if (p[3] >= 1){ hits.splice(i, 1); continue; } c.globalAlpha = (1 - p[3]) * .8; c.fillStyle = p[4] === "mud" ? "#6a4a2c" : dark ? "#a9bddc" : "#f2f8fc"; var n = p[2] > 3 ? 9 : 6, q2 = p[2] + 1 + p[3] * (4 + p[2] * 1.6); for (j = 0; j < n; j++){ var an = j / n * 6.283 + p[0]; c.fillRect(Math.round(p[0] + Math.cos(an) * q2), Math.round(p[1] + Math.sin(an) * q2 * .8), p[2] > 3 && p[3] < .5 ? 2 : 1, 1); } }
-  c.globalAlpha = 1;
-  if (glass) P.forEach(function(x){ var cs = Math.cos(a), sn = Math.sin(a), at = function(d, o){ return [x + cs * d - sn * o, py + sn * d + cs * o]; }, line = function(d0, d1, o, col, t){ var p = at(d0, o), z = at(d1, o); c.strokeStyle = col; c.lineWidth = t; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(z[0], z[1]); c.stroke(); };
-    line(0, L * .62, 0, "#07090c", 5); line(0, L * .62, -.8, "#3c4550", 2); line(L * .16, L, 2.5, "#050608", 4); line(L * .16, L, 1.5, "#59636f", 1); c.fillStyle = "#07090c"; c.beginPath(); c.arc(x, py, 5, 0, 7); c.fill(); });
-}
-requestAnimationFrame(frame); window.WIPERS = { at:function(){ return u; }, splash:splash, drops:function(){ return drops; } };
-})();
-</script>
+<script src="js/33.js"></script>
 <style>
 /* =====================================================================
    DRIVING CONTROLS ART. Gear lever, pedals, handbrake, steering keys and
@@ -4676,7 +3341,7 @@ body.ctl-on .stage .objective{ font:italic 800 15px/1.2 "Barlow Race","Barlow Ga
 /* the lever and the pedals used to touch on short screens */
 @media (orientation:landscape) and (max-height:345px){ body.ctl-on:not(.rot) .shifter{ top:calc(52px + var(--st)) !important; } body.ctl-on:not(.rot) :is(.pedal,#pedalClutch){ height:120px !important; } }
 </style>
-<script src="js/20.js"></script>
+<script src="js/34.js"></script>
 <style>
 /* =====================================================================
    ENGINE YARD. Used and broken engines: look one over, test it, buy it,
@@ -4709,7 +3374,7 @@ body.ctl-on .stage .objective{ font:italic 800 15px/1.2 "Barlow Race","Barlow Ga
   <div id="yStage"><canvas id="yCanvas" aria-label="Used engines on a rack"></canvas><div id="yTags"></div><div id="yTop"><b id="yName"></b><span id="yCash"></span></div><div id="yStep" role="status"><b id="yStepT"></b><div id="yBar"><i></i></div></div></div>
   <div id="yPanel"><div id="yHead"><div id="yTabs"></div><h2 id="yTitle"></h2><button id="yClose">Back</button></div><div id="yBody"></div><div id="yFoot"></div></div>
 </div>
-<script src="js/21.js"></script>
+<script src="js/35.js"></script>
 <style>
 /* =====================================================================
    THE DASHBOARD. On a sideways screen every driving control is built into
@@ -4750,7 +3415,7 @@ body.cd-on #leftHud{ top:calc(58px + var(--st)); }
 /* upright: the start button used to cover the clutch */
 @media (orientation:portrait){ body.ctl-on:not(.rot):not(.ui-home) #startBtn:not(.on){ bottom:calc(230px + var(--bo,0px)) !important; } }
 </style>
-<script src="js/22.js"></script>
+<script src="js/36.js"></script>
 <style>
 /* =====================================================================
    ENGINE INFO. One sheet for any engine, on top of whatever opened it:
@@ -4776,47 +3441,20 @@ body.cd-on #leftHud{ top:calc(58px + var(--st)); }
   <div id="eiRight"><div id="eiTop"><button class="d-b" id="eiHear" data-hear="">Hear it rev</button><button class="d-b" id="eiClose">Back</button></div>
     <div id="eiBody"><p id="eiParts"></p><p id="eiStory"></p><div id="eiRows"></div><h3>Came in</h3><p id="eiCars"></p></div></div>
 </div>
+<script src="js/37.js"></script>
 <script>
-(function(){
-"use strict";
-var $ = function(id){ return document.getElementById(id); }, view = null, E = null, raf = 0, born = 0, calm = window.matchMedia ? matchMedia("(prefers-reduced-motion:reduce)") : { matches:false };
-var find = function(id){ return ENGINES.find(function(e){ return e.id === id; }); }, isOpen = function(){ return $("uiEngInfo").classList.contains("open"); };
-/* how high the running engine revs right now, 0 to 1: the same rhythm drawEngineBay gives a demo engine */
-function revs(){ var b = performance.now() / 1000 % 5.4, u = Math.min(1, b / 2.1); return b < 2.1 ? u * u * (3 - 2 * u) : b < 2.75 ? 1 : Math.exp(-(b - 2.75) * 2.3); }
-function curve(){
-  var cv = $("eiCurve"), w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, window.devicePixelRatio || 1); if (!w || h < 40) return; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
-  var c = cv.getContext("2d"), p = peakStats(E), r0 = E.electric ? 0 : E.curve[0][0], r1 = E.redline, L = 4, R = w - 6, T = 26, B = h - 18, X = function(r){ return L + (r - r0) / (r1 - r0) * (R - L); }, grow = calm.matches ? 1 : 1 - Math.pow(1 - Math.min(1, (performance.now() - born) / 900), 3), i, r;
-  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); c.font = "600 13px " + getComputedStyle(document.body).fontFamily; c.lineJoin = "round";
-  c.strokeStyle = "rgba(255,255,255,.10)"; c.lineWidth = 1; c.fillStyle = "#8d99a8"; c.textAlign = "center";
-  var step = r1 > 9500 ? 3000 : r1 > 5000 ? 2000 : 1000; for (r = Math.ceil(r0 / step) * step; r <= r1; r += step){ c.beginPath(); c.moveTo(X(r), T); c.lineTo(X(r), B); c.stroke(); if (X(r) > 16 && X(r) < w - 34) c.fillText((r / 1000) + "k", X(r), h - 4); } c.textAlign = "right"; c.fillText("rpm", R, h - 4);
-  var hp = function(r){ return torqueAt(E, r) * r / 9549 * 1.341 / p.pp; }, nm = function(r){ return torqueAt(E, r) / p.pt; }, now = E.electric ? r1 * (.06 + .925 * revs()) : E.idle + (r1 * .985 - E.idle) * revs(); now = Math.max(r0, now);
-  [[nm, "#6fc3ff"], [hp, "#ffd21f"]].forEach(function(q){
-    var Y = function(r){ return B - q[0](r) * (B - T); }; c.beginPath(); for (i = 0; i <= 60 * grow; i++){ r = r0 + (r1 - r0) * i / 60; c.lineTo(X(r), Y(r)); } c.strokeStyle = q[1]; c.lineWidth = 2.6; c.stroke();
-    if (grow > .98 && !calm.matches){ c.fillStyle = q[1]; c.strokeStyle = "#12161d"; c.lineWidth = 2; c.beginPath(); c.arc(X(now), Y(now), 5, 0, 7); c.fill(); c.stroke(); } });
-  c.textAlign = "left"; c.font = "700 14px " + getComputedStyle(document.body).fontFamily; c.fillStyle = "#ffd21f"; c.fillText("Power " + p.pp.toLocaleString("en-US") + " hp", L, 14); c.fillStyle = "#6fc3ff"; c.textAlign = "right"; c.fillText("Torque " + engineTorque(p.pt), R, 14);
-}
-function loop(){ raf = isOpen() ? requestAnimationFrame(loop) : 0; if (!raf) return; drawEngineBay(view); curve(); }
-/* id: which engine. mine true shows the one in the car, with the parts the player fitted */
-function open(id, mine){
-  var base = find(id), f = ENGINE_FACTS[id]; if (!base || !f) return; E = mine && eng().id === id ? eng() : base; view = { cv:$("eiEng"), E:E, demo:true, fill:true };
-  $("eiName").textContent = base.name; $("eiSub").textContent = base.short + " · " + (f.to ? "made " : "") + engineYears(f); $("eiStory").textContent = f.story; $("eiHear").dataset.hear = id;
-  var a = peakStats(E).pp, b = peakStats(base).pp; $("eiParts").textContent = E !== base && a !== b ? "With the parts you fitted: " + (a > b ? "+" : "") + (a - b).toLocaleString("en-US") + " hp over stock" : "";
-  var R = $("eiRows"); R.innerHTML = ""; engineRows(E).forEach(function(q, i){ var l = document.createElement("div"), s = document.createElement("span"), v = document.createElement("b"); l.className = "ei-r" + (i < 2 ? " big" : ""); s.textContent = q[0]; v.textContent = q[1]; l.appendChild(s); l.appendChild(v); R.appendChild(l); });
-  var cars = BODIES.filter(function(q){ return q.sig === id; }).sort(function(x, y){ return x.year - y.year; }); $("eiCars").textContent = cars.length ? cars.map(function(q){ return q.year + " " + q.name; }).join(", ") + "." : "No car on sale came with it. You can swap it into yours.";
-  $("eiCurve").setAttribute("aria-label", "Power peaks at " + peakStats(E).ppRpm + " rpm, torque at " + peakStats(E).ptRpm + " rpm"); $("eiBody").scrollTop = 0; born = performance.now();
-  /* it lies on top of another screen, so the game is paused or not exactly as that screen left it */
-  $("uiEngInfo").classList.add("open"); if (!raf) raf = requestAnimationFrame(loop);
-}
-function close(){ if (!isOpen()) return; S.hearRevAt = 0; $("uiEngInfo").classList.remove("open"); }
-$("eiClose").addEventListener("click", close); $("eiHear").addEventListener("click", function(){ if (E) ENGINE_LIST.hear(E.id); });
-addEventListener("keydown", function(e){ if (e.code === "Escape" && isOpen()){ e.stopImmediatePropagation(); close(); } }, true);
-/* a button that names an engine and opens its sheet */
-function button(id, words){ var e = find(id), b = document.createElement("button"); b.type = "button"; b.className = "d-b ei-go"; b.dataset.engInfo = id; b.innerHTML = "<i>›</i><span></span><small></small>"; b.children[1].textContent = words || e.name; b.lastChild.textContent = words ? "" : line(id).split(" · ").slice(1).join(" · "); b.addEventListener("click", function(){ open(id); }); return b; }
-function line(id){ var e = find(id), p = peakStats(e); return [e.electric ? "Electric" : (engineCC(e) / 1000).toFixed(1) + "L " + ENGINE_FACTS[id].type.split(",")[0], p.pp.toLocaleString("en-US") + " hp", engineTorque(p.pt)].join(" · "); }
-window.ENGINE_INFO = { open:open, close:close, button:button, line:line, rows:function(id){ return engineRows(find(id)); }, of:function(id){ return ENGINE_FACTS[id]; } };
-/* home: a tap on the car's card shows the engine that is in it */
-document.addEventListener("click", function(e){ var c = e.target.closest && e.target.closest("#hcCard"); if (c && document.body.classList.contains("ui-home")) open(eng().id, true); });
-})();
+/* Career chapter "Shop Owner": driving events on the new roads. Loaded before 97-career.html, which adds MORE_CHAPTERS.
+   road: the first kind of road (97e3). The chapter is open from the start and pays like chapter 2. */
+window.MORE_CHAPTERS = (window.MORE_CHAPTERS || []).concat([
+ { name:"Shop Owner", car:"Iron Pickup", free:1, pay:2, ev:[
+  { id:"s1", name:"Parts Run", mode:"trip", road:"scraprow", cond:"day", type:"time", dist:1100, s:[74,58,47] },
+  { id:"s2", name:"Customer's Car", mode:"trip", road:"oldtown", cond:"sunset", type:"clean", dist:800, limit:120, s:[18,8,1] },
+  { id:"s3", name:"Crosswind", mode:"trip", road:"windcoast", cond:"storm", type:"clean", dist:1200, limit:115, s:[25,12,3] },
+  { id:"s4", name:"Over the Gorge", mode:"trip", road:"gorge", cond:"day", type:"speed", limit:32, s:[48,58,66] },
+  { id:"s5", name:"Chains Not Included", mode:"trip", road:"snowpass", cond:"day", type:"time", dist:1100, s:[100,82,70] },
+  { id:"s6", name:"Night Shift at the Plant", mode:"trip", road:"refinery", cond:"night", type:"time", dist:1500, s:[80,62,50] },
+  { id:"s7", name:"The Rival Shop", boss:1, mode:"airace", cond:"sunset", type:"race", dist:1500, rivals:[["pickup",42],["rally",50],["muscle",57]] } ] }
+]);
 </script>
 <style>
 /* the warning banner is styled and drawn in 96c1 */
@@ -4863,7 +3501,7 @@ body.ui-home #leftHud{ display:none; } @media (orientation:portrait){ body:not(.
   <div class="ui-panel ui-sheet"><h2 id="ceName"></h2><div id="ceStars"></div><div id="ceVal"></div><p id="ceMore"></p>
     <div class="ui-row"><button class="ui-btn" id="ceMap">Career</button><button class="ui-btn" id="ceRetry">Try again</button><button class="ui-btn ui-primary" id="ceNext">Next event</button></div></div>
 </div>
-<script src="js/23.js"></script>
+<script src="js/38.js"></script>
 <style>
 /* Bangers, Black Ops One, Share Tech Mono and Tilt Neon are free fonts under the SIL Open Font License 1.1 */
 @font-face{ font-family:"Pop Comic"; src:url(data:font/woff2;base64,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) format("woff2"); }
@@ -4924,7 +3562,7 @@ body.warned .stage .stage-msg[class*="pop-"]:not(.msg-hide),body.warned.rot .sta
 @media (prefers-reduced-motion:reduce){ .stage-msg *,#phoneX,#chaseHud,#chaseHud *,#bigStamp b{ animation-duration:.01s !important; animation-delay:0s !important; animation-iteration-count:1 !important; } }
 @media (orientation:portrait){ body:not(.rot) #phoneX{ top:calc(420px + var(--st,0px)); } body:not(.rot) #bigStamp b{ font-size:62px; } }
 </style>
-<script src="js/24.js"></script>
+<script src="js/39.js"></script>
 <style>
 /* a tire bursting: torn black rubber on a white burst. Rules in 39-smash.js, drawing in 61o */
 .pop-blow .bx{ z-index:0; margin-top:-4px; padding:11px 62px 13px; text-align:center; animation:blowIn .5s cubic-bezier(.1,1.4,.4,1) both; }
@@ -4940,41 +3578,65 @@ if (window.__pop) __pop.LOOK.unshift(
   [/^BLOWOUT/, "blow"], [/^ROLLOVER/, "crash"], [/^Spinning out/, "crash", "", ["Spinning out!","It's gone!","Round she goes!"]],
   [/^Burnout/, "hit", "", ["Burnout!","Smoke show!","Light 'em up!"]], [/^Tires are cooking/, "sign", "works"], [/^Running on the rim/, "sign"]);
 </script>
-<script>
-/* The car a job gives you: a taxi to drive a taxi, a fire truck to fight a fire. It works like a test
-   drive (S.testDriveBody): nothing about it is saved, and your own car comes back with the wear it had.
-   S.workCar is the job it belongs to, or "". 65-px-actors.js paints the stripes and the lights on it. */
-(function(){
-"use strict";
-var JOB = {
-  taxi:{ like:"taxi" }, delivery:{ like:"van" }, monster:{ like:"monster" },
-  ambulance:{ like:"van", paint:"#f4f6f8" }, fire:{ like:"truck", paint:"#c9211b" }
-};
-var AWAY = ["uiMyGarage","uiGarage","uiDealer","uiStore","uiWorkshop","uiYard"];
-var body = document.body, kind = function(i){ return BODIES[i].like || BODIES[i].style; };
-S.workCar = "";
-function wanted(m){
-  var j = JOB[m]; if (!j || S.career_run || S.replayActive || body.classList.contains("ui-home")) return "";
-  for (var i = 0; i < AWAY.length; i++){ var o = document.getElementById(AWAY[i]); if (o && o.classList.contains("open")) return ""; }
-  return !S.workCar && kind(S.bodyIdx) === j.like && !j.paint ? "" : m;      /* you own a fitting one and came in it */
-}
-function sync(to){
-  if (S.workCar && S.testDriveBody < 0) S.workCar = "";                            /* another car was picked meanwhile */
-  var w = wanted(typeof to === "string" ? to : S.mode); if (w === S.workCar) return;
-  if (S.workCar){ S.workCar = ""; CARLOT.endTest(); }
-  if (!w || S.testDriveBody >= 0) return;                                          /* a real test drive keeps its car */
-  var j = JOB[w], i = BODIES.findIndex(function(b){ return b.style === j.like; }), hurt = S.damage; if (i < 0) return;
-  S.testDrivePrev = CARLOT.mine(); S.testDriveBody = i; equipBody(i, true); CARS.fresh(i); CARS.settle(); S.workCar = w;
-  if (j.paint) LOOKS.wear(Object.assign({}, LOOKS.lookOf(i), { paint:j.paint }), i);
-  if (hurt) S.deliveryDamage0 = 0;
-}
-var base = setMode;
-setMode = function(m){ sync(m); return base.apply(this, arguments); };
-/* the garage reads the car as it opens, so your own is back before that */
-document.addEventListener("click", function(e){ if (S.workCar && e.target.closest && e.target.closest("#pGarage,#uiPauseGarage")){ S.workCar = ""; CARLOT.endTest(); } }, true);
-addEventListener("DOMContentLoaded", function(){ new MutationObserver(sync).observe(body, { attributes:true, attributeFilter:["class"] }); setInterval(function(){ sync(); }, 400); });
-})();
-</script>
+<script src="js/40.js"></script>
+<script src="js/41.js"></script>
+<script src="js/42.js"></script>
+<script src="js/43.js"></script>
+<script src="js/44.js"></script>
+<script src="js/45.js"></script>
+<style>
+/* ===== One cylinder in slow motion: pressure, heat, air, fuel, spark, and what a worn part does to it ===== */
+#uiCut{ z-index:72; background:#0b0e13; color:var(--ink); }
+#cStage{ position:absolute; left:0; top:0; bottom:0; width:calc(var(--lw)*.52); overflow:hidden; touch-action:none; } #cCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+#cTop{ position:absolute; left:calc(14px + var(--sl)); top:calc(8px + var(--st)); pointer-events:none; text-shadow:0 2px 0 rgba(0,0,0,.7); max-width:62%; } #cTop b{ display:block; font-family:var(--head); font-weight:800; font-size:23px; line-height:1; } #cTop span{ font-size:14.5px; font-weight:700; color:var(--accent); }
+#uiCut #cZoom{ position:absolute; left:calc(12px + var(--sl)); bottom:calc(12px + var(--bo)); padding:0 16px; font-size:17px; }
+#cPanel{ position:absolute; right:0; top:0; bottom:0; width:calc(var(--lw)*.48); background:var(--glass2); border-left:2px solid #0a0c10; display:flex; flex-direction:column; padding:calc(8px + var(--st)) calc(12px + var(--sr)) calc(8px + var(--bo)) 12px; box-sizing:border-box; gap:6px; }
+#uiCut button{ position:relative; isolation:isolate; border:0; background:none; color:var(--ink); font-family:var(--head); font-weight:800; line-height:1.05; min-height:44px; } #uiCut button::before{ content:""; position:absolute; inset:0; z-index:-1; background:var(--bg, var(--panel2)); border-bottom:3px solid var(--edge, var(--line)); border-radius:3px; } #uiCut button[aria-pressed="true"]{ --bg:#2c2611; --edge:var(--accent); color:var(--accent); }
+#cHead{ display:flex; gap:6px; align-items:center; } #cHead button{ font-size:16px; padding:0 10px; flex:1 1 0; min-width:0; } #cClose{ flex:0 0 auto !important; padding:0 16px !important; font-size:19px !important; --bg:var(--hot, #e8342b); --edge:#8c1812; } #cClose::before{ transform:skewX(-8deg); }
+#cSay{ min-height:54px; display:flex; flex-direction:column; justify-content:center; border-left:4px solid var(--c, var(--accent)); padding:2px 0 2px 10px; } #cSay b{ font-family:var(--head); font-weight:800; font-size:20px; line-height:1; } #cSay span{ font-size:15px; line-height:1.25; margin-top:3px; }
+#cChart{ flex:1; min-height:70px; width:100%; display:block; }
+#cSet{ display:grid; grid-template-columns:auto minmax(0,1fr) 78px; gap:1px 9px; align-items:center; font-size:15px; font-weight:700; } #cSet input{ width:100%; height:34px; accent-color:var(--accent); margin:0; } #cSet output{ text-align:right; font-variant-numeric:tabular-nums; color:var(--accent); }
+#cPick{ display:none; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; } #uiCut.find #cPick{ display:grid; } #uiCut.find #cSet .x{ display:none; } #cPick button{ font-size:15.5px; padding:0 8px; }
+@media (orientation:portrait){ body:not(.rot) #cStage{ width:auto; right:0; bottom:auto; height:50%; } body:not(.rot) #cPanel{ width:auto; left:0; top:50%; border-left:0; border-top:2px solid #0a0c10; } }
+@media (max-height:350px) and (orientation:landscape){ #cSet input{ height:28px; } #cSay span{ font-size:14px; } }
+</style>
+<div class="ui-overlay" id="uiCut" role="dialog" aria-label="Inside one cylinder">
+  <div id="cStage"><canvas id="cCanvas" aria-label="A cylinder cut open, running in slow motion"></canvas><div id="cTop"><b id="cName"></b><span id="cSub"></span></div><button id="cZoom" type="button">Closer</button></div>
+  <div id="cPanel"><div id="cHead"><button id="cMine" aria-pressed="true">This engine</button><button id="cNew" aria-pressed="false">Like new</button><button id="cClose">Back</button></div>
+    <div id="cSay" role="status"><b></b><span></span></div><canvas id="cChart" aria-label="Pressure in the cylinder through the four strokes"></canvas>
+    <div id="cSet"><label for="cRev">Revs</label><input type="range" id="cRev" min="0" max="100"><output id="cRevO"></output><label for="cGas">Gas</label><input type="range" id="cGas" min="5" max="100"><output id="cGasO"></output><label for="cAdv" class="x" id="cAdvL">Spark</label><input type="range" id="cAdv" class="x" min="-20" max="20"><output id="cAdvO" class="x"></output><label for="cSlow">Slow motion</label><input type="range" id="cSlow" min="0" max="100"><output id="cSlowO"></output></div>
+    <div id="cPick"></div></div>
+</div>
+<script src="js/46.js"></script>
+<script src="js/47.js"></script>
+<script src="js/48.js"></script>
+<style>
+/* ===== Your own repair shop: customers, instruments, naming the fault, the test drive, and the junkyard ===== */
+#uiBiz{ z-index:58; background:#0b0e13; color:var(--ink); }
+#bStage{ position:absolute; left:0; top:0; bottom:0; right:calc(var(--lw)*.44); overflow:hidden; touch-action:pan-y; } #bCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+#bTop{ position:absolute; left:calc(14px + var(--sl)); right:10px; top:calc(9px + var(--st)); pointer-events:none; text-shadow:0 2px 0 rgba(0,0,0,.65); } #bTop b{ display:block; font-family:var(--head); font-weight:800; font-size:26px; line-height:1; } #bTop span{ font-size:15px; font-weight:700; color:var(--accent); }
+#bPanel{ position:absolute; right:0; top:0; bottom:0; width:calc(var(--lw)*.44); background:var(--glass2); border-left:2px solid #0a0c10; display:flex; flex-direction:column; padding:calc(8px + var(--st)) calc(10px + var(--sr)) calc(8px + var(--bo)) 12px; box-sizing:border-box; }
+#bHead{ display:flex; align-items:center; justify-content:space-between; gap:8px; } #bHead h2{ margin:0; font-family:var(--head); font-weight:800; font-size:25px; line-height:1; } #bHead div{ display:flex; gap:5px; flex:1; min-width:0; }
+#uiBiz button, #bizHud button{ position:relative; isolation:isolate; border:0; background:none; color:var(--ink); font-family:var(--head); font-weight:800; line-height:1.05; } #uiBiz button::before, #bizHud button::before{ content:""; position:absolute; inset:0; z-index:-1; background:var(--bg, var(--panel2)); border-bottom:3px solid var(--edge, var(--line)); border-radius:var(--r, 3px); }
+#bClose{ height:46px; padding:0 16px; font-size:19px; --bg:var(--hot, #e8342b); --edge:#8c1812; } #bClose::before, .b-tab::before{ transform:skewX(-8deg); } .b-tab{ flex:1 1 0; min-width:0; height:46px; font-size:17px; padding:0 4px; } #uiBiz button[aria-pressed="true"]{ --bg:#2c2611; --edge:var(--accent); color:var(--accent); }
+#bBody{ flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin; padding:6px 4px 6px 0; } #bFoot{ padding:6px 4px 0; display:grid; gap:6px; } #bFoot.two{ grid-template-columns:1fr 1fr; }
+.b-tests{ display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:6px 0; } .b-tests button{ min-height:48px; padding:4px 8px 6px; font-size:16.5px; text-align:left; } .b-tests small{ display:block; font-family:var(--sign); font-weight:600; font-size:13px; color:var(--dim); } .b-tests button.did{ --edge:var(--go); } .b-tests button.did small{ color:var(--go); }
+.b-note{ border-left:4px solid var(--c, var(--line)); padding:2px 0 3px 9px; margin:7px 0; font-size:15px; line-height:1.32; } .b-note b{ font-family:var(--head); font-size:17px; } .b-say{ font-size:16px; line-height:1.35; margin:4px 0 8px; } .b-say i{ color:var(--dim); font-style:normal; font-size:14.5px; }
+.b-clock{ height:7px; background:#0b0d10; margin:4px 0 6px; } .b-clock i{ display:block; height:100%; background:var(--accent); } .b-stars{ color:var(--accent); letter-spacing:1px; font-size:22px; } .b-row{ display:flex; justify-content:space-between; gap:10px; font-size:16px; padding:5px 2px; border-bottom:1px solid rgba(255,255,255,.09); } .b-row b{ font-family:var(--head); font-size:18px; } .b-row.sum b{ font-size:23px; color:var(--accent); }
+#bizHud{ position:fixed; z-index:34; left:calc(12px + env(safe-area-inset-left, 0px)); top:calc(86px + env(safe-area-inset-top, 0px)); width:228px; background:rgba(12,14,19,.88); border-left:4px solid var(--accent); padding:8px 10px 9px; display:none; color:#fff; } body.biz-drive #bizHud{ display:block; } body.ui-home #bizHud{ display:none !important; } #bizHud h3{ margin:0 0 4px; font-family:var(--head); font-size:18px; line-height:1; color:var(--accent); }
+#bizHud p{ margin:3px 0; font-size:14.5px; line-height:1.2; display:grid; grid-template-columns:20px 1fr; } #bizHud p::before{ content:"\25CB"; color:var(--dim); } #bizHud p.ok::before{ content:"\2713"; color:var(--go); } #bizHud p.bad::before{ content:"\2715"; color:var(--danger); } #bizHud p.now{ font-weight:700; } #bizHud u{ display:block; grid-column:2; height:4px; background:#000; margin-top:3px; } #bizHud u i{ display:block; height:100%; background:var(--accent); width:0; } #bizHud button{ width:100%; min-height:44px; font-size:18px; margin-top:6px; } #bizHud button.go{ --bg:var(--accent); --edge:#b98f00; color:var(--onacc); }
+body.rot #bizHud{ position:absolute; }
+@media (orientation:portrait){ body:not(.rot) #bStage{ right:0; bottom:auto; height:40%; } body:not(.rot) #bPanel{ width:auto; left:0; top:40%; border-left:0; border-top:2px solid #0a0c10; } body:not(.rot) #bizHud{ top:150px; } }
+</style>
+<div class="ui-overlay" id="uiBiz" role="dialog" aria-label="Your repair shop">
+  <div id="bStage"><canvas id="bCanvas" aria-label="Your shop"></canvas><div id="bTop"><b id="bName"></b><span id="bCash"></span></div></div>
+  <div id="bPanel"><div id="bHead"></div><div id="bBody"></div><div id="bFoot"></div></div>
+</div>
+<div id="bizHud" role="status"></div>
+<script src="js/49.js"></script>
+<!-- pictures for the two wide cards on the Places screen (98n) -->
+<style>.pc.wide{ grid-column:1/-1; background-position:center 55%; }</style>
+<script src="js/50.js"></script>
 <style>
 /* ===== main screen: four setting tiles instead of rows, one list opens at a time ===== */
 body, button, select, input{ font-weight:500; } #uiHome button{ letter-spacing:0; }
@@ -5025,7 +3687,7 @@ h1,h2,h3,.carname b,.ui-primary,#uiCareerBtn,.brand,.ui-mode-card b,.shop-item b
 #uiModes h2{ --i:var(--i-place); } #uiLearn h2{ --i:var(--i-learn); } #uiSettings h2{ --i:var(--i-settings); } #carTop h2{ --i:var(--i-trophy); }
 
 </style>
-<script src="js/25.js"></script>
+<script src="js/51.js"></script>
 <style>
 /* =====================================================================
    MENUS. One way in to everything: home, places, career, money, settings,
@@ -5092,7 +3754,7 @@ h1,h2,h3,.carname b,.ui-primary,#uiCareerBtn,.brand,.ui-mode-card b,.shop-item b
   body:not(.rot) #uiSettings ol.ui-learn-steps{ grid-template-columns:1fr; } body:not(.rot) #pauseG .big{ grid-template-columns:1fr 1fr; } body:not(.rot) #pauseG .big .go{ grid-column:1/3; } body:not(.rot) #pauseG .sm{ grid-template-columns:repeat(3,1fr); } body:not(.rot) #pauseG .top{ flex-wrap:wrap; }
 }
 </style>
-<script src="js/26.js"></script>
+<script src="js/52.js"></script>
 <style>
 /* ===== main screen: moving heading, car picker looks and menu motion. data-head, data-look and data-motion on <body> choose the style ===== */
 #uiHomeTop .brand{ visibility:hidden; } #hdLogo{ position:absolute; z-index:4; left:calc(12px + var(--sl)); top:calc(5px + var(--st)); width:190px; height:76px; pointer-events:none; }
@@ -5126,7 +3788,7 @@ h1,h2,h3,.carname b,.ui-primary,#uiCareerBtn,.brand,.ui-mode-card b,.shop-item b
 /* once you tap Drive the card fades out and must not catch taps meant for the driving buttons */
 body:not(.ui-home) #hcCard{ pointer-events:none !important; }
 </style>
-<script src="js/27.js"></script>
+<script src="js/53.js"></script>
 <style>
 /* ===== coming in from the start screen (HOMESCENE.enter) ===== */
 #hsFlash{ position:absolute; inset:0; z-index:88; pointer-events:none; display:none; } #hsFlash i{ position:absolute; width:26px; height:4px; background:var(--accent); transform-origin:0 50%; } #hsFlash i:nth-child(3n){ background:#fff; } #hsFlash i:nth-child(3n+1){ background:var(--hot); }
@@ -5134,129 +3796,12 @@ body:not(.ui-home) #hcCard{ pointer-events:none !important; }
 @keyframes hsShine{ 0%{ transform:none; } 14%,100%{ transform:translateX(420px); } }
 @media (prefers-reduced-motion:reduce){ #uiDrive .hsShine{ display:none; } }
 </style>
-<script>
-/* The main menu's own background: a seaside road with a city across the bay. It rolls in layers and follows the time and
-   weather picked in the game (cond), so it is dark with lit windows at night. 64-px-world.js calls HOMESCENE.draw instead of
-   the scenery of the chosen place while the main screen is open. The sky, clouds, road and weather are still the game's own.
-   Everything is drawn here in code, with the same graded colors as the maps (E.T in 61c), so it matches the cars and the roads.
-   No pictures are loaded. The still layers are painted once for each size and weather, then only moved. */
-(function(){
-"use strict";
-var still = matchMedia("(prefers-reduced-motion:reduce)").matches, body = document.body, $ = function(i){ return document.getElementById(i); };
-var hash = function(n){ var s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }, rng = function(s){ var i = 0; return function(){ return hash(s * 31.7 + ++i * 3.13); }; };
-/* lengths are in units: the ground of the road is at 170, whatever the screen. LONG: the view repeats after this many */
-var LONG = 1500, SHORE = 121, from0 = null, kept = {};
-function layer(k, key, w, h, paint){ var o = kept[k]; if (o && o.key === key) return o.cv; o = kept[k] = { key:key, cv:document.createElement("canvas") }; o.cv.width = w; o.cv.height = h; paint(o.cv.getContext("2d"), w, h); return o.cv; }
-/* a ridge line that meets itself at the end */
-function ridge(x, seed, amp){ var a = x / LONG * Math.PI * 2, y = 0, f, i; for (i = 0; i < 9; i++){ f = [1, 2, 3, 5, 8, 13, 21, 34, 55][i]; y += Math.sin(a * f + hash(seed + i) * 6.28) / Math.pow(f, .82); } return y * amp; }
-function hills(g, w, u, T, col, base, amp, seed, wood){
-  var x, y, r = rng(seed), top = []; for (x = 0; x < w + 2; x++) top[x] = Math.round((base + ridge(x / u, seed, amp)) * u);
-  for (x = 0; x < w; x++){
-    var sl = top[x + 1] - top[Math.max(0, x - Math.round(2 * u))], y0 = top[x], y1 = Math.round(SHORE * u); if (y0 >= y1) continue;
-    g.fillStyle = T.c(col); g.fillRect(x, y0, 1, y1 - y0); g.fillStyle = T.c(col, sl < 0 ? .12 : -.05); g.fillRect(x, y0, 1, 1 + Math.round(u * .6));
-    /* folds: the slopes keep a lit and a shaded side all the way down */
-    for (y = y0 + 1; y < y1; y++){ var d = (y - y0) / u, n = ridge(x / u * 1.6 + d * 2.1 + Math.sin(d * .5 + x / u * .13) * 2.5, seed + 40, 1) + ridge(x / u * 2.2 - d * 2.7, seed + 60, .8), z = (x + y) % 2 ? .18 : 0; if (n > .7 + z){ g.fillStyle = T.c(col, -.10); g.fillRect(x, y, 1, 1); } else if (n < -.8 - z){ g.fillStyle = T.c(col, .09); g.fillRect(x, y, 1, 1); } }
-  }
-  if (wood) for (x = 0; x < w * 3; x++){ var px = Math.floor(r() * w), d = r(); y = top[px] + Math.floor(d * d * (SHORE * u - top[px])); g.fillStyle = T.c(wood, r() * .24 - .16); g.fillRect(px, y, 1 + (r() * u | 0), 1 + (r() * u | 0)); }
-}
-var WARM = ["#ffe0a0", "#ffd080", "#fff0cc", "#dfeaff", "#ffc060"];
-/* one building: a wide face in the light, a narrow one in the shade, floors, windows and what stands on the roof */
-function tower(g, T, u, x, w, h, kind, seed, lit, low){
-  var r = rng(seed), y1 = Math.round((low || SHORE) * u), W = Math.max(5, Math.round(w * u)), X = Math.round(x * u), col = { stone:["#b9ab98", "#a89a8a", "#c4b9a8"], brick:["#94705f", "#87695c"], glass:["#7f98aa", "#6f8b9e", "#8aa0ac"], dark:["#566a7a", "#4e606e"], white:["#ccccc6", "#bfc2c0"] }[kind]; col = col[r() * col.length | 0];
-  var gx = Math.max(3, Math.round(1.9 * u)), gy = Math.max(3, Math.round(2.5 * u)), steps = kind === "stone" && h > 45 ? 3 : h > 60 && r() < .5 ? 2 : 1, i, y, q, a = 0, busy = .16 + r() * .34;
-  for (i = 0; i < steps; i++){
-    var sw = Math.round(W * (1 - i * .24)), sx = X + ((W - sw) >> 1), y0 = y1 - Math.round(h * u * (steps === 1 ? 1 : [.62, .85, 1][steps === 2 ? i * 2 : i])), hh = y1 - a - y0, split = Math.round(sw * .66), glass = kind === "glass" || kind === "dark";
-    g.fillStyle = T.c(col, .05); g.fillRect(sx, y0, split, hh); g.fillStyle = T.c(col, -.24); g.fillRect(sx + split, y0, sw - split, hh);
-    g.fillStyle = T.c(col, .30); g.fillRect(sx, y0, split, 1); g.fillRect(sx, y0, 1, hh); g.fillStyle = T.c(col, -.10); g.fillRect(sx + split, y0, sw - split, 1);
-    for (y = y0 + gy - 1; y < y1 - a - 2; y += gy){
-      var full = r() < .05, up = (y - y0) / hh;
-      if (glass){                                       /* glass mirrors the sky: paler high up and in slow bands */
-        var m = (1 - up) * .20 + ridge(y / u * 9 + seed * 77, 5, .05); g.fillStyle = T.c(col, m); g.fillRect(sx + 1, y, split - 1, gy - 1); g.fillStyle = T.c(col, m * .5 - .26); g.fillRect(sx + split, y, sw - split, gy - 1); g.fillStyle = T.c(col, -.20); g.fillRect(sx + 1, y + gy - 1, split - 1, 1); }
-      for (q = gx - 2; q < sw - 1; q += gx){ var side = q >= split, on = lit && (full || r() < busy * (side ? .8 : 1)); if (!on && glass){ if (r() < .10){ g.fillStyle = T.c(col, side ? -.34 : -.12); g.fillRect(sx + q, y, gx - 1, gy - 1); } continue; }
-        g.fillStyle = on ? T.e(WARM[r() * 5 | 0], .55 + r() * .4) : T.c("#4e5d69", (side ? -.22 : 0) + r() * .16 - .06); g.fillRect(sx + q, y, Math.max(1, gx - 2), Math.max(1, gy - 2)); }
-    }
-    a = y1 - y0;
-  }
-  var ty = y1 - Math.round(h * u), tw = Math.round(W * (1 - (steps - 1) * .24)), tx = X + ((W - tw) >> 1);
-  g.fillStyle = T.c(col, -.16); g.fillRect(tx + Math.round(tw * .2), ty - Math.round(2 * u), Math.round(tw * .34), Math.round(2 * u)); g.fillStyle = T.c(col, -.32); g.fillRect(tx + Math.round(tw * .54), ty - Math.round(2 * u), Math.round(tw * .14), Math.round(2 * u));
-  if (h > 58){ var mh = Math.round((7 + r() * 12) * u), mx = tx + Math.round(tw * .4); g.fillStyle = T.c("#7b858c"); g.fillRect(mx, ty - mh, 1, mh); g.fillRect(mx - 1, ty - Math.round(mh * .45), 3, Math.round(mh * .45)); return [mx, ty - mh]; }
-}
-/* the far shore: mountains, wooded hills, the city, the harbor front and the bridge. Returns what blinks at night */
-var beacons = [];
-function shore(g, w, u, E){
-  var T0 = E.T[0], T1 = E.T[1], T2 = E.T[2], lit = E.G.lit > .35, r = rng(7), i, x, b; beacons = [];
-  hills(g, w, u, T0, "#8798a4", 76, 15, 3); hills(g, w, u, T0, "#72877c", 97, 10, 12, "#5f7664"); hills(g, w, u, T1, "#6d8462", 113, 7, 21, "#56704e");
-  /* houses up the slopes, and streets of low blocks along the water */
-  for (i = 0; i < 260; i++){ x = r() * LONG; var hy = 121 - r() * r() * 17; tower(g, T1, u, x, 2 + r() * 2.4, 2 + r() * 2, r() < .6 ? "white" : "brick", i + 900, lit && r() < .5, hy); g.fillStyle = T1.c("#9a6a56", r() * .2 - .1); g.fillRect(Math.round(x * u), Math.round((hy - 4) * u), Math.round(3 * u), 1); }
-  var kinds = ["stone", "glass", "brick", "white", "dark", "glass", "stone"], place = function(n, seed, T, tall, wide){ r = rng(seed); for (var j = 0; j < n; j++){ var p = (j + .5 + (r() - .5) * .9) / n * LONG, d = Math.exp(-Math.pow((p - 560) / 135, 2)) + .55 * Math.exp(-Math.pow((p - 1230) / 85, 2)), hh = tall * (.10 + d * (.35 + r() * .65)); if (d < .04 && r() < .5 || p > 745 && p < 1090) continue; b = tower(g, T, u, p, wide * (.7 + r() * .7), hh, kinds[r() * 7 | 0], seed * 50 + j, lit); if (b) beacons.push(b); } };
-  place(66, 4, T0, 100, 14); place(74, 9, T1, 78, 15); place(104, 15, T2, 27, 12);
-  /* the bridge: two towers, hanging cables, thin hangers, a deck with a truss under it */
-  var bx = [772, 850, 1000, 1078], dk = 109, top = 72, red = "#a1523f", c = function(x, y, a, h, s, t){ g.fillStyle = (t || T1).c(red, s); g.fillRect(Math.round(x * u), Math.round(y * u), Math.max(1, Math.round(a * u)), Math.max(1, Math.round(h * u))); };
-  for (x = 745; x < 1105; x += 1 / u){ var cy = x < bx[1] ? top + (dk - top) * Math.pow((bx[1] - x) / (bx[1] - 748), 1.25) : x > bx[2] ? top + (dk - top) * Math.pow((x - bx[2]) / (1102 - bx[2]), 1.25) : dk - 3 - (dk - 3 - top) * Math.pow((x - 925) / 75, 2); c(x, cy, .5, .9, .02); if (Math.round(x * u) % Math.round(5 * u) === 0 && cy < dk) c(x, cy, .1, dk - cy, -.02); if (lit && Math.round(x * u) % Math.round(5 * u) === 0){ g.fillStyle = T1.e("#ffe2a4", .95); g.fillRect(Math.round(x * u), Math.round(cy * u), 1, 1); } }
-  c(740, dk, 370, 1.3, .10); c(740, dk + 1.3, 370, 1.5, -.28); for (x = 742; x < 1108; x += 4) c(x, dk + 2.6, 2, .5, -.2);
-  [bx[1], bx[2]].forEach(function(X){ c(X - 2.6, top - 2, 1.7, SHORE - top + 5, .10); c(X + 1, top - 2, 1.7, SHORE - top + 5, -.18); [top + 1, top + 13, top + 25, dk + 5].forEach(function(y){ c(X - 2.6, y, 5.3, 1.6, -.04); }); g.fillStyle = T1.c("#9b958a"); g.fillRect(Math.round((X - 5) * u), Math.round((SHORE - 1) * u), Math.round(10 * u), Math.round(3 * u)); beacons.push([Math.round(X * u), Math.round((top - 3) * u)]); }); [bx[0], bx[3]].forEach(function(X){ g.fillStyle = T1.c("#a39c90", -.1); g.fillRect(Math.round((X - 2) * u), Math.round((dk + 2) * u), Math.round(4 * u), Math.round((SHORE - dk) * u)); });
-  /* quay wall and trees at the waterside, open under the bridge */
-  for (x = 0; x < LONG; x += .7){ if (x > 775 && x < 1075) continue; r = rng(x + 3); var th = 1.6 + r() * 2.6; g.fillStyle = T2.c("#58704c", r() * .26 - .16); g.fillRect(Math.round(x * u), Math.round((SHORE - 1 - th) * u), Math.ceil(1.7 * u), Math.ceil(th * u)); }
-  g.fillStyle = T2.c("#9a948a"); g.fillRect(0, Math.round((SHORE - 1.4) * u), Math.round(775 * u), Math.round(1.8 * u)); g.fillRect(Math.round(1075 * u), Math.round((SHORE - 1.4) * u), w, Math.round(1.8 * u));
-  if (lit) for (x = 6; x < LONG; x += 11){ if (x > 775 && x < 1075) continue; g.fillStyle = T2.e("#ffd28a"); g.fillRect(Math.round(x * u), Math.round((SHORE - 4) * u), 1, 1); }
-}
-/* the low wall along the promenade, with a steel handrail; one piece of it, 24 units long */
-function wall(g, w, h, u, E){
-  var T = E.T[4], s = "#b9b2a5", R = function(x, y, a, b, c, d){ g.fillStyle = T.c(c, d); g.fillRect(Math.round(x * u), Math.round(y * u), Math.max(1, Math.round(a * u)), Math.max(1, Math.round(b * u))); }, i, r = rng(5);
-  R(0, 9, 24, 13, s, -.06); for (i = 0; i < 70; i++) R(r() * 24, 10 + r() * 11, .5, .5, s, r() * .2 - .16); R(0, 8, 24, 1.6, s, .20); R(0, 9.6, 24, .6, s, -.30); R(0, 15, 24, .4, s, -.2); for (i = 0; i < 4; i++) R(i * 6 + 2, i % 2 ? 10 : 15, .4, 5, s, -.2); R(0, 20.6, 24, 1.4, s, -.36);
-  R(0, 1.2, 24, 1, "#aeb8be", .22); R(0, 2.2, 24, .5, "#8a959c", -.25); R(0, 4.8, 24, .6, "#98a3aa", 0); R(3, 1.2, 1, 7, "#98a3aa", .1); R(4, 1.2, .5, 7, "#707b82", -.2); R(15, 1.2, 1, 7, "#98a3aa", .1); R(16, 1.2, .5, 7, "#707b82", -.2);
-}
-function draw(c, E, V, P){
-  var VW = E.VW, top = E.top, up = V.VH > V.VW, u = top / 170 * (up ? .62 : 1), lift = Math.round(top - 170 * u), now = still ? 0 : V.now, lit = E.G.lit > .35, id = [Math.round(top), up, E.cond, S.season].join(), y0 = Math.round(SHORE * u) + lift, i, x, y;
-  P.sky(c, E, V);
-  var w = Math.round(LONG * u), city = layer("city", id, w, Math.round((SHORE + 3) * u), function(g){ shore(g, w, u, E); }), off = (V.scroll - (from0 === null ? from0 = V.scroll : from0)) * .035 + 560 * u - VW * (up ? .5 : .60), each = function(f){ for (var i = Math.floor(off / w); i * w - off < VW; i++) f(Math.round(i * w - off)); };
-  each(function(X){ c.drawImage(city, X, lift); });
-  /* the bay: its color, the shore upside down in it, broken up by waves that never stand still */
-  var T = E.T[2], h = top - y0, sea = layer("sea", id, 1, h, function(g){ for (var y = 0; y < h; y++){ g.fillStyle = E.T[y / h < .3 ? 1 : 2].c("#4f7f92", .16 - y / h * .30); g.fillRect(0, y, 1, 1); } }); c.drawImage(sea, 0, y0, VW, h);
-  var st = Math.max(1, Math.round(u)); c.globalAlpha = lit ? .62 : .34; each(function(X){ for (var y = 0; y < h; y += st){ var sy = Math.round(SHORE * u) - 2 - y * 2.1; if (sy < 1) break; c.drawImage(city, 0, sy, w, st, X + Math.round((Math.sin(now * 1.7 + y * .55) + Math.sin(now * 2.9 + y * .23) * .7) * (.3 + y / h * 1.7) * u), y0 + y, w, st); } }); c.globalAlpha = 1;
-  for (i = 0; i < 170; i++){ var d = hash(i), q = now * (.25 + hash(i + 9) * .35) + hash(i + 5), life = q % 1, seat = Math.floor(q); y = Math.round(y0 + 1 + d * d * (h - 2)); x = ((hash(i * 3 + seat * 7) * (VW + 80) - (V.scroll * (.035 + d * .10)) % (VW + 80)) + (VW + 80)) % (VW + 80) - 40; c.globalAlpha = Math.sin(life * Math.PI) * (.25 + d * .35); c.fillStyle = i % 3 ? T.c("#4f7f92", -.30) : lit ? T.e("#9fb6e0", .8) : T.c("#dfe9ea", .2); c.fillRect(Math.round(x), y, Math.round((3 + d * 13) * u), st); } c.globalAlpha = 1;
-  /* sailing boats, slowly on their way */
-  [[.25, 131, 1, 5], [.62, 126, 2, -3], [.9, 138, 0, 4]].forEach(function(b, j){ var o = P.get(E, P.P.boat, j === 1 ? 0 : 1, b[2]); if (!o) return; var W = VW + 260, X = ((b[0] * W + now * b[3] * u - V.scroll * .06) % W + W) % W - 130; var z = 15 * u / o.h * (j === 1 ? .7 : 1.25); c.drawImage(o.cv, Math.round(X - o.ax * z), Math.round(b[1] * u - o.ay * z) + lift + Math.round(Math.sin(now * 1.4 + j * 2) * .8), Math.round(o.w * z), Math.round(o.h * z)); });
-  if (lit) each(function(X){ beacons.forEach(function(b, j){ if ((now * .7 + j * .31) % 1 < .55) return; c.fillStyle = "#ff5a44"; c.fillRect(X + b[0] - 1, b[1] + lift - 1, st + 1, st + 1); });       /* red lamps on the masts, cars on the bridge */
-    for (var n = 0; n < 22; n++){ var dir = n % 2 ? 1 : -1, p = ((hash(n) * 360 + dir * now * (5 + n % 4)) % 360 + 360) % 360; c.fillStyle = dir > 0 ? "#ffedc4" : "#ff6a50"; c.fillRect(X + Math.round((745 + p) * u), Math.round((dir > 0 ? 108 : 107) * u) + lift, st, 1); } });
-  c.save(); c.beginPath(); c.rect(-9, top, VW + 18, V.VH); c.clip(); P.road(c, E, V); c.restore();
-  /* the promenade moves exactly with the road: trees, lamps and benches of the coast map, then the wall */
-  var k = top / 170 * (up ? .62 : 1), ww = Math.round(24 * k), wh = Math.round(22 * k), rail = layer("wall", id, ww, wh, function(g){ wall(g, ww, wh, k, E); }), base = top - Math.round(5 * k), step = 15 * E.ppm;
-  for (i = Math.floor((V.off - 200) / step); i * step < V.off + VW + 200; i++){ var o = P.get(E, i % 2 ? P.P.palm : P.P.lamp, 4, Math.abs(i * 7) % (i % 2 ? 5 : 1)); if (o) P.put(c, o, Math.round(i * step - V.off), base); }
-  for (i = Math.floor(V.off / ww); (x = i * ww - V.off) < VW; i++) c.drawImage(rail, x, top - wh);
-  return true;
-}
-
-/* ---- from the start screen into the menu: the car storms in and brakes, the camera pulls back, and every part of the menu lands ---- */
-var from = -9, secs = function(){ return performance.now() / 1000; }, H = $("uiHome");
-var shine = document.createElement("i"); shine.className = "hsShine"; $("uiDrive").appendChild(shine);
-var fl = document.createElement("div"); fl.id = "hsFlash"; fl.innerHTML = new Array(19).join("<i></i>"); H.parentNode.appendChild(fl);
-var OUT = "cubic-bezier(.16,1,.3,1)", BACK = "cubic-bezier(.3,1.7,.5,1)";
-function go(e, k, ms, wait, ease){ return e && e.animate(k, { duration:ms, delay:wait, easing:ease || OUT, fill:"backwards" }); }
-/* sparks fly out of a point of the page */
-function sparks(e, wait){ if (!e) return; var x = e.offsetLeft + e.offsetWidth * .5, y = e.offsetTop + e.offsetHeight * .6, l = fl.children; fl.style.display = "block"; for (var i = 0; i < l.length; i++){ var a = i / l.length * 360 + hash(i) * 18, d = 70 + hash(i + 5) * 110; l[i].style.left = x + "px"; l[i].style.top = y + "px"; go(l[i], [{ transform:"rotate(" + a + "deg) translateX(20px) scaleX(.2)", opacity:0 }, { opacity:1, offset:.12 }, { transform:"rotate(" + a + "deg) translateX(" + d + "px) scaleX(1)", opacity:1, offset:.5 }, { transform:"rotate(" + a + "deg) translateX(" + d * 1.35 + "px) scaleX(0)", opacity:0 }], 520, wait, "ease-out"); } setTimeout(function(){ fl.style.display = "none"; }, wait + 540); }
-function enter(){
-  if (still || !body.classList.contains("ui-home")) return false; from = secs();
-  if (window.HOMEFX && HOMEFX.arrive) HOMEFX.arrive(.22);
-  setTimeout(function(){ if (window.sfx && S.sound) sfx("car_in", { rate:1.25 }); }, 230);
-  go($("road") || document.querySelector("canvas"), [{ transform:"scale(1.32)", transformOrigin:"62% 62%" }, { transform:"scale(1)", transformOrigin:"62% 62%" }], 1150, 0, "cubic-bezier(.2,.8,.2,1)");
-  var lg = $("hdLogo"); go(lg, [{ opacity:0, transform:"scale(3.2) rotate(-7deg)" }, { opacity:1, transform:"scale(.93)", offset:.62 }, { transform:"scale(1.05)", offset:.8 }, { opacity:1, transform:"none" }], 460, 380, "cubic-bezier(.5,0,.6,1)"); sparks(lg, 660);
-  go(H, [{ transform:"none" }, { transform:"translate(3px,-4px)" }, { transform:"translate(-3px,3px)" }, { transform:"translate(1px,-1px)" }, { transform:"none" }], 200, 670, "linear");
-  go($("hcCard"), [{ opacity:0, transform:"translateX(-110%)" }, { opacity:1, transform:"none" }], 520, 620); if (window.HOMEFX) setTimeout(HOMEFX.info, 640);
-  [].slice.call($("mHome").children).forEach(function(e, i){ go(e, [{ opacity:0, transform:"translateY(110px)" }, { opacity:1, transform:"none" }], 480, 700 + i * 65, BACK); var p = e.querySelector(".pi"); go(p, [{ transform:"scale(.2) rotate(-25deg)" }, { transform:"none" }], 460, 830 + i * 65, BACK); });
-  go($("uiDrive"), [{ opacity:0, transform:"translateX(120%)" }, { opacity:1, transform:"none" }], 520, 1000);
-  [$("mSet"), $("uiHomeCash")].forEach(function(e, i){ go(e, [{ opacity:0, transform:"translateY(-90px)" }, { opacity:1, transform:"none" }], 420, 820 + i * 70, BACK); });
-  return true;
-}
-window.HOMESCENE = { draw:draw, enter:enter,
-  /* the road rushes past while the car arrives, then settles (98-home asks for it) */
-  rush:function(){ var t = secs() - from; return t < 1.5 ? 12 + 46 * Math.pow(1 - t / 1.5, 2) : 0; } };
-})();
-</script>
+<script src="js/54.js"></script>
 <style>
 #title{ position:fixed; inset:0; z-index:200; background:#0a0b10; cursor:pointer; overflow:hidden; border:0; padding:0; width:100%; height:100%; display:block; border-radius:0; transition:opacity .28s; } #title.go{ background:none; pointer-events:none; } #title.out{ opacity:0; pointer-events:none; }
 #title canvas{ display:block; width:100%; height:100%; object-fit:cover; image-rendering:pixelated; }
 </style>
-<script src="js/28.js"></script>
+<script src="js/55.js"></script>
+<script src="js/56.js"></script>
 </body>
 </html>
