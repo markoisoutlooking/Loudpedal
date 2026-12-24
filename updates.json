@@ -1,0 +1,36 @@
+{
+  "game": "Loud Pedal",
+  "version": "1.4.0",
+  "updates": [
+    {
+      "v": "1.4.0",
+      "date": "2026-12-24",
+      "title": "Controls + navigation fixes"
+    },
+    {
+      "v": "1.3.0",
+      "date": "2026-12-24",
+      "title": "Dirty crash fix"
+    },
+    {
+      "v": "1.2.0",
+      "date": "2026-12-24",
+      "title": "Dyno room + garage tabs"
+    },
+    {
+      "v": "1.1.0",
+      "date": "2026-12-24",
+      "title": "The forge"
+    },
+    {
+      "v": "1.0.0",
+      "date": "2026-12-22",
+      "title": "2D pixel Loud Pedal"
+    }
+  ],
+  "coming": [
+    "Offline cache (PR #3)",
+    "Hazard warnings naming the vehicle",
+    "More cars and engines via GitHub"
+  ]
+}
