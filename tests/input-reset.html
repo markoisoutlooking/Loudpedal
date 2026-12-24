@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Driving input reset checks</title>
+<pre id="result">Running…</pre>
+<script>
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+const savedData = () => JSON.stringify(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)]));
+const originalData = savedData();
+frame.addEventListener("load", function(){
+  const game = this.contentWindow;
+  const result = document.getElementById("result");
+  const run = code => game.eval(code);
+  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  const keyDown = code => game.dispatchEvent(new game.KeyboardEvent("keydown", { code }));
+  const visibility = hidden => {
+    Object.defineProperty(game.document, "hidden", { configurable:true, value:hidden });
+    game.document.dispatchEvent(new game.Event("visibilitychange"));
+  };
+  const holdKeys = () => ["KeyW", "KeyS", "KeyC", "KeyA", "Space"].forEach(keyDown);
+  const checkReleased = () => {
+    const input = run("inputTargets()");
+    assert(input.throttle === 0 && input.brake === 0 && input.clutch === 0, "Pedal keys remained pressed");
+    assert(!run("keys.KeyA") && !run("S.handbrake"), "Steering or handbrake remained pressed");
+  };
+  try {
+    holdKeys();
+    visibility(false);
+    assert(run("inputTargets().throttle") === 1 && run("S.handbrake"), "Visible event released held keys");
+    visibility(true);
+    checkReleased();
+
+    holdKeys();
+    game.dispatchEvent(new game.Event("blur"));
+    checkReleased();
+
+    run('SLIDER.spring = true; ["gas", "brake", "clutch"].forEach(n => setSliderRaw(n, 0.7, false))');
+    visibility(true);
+    assert(run('["gas", "brake", "clutch"].every(n => sliderState[n].value === null)'), "Spring pedals did not reset");
+
+    run('SLIDER.spring = false; ["gas", "brake", "clutch"].forEach(n => setSliderRaw(n, 0.7, false))');
+    visibility(true);
+    assert(run('sliderState.gas.value > 0 && sliderState.brake.value > 0 && sliderState.clutch.value === null'), "Latched pedal setting changed");
+    assert(savedData() === originalData, "Test changed stored progress");
+    result.textContent = "PASS: visibility, blur, spring and latched pedal checks";
+  } catch (error) {
+    result.textContent = "FAIL: " + error.message;
+  } finally {
+    delete game.document.hidden;
+    run('SLIDER.spring = true; window.dispatchEvent(new Event("blur"))');
+  }
+});
+// Keep the game's automatic saves away from the player's stored progress.
+fetch("../index.html").then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL("../", location.href).href;
+  const storage = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + storage + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>

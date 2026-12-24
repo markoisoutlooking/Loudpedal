@@ -449,7 +449,9 @@ window.addEventListener("blur", ()=>{
 
 document.addEventListener("visibilitychange", ()=>{
   if (!document.hidden) return;
-  hbPointers.clear(); hbStageHeld = false; hbPadHeld = false; refreshHandbrake();
+  hbPointers.clear(); hbStageHeld = false; hbPadHeld = false;
+  for (const k in keys) keys[k]=false;
+  refreshHandbrake();
   for (const name in sliderState){
     const st = sliderState[name];
     st.pointer = null; st.touch = null;
@@ -633,7 +635,7 @@ function physicsCore(dt){
     const spool = clamp((S.rpm - T.spoolStart)/(T.spoolFull - T.spoolStart), 0, 1);
     /* real lag: boost follows exhaust flow (rpm x throttle x load), and a
        bigger turbo spools slower but makes more top-end */
-    const turboSize = S.turboSize || 1;                    // 0 small 1 stock 2 big
+    const turboSize = S.turboSize ?? 1;                    // 0 small 1 stock 2 big
     const flow = clamp(S.rpm / E.redline, 0, 1.1) * clamp(autoThrottle, 0, 1) * (0.45 + S.load*0.75);
     let target = T.maxBoost * TUNE.boost * (S.dynoBoostF||1) * Math.pow(autoThrottle, 1.25) * spool *
       (turboSize === 2 ? 1.22 : turboSize === 0 ? 0.88 : 1) * clamp(0.35 + flow*1.15, 0.35, 1.12);

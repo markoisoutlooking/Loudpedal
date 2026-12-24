@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Leave driving checks</title>
+<pre id="result">Running…</pre>
+<script>
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+const savedData = () => JSON.stringify(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)]));
+const originalData = savedData();
+frame.addEventListener("load", function(){
+  const game = this.contentWindow, doc = game.document;
+  const result = document.getElementById("result");
+  const el = id => doc.getElementById(id);
+  const click = id => el(id).click();
+  const isOpen = id => el(id).classList.contains("open");
+  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  try {
+    click("mGarage");
+    assert(isOpen("uiMyGarage") && !el("uiLeaveConfirm").open, "Home garage should open directly");
+    game.MY_GARAGE.close();
+    click("uiDrive"); click("uiMenuBtn");
+
+    // Cancel must run before the existing work-car cleanup listener.
+    const state = game.eval("S"), oldWorkCar = state.workCar, endTest = game.CARLOT.endTest;
+    let ended = false;
+    state.workCar = "taxi";
+    game.CARLOT.endTest = function(){ ended = true; };
+    click("pGarage");
+    assert(el("uiLeaveConfirm").open && !isOpen("uiMyGarage") && !ended, "Garage opened before confirmation");
+    click("uiLeaveCancel");
+    assert(!ended && state.workCar === "taxi" && isOpen("uiPause"), "Cancel changed the drive");
+    state.workCar = oldWorkCar; game.CARLOT.endTest = endTest;
+
+    click("pPlaces");
+    assert(el("uiLeaveTitle").textContent === "Choose another place?" && !isOpen("uiModes"), "Places did not ask first");
+    click("uiLeaveContinue");
+    assert(isOpen("uiModes") && !el("uiLeaveConfirm").open, "Places did not open after confirmation");
+    click("uiModesBack");
+
+    click("pSettings");
+    assert(el("uiLeaveConfirm").open && !isOpen("uiSettings"), "Settings did not ask first");
+    click("uiLeaveContinue");
+    assert(isOpen("uiSettings"), "Settings did not open after confirmation");
+    click("uiSettingsBack");
+
+    click("pGarage"); click("uiLeaveContinue");
+    assert(isOpen("uiMyGarage"), "Garage did not open after confirmation");
+    game.MY_GARAGE.close();
+    if (!isOpen("uiPause")) game.__ui.open("uiPause");
+    click("pHome");
+    assert(el("uiLeaveConfirm").open && !doc.body.classList.contains("ui-home"), "Home did not ask first");
+    click("uiLeaveContinue");
+    assert(doc.body.classList.contains("ui-home"), "Home did not open after confirmation");
+    assert(savedData() === originalData, "Test changed stored progress");
+    result.textContent = "PASS: home, garage, places, settings, cancel and confirmation checks";
+  } catch (error) {
+    result.textContent = "FAIL: " + error.message;
+  }
+});
+// Exercise the real game without writing to the player's saved progress.
+fetch("../index.html").then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL("../", location.href).href;
+  const storage = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + storage + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>

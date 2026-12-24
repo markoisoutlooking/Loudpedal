@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Save progress checks</title>
+<pre id="result">Running…</pre>
+<script>
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+const stored = {};
+window.saveFixture = {
+  getItem:key => Object.prototype.hasOwnProperty.call(stored, key) ? stored[key] : null,
+  setItem:(key, value) => { stored[key] = String(value); },
+  removeItem:key => { delete stored[key]; }
+};
+const savedData = () => JSON.stringify(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)]));
+const originalData = savedData();
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+let html, loads = 0;
+frame.addEventListener("load", function(){
+  const game = this.contentWindow, state = game.eval("S");
+  try {
+    if (++loads === 1){
+      state.money = 4321;
+      state.earned = 876;
+      game.eval('setUnits("kmh")');
+      game.__saveGame();
+      assert(stored["carsim.save.v1"], "Progress was not saved");
+      frame.srcdoc = html;
+      return;
+    }
+    assert(state.money === 4321 && state.earned === 876, "Money or earnings were not restored");
+    assert(state.units === "kmh", "Speed units were not restored");
+    assert(savedData() === originalData, "Test changed stored progress");
+    document.getElementById("result").textContent = "PASS: progress survives a reload";
+  } catch (error) {
+    document.getElementById("result").textContent = "FAIL: " + error.message;
+  }
+});
+// The iframe uses a disposable in-memory store rather than the player's saves.
+fetch("../index.html").then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(source => {
+  const base = new URL("../", location.href).href;
+  html = source.replace("<head>", '<head><base href="' + base + '"><script>Object.defineProperty(window,"localStorage",{value:parent.saveFixture});<\/script>');
+  frame.srcdoc = html;
+  document.body.appendChild(frame);
+}).catch(error => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>

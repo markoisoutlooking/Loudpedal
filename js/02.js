@@ -248,6 +248,49 @@ function syncLabels(){
   syncHome();
 }
 
+/* Confirm before a pause-menu action takes the player away from the road. */
+var leaveDialog = $("uiLeaveConfirm"), leaveAction = null, leaving = false;
+var leaveChoices = {
+  pGarage:["Head to the garage?", "You'll leave the driving screen to visit your garage.", "Go to garage"],
+  uiPauseGarage:["Head to the garage?", "You'll leave the driving screen to visit your garage.", "Go to garage"],
+  uiPauseCustom:["Customize your car?", "You'll leave the driving screen to customize your car.", "Customize"],
+  pPlaces:["Choose another place?", "You'll leave the driving screen to choose where to go next.", "Choose a place"],
+  uiPauseModes:["Choose another place?", "You'll leave the driving screen to choose where to go next.", "Choose a place"],
+  pSettings:["Open settings?", "Your drive is paused while you adjust your settings.", "Open settings"],
+  uiPauseSettings:["Open settings?", "Your drive is paused while you adjust your settings.", "Open settings"],
+  uiPauseLearn:["Open driving lessons?", "You'll leave the driving screen to view the lessons.", "Open lessons"],
+  pHome:["Return home?", "You'll leave the current drive and return to the main menu.", "Go home"],
+  uiPauseHome:["Return home?", "You'll leave the current drive and return to the main menu.", "Go home"],
+  pRestart:["Restart this run?", "Your current run will start over.", "Restart"],
+  uiPauseRestart:["Restart this run?", "Your current run will start over.", "Restart"],
+  uiPauseResults:["End this run?", "You'll leave the driving screen and see your results.", "See results"],
+  pPhoto:["Open photo mode?", "You'll leave the driving controls to take a photo.", "Open photo mode"],
+  uiPausePhoto:["Open photo mode?", "You'll leave the driving controls to take a photo.", "Open photo mode"],
+  pReplay:["Watch a replay?", "You'll switch from driving to a replay if one is available.", "Watch replay"],
+  uiPauseReplay:["Watch a replay?", "You'll switch from driving to a replay if one is available.", "Watch replay"]
+};
+document.addEventListener("click", function(e){
+  if (leaving || !driving || !$("uiPause").classList.contains("open")) return;
+  var button = e.target.closest && e.target.closest("button"), choice = button && leaveChoices[button.id];
+  if (!choice || !$("uiPause").contains(button)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  leaveAction = button;
+  $("uiLeaveTitle").textContent = choice[0];
+  $("uiLeaveMessage").textContent = choice[1];
+  $("uiLeaveContinue").textContent = choice[2];
+  leaveDialog.showModal();
+}, true);
+document.addEventListener("keydown", function(e){ if (leaveDialog.open) e.stopPropagation(); }, true);
+leaveDialog.addEventListener("close", function(){ leaveAction = null; });
+$("uiLeaveCancel").addEventListener("click", function(){ leaveDialog.close(); });
+$("uiLeaveContinue").addEventListener("click", function(){
+  var action = leaveAction;
+  leaveDialog.close();
+  if (!action || !action.isConnected) return;
+  leaving = true;
+  try{ action.click(); } finally{ leaving = false; }
+});
+
 /* ---------- wiring ---------- */
 $("uiDrive").addEventListener("click", function(){ startDriving(false); });
 $("uiModesDrive").addEventListener("click", function(){ startDriving(false); });

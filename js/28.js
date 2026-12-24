@@ -81,14 +81,18 @@ function drawPoster(t, dt){
   flag();
 }
 function tap(t, x, y){ if (still || t % 1.1 < .78) c.drawImage(pic("tap"), Math.round(x - 87), Math.round(y)); }
+var titleFrame = 0;
+function queueFrame(){ if (!titleFrame && !done) titleFrame = requestAnimationFrame(frame); }
 function frame(now){
-  if (done) return; requestAnimationFrame(frame);
+  titleFrame = 0; if (done) return;
   size(); var need = ["poster_" + (up ? 1 : 0), "skyline", "slash_logo", "tap"], ok = true; need.forEach(function(n){ if (!ready(pic(n))) ok = false; });
-  if (!ok) return; if (!t0) t0 = last = now;
+  if (!ok){ queueFrame(); return; } if (!t0) t0 = last = now;
   if (still && now - t0 > 200) return;
+  queueFrame();
   if (now - last < 15 && now !== t0) return;                                        /* at most 60 a second on fast screens */
   step((now - t0) / 1000 + 2, Math.min(.05, (now - last) / 1000)); last = now;
 }
+function resize(){ if (still && !done){ t0 = last = 0; queueFrame(); } }
 function step(t, dt){
   if (go){ T += dt; if (T >= WIPE && window.__title){ window.__title = null; el.classList.add("go"); dispatchEvent(new CustomEvent("titleout", { detail:{ ms:Math.round((END - WIPE) * 1000) } })); } if (T >= END){ finish(); return; } }
   c.imageSmoothingEnabled = false; drawPoster(t, dt); }
@@ -100,12 +104,13 @@ function close(rev){
 function revs(){ var b = document.getElementById("carTap"); if (b) b.click(); }
 function finish(fade){
   if (done) return; done = true; if (window.__title){ window.__title = null; dispatchEvent(new CustomEvent("titleout", { detail:{ ms:280 } })); } removeEventListener("keydown", key, true);
+  removeEventListener("resize", resize); if (titleFrame) cancelAnimationFrame(titleFrame); titleFrame = 0;
   if (fade) el.classList.add("out"); setTimeout(function(){ el.remove(); img = {}; puffs = []; balls = {}; }, fade ? 320 : 0);
 }
 function key(e){ if (e.key === "Tab" || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); close(true); }
-el.addEventListener("click", function(){ close(true); }); addEventListener("keydown", key, true);
+el.addEventListener("click", function(){ close(true); }); addEventListener("keydown", key, true); addEventListener("resize", resize);
 window.__title = { close:close, drive:function(){ return { speed:v, road:road }; }, step:step };
 /* the start screen underneath does not need drawing until the title is gone */
 var under = drawRoad; drawRoad = function(){ if (window.__title && !done) return; return under.apply(this, arguments); };
-requestAnimationFrame(frame);
+queueFrame();
 })();

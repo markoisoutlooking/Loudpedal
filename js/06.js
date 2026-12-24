@@ -483,13 +483,16 @@ function posOf(e){
 function gearAt(x, y){ if (Math.abs(y - MID) < 8) return 0; var c = 0; COL.forEach(function(v, i){ if (Math.abs(v - x) < Math.abs(COL[c] - x)) c = i; }); return slotGear(c, y < MID ? -1 : 1); }
 var cur = function(){ return S.pendingGear !== null ? S.pendingGear : S.gear; };
 lv.addEventListener("pointerdown", function(e){ e.preventDefault(); if (drag) return; try{ lv.setPointerCapture(e.pointerId); }catch(x){} try{ initAudio(); }catch(x){} var p = posOf(e); drag = { id:e.pointerId, p0:p, p:p, moved:false, blocked:false, outAt:0 }; });
-lv.addEventListener("pointermove", function(e){ if (!drag || e.pointerId !== drag.id) return; e.preventDefault(); drag.p = posOf(e); if (Math.hypot(drag.p[0] - drag.p0[0], drag.p[1] - drag.p0[1]) > 5) drag.moved = true; });
+window.addEventListener("pointermove", function(e){ if (!drag || e.pointerId !== drag.id) return; e.preventDefault(); drag.p = posOf(e); if (Math.hypot(drag.p[0] - drag.p0[0], drag.p[1] - drag.p0[1]) > 5) drag.moved = true; }, { passive:false });
 var drop = function(e){
   if (!drag || e.pointerId !== drag.id) return; var d = drag; drag = null; if (e.type === "pointercancel") return;
   if (isAuto()){ var i = 0; AX.forEach(function(v, k){ if (Math.abs(v - d.p[0]) < Math.abs(AX[i] - d.p[0])) i = k; }); requestGear(i - 1); return; }
   if (!d.moved) requestGear(gearAt(d.p[0], d.p[1])); else if (Math.abs(K.y - MID) < 9 && cur() !== 0) requestGear(0);
 };
-lv.addEventListener("pointerup", drop); lv.addEventListener("pointercancel", drop); lv.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+window.addEventListener("pointerup", drop); window.addEventListener("pointercancel", drop);
+window.addEventListener("blur", function(){ drag = null; });
+document.addEventListener("visibilitychange", function(){ if (document.hidden) drag = null; });
+lv.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 function moveLever(dt){
   var to, sp = dt * 420;
   if (drag && drag.moved && isAuto()){ K.x += (clamp(drag.p[0], AX[0], AX[2]) - K.x) * .6; K.y = 17; return; }

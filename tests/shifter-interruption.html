@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shifter interruption checks</title>
+<pre id="result">Running…</pre>
+<script>
+const frame = document.createElement("iframe");
+frame.style.cssText = "position:fixed;left:0;top:-2000px;width:844px;height:390px;border:0";
+frame.title = "Game under test";
+const savedData = () => JSON.stringify(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)]));
+const originalData = savedData();
+frame.addEventListener("load", function(){
+  const game = this.contentWindow, doc = game.document, state = game.eval("S");
+  const result = document.getElementById("result");
+  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  try {
+    doc.getElementById("uiDrive").click();
+    state.auto = true; state.autoSel = 0;
+    const lever = doc.getElementById("rlShift"), rect = lever.getBoundingClientRect();
+    assert(rect.width > 0 && rect.height > 0, "Gear lever is not visible");
+    const send = (target, type, id, x) => target.dispatchEvent(new game.PointerEvent(type, {
+      pointerId:id, clientX:rect.left + rect.width * x, clientY:rect.top + rect.height * .5,
+      bubbles:true, cancelable:true
+    }));
+    const down = (id, x) => send(lever, "pointerdown", id, x);
+    const up = (id, x) => send(game, "pointerup", id, x);
+    const neutral = () => { game.eval("requestGear(0)"); assert(state.autoSel === 0, "Could not select neutral"); };
+
+    down(41, .5); up(41, .5); down(42, .82); up(42, .82);
+    assert(state.autoSel === 1, "A release outside the lever blocked the next touch");
+
+    neutral(); down(43, .82); send(game, "pointercancel", 43, .82);
+    assert(state.autoSel === 0, "Cancel selected a gear");
+    down(44, .82); up(44, .82);
+    assert(state.autoSel === 1, "A canceled drag blocked the next touch");
+
+    neutral(); down(45, .5); up(46, .82); send(game, "pointermove", 45, .82); up(45, .82);
+    assert(state.autoSel === 1, "Another pointer interrupted the active drag");
+
+    neutral(); down(47, .5); game.dispatchEvent(new game.Event("blur")); down(48, .82); up(48, .82);
+    assert(state.autoSel === 1, "Focus loss blocked the next touch");
+    neutral(); down(49, .5);
+    Object.defineProperty(doc, "hidden", { configurable:true, value:true });
+    doc.dispatchEvent(new game.Event("visibilitychange")); delete doc.hidden;
+    down(50, .82); up(50, .82);
+    assert(state.autoSel === 1, "Hiding the game blocked the next touch");
+    assert(savedData() === originalData, "Test changed stored progress");
+    result.textContent = "PASS: shifter release, cancellation, multitouch and focus checks";
+  } catch (error) {
+    result.textContent = "FAIL: " + error.message;
+  }
+});
+// Exercise the real game without writing to the player's saved progress.
+fetch("../index.html").then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL("../", location.href).href;
+  const storage = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + storage + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>

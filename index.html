@@ -2352,6 +2352,24 @@
   </div>
 </div>
 
+<style>
+  #uiLeaveConfirm{ width:min(480px, 90vw); max-height:90dvh; overflow:auto; box-sizing:border-box;
+    padding:24px; border:1px solid var(--glass-line); border-radius:20px;
+    background:var(--panel); color:var(--ink); box-shadow:0 24px 70px rgba(0,0,0,.55); }
+  #uiLeaveConfirm::backdrop{ background:rgba(4,8,13,.78); }
+  #uiLeaveConfirm h2{ margin:0; font-size:24px; }
+  #uiLeaveConfirm .ui-row{ margin-top:20px; }
+  body.rot #uiLeaveConfirm{ width:min(480px, 90vh); max-height:90vw; transform:rotate(90deg); }
+</style>
+<dialog id="uiLeaveConfirm" aria-labelledby="uiLeaveTitle" aria-describedby="uiLeaveMessage">
+  <h2 id="uiLeaveTitle">Leave the road?</h2>
+  <p class="ui-sub" id="uiLeaveMessage"></p>
+  <div class="ui-row">
+    <button class="ui-btn" id="uiLeaveCancel" type="button" autofocus>Stay here</button>
+    <button class="ui-btn ui-primary" id="uiLeaveContinue" type="button">Continue</button>
+  </div>
+</dialog>
+
 <div class="ui-overlay" id="uiResults" role="dialog" aria-label="Your results">
   <div class="ui-scrim"></div>
   <div class="ui-panel ui-sheet" style="width:min(620px,94vw)">
