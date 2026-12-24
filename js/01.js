@@ -1255,7 +1255,6 @@ function updateSampleVoice(o){
   return o.running && g > 0.002;
 }
 function audioShiftDuck(){
-  
   if (AC && A){ A.duckUntil = AC.currentTime + 0.045; A.barkUntil = AC.currentTime + 0.20; A.barkAmt = 0.55*clamp(S.throttle, 0, 1);
     /* full-throttle upshift: the cut leaves one charge to crack in the pipe */
     const E = eng(), pop = exhProfile().pop, p = popsOf(E), hard = S.throttle > 0.75 && S.rpm > E.redline*0.62;
@@ -1265,7 +1264,6 @@ function audioShiftDuck(){
     }
     if (p && hard && S.lastShiftDir > 0 && pop > 0.3 && Math.random() < p.shift*(S.backfireMode === "aggressive" ? 1.4 : 1)){
       playSampleOneShot(popSound(p), (0.24 + Math.random()*0.20)*pop*SND.crackle*camNow()[0], (0.85 + Math.random()*0.35)*(1.05 - 0.25*p.bang));
-      
     }
   }
 }
@@ -1549,7 +1547,7 @@ function updateAudioCore(){
       const p = popsOf(E);
       if (t > 3.18 && p && Math.random() < dtA*(t < 3.9 ? 13 : 3)*p.lift){
         const g = 0.14 + Math.random()*0.30;
-        playSampleOneShot(popSound(p), g*SND.crackle, (0.7 + Math.random()*0.6)*(1.08 - 0.25*p.bang), (Math.random() - 0.5)*0.3); 
+        playSampleOneShot(popSound(p), g*SND.crackle, (0.7 + Math.random()*0.6)*(1.08 - 0.25*p.bang), (Math.random() - 0.5)*0.3);
       }
     }
   }
@@ -1632,7 +1630,6 @@ function updateAudioCore(){
         const g = 0.12 + Math.random()*0.28;
         playSampleOneShot(popSound(P), g*clamp(exhProfile().pop, 0.3, 1.2)*SND.crackle*camNow()[0],
           (0.65 + Math.random()*0.6)*(1.08 - 0.25*P.bang), (Math.random()-0.5)*0.3);
-        
       }
     }
   }
@@ -1722,7 +1719,7 @@ function updateAmbience(E, body, sm, dtA, now, amb, camWind){
     if (A.drops){ setP(A.drops.g.gain, amb*(S.cond === "storm" ? 0.62 : 0.40)*(S.camera === "cockpit" ? 1.5 : 1), 0.3); setP(A.drops.s.playbackRate, 1 + clamp(kmh/200, 0, 0.6), 0.3); }
   } else if (A.drops){ bankStop(A.drops, 0.5); A.drops = null; }
   if (amb){
-    if (S.offroad && spd > 5 && Math.random() < dtA*3.2){ thump(84 + Math.random()*40, 0.07 + Math.random()*0.05, 0.11);  }
+    if (S.offroad && spd > 5 && Math.random() < dtA*3.2){ thump(84 + Math.random()*40, 0.07 + Math.random()*0.05, 0.11); }
     /* slab joints: front axle then rear axle */
     if (!dirt && kmh > 45){
       const j = Math.floor(S.distance/38);
@@ -1739,7 +1736,7 @@ function updateAmbience(E, body, sm, dtA, now, amb, camWind){
   setP(A.brakeFilter.frequency, 1250 + spd*14, 0.1);
   setP(A.brakeGain.gain, amb*(slide < 0.4 ? 0.11 : 0.04)*scrub*(1 + (S.brakeHeat || 0)*0.9)*(0.82 + 0.18*Math.sin(S.distance*3.03)), 0.04);
   if (amb && (S.absPulse || (br > 0.55 && spd > 7 && sm.slip > 0.3 && S.lockF === undefined)) && now - A.lastAbsAt > 0.085){
-    A.lastAbsAt = now;  burst({ type:"bandpass", freq:420 + Math.random()*160, q:1.4, gain:0.075, dur:0.05 });
+    A.lastAbsAt = now; burst({ type:"bandpass", freq:420 + Math.random()*160, q:1.4, gain:0.075, dur:0.05 });
   }
   /* thin pads sing, pads worn to the steel grind, and both follow the turning wheel */
   if (amb && br > 0.12 && spd > 1.5 && !S.brakesOut && S.pads > CHASSIS.THIN && now > (A.wornAt || 0)){
@@ -1811,7 +1808,6 @@ function thump(freq, gain, dur){
 /* gear clunk. Above 1 the callers mean a collision; kind can say which:
    "crash" | "scrape" | "land" | "cone" */
 function audioClunk(strength, kind){
-  
   if (!AC) return;
   if ((kind || strength > 1) && audioImpact(kind || "crash", strength)) return;
   /* a lever moving through its gate, an automatic taking up, or a paddle box firing */
@@ -1867,7 +1863,6 @@ function thunderSound(){
   setTimeout(()=>burst({type:"lowpass", freq:260, freqEnd:48, gain:0.20, dur:2.2}), 420);
 }
 function audioGrind(){
-  
   if (!AC) return;
   if (sfx("grind", { rate:0.92 + Math.random()*0.18 })) return;
   for (let i=0;i<3;i++)
@@ -1895,14 +1890,12 @@ function audioCrackle(n, vol){
 }
 /* the key or the button; the starter motor and the engine it turns are in 24c-starting.js */
 function audioStarter(){
-  
   if (!AC || !A) return;
   if (eng().electric){ sfx("start_button"); sfx("ev_on", { delay:0.16 }); return; }
   sfx(window.__engine && __engine.push() ? "start_button" : "key_turn", { gain:0.9 });
   ensureSampleVoice(eng().id);
 }
 function audioStall(){
-  
   if (!AC || !A) return;
   /* the engine lurches to a stop: slowing, weakening thuds */
   let t = 0;
@@ -4820,7 +4813,6 @@ function backfirePop(scale){
   for (let i=0;i<n;i++){
     const delay = 0.04 + Math.random()*0.14 + i * (0.045 + Math.random()*0.11) * (roll >= 0.8 ? 1.6 : 1);
     setTimeout(()=>{
-      
       if (!AC) return;
       const popName = bigBang ? "pop3" : popSound(p);
       const realPop = playSampleOneShot(popName,
@@ -15985,7 +15977,7 @@ function pwSide(c, E, V){
   for (let k = Math.floor(m0 / sm); k <= m1 / sm; k++){ const m = (k + 0.2 + pwH(k, 91) * 0.6) * sm, b = pwBiome(E, m); if (!b.side.length || pwH(k, 92) > (b.lots ? 0.85 : 0.5) || V.clear && V.clear(m)) continue; const d = b.side[pwH(k, 93) * b.side.length | 0], o = pwGet(E, d, 4, pwH(k, 94) * d.n | 0), X = Math.round(m * ppm); if (o){ const y = y0 + gy(X) - Math.round(pwH(k, 95) * 3); pwCast(c, o, X - off, y, sd, roadW); pwPut(c, o, X - off, y); } }
   for (let r = 0; r < 2; r++) for (let bi = 0; bi < E.th.b.length; bi++){ const bb = E.th.b[bi], g = bb.reg && bb.reg[r]; if (!g || E.th.b.indexOf(bb) !== bi) continue; const st = E.every(g[0]); for (let k = Math.floor(m0 * ppm / st) - 1; k * st < off + E.VW + 140; k++){ const X = k * st, m = X / ppm; if (pwBiome(E, m) !== bb || V.clear && V.clear(m)) continue; const o = pwGet(E, g[1], 4, g[1].n > 1 ? (k % g[1].n + g[1].n) % g[1].n : 0); if (o){ pwCast(c, o, X - off, y0 + gy(X) + g[2], sd && g[1] !== PD.pole && sd, roadW); pwPut(c, o, X - off, y0 + gy(X) + g[2]); } } }
 }
-return { hd:m => !!PT[PW_MODE[m] || "drive"].hd, trim:pwTrim, PW, X:PW_EX, P:PD, F:PW_F, env:pwEnv, sun:pwSunDir, scene:pwScene, sky:pwSkyLayer, road:pwRoad, get:pwGet, put:pwPut, tile:pwTile, biome:pwBiome, at:(mode, m) => pwBiome({ th:PT[PW_MODE[mode] || "drive"] }, (Math.floor(m / 20) + 0.5) * 20), ahead:pwAhead, drain:pwDrain, car:pwCarSprite, H:pwH, text:pwText };
+return { hd:m => !!PT[PW_MODE[m] || "drive"].hd, trim:pwTrim, PW, X:PW_EX, P:PD, F:PW_F, env:pwEnv, sun:pwSunDir, scene:pwScene, sky:pwSkyLayer, road:pwRoad, get:pwGet, put:pwPut, tile:pwTile, biome:pwBiome, at:(mode, m) => pwBiome({ th:PT[PW_MODE[mode] || "drive"] }, (Math.floor(m / 20) + 0.5) * 20), ahead:pwAhead, drain:pwDrain, car:pwCarSprite, H:pwH, text:pwText, kit:{ D, G$, PB, P:PD, G:PG, RD, ST:PW_ST, S:pwS, R, flush:pwFlush, rng:pwRng } };
 })();
 /* ---- solid cars --------------------------------------------------------
    Every car is a small 3D shape turned to a three-quarter view and painted
