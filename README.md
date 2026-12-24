@@ -18,6 +18,12 @@ python3 -m http.server 8000
 - **Sound** — per-engine raw samples with load-based response, dyno room echo, radio
 - **Controls** — touch pedals and shifter, arrow steering, tilt, gamepad
 
+## Offline
+
+Served over HTTP(S), a service worker (`sw.js`) caches the game shell and
+scripts after the first load, so later launches work offline and refresh in
+the background when a new version is deployed.
+
 ## Code layout
 
 `index.html` holds the markup/styles and loads the game scripts from `js/`
