@@ -1,202 +1,213 @@
 
-/* =====================================================================
-   THE ROOM BEHIND THE CAR. Everything is painted once in plain colours,
-   then a lighting pass shades it from the lamps and mirrors the wall in
-   the polished floor. Only small things move after that, so it is cheap.
-   The room is 440 wide; a narrower screen shows the middle of it.
-   ===================================================================== */
-window.GARAGE_ROOM = (function(){
+window.GARAGE = (function(){
 "use strict";
-var W = 440, BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-var CLOCK = [340, -118], g, hz;                                     /* what is being painted on, and where the wall meets the floor */
-function R(x, y, w, h, col){ g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
-function dot(x, y, r, col){ pxDisc(g, Math.round(x), Math.round(y), r, col); }
-function line(x0, y0, x1, y1, t, col){ var n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (var i = 0; i <= n; i++) R(x0 + (x1 - x0) * i / n - (t - 1) / 2, y0 + (y1 - y0) * i / n - (t - 1) / 2, t, t, col); }
-/* tiny letters for labels, 3 by 5, each digit is one row of bits */
-var FONT = { 0:"75557", 3:"61216", 5:"74616", L:"44447", A:"25755", E:"74647", G:"34553", H:"55755", I:"72227", N:"65555", O:"25552", P:"65644", R:"65655", S:"34216", T:"72222", V:"55552", 4:"55711", 6:"34652", 8:"25252" };
-function txt(s, x, y, col){ for (var i = 0; i < s.length; i++){ var m = FONT[s[i]]; if (m) for (var r = 0; r < 5; r++) for (var b = 0; b < 3; b++) if (+m[r] & (4 >> b)) R(x + i * 4 + b, y + r, 1, 1, col); } }
-/* a solid block: lit top edge, shaded foot and right side */
-function box(x, y, w, h, col, soft){ R(x, y, w, h, col); R(x, y, w, 1, pxShade(col, soft ? .12 : .28)); R(x, y + h - 1, w, 1, pxShade(col, -.38)); R(x + w - 1, y + 1, 1, h - 1, pxShade(col, -.24)); }
-/* soft shadow on the wall, down and to the right */
-function cast(x, y, w, h, a){ R(x + 2, y + 3, w, h, "rgba(8,10,16," + (a || .3) + ")"); }
-/* a round metal bar, dark at both edges */
-function bar(x, y, w, h, col, flat){ R(x, y, w, h, col); if (flat){ R(x, y, w, 1, pxShade(col, .3)); R(x, y + h - 1, w, 1, pxShade(col, -.35)); } else { R(x, y, 1, h, pxShade(col, -.25)); R(x + 1, y, 1, h, pxShade(col, .32)); R(x + w - 1, y, 1, h, pxShade(col, -.4)); } }
-function tyre(x, y, r, rim){ dot(x, y, r, "#14161b"); dot(x, y, r - 1, "#23262d"); for (var i = 0; i < 20; i++){ var a = i * Math.PI / 10; R(x + Math.cos(a) * (r - 1), y + Math.sin(a) * (r - 1), 1, 1, "#3a3f49"); } dot(x, y, r - 4, "#191b21"); dot(x, y, r - 5, rim); dot(x, y, r - 7, pxShade(rim, -.55)); for (i = 0; i < 5; i++){ a = i * 1.2566 - 1.57; line(x, y, x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6), 2, rim); } dot(x, y, 1, "#2a2e36"); }
-function flatTyre(x, y, w, h){ R(x + 1, y, w - 2, h, "#1b1d23"); R(x, y + 2, w, h - 4, "#1b1d23"); R(x + 2, y, w - 4, 1, "#3d424c"); for (var i = 2; i < w - 2; i += 3) R(x + i, y + 2, 1, h - 4, "#2e323a"); R(x + 1, y + (h >> 1), w - 2, 1, "#101216"); }
+var $ = function(id){ return document.getElementById(id); }, U = window.__ui, L = LOOKS, ST = GARAGE_STAGE;
+var mk = function(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+var tabs = [], cur = { look:"paint", tune:"" }, group = "look", draft = null, sub = {}, mixOpen = "", thumbs = [], first = null, undo = [], redo = [];
+var isOpen = function(){ return $("uiGarage").classList.contains("open"); };
+/* names people use for the paints on the card */
+var NAMES = { "#e5e7eb":"Chalk white","#a9b2be":"Silver","#6b7482":"Gunmetal","#3a414d":"Slate","#1f2430":"Midnight","#c81e1e":"Signal red","#8f1420":"Wine","#c74e12":"Burnt orange","#f07a1e":"Tangerine","#eab308":"Taxi yellow","#f5dc7a":"Cream","#7ab62e":"Lime","#166534":"Racing green","#0f7a5a":"Jade","#0d9488":"Teal","#3fc1d0":"Lagoon","#7cc4f0":"Sky","#2563eb":"Bright blue","#1b3a8a":"Navy","#4338ca":"Indigo","#7c3aed":"Violet","#b56bf0":"Lilac","#db2777":"Magenta","#f59ac0":"Bubblegum","#7a4a2a":"Bronze brown","#c9a877":"Sand" };
 
-/* ---------- the wall and its things ---------- */
-function wall(){
-  var x, y, row = 0, tones = ["#97928a", "#9d988f", "#918c84", "#a29c92", "#8b867f"];
-  for (y = hz - 6; y > -8; y -= 6, row++) for (x = (row & 1) * -7; x < W; x += 14){ var n = pxHash(x * 3 + y * 7), c = tones[n * 5 | 0]; R(x, y, 13, 5, c); R(x, y, 13, 1, pxShade(c, .10)); if (n > .93) R(x + 4, y + 1, 5, 3, "#a0674f"); if (n < .05) R(x + 2, y + 4, 4, 1, "#6b665f"); }
-  g.globalCompositeOperation = "destination-over"; R(0, 0, W, hz, "#6f6a63"); g.globalCompositeOperation = "source-over";
-  /* darker painted lower wall, chipped at the edge */
-  R(0, hz - 62, W, 62, "rgba(28,50,58,.80)"); R(0, hz - 64, W, 3, "#e8b62c"); R(0, hz - 61, W, 1, "rgba(0,0,0,.35)"); for (x = 0; x < W; x += 7) if (pxHash(x) > .7) R(x, hz - 64 + (x % 3), 2, 1, "#97928a");
-  R(0, hz - 5, W, 5, "#23282f"); R(0, hz - 6, W, 1, "#4b535e");
-  /* damp marks and old bolt holes */
-  for (x = 0; x < 26; x++){ var a = pxHash(x * 9 + 1) * W, b = pxHash(x * 5 + 2) * (hz - 70); R(a, b, 1, 1, "#4d4a45"); R(a, b + 1, 1, 2 + pxHash(x) * 7, "rgba(70,60,48,.22)"); }
-  /* steel beam and pipes near the ceiling */
-  var t = hz - 192; R(0, 0, W, Math.max(0, t), "#2a2f38"); for (x = -10; x < W; x += 26){ line(x, t - 24, x + 13, t - 2, 2, "#454d5a"); line(x + 13, t - 2, x + 26, t - 24, 2, "#3b424e"); } R(0, t - 2, W, 5, "#4d5664"); R(0, t - 2, W, 1, "#6f7a8a"); R(0, t + 3, W, 2, "rgba(0,0,0,.4)");
-  bar(0, t + 8, W, 5, "#8a929d", 1); for (x = 30; x < W; x += 74){ R(x, t + 6, 5, 9, "#5d6570"); R(x, t + 6, 5, 1, "#a2abb7"); } R(0, t + 13, W, 2, "rgba(0,0,0,.25)");
+/* ---------- the look being tried on ---------- */
+function paidPart(d){   /* the draft with every unpaid part swapped for what is really fitted */
+  var o = Object.assign({}, d); L.unpaid(d).forEach(function(p){ o[p.slot] = S.look[p.slot]; }); return o; }
+/* which effect shows a change best */
+var FX = { paint:"spray", finish:"spray", roofCol:"down", wrap:"film", wrapCol:"quick", wrapCol2:"quick", stripe:"spray", stripeCol:"quick", number:"stick", plate:"stick", numCol:"stick", wheel:"wheels", rim:"wheels", rimFin:"wheels", rimSize:"", tyre:"wheels", caliper:"quick", calStyle:"quick", stance:"drop", trim:"quick", trimCol:"quick", glow:"glow", glowCol:"glow", lampCol:"lamp", tint:"", tintCol:"down" };
+function effect(a, b, keys){ var k = keys.find(function(q){ return a[q] !== b[q]; }); if (!k) return null; if (keys.filter(function(q){ return a[q] !== b[q]; }).length > 4) return { type:"quick" };
+  if (k in FX){ if (!FX[k]) return null; var tc = { stripe:b.stripeCol, wrapCol:b.wrapCol }[k]; return { type:k === "wrap" && !b.wrap || k === "stripe" && !b.stripe ? "quick" : FX[k], slot:k, col:tc }; } return { type:"part", slot:k, fresh:!!b[k] && b[k] !== "none" }; }
+function change(patch, o){
+  o = o || {}; var was = Object.assign({}, draft), k = Object.keys(patch); Object.assign(draft, patch); if (!k.some(function(q){ return was[q] !== draft[q]; })){ if (!o.quiet) render(true); return; }
+  if (!o.live || !undo.length || undo.live !== k[0]){ if (!o.back){ undo.push(was); if (undo.length > 40) undo.shift(); redo = []; } } undo.live = o.live ? k[0] : "";
+  L.wear(paidPart(draft)); pay(); ST.show(draft, S.bodyIdx, o.live ? null : o.fx || effect(was, draft, k)); if (!o.quiet) render(true); steps(); if (window.__ui) __ui.sync();
 }
-function door(night){
-  var x, y, X = 148, D = 144, T = hz - 116; cast(X - 5, T - 7, D + 10, 116, .35); box(X - 5, T - 7, D + 10, 8, "#59626e"); bar(X - 5, T, 5, 116, "#6b7480"); bar(X + D, T, 5, 116, "#6b7480");
-  for (y = T, x = 0; y < hz; y += 23, x++){ var c = x & 1 ? "#7d8896" : "#838e9c"; R(X, y, D, 23, c); R(X, y, D, 1, "#a6b1bf"); R(X, y + 21, D, 2, "#525b67"); R(X, y + 7, D, 1, "#75808e"); R(X, y + 14, D, 1, "#8f9aa8"); for (var i = 0; i < 7; i++){ R(X + 2 + i * 23, y + 3, 1, 1, "#4c545f"); R(X + 2 + i * 23, y + 18, 1, 1, "#4c545f"); } }
-  /* a row of windows onto the street */
-  for (i = 0; i < 4; i++){ var wx = X + 7 + i * 34; box(wx, T + 25, 29, 17, "#4a525e"); for (y = 0; y < 13; y++) R(wx + 2, T + 27 + y, 25, 1, night ? pxMix("#131b38", "#45346a", y / 12) : pxMix("#7fb9e6", "#dcecf2", y / 12));
-    for (x = 0; x < 25; x += 5){ var b = 3 + pxHash(i * 31 + x) * 7; R(wx + 2 + x, T + 40 - b, 5, b, night ? "#0c1122" : "#8ba4b5"); if (night && pxHash(i * 7 + x) > .45) R(wx + 3 + x, T + 41 - b, 1, 1, "#ffd36b"); } R(wx + 14, T + 27, 1, 13, "#4a525e"); }
-  R(X + 60, hz - 14, 24, 4, "#2a2f37"); R(X + 60, hz - 14, 24, 1, "#c7d0db");
-  for (x = 0; x < D; x += 12){ g.fillStyle = "#e8b62c"; g.fillRect(X + x, hz - 5, 6, 3); R(X + x + 6, hz - 5, 6, 3, "#1c1f25"); } R(X, hz - 2, D, 2, "#0e1014");
+function startDraft(){ draft = Object.assign({}, S.look); first = draft && Object.assign({}, draft); undo = []; redo = []; pay(); steps(); }
+function steps(){ $("gUndoStep").disabled = !undo.length; $("gRedoStep").disabled = !redo.length; }
+function back(from, to){ if (!from.length) return; to.push(Object.assign({}, draft)); var d = from.pop(); undo.live = ""; change(d, { back:true }); steps(); }
+$("gUndoStep").addEventListener("click", function(){ back(undo, redo); }); $("gRedoStep").addEventListener("click", function(){ back(redo, undo); });
+/* hold Before to see how the car looked when you came in; a quick tap shows it for a moment */
+(function(){ var b = $("gCompare"), on = false, t = 0, off = function(){ if (!on) return; on = false; b.setAttribute("aria-pressed", "false"); ST.show(draft, S.bodyIdx, { type:"quick" }); }; b.setAttribute("aria-pressed", "false");
+  var go = function(){ if (on || !first) return; on = true; t = performance.now(); b.setAttribute("aria-pressed", "true"); ST.show(first, S.bodyIdx, { type:"quick" }); }, up = function(){ setTimeout(off, Math.max(0, 1100 - performance.now() + t)); };
+  b.addEventListener("pointerdown", go); ["pointerup","pointercancel","pointerleave"].forEach(function(n){ b.addEventListener(n, up); }); b.addEventListener("click", function(){ if (!on && performance.now() - t > 1300){ go(); up(); } }); })();
+function pay(){
+  var u = group === "look" ? L.unpaid(draft) : [], sum = u.reduce(function(a, p){ return a + p.price; }, 0), b = $("gBuy");
+  $("gPay").classList.toggle("on", !!u.length); $("gCash").textContent = fmtMoney(S.money); if (!u.length) return;
+  b.textContent = S.money >= sum ? "Buy for " + fmtMoney(sum) : "You need " + fmtMoney(sum - S.money) + " more"; b.classList.toggle("no", S.money < sum);
+  b.appendChild(mk("small", "", (u.length > 1 ? u.length + " parts" : u[0].name) + (S.money >= sum ? ", leaves you " + fmtMoney(S.money - sum) : ", " + fmtMoney(sum))));
 }
-/* pegboard with every tool on its own hook, painted outlines where one is missing */
-function pegboard(){
-  var x, y, X = 3, Y = hz - 150, w = 96, h = 66; cast(X, Y, w, h, .35); box(X, Y, w, h, "#b98a52"); R(X, Y, w, 2, "#7a5631"); R(X, Y + h - 2, w, 2, "#7a5631"); R(X, Y, 2, h, "#7a5631"); R(X + w - 2, Y, 2, h, "#7a5631");
-  for (y = Y + 5; y < Y + h - 3; y += 4) for (x = X + 5; x < X + w - 3; x += 4) R(x, y, 1, 1, "#8d6638");
-  var S1 = "#dfe6ee", S2 = "#98a3b0", sh = "rgba(50,28,8,.40)";
-  function wrench(x, y, n){ R(x + 1, y + 2, 3, n + 6, sh); R(x, y, 5, 5, S1); R(x + 2, y, 1, 3, "#8d6638"); R(x + 4, y + 1, 1, 4, S2); R(x + 1, y + 5, 3, n, S1); R(x + 3, y + 5, 1, n, S2); R(x, y + 5 + n, 5, 4, S1); R(x + 2, y + 6 + n, 1, 2, "#6a4a26"); R(x + 4, y + 6 + n, 1, 3, S2); }
-  for (x = 0; x < 6; x++) wrench(X + 6 + x * 7, Y + 6, 17 - x * 2);
-  /* screwdrivers */
-  ["#d8342b", "#d8342b", "#e8b62c", "#e8b62c", "#2f7fd0"].forEach(function(c, i){ var a = X + 51 + i * 6; R(a + 1, Y + 8, 3, 16, sh); R(a, Y + 6, 3, 8, c); R(a, Y + 6, 1, 8, pxShade(c, .35)); R(a, Y + 9, 3, 1, pxShade(c, -.3)); R(a + 1, Y + 14, 1, 9 - i, S1); });
-  /* hammer, pliers, saw, adjustable wrench, tape */
-  var hx = X + 84; R(hx + 1, Y + 8, 3, 24, sh); R(hx - 3, Y + 6, 10, 5, "#6d7783"); R(hx - 3, Y + 6, 10, 1, S1); R(hx + 1, Y + 11, 2, 19, "#c98f4a"); R(hx + 1, Y + 22, 2, 8, "#b8322a");
-  var py = Y + 38; line(X + 8, py, X + 11, py + 7, 2, S2); line(X + 14, py, X + 11, py + 7, 2, S1); dot(X + 11, py + 8, 2, "#59626e"); line(X + 10, py + 9, X + 7, py + 21, 2, "#d8342b"); line(X + 12, py + 9, X + 15, py + 21, 2, "#ef5247");
-  line(X + 23, py, X + 26, py + 7, 2, S2); line(X + 29, py, X + 26, py + 7, 2, S1); dot(X + 26, py + 8, 2, "#59626e"); line(X + 25, py + 9, X + 22, py + 21, 2, "#2f7fd0"); line(X + 27, py + 9, X + 30, py + 21, 2, "#4c9cec");
-  for (x = 0; x < 34; x++){ var d = 9 - x * .18; R(X + 38 + x, py + 3, 1, d, "#c3ccd6"); R(X + 38 + x, py + 3, 1, 1, "#eef3f8"); if (x & 1) R(X + 38 + x, py + 3 + d, 1, 1, "#7a8592"); } R(X + 70, py + 1, 12, 13, "#8c5a2b"); R(X + 73, py + 4, 5, 6, "#b98a52"); R(X + 70, py + 1, 12, 1, "#c98f4a");
-  dot(X + 46, py + 20, 5, "#e8b62c"); dot(X + 46, py + 20, 3, "#2a2e36"); dot(X + 46, py + 20, 1, "#c3ccd6");
-  for (x = 0; x < 4; x++){ dot(X + 60 + x * 8, py + 20, 3, "#aeb8c4"); dot(X + 60 + x * 8, py + 20, 1, "#5c6671"); }
-}
-function bench(){
-  var x, Y = hz - 60; R(0, Y + 6, 96, 54, "rgba(6,8,14,.45)"); box(0, Y, 98, 6, "#a9743f"); R(0, Y + 1, 98, 1, "#c98f4a"); for (x = 5; x < 96; x += 17) R(x, Y + 2, 9, 1, "#8d5d30"); bar(2, Y + 6, 5, 54, "#4d5664"); bar(88, Y + 6, 5, 54, "#4d5664"); box(0, Y + 34, 94, 4, "#7c5530");
-  /* under the bench: oil cans, bolts drawers, a box of parts */
-  [["#d8342b", 9], ["#2f7fd0", 20], ["#e8b62c", 31]].forEach(function(p){ box(p[1], Y + 20, 9, 14, p[0]); R(p[1] + 2, Y + 25, 5, 4, "#f2f5f8"); R(p[1] + 1, Y + 18, 3, 2, "#23272f"); });
-  for (x = 0; x < 8; x++){ var a = 46 + (x % 4) * 10, b = Y + 13 + (x >> 2) * 11; box(a, b, 9, 9, "#59728c"); R(a + 2, b + 4, 5, 3, "#23303d"); R(a + 3, b + 2, 3, 1, "#e9eef4"); }
-  box(10, Y + 41, 34, 19, "#9b7446"); R(10, Y + 41, 34, 2, "#c39a63"); txt("PARTS", 17, Y + 49, "#5c4022"); flatTyre(50, Y + 47, 32, 12);
-  /* on the bench: vise, drill, radio, coffee, a piston */
-  box(6, Y - 9, 20, 5, "#3b6ea5"); R(9, Y - 12, 4, 3, "#6d9cd0"); R(17, Y - 12, 4, 3, "#6d9cd0"); R(11, Y - 4, 9, 4, "#2c5482"); R(26, Y - 7, 7, 1, "#c3ccd6"); R(32, Y - 10, 1, 7, "#c3ccd6");
-  box(39, Y - 14, 27, 14, "#2a2f38"); dot(45, Y - 7, 4, "#11141a"); dot(45, Y - 7, 2, "#4a525e"); dot(60, Y - 7, 4, "#11141a"); dot(60, Y - 7, 2, "#4a525e"); R(50, Y - 11, 5, 3, "#8fe6a0"); R(51, Y - 6, 3, 1, "#c3ccd6"); R(51, Y - 4, 3, 1, "#c3ccd6"); line(63, Y - 15, 70, Y - 25, 1, "#aeb8c4");
-  R(71, Y - 7, 6, 7, "#e9eef4"); R(77, Y - 5, 2, 3, "#c3ccd6"); R(71, Y - 7, 6, 1, "#5b3a22"); R(83, Y - 9, 9, 6, "#c3ccd6"); R(83, Y - 8, 9, 1, "#6d7783"); R(83, Y - 6, 9, 1, "#6d7783"); R(86, Y - 3, 3, 3, "#8d98a5"); R(83, Y - 9, 1, 6, "#eef3f8");
-}
-function chest(){
-  var x = 103, Y = hz - 90, i, c = "#c22d25"; cast(x, Y, 38, 84, .4); box(x, Y, 38, 34, c); R(x, Y, 38, 3, "#e8564a"); box(x - 1, Y + 34, 40, 50, "#b3261f"); R(x - 1, Y + 34, 40, 2, "#e8564a");
-  for (i = 0; i < 4; i++){ var y = Y + 5 + i * 7; box(x + 2, y, 34, 6, "#cf382f"); R(x + 5, y + 2, 28, 1, "#e6ecf2"); R(x + 5, y + 3, 28, 1, "#5e1512"); }
-  [0, 8, 16, 26, 36].forEach(function(d, i){ var n = [7, 7, 9, 9, 10][i]; box(x + 1, Y + 38 + d, 36, n, "#c4322a"); R(x + 4, Y + 40 + d, 30, 1, "#e6ecf2"); R(x + 4, Y + 41 + d, 30, 1, "#5e1512"); });
-  dot(x + 5, hz - 3, 3, "#14161b"); dot(x + 32, hz - 3, 3, "#14161b"); R(x + 26, Y + 56, 9, 5, "#ffd23f"); txt("V8", x + 27, Y + 56, "#14161b"); R(x + 4, Y + 65, 8, 5, "#f2f5f8"); R(x + 4, Y + 67, 8, 1, "#2f7fd0");
-  /* things left on top */
-  R(x + 4, Y - 6, 4, 6, "#2f7fd0"); R(x + 5, Y - 9, 2, 3, "#e9eef4"); R(x + 10, Y - 7, 4, 7, "#3fae5a"); R(x + 11, Y - 9, 2, 2, "#23272f"); R(x + 18, Y - 3, 15, 3, "#d8d2c4"); R(x + 21, Y - 5, 9, 2, "#e9e3d5");
-}
-function posters(){
-  var x = 105, y = hz - 150, i; cast(x, y, 34, 44, .35); for (i = 0; i < 44; i++) R(x, y + i, 34, 1, pxMix("#2b1b57", i < 26 ? "#ff7a3c" : "#ff7a3c", Math.min(1, i / 26))); dot(x + 17, y + 20, 8, "#ffd76a"); for (i = 0; i < 4; i++) R(x + 8, y + 19 + i * 3, 18, 1, pxMix("#c4503f", "#ff7a3c", i / 3)); R(x, y + 27, 34, 17, "#1a1230"); for (i = 0; i < 5; i++) line(x + 17 + (i - 2) * 3, y + 27, x + 17 + (i - 2) * 9, y + 43, 1, "#7a3f8f"); R(x, y + 27, 34, 1, "#ff9d6b");
-  pxCar(g, x + 3, y + 36, 28, "supercar", "#e0312b", { yaw:0, spoiler:false }); txt("NIGHT", x + 7, y + 3, "#fff3d0"); R(x, y, 34, 1, "#fff3d0"); R(x, y + 43, 34, 1, "#c9a06a"); R(x - 1, y - 1, 3, 2, "#e9e3d5"); R(x + 32, y - 1, 3, 2, "#e9e3d5");
-}
-/* empty lift, arms down and ready */
-function lift(){
-  var x, y, X = 303, T = hz - 146; [X, X + 121].forEach(function(p, i){ cast(p, T, 11, 146, .35); bar(p, T, 11, 146, "#2f6db3"); R(p + 4, T + 6, 3, 138, "#1b4274"); R(p + 4, T + 6, 1, 138, "#4d8cd2"); box(p - 4, hz - 5, 19, 5, "#25568d"); for (y = T + 12; y < hz - 16; y += 14) R(p + 9, y, 1, 3, "#7fb2ea"); R(p + 1, T + 24, 9, 12, "#ffd23f"); for (y = 0; y < 12; y += 4) line(p + 1, T + 26 + y, p + 9, T + 24 + y, 1, "#1c1f25"); });
-  box(X - 2, T - 6, 136, 6, "#2f6db3"); txt("4 TON", X + 57, T - 6 + 0, "#eaf3ff");
-  var ay = hz - 26; bar(X + 8, ay, 115, 4, "#3f7fc4", 1); box(X + 6, ay - 6, 8, 11, "#25568d"); box(X + 117, ay - 6, 8, 11, "#25568d"); [34, 92].forEach(function(a){ R(X + a, ay - 4, 8, 4, "#23272f"); R(X + a, ay - 4, 8, 1, "#59626e"); });
-  /* the wall between the posts: a clock, number plates and an old oil sign */
-  var cx = CLOCK[0], cy = hz + CLOCK[1]; dot(cx + 2, cy + 3, 15, "rgba(8,10,16,.3)"); dot(cx, cy, 15, "#c22d25"); dot(cx, cy, 13, "#f3efe2"); for (x = 0; x < 12; x++){ var a = x * Math.PI / 6, n = x % 3 ? 11 : 10; R(cx + Math.sin(a) * n, cy - Math.cos(a) * n, x % 3 ? 1 : 2, x % 3 ? 1 : 2, "#23272f"); }
-  [["#e9eef4", "#2f5fa8", "GT 350", 364, -128], ["#ffd23f", "#23272f", "V8 454", 364, -112]].forEach(function(q){ cast(q[3], hz + q[4], 31, 13, .3); box(q[3], hz + q[4], 31, 13, q[0]); R(q[3] + 1, hz + q[4] + 1, 29, 1, q[1]); txt(q[2], q[3] + 4, hz + q[4] + 5, q[1]); });
-  dot(411, hz - 113, 11, "rgba(8,10,16,.3)"); dot(409, hz - 116, 11, "#2f6db3"); dot(409, hz - 116, 9, "#f3efe2"); R(398, hz - 119, 23, 8, "#c22d25"); R(398, hz - 119, 23, 1, "#ef6256"); txt("OIL", 404, hz - 117, "#ffffff");
-  cast(326, hz - 90, 88, 11, .25); for (x = 0; x < 88; x++) for (y = 0; y < 11; y++) R(326 + x, hz - 90 + y, 1, 1, (x >> 2) + (y >> 2) & 1 ? "#20242b" : "#e9eef4");
-  /* oil drain on its stand, engine on its stand */
-  var ex = X + 74, ey = hz - 38; bar(ex + 11, hz - 20, 4, 16, "#c22d25"); box(ex - 8, hz - 6, 42, 4, "#c22d25"); dot(ex - 6, hz - 2, 2, "#14161b"); dot(ex + 32, hz - 2, 2, "#14161b");
-  box(ex, ey + 5, 28, 15, "#6d7783"); for (x = 0; x < 4; x++){ R(ex + 2 + x * 7, ey + 9, 5, 3, "#3a414b"); R(ex + 2 + x * 7, ey + 9, 5, 1, "#a98a5a"); } box(ex - 1, ey, 13, 6, "#c22d25"); box(ex + 16, ey, 13, 6, "#c22d25"); box(ex + 9, ey - 7, 11, 8, "#aeb8c4"); R(ex + 7, ey - 9, 15, 3, "#dfe6ee"); dot(ex + 1, ey + 15, 5, "#2a2f38"); dot(ex + 1, ey + 15, 3, "#8d98a5"); line(ex + 5, ey + 11, ex + 12, ey - 2, 1, "#14161b");
-  var gx = X + 18; box(gx, hz - 44, 9, 44, "#2f7a48"); R(gx + 2, hz - 48, 5, 4, "#aeb8c4"); box(gx + 11, hz - 40, 9, 40, "#8a2a24"); R(gx + 13, hz - 44, 5, 4, "#aeb8c4"); R(gx, hz - 24, 20, 2, "#c3ccd6"); line(gx + 5, hz - 47, gx + 30, hz - 30, 1, "#d8342b"); line(gx + 30, hz - 30, gx + 26, hz - 6, 1, "#d8342b");
-}
-/* the board behind the sign, and the extinguisher by the door */
-function bits(){
-  var y = signY() - 6; cast(141, y, 158, 31, .4); box(141, y, 158, 31, "#22262e"); R(143, y + 2, 154, 27, "#191c23"); [[143, y + 2], [296, y + 2], [143, y + 28], [296, y + 28]].forEach(function(q){ R(q[0], q[1], 1, 1, "#aeb8c4"); }); var x = 293; box(x, hz - 40, 7, 20, "#d8342b"); R(x + 1, hz - 44, 4, 4, "#23272f"); R(x + 1, hz - 34, 5, 6, "#f2f5f8");
-}
-/* long shelf over the lift: tyres, boxes, a trophy, a helmet */
-function shelf(){
-  var Y = hz - 158, i; cast(300, Y, 140, 4, .4); box(296, Y, 144, 4, "#7c5530"); [312, 372, 430].forEach(function(b){ line(b, Y + 4, b, Y + 11, 2, "#4d5664"); });
-  for (i = 0; i < 3; i++) tyre(309 + i * 21, Y - 11, 10, ["#c3ccd6", "#d4a017", "#8d98a5"][i]);
-  box(364, Y - 14, 19, 14, "#a97f4c"); R(364, Y - 9, 19, 2, "#d9c39a"); box(367, Y - 22, 13, 8, "#bb9059"); dot(393, Y - 7, 7, "#e9eef4"); R(386, Y - 2, 14, 3, "#c3ccd6"); R(392, Y - 9, 9, 4, "#14161b"); R(387, Y - 12, 11, 1, "#d8342b");
-  R(408, Y - 3, 8, 3, "#5b3a22"); R(411, Y - 7, 2, 4, "#e8b62c"); R(407, Y - 15, 10, 8, "#ffd23f"); R(407, Y - 15, 2, 8, "#fff0b0"); R(405, Y - 13, 2, 4, "#e8b62c"); R(417, Y - 13, 2, 4, "#e8b62c"); box(423, Y - 17, 8, 17, "#2f7fd0"); box(432, Y - 13, 8, 13, "#d8342b");
-}
-/* the neon letters. Each word is one bent tube: pairs of x (0 to 8) and y (0 to e) */
-var TUBE = { A:"0e043050848e 0989", B:"0e006082856707 67898c6e0e", C:"816020030b2e6e8d", D:"0e0050838b5e0e", E:"80000e8e 0767", F:"80000e 0767", G:"816020030b2e8e8858", H:"000e 808e 0787", I:"1070 404e 1e7e", J:"808b6e2e0b", K:"000e 8008 368e", L:"000e8e", M:"0e0047808e", N:"0e008e80", O:"2060838b6e2e0b0320", P:"0e006082856707", Q:"2060838b6e2e0b0320 5a8e", R:"0e006082856707 478e", S:"8160200205276789" + "8c6e0e", T:"0080 404e", U:"000b2e6e8b80", V:"004e80", W:"002e476e80", X:"008e 800e", Y:"004780 474e", Z:"00800e8e",
-  0:"2060838b6e2e0b0320 5539", 1:"13404e 1e7e", 2:"022060828" + "50e8e", 3:"00803656888c6e2e0c", 4:"6e600a8a", 5:"80000656888c6e0e", 6:"816020030b2e6e8c89672709", 7:"00803e", 8:"27050220608285" + "67270" + "90c2e6e8c8967", 9:"872705022060828b6e2e0d", "'":"4044", "-":"1777" };
-function signY(){ return Math.max(66, hz - 148); }
-function neon(words, t, col){ var y = signY(); for (var i = 0; i < words.length; i++) (TUBE[words[i]] || "").split(" ").forEach(function(s){ var x = 220 - words.length * 6 + 2 + i * 12, q = function(k){ return parseInt(s[k], 16); }; for (var k = 0; k + 3 < s.length; k += 2) line(x + q(k), y + q(k + 1), x + q(k + 2), y + q(k + 3), t, col); }); }
+$("gBuy").addEventListener("click", function(){
+  var u = L.unpaid(draft), sum = u.reduce(function(a, p){ return a + p.price; }, 0); if (!u.length) return;
+  if (S.money < sum){ tell("Not enough cash yet. Put it back, or earn more by driving."); return; }
+  if (!spendMoney(sum, "parts")) return;
+  u.forEach(function(p){ S.ownedLooks[p.slot + ":" + p.id] = true; }); try{ chirp(2); }catch(e){} L.wear(paidPart(draft)); pay(); render(true); ST.glint(); if (window.__ui) __ui.sync();
+  tell(u.length > 1 ? "Fitted. These parts are yours for every car." : "Fitted. " + u[0].name + " is yours for every car."); if (window.__saveGame) __saveGame();
+});
+$("gUndo").addEventListener("click", function(){ change(paidPart(draft)); });
+var sayT = 0; function tell(t){ $("gSay").innerHTML = ""; $("gSay").appendChild(mk("b", "", t)); clearTimeout(sayT); sayT = setTimeout(function(){ $("gSay").innerHTML = ""; }, 3200); }
 
-/* ---------- the floor ---------- */
-function floor(h){
-  var x, y, i, H = h - hz; R(0, hz, W, H, "#5a626c"); for (y = 0; y < H; y++) for (x = 0; x < W; x += 1 + pxHash(y * 31 + x) * 9 | 0){ var n = pxHash(x * 13 + y * 57); if (n > .72) R(x, hz + y, 1 + n * 2, 1, n > .9 ? "#68717c" : "#525963"); }
-  var P = function(u, z){ return [220 + (u - 220) * (1 + z * 1.15), hz + z * z * .55 * H + z * .45 * H]; }, seg = function(a, b, c, d, t, col){ var p = P(a, b), q = P(c, d); line(p[0], p[1], q[0], q[1], t, col); };
-  for (i = -3; i < 10; i++) seg(i * 62, 0, i * 62, 1, 1, "#424954"); [.10, .30, .58, .93].forEach(function(z){ y = P(0, z)[1]; R(0, y, W, 1, "#424954"); R(0, y + 1, W, 1, "#69727d"); });
-  /* painted bay, worn */
-  for (i = 0; i < 160; i++){ var z = i / 160; [28, 412].forEach(function(u){ var p = P(u, z); if (pxHash(i * 3 + u) > .12) R(p[0] - 1, p[1], 3 + z * 4, 1, "#d9aa2a"); }); }
-  /* oil spots, rubber marks, a drain */
-  [[96, .74, 24, 5], [356, .5, 15, 3], [250, .86, 12, 3], [112, .8, 7, 2]].forEach(function(s){ var p = P(s[0], s[1]); for (var j = -s[3]; j <= s[3]; j++){ var a = Math.sqrt(1 - j * j / (s[3] * s[3] + 1)) * s[2] * (.85 + pxHash(j + s[0]) * .2); R(p[0] - a, p[1] + j, a * 2, 1, "rgba(20,22,30,.42)"); } });
-  for (i = 0; i < 60; i++){ var p = P(150 + i * .4, .35 + i / 95); R(p[0], p[1], 5, 1, "rgba(18,20,26,.28)"); p = P(262 + i * .4, .35 + i / 95); R(p[0], p[1], 5, 1, "rgba(18,20,26,.28)"); }
+/* ---------- small pictures of the choices, 96 by 60, painted between frames and kept ---------- */
+var TW = 192, TH = 120, done = new Map(), FOCUS = { front:[.80, 330], hood:[.70, 280], roof:[.44, 250], wing:[.14, 290], skirt:[.50, 260], fender:[.30, 330], rear:[.12, 340], exhaust:[.18, 320], glow:[.5, 184], wrap:[.5, 184], stripe:[.5, 184], trim:[.5, 184], plate:[.48, 330], idea:[.5, 184] };
+var TURN = { front:.48, hood:.40, wing:-.72, rear:-.88, exhaust:-.72 };
+function wheelPic(c, look, slot){ var o = L.opts(look, S.bodyIdx), M = C3[BODIES[S.bodyIdx].style] || {}, kind = o.wheelKind || M.wheel || "five", near = slot === "calStyle" || slot === "tyre", r = near ? 96 : 54, x = slot === "calStyle" ? 60 : slot === "tyre" ? 130 : 96, y = slot === "tyre" ? 34 : slot === "calStyle" ? 66 : 60, g = c.createRadialGradient(96, 40, 4, 96, 60, 130); g.addColorStop(0, "#5b6674"); g.addColorStop(1, "#272d36"); c.fillStyle = g; c.fillRect(0, 0, TW, TH);
+  pxDrawWheel(c, x, y, r, .3, slot === "calStyle" ? "ten" : kind, o.rim || M.rimCol && !o.wheelKind && M.rimCol || (kind === "chrome" ? "#ccd4de" : "#c3ccd6"), o.caliper || M.caliper || "#b3231b", 0, 0, 1, 0, slot === "calStyle" ? 1 : o.rimSize, slot === "calStyle" ? Object.assign({}, o.brk, { c:3, d:4 }) : o.brk); pxWheelDepth(c, r, (PX_RIMS[slot === "calStyle" ? "ten" : kind] || PX_RIMS.five).rr * (slot === "calStyle" ? 1 : o.rimSize)); }
+function keep(cv, key){ var q = document.createElement("canvas"); q.width = TW; q.height = TH; q.getContext("2d").drawImage(cv, 0, 0); done.set(key, q); if (done.size > 110) done.delete(done.keys().next().value); }
+function thumb(cv, look, slot, key){
+  var c = cv.getContext("2d"), i = S.bodyIdx, b = BODIES[i], f = FOCUS[slot] || [.5, 170], dark = slot === "glow", o = L.opts(look, i); c.imageSmoothingEnabled = false;
+  if (slot === "finish"){ var g = c.createLinearGradient(0, 0, 0, TH); g.addColorStop(0, "#69727e"); g.addColorStop(1, "#30363f"); c.fillStyle = g; c.fillRect(0, 0, TW, TH); ST.sample(c, TW, TH, look.paint, look.finish); keep(cv, key); return; }
+  if (/^(wheel|rimFin|tyre|calStyle)$/.test(slot)){ wheelPic(c, look, slot); keep(cv, key); return; }
+  var yaw = TURN[slot] || 0, q0 = pxSolidBox(b.style, L.opts(L.stock(i), i), yaw), bx = { l:q0.l - ({ wing:.12, rear:.07, exhaust:.07 }[slot] || 0), r:q0.r + (slot === "front" ? .06 : 0), h:q0.h, w:ST.geom(i).w }, tall = bx.h + ({ wing:.09, roof:.06, hood:.02, idea:.05 }[slot] || 0), w = f[1] > 200 ? f[1] * .84 : Math.min(f[1], 178 / bx.w, 96 / tall), gy = Math.round(/wing|roof|hood/.test(slot) ? Math.max(104, 10 + w * tall) : 106); o = Object.assign(o, { night:dark, lights:dark, time:1, wheelRot:.6, yaw:yaw });
+  ST.small(b.style, look.paint, w, o, function(){ if (!cv.isConnected || S.bodyIdx !== i) return;
+    var g = c.createLinearGradient(0, 0, 0, TH); (dark ? [[0, "#0d0f16"], [.74, "#1a1e29"], [.75, "#0a0c11"], [1, "#12151c"]] : [[0, "#4b5460"], [.60, "#7b8693"], [.74, "#646e7a"], [.75, "#30363f"], [1, "#20242b"]]).forEach(function(q){ g.addColorStop(q[0], q[1]); }); c.fillStyle = g; c.fillRect(0, 0, TW, TH); if (!dark){ c.fillStyle = "rgba(233,244,255,.55)"; c.fillRect(22, 5, 62, 3); c.fillRect(110, 5, 62, 3); }
+    pxCar(c, Math.round(clamp(96 - w * (bx.l + (bx.r - bx.l) * f[0]), 184 - w * bx.r, 8 - w * bx.l)), gy, w, b.style, look.paint, o); keep(cv, key); });
 }
-/* near things on the floor, in front of the car */
-function near(gy, h){
-  var y = Math.min(h - 40, gy + 46), x = 336, i, sh = function(a, b, w, t){ R(a, b, w, t, "rgba(8,10,16,.42)"); R(a + 3, b + t, w - 8, 1, "rgba(8,10,16,.25)"); };
-  /* open toolbox */
-  sh(x - 4, y + 25, 78, 6); box(x, y + 6, 66, 21, "#c22d25"); R(x, y + 6, 66, 2, "#ef6256"); R(x + 2, y + 14, 62, 1, "#8f1f19"); box(x + 27, y + 12, 12, 6, "#c3ccd6"); box(x + 2, y - 1, 62, 7, "#20242b"); box(x - 3, y - 12, 72, 9, "#a8261f"); R(x - 3, y - 12, 72, 1, "#e8564a"); R(x + 1, y - 9, 64, 1, "#7a1712");
-  for (i = 0; i < 9; i++) R(x + 5 + i * 6.4, y - 4 - (i % 3) * 2, 2, 8 + (i % 3) * 2, ["#dfe6ee", "#e8b62c", "#aeb8c4"][i % 3]); R(x + 6, y + 20, 14, 4, "#f2f5f8"); txt("46", x + 9, y + 20 - 1, "#c22d25");
-  /* wrench, sockets, spark plugs, a rag */
-  var wy = y + 33; sh(262, wy + 1, 46, 3); R(268, wy - 1, 34, 3, "#c3ccd6"); R(268, wy - 1, 34, 1, "#f4f8fc"); dot(265, wy, 4, "#c3ccd6"); dot(265, wy, 2, "#59626e"); R(302, wy - 4, 7, 8, "#c3ccd6"); R(305, wy - 1, 4, 3, "#59626e");
-  for (i = 0; i < 3; i++){ var px = 292 + i * 11, py = y + 14 + (i & 1) * 3; sh(px, py + 3, 9, 1); R(px, py, 4, 3, "#f2f5f8"); R(px + 4, py - 1, 3, 5, "#aeb8c4"); R(px + 7, py + 1, 2, 1, "#d4a017"); }
-  sh(258, y + 19, 24, 3); R(260, y + 12, 18, 8, "#2f7fd0"); R(257, y + 16, 24, 5, "#2f7fd0"); R(262, y + 12, 8, 2, "#5fa6ea"); R(267, y + 15, 3, 5, "#1f5c9c"); R(275, y + 17, 2, 3, "#1f5c9c");
-}
+function queue(cv, look, slot){ cv.width = TW; cv.height = TH; var key = [slot, S.bodyIdx, JSON.stringify(look), JSON.stringify(L.brakeKit(S.bodyIdx, look.calStyle))].join("|"), had = done.get(key); if (had){ cv.getContext("2d").drawImage(had, 0, 0); return; } thumbs.push([cv, look, slot, key]); }
+/* the group icons, drawn the way the cars are: small and in dots */
+var ICON = {
+  paint:function(R){ R(8,3,8,3,"#c3ccd6"); R(10,1,4,2,"#f1f5f9"); R(6,6,12,3,"#8b95a5"); R(5,9,14,17,"#e2382c"); R(5,9,3,17,"#ff7a6a"); R(16,9,3,17,"#9c1f16"); R(5,14,14,5,"#f4f2ec"); [[22,1],[25,4],[29,2],[23,7],[28,8],[32,5],[26,11],[31,11]].forEach(function(p, i){ R(p[0],p[1],i % 3 ? 2 : 3,i % 3 ? 2 : 3,i % 2 ? "#ff7a6a" : "#e2382c"); }); },
+  wrap:function(R){ R(3,3,22,22,"#7c3aed"); R(3,3,22,3,"#b56bf0"); [0,1,2].forEach(function(i){ for (var q = 0; q < 12; q++) R(4 + i * 8 + (q >> 1), 23 - q * 1.6, 4, 2, "#19d3c5"); }); R(25,2,8,25,"#4a2591"); R(27,2,2,25,"#c9a2ff"); R(26,0,6,3,"#8a7a62"); },
+  body:function(R){ R(3,5,24,4,"#ffd21f"); R(3,5,24,1,"#fff2a8"); R(2,2,3,11,"#d9a800"); R(26,2,3,11,"#d9a800"); R(9,9,3,7,"#8b95a5"); R(19,9,3,7,"#8b95a5"); R(4,16,29,7,"#59616e"); R(4,16,29,2,"#98a3b0"); R(1,23,34,3,"#23272f"); R(5,19,5,3,"#ff3b30"); R(26,19,5,3,"#ff3b30"); },
+  lights:function(R){ R(2,8,10,12,"#59616e"); R(2,8,10,2,"#98a3b0"); R(12,6,4,16,"#f4f9ff"); R(16,7,3,14,"#cfe4ff"); [[21,5,-3],[21,13,0],[21,21,3]].forEach(function(p){ for (var q = 0; q < 6; q++) R(p[0] + q * 2, p[1] + p[2] * q / 3, 2, 3, q < 4 ? "#ffd23a" : "#8f7620"); }); },
+  saved:function(R){ R(4,4,28,21,"#2b313b"); R(6,6,24,17,"#38bdf8"); R(6,16,24,7,"#3c7a3a"); R(9,14,18,5,"#e2382c"); R(13,11,10,4,"#e2382c"); R(14,12,4,3,"#bfe4ff"); R(19,12,3,3,"#bfe4ff"); R(11,18,4,4,"#14171d"); R(21,18,4,4,"#14171d"); R(24,0,8,12,"#ffd21f"); R(24,10,3,4,"#ffd21f"); R(29,10,3,4,"#ffd21f"); }
+};
+function icon(cv, id){ cv.width = 72; cv.height = 56; var c = cv.getContext("2d"); c.clearRect(0, 0, 72, 56); if (id === "wheels"){ pxDrawWheel(c, 36, 28, 26, .3, "five", "#f1f5f9", "#e2382c", 0, 0, 1, 0, 1, { c:2, d:3, t:"drill", s:"" }); return; } if (ICON[id]) ICON[id](function(x, y, w, h, f){ c.fillStyle = f; c.fillRect(Math.round(x * 2), Math.round(y * 2), w * 2, h * 2); }); }
 
-/* ---------- light ---------- */
-function lampY(){ return Math.max(26, hz - 184); }
-function lights(night){
-  var y = lampY() + 10, n = signY() + 7; return night
-    ? { amb:[.20, .23, .36], sky:0, list:[[220, n, 105, 1.05, .30, .22], [150, n, 80, .75, .16, .20], [290, n, 80, .75, .16, .20], [80, hz - 88, 74, 1.15, .82, .45], [372, hz - 28, 62, .30, .75, 1.05], [220, hz + 40, 150, .16, .20, .34]] }
-    : { amb:[.54, .57, .64], sky:1, list:[[72, y, 175, .62, .54, .40], [220, y, 175, .56, .50, .38], [368, y, 175, .62, .54, .40], [220, hz + 90, 210, .16, .15, .13]] };
+/* ---------- the player's name on the neon sign ---------- */
+var tidy = function(v){ return String(v || "").normalize("NFD").toUpperCase().replace(/[^A-Z0-9 -]/g, "").replace(/ +/g, " ").trim().slice(0, 10).trim(); };
+function askName(){ $("gNameIn").value = S.playerName || ""; $("gNameNote").textContent = "Up to 10 letters or numbers. Leave it empty for MY GARAGE."; $("gNameBox").classList.add("on"); $("gNameIn").focus(); }
+function shutName(){ $("gNameBox").classList.remove("on"); $("gNameIn").blur(); }
+$("gSign").addEventListener("click", askName); $("gNameNo").addEventListener("click", shutName);
+function signBox(){ var b = ST.signBox(), el = $("gSign"); if (!b){ el.style.display = "none"; return; } el.style.display = ""; var z = el.style; z.left = b.x + "px"; z.top = b.y + "px"; z.width = b.w + "px"; z.height = b.h + "px"; }
+$("gNameBox").addEventListener("submit", function(e){
+  e.preventDefault(); var v = $("gNameIn").value, n = tidy(v); if (v.trim() && !n){ $("gNameNote").textContent = "The sign can only light up letters A to Z and numbers. Try another name."; return; }
+  S.playerName = n; if (window.__saveGame) __saveGame(); shutName(); render(true); tell(n ? "The sign now says " + n + "'S GARAGE." : "The sign now says MY GARAGE."); });
+["keydown","keyup"].forEach(function(k){ $("gNameBox").addEventListener(k, function(e){ e.stopPropagation(); }); });      /* typing must not press the game's keys */
+
+/* ---------- pieces of a page ---------- */
+function head(el, t, r){ var h = mk("div", "g-h" + (el.childElementCount ? "" : " g-first"), t); if (r) h.appendChild(mk("span", "", r)); el.appendChild(h); }
+function cards(el, slot, big){
+  var g = mk("div", "g-grid" + (big ? " big" : "")); L.PARTS[slot].forEach(function(p){
+    var b = mk("button", "g-card"), cv = document.createElement("canvas"), patch = slot === "wrap" && p[0] !== draft.wrap ? L.wrapStart(p[0], draft.paint) : {}; patch[slot] = p[0]; queue(cv, Object.assign({}, draft, patch), slot);
+    b.appendChild(cv); b.appendChild(document.createTextNode(p[1])); var on = draft[slot] === p[0], own = L.owns(slot, p[0]);
+    b.appendChild(mk("small", own ? "" : "buy", !own ? (on ? "Trying, " : "") + fmtMoney(p[2]) : on ? "Fitted" : p[2] ? "Owned" : "Free")); b.setAttribute("aria-pressed", String(on)); b.dataset.part = slot + ":" + p[0];
+    b.addEventListener("click", function(){ if (ST.busy) ST.skip(); change(patch); }); g.appendChild(b); });
+  el.appendChild(g);
 }
-function shine(cv, h, night){
-  var L = lights(night), d = g.getImageData(0, 0, W, h), p = d.data, x, y, k, i, n = L.list.length, H = h - hz, out = new Uint8ClampedArray(p.length);
-  for (y = 0; y < h; y++) for (x = 0; x < W; x++){
-    var r = L.amb[0], gg = L.amb[1], b = L.amb[2]; for (k = 0; k < n; k++){ var q = L.list[k], dx = (x - q[0]) / q[2], dy = (y - q[1]) / q[2] * (y < q[1] ? 1.8 : 1), t = 1 - dx * dx - dy * dy; if (t > 0){ t *= t; r += q[3] * t; gg += q[4] * t; b += q[5] * t; } }
-    /* light in small even steps, with a fine checker between two steps, like the paint on the cars */
-    var m = Math.max(r, gg, b), s = (Math.floor(m * 16 + BAY[(y & 3) << 2 | x & 3] / 16) / 16) / m; i = (y * W + x) * 4; out[i] = p[i] * r * s; out[i + 1] = p[i + 1] * gg * s; out[i + 2] = p[i + 2] * b * s; out[i + 3] = 255; }
-  /* polished floor: the lit wall upside down, fading towards us, broken a little by the floor's own grain */
-  for (y = hz; y < h; y++){ var f = (y - hz) / H, a = (night ? .46 : .36) * Math.pow(1 - f, 1.3) + .05, sy = Math.max(0, Math.round(hz - 1 - (y - hz) * 1.25)); for (x = 0; x < W; x++){ i = (y * W + x) * 4; if (NEAR && NEAR[i + 3]) continue; var j = (sy * W + clamp(x + (pxHash(y) * 3 | 0) - 1, 0, W - 1)) * 4; for (k = 0; k < 3; k++) out[i + k] = out[i + k] * (1 - a) + out[j + k] * a + (night ? 0 : 3); } }
-  d.data.set(out); g.putImageData(d, 0, 0);
+var hexOf = function(h){ return "#" + pxHsl(h[0], h[1], h[2]).map(function(n){ return clamp(n, 0, 255).toString(16).padStart(2, "0"); }).join(""); };
+function colours(el, key, list, noneText){
+  var g = mk("div", "g-dots"), v = draft[key], hit = false, mine = key === "paint" ? (S.paintMix || []).filter(function(h){ return /^#[0-9a-f]{6}$/.test(h) && list.indexOf(h) < 0; }).slice(0, 6) : [];
+  list.concat(mine).forEach(function(h){ var b = mk("button", h ? "" : "none", h ? "" : noneText || "Stock"); if (h) b.style.background = h; if (v === h) hit = true; b.setAttribute("aria-pressed", String(v === h)); b.setAttribute("aria-label", h ? NAMES[h] || "Color " + h : noneText || "Stock"); b.addEventListener("click", function(){ var p = {}; p[key] = h; mixOpen = ""; if (ST.busy) ST.skip(); change(p); }); g.appendChild(b); });
+  var m = mk("button", "mix", "Mix"); m.setAttribute("aria-pressed", String(mixOpen === key || !hit)); m.addEventListener("click", function(){ mixOpen = mixOpen === key ? "" : key; render(true); if (mixOpen){ var rows = $("gBody").querySelectorAll(".g-row"); [].slice.call(rows).filter(function(r){ return r.querySelector(".hue,.sat,.lum"); }).slice(-1).forEach(function(r){ r.scrollIntoView({ block:"end", behavior:"smooth" }); }); } }); g.appendChild(m); el.appendChild(g);
+  if (mixOpen !== key) return;
+  var hsl = pxToHsl(pxRGB(v || "#38bdf8")), A, B, C, tint = function(){ var full = hexOf([hsl[0], 1, .5]), th = hexOf(hsl); A.input.style.setProperty("--th", full); B.input.style.setProperty("--tr", "linear-gradient(90deg," + hexOf([hsl[0], 0, hsl[2]]) + "," + hexOf([hsl[0], 1, hsl[2]]) + ")"); C.input.style.setProperty("--tr", "linear-gradient(90deg,#111," + hexOf([hsl[0], hsl[1], .5]) + ",#fff)"); B.input.style.setProperty("--th", th); C.input.style.setProperty("--th", th); }, put = function(){ var p = {}; p[key] = hexOf(hsl); tint(); change(p, { live:true, quiet:true }); };
+  A = slider(el, "Color", 0, 359, hsl[0], function(x){ hsl[0] = x; put(); return Math.round(x) + "°"; }, "hue");
+  B = slider(el, "Strength", 0, 100, hsl[1] * 100, function(x){ hsl[1] = x / 100; put(); return Math.round(x) + "%"; }, "sat");
+  C = slider(el, "Light", 4, 96, hsl[2] * 100, function(x){ hsl[2] = x / 100; put(); return Math.round(x) + "%"; }, "lum"); tint();
+  if (key === "paint") [A, B, C].forEach(function(q){ q.input.addEventListener("change", function(){ var c = draft.paint, m = (S.paintMix || []).filter(function(h){ return h !== c; }); if (list.indexOf(c) < 0) m.unshift(c); S.paintMix = m.slice(0, 6); }); });
 }
-/* lamps, windows and the sign shine by themselves, so they go on after the light */
-function glowing(night){
-  var y = lampY(), i, k; [72, 220, 368].forEach(function(x){ line(x, 0, x, y, 1, "#14171d"); R(x - 5, y, 10, 3, "#2a2f38"); for (i = 0; i < 8; i++) R(x - 7 - i * 2, y + 3 + i, 14 + i * 4, 1, i < 2 ? "#39424e" : "#23655c"); R(x - 7, y + 4, 3, 5, "#4a9c90"); R(x - 21, y + 11, 42, 2, night ? "#4a5260" : "#fff6d8"); if (!night){ R(x - 14, y + 13, 28, 1, "#fffdf2"); g.globalCompositeOperation = "lighter"; for (k = 0; k < 9; k++) R(x - 20 - k * 6, y + 13 + k * 10, 40 + k * 12, 10, "rgba(255,238,190," + (.075 - k * .008) + ")"); g.globalCompositeOperation = "source-over"; } });
-  if (night){ var T = hz - 116; g.globalCompositeOperation = "lighter"; for (i = 0; i < 4; i++) R(157 + i * 34, T + 27, 25, 13, "rgba(60,70,150,.35)"); g.globalCompositeOperation = "source-over"; }
-  /* bench lamp */
-  line(92, hz - 61, 97, hz - 78, 1, "#aeb8c4"); line(97, hz - 78, 87, hz - 87, 1, "#aeb8c4"); R(80, hz - 90, 9, 4, "#d8342b"); R(78, hz - 86, 12, 2, night ? "#fff1c0" : "#e9e3d5"); if (night){ g.globalCompositeOperation = "lighter"; for (k = 0; k < 5; k++) R(76 - k * 3, hz - 84 + k * 5, 16 + k * 6, 5, "rgba(255,205,120," + (.22 - k * .035) + ")"); g.globalCompositeOperation = "source-over"; }
+function slider(el, label, a, b, v, fn, cls){
+  var r = mk("div", "g-row"), i = document.createElement("input"), o = document.createElement("output"); i.type = "range"; i.min = a; i.max = b; i.value = Math.round(v); if (cls) i.className = cls; i.setAttribute("aria-label", label);
+  r.appendChild(mk("span", "", label)); r.appendChild(i); r.appendChild(o); i.addEventListener("input", function(){ o.textContent = fn(+i.value); }); el.appendChild(r); return { input:i, out:o };
+}
+function button(el, text, fn, id){ var b = mk("button", "ui-btn", text); if (id) b.id = id; b.style.cssText = "width:100%;margin-top:8px"; b.addEventListener("click", fn); el.appendChild(b); return b; }
+function note(el, t){ el.appendChild(mk("p", "g-note", t)); }
+
+/* ---------- the pages of Looks. aim = where the camera goes (AIM in the stage) ---------- */
+var carName = function(){ return BODIES[S.bodyIdx].name; };
+var PAGES = {
+  paint:[
+    { id:"color", name:"Color", render:function(el){ var n = mk("div", "g-now"), fin = L.PARTS.finish.find(function(p){ return p[0] === draft.finish; }); n.appendChild(mk("b", "", NAMES[draft.paint] || "Your own mix")); n.appendChild(document.createTextNode(", " + (fin ? fin[1] : "Gloss").toLowerCase())); el.appendChild(n); colours(el, "paint", L.COLOURS); } },
+    { id:"finish", name:"Finish", slot:"finish", render:function(el){ cards(el, "finish"); } },
+    { id:"roofcol", name:"Roof", aim:"roofCol", render:function(el){ head(el, "Roof color"); colours(el, "roofCol", [""].concat(L.BRIGHT), "Body"); } }],
+  wrap:[
+    { id:"wrap", name:"Wraps", aim:"wrap", slot:"wrap", render:function(el){ cards(el, "wrap"); } },
+    { id:"colors", name:"Colors", aim:"wrap", show:function(d){ return d.wrap && d.wrap !== "carbon" || d.stripe; }, render:function(el){ var one = /^(fade|checker|tiger|halftone)$/.test(draft.wrap); if (draft.wrap && draft.wrap !== "carbon"){ head(el, one ? "Wrap color" : "First wrap color"); colours(el, "wrapCol", L.BRIGHT); if (!one){ head(el, "Second wrap color"); colours(el, "wrapCol2", L.BRIGHT); } } if (draft.stripe){ head(el, "Stripe color"); colours(el, "stripeCol", L.BRIGHT); } } },
+    { id:"stripe", name:"Stripes", aim:"stripe", slot:"stripe", render:function(el){ cards(el, "stripe"); } },
+    { id:"number", name:"Number", aim:"number", on:"number", render:function(el){
+      head(el, "Race number", draft.number || "Off"); var g = mk("div", "g-num"); "1234567890".split("").forEach(function(d){ var b = mk("button", "", d); b.dataset.digit = d; b.addEventListener("click", function(){ var n = draft.number; n = n.length > 1 ? d : n + d; change({ number:n }); }); g.appendChild(b); });
+      var off = mk("button", "wide", "Take off"); off.dataset.digit = "off"; off.addEventListener("click", function(){ change({ number:"" }); }); g.appendChild(off); el.appendChild(g);
+      if (!draft.number){ note(el, "Tap one or two digits. The number goes on the door."); return; } head(el, "Color of the digits"); colours(el, "numCol", [""].concat(L.BRIGHT), "Black"); head(el, "Plate"); cards(el, "plate"); } }],
+  wheels:[
+    { id:"wheel", name:"Style", aim:"wheel", slot:"wheel", render:function(el){ if (L.fits(S.bodyIdx, "wheel")) cards(el, "wheel"); else note(el, "The " + carName() + " keeps its own heavy wheels. Brakes and ride height still change."); } },
+    { id:"rim", name:"Rims", aim:"rim", slot:"rimFin", render:function(el){ if (!L.fits(S.bodyIdx, "wheel")){ note(el, "The " + carName() + " keeps its own heavy wheels."); return; } head(el, "Rim color"); colours(el, "rim", [""].concat(L.RIMC)); var z = slider(el, "Rim size", 90, 110, draft.rimSize * 100, function(x){ change({ rimSize:x / 100 }, { live:true, quiet:true }); return x + "%"; }); z.out.textContent = Math.round(draft.rimSize * 100) + "%"; head(el, "Rim finish"); cards(el, "rimFin"); } },
+    { id:"tyre", name:"Tires", aim:"tyre", slot:"tyre", render:function(el){ if (!L.fits(S.bodyIdx, "tyre")){ note(el, "The " + carName() + " keeps its own tires."); return; } cards(el, "tyre"); note(el, "Off-road and white wall wheels keep their own tires."); } },
+    { id:"cal", name:"Brakes", aim:"cal", slot:"calStyle", render:function(el){ head(el, "Brake calipers"); colours(el, "caliper", [""].concat(L.BRIGHT.slice(3))); head(el, "Caliper finish"); cards(el, "calStyle"); button(el, "Bigger calipers and discs", function(){ close(); PARTS_STORE.open("brakes"); }, "gToBrakes"); } },
+    { id:"stance", name:"Height", aim:"stance", render:function(el){ var word = function(v){ return v < -.05 ? "Low" : v > .05 ? "High" : "Stock"; }; head(el, "Ride height", word(draft.stance)); var s = slider(el, "Height", -100, 100, draft.stance * 100, function(x){ change({ stance:x / 100 }, { live:true, quiet:true }); return word(x / 100); }); s.out.textContent = word(draft.stance);
+      var g = mk("div", "g-num"); [["Slammed", -1], ["Low", -.5], ["Stock", 0], ["High", .5], ["Lifted", 1]].forEach(function(p){ var b = mk("button", "wide", p[0]); b.addEventListener("click", function(){ change({ stance:p[1] }); }); g.appendChild(b); }); el.appendChild(g); note(el, "Looks only. How it drives is under Tune."); } }],
+  body:[["front","Front"],["hood","Hood"],["roof","Roof"],["wing","Wing"],["skirt","Skirts"],["fender","Fenders"],["rear","Rear"],["exhaust","Exhaust"]].map(function(q){ return { id:q[0], name:q[1], aim:q[0], slot:q[0], render:function(el){ cards(el, q[0]); } }; })
+    .concat([{ id:"trim", name:"Color", aim:"trim", slot:"trim", render:function(el){ head(el, "Color of added parts"); cards(el, "trim"); if (draft.trim === "accent"){ head(el, "Your color"); colours(el, "trimCol", L.BRIGHT); } } }]),
+  lights:[
+    { id:"glow", name:"Underglow", aim:"glow", slot:"glow", render:function(el){ cards(el, "glow"); if (draft.glow && draft.glow !== "rainbow"){ head(el, "Color of the light"); colours(el, "glowCol", L.NEON); } } },
+    { id:"lamp", name:"Headlights", aim:"lamp", on:"lampCol", render:function(el){ head(el, "Headlight color"); colours(el, "lampCol", L.LAMPC); } },
+    { id:"tint", name:"Windows", aim:"tint", on:"tintCol", render:function(el){ head(el, "Window tint", Math.round(draft.tint * 100) + "%"); var g = mk("div", "g-num"); [["Clear", 0], ["Factory", .35], ["Dark", .7], ["Limo", 1]].forEach(function(p){ var b = mk("button", "wide", p[0]); b.style.gridColumn = "span 3"; b.addEventListener("click", function(){ change({ tint:p[1] }, { fx:{ type:"down" } }); }); g.appendChild(b); }); el.appendChild(g);
+      var t = slider(el, "Tint", 0, 100, draft.tint * 100, function(x){ change({ tint:x / 100 }, { live:true, quiet:true }); return x + "%"; }); t.out.textContent = Math.round(draft.tint * 100) + "%"; head(el, "Tint color"); colours(el, "tintCol", L.TINTC, "Clear"); } }],
+  saved:[
+    { id:"ideas", name:"Ready made", render:function(el){
+      var two = mk("div", "g-two"), a = mk("button", "ui-btn", "Surprise me"), f = mk("button", "ui-btn", "Factory look"); two.appendChild(a); two.appendChild(f); two.style.marginTop = "4px"; el.appendChild(two); a.addEventListener("click", surprise); f.addEventListener("click", function(){ change(L.stock(S.bodyIdx)); tell("Back to how it left the factory. You still own your parts."); });
+      head(el, "Whole looks", "Try one on"); var g = mk("div", "g-grid big"); L.IDEAS.forEach(function(q){ var d = L.idea(q, S.bodyIdx), b = mk("button", "g-card"), cv = document.createElement("canvas"), sum = L.unpaid(d).reduce(function(n, p){ return n + p.price; }, 0), on = Object.keys(d).every(function(k){ return draft[k] === d[k]; }); queue(cv, d, "idea"); b.appendChild(cv); b.appendChild(document.createTextNode(q.name)); b.appendChild(mk("small", sum ? "buy" : "", sum ? fmtMoney(sum) : on ? "On the car" : "All yours")); b.dataset.idea = q.id; b.setAttribute("aria-pressed", String(on)); b.addEventListener("click", function(){ if (ST.busy) ST.skip(); change(d); }); g.appendChild(b); }); el.appendChild(g); } },
+    { id:"mine", name:"My looks", render:function(el){
+      head(el, "Saved looks", "Work on any car");
+      for (var n = 0; n < 8; n++) (function(n){ if (n > 3 && !S.lookSlots[n] && !S.lookSlots[n - 1]) return; var r = mk("div", "g-slot"), cv = document.createElement("canvas"), s = S.lookSlots[n], b1 = mk("button", "ui-btn", "Wear it"), b2 = mk("button", "ui-btn", s ? "Replace" : "Save here"); cv.width = TW; cv.height = TH; if (s) queue(cv, s, "idea"); r.appendChild(cv); b1.disabled = !s; r.appendChild(b1); r.appendChild(b2); el.appendChild(r); var sure = 0;
+        b1.addEventListener("click", function(){ change(Object.assign({}, S.lookSlots[n])); }); b2.addEventListener("click", function(){ if (s && !sure){ sure = 1; b2.textContent = "Sure?"; setTimeout(function(){ sure = 0; b2.textContent = "Replace"; }, 2600); return; } while (S.lookSlots.length < n) S.lookSlots.push(null); S.lookSlots[n] = Object.assign({}, S.look); if (window.__saveGame) __saveGame(); render(true); tell("Look saved."); }); })(n); } },
+    { id:"sign", name:"Sign", render:function(el){ head(el, "Garage sign", (S.playerName ? S.playerName + "'S" : "MY") + " GARAGE"); button(el, S.playerName ? "Change the name" : "Put your name on the sign", askName, "gNameOpen"); } }]
+};
+/* a random look from what is free or already owned, so it never costs money */
+function surprise(){
+  var pick = function(a){ return a[Math.floor(Math.random() * a.length)]; }, d = L.stock(S.bodyIdx); d.paint = pick(L.COLOURS);
+  Object.keys(L.PARTS).forEach(function(k){ var o = L.PARTS[k].filter(function(p){ return L.owns(k, p[0]); }); d[k] = Math.random() < .75 ? pick(o)[0] : d[k]; });
+  ["wrapCol","wrapCol2","stripeCol","trimCol"].forEach(function(k){ d[k] = pick(L.BRIGHT); }); d.glowCol = pick(L.NEON); d.rim = pick(L.RIMC); d.caliper = pick(L.BRIGHT); d.lampCol = pick(L.LAMPC); d.tintCol = pick(L.TINTC); d.tint = Math.random(); d.stance = -Math.random() * .9; d.roofCol = Math.random() < .35 ? pick(L.BRIGHT) : ""; d.number = Math.random() < .3 ? String(Math.floor(Math.random() * 100)) : "";
+  change(d);
 }
 
-/* ---------- put together, kept until the size or the light changes ---------- */
-var room = null, key = "", NEAR = null, SIGNS = null, signKey = "";
-function draw(w, h, gy, night){
-  var k = [h, gy, night].join(); if (k === key) return room; key = k; hz = gy - 46;
-  room = document.createElement("canvas"); room.width = W; room.height = h; g = room.getContext("2d", { willReadFrequently:true }); var main = g;
-  wall(); door(night); pegboard(); posters(); shelf(); bench(); chest(); bits(); lift(); floor(h);
-  var t = document.createElement("canvas"); t.width = W; t.height = h; g = t.getContext("2d", { willReadFrequently:true }); near(gy, h); NEAR = g.getImageData(0, 0, W, h).data; g = main; g.drawImage(t, 0, 0);
-  shine(room, h, night); glowing(night);
-  g = null; return room;
+/* ---------- my tabs: the groups on the left ---------- */
+var homeOf = function(g, id){ var t = tabs.find(function(x){ return x.id === id; }); return t ? t.group : g || "look"; };
+function add(t){ var n = t.after ? tabs.findIndex(function(x){ return x.id === t.after; }) : -1; if (n >= 0) tabs.splice(n + 1, 0, t); else tabs.push(t); if (isOpen()) render(); }
+[["paint","Paint"],["wrap","Wraps"],["wheels","Wheels"],["body","Body"],["lights","Lights"],["saved","Styles"]].forEach(function(q){ add({ id:q[0], group:"look", name:q[1], pages:PAGES[q[0]] }); });
+$("gRail").innerHTML = ""; var rail = {};
+function railDraw(mine, t){ mine.forEach(function(x){ var b = rail[x.id]; if (!b){ b = rail[x.id] = mk("button"); b.dataset.gt = x.id; if (x.pages){ var cv = document.createElement("canvas"); icon(cv, x.id); b.appendChild(cv); } b.appendChild(mk("span", "", x.name)); b.addEventListener("click", function(){ goTo(x.id); }); $("gRail").appendChild(b); } b.setAttribute("aria-pressed", String(x === t)); }); }
+function goTo(id){ cur[group] = id; mixOpen = ""; render(); }
+/* the pages of a group that this car can take */
+function pagesOf(t){ var ok = t.pages.filter(function(p){ return p.show ? p.show(draft) : !p.slot || t.id !== "body" || p.id === "trim" || L.fits(S.bodyIdx, p.slot); }); return t.id === "body" && ok.length < 2 ? [] : ok; }
+function pageOf(t){ var ok = pagesOf(t); return ok.find(function(p){ return p.id === sub[t.id]; }) || ok[0]; }
+
+/* ---------- panel ---------- */
+var api = { get car(){ return S.bodyIdx; }, refresh:function(){ render(true); }, say:tell }, seenPage = "";
+function tabBtn(name, on, fn, data, mark){ var b = mk("button", "", name); for (var k in data) b.dataset[k] = data[k]; b.setAttribute("aria-pressed", String(on)); if (mark) b.appendChild(mk("i")); b.addEventListener("click", fn); return b; }
+function render(keep){
+  if (!isOpen()) return; var looks = group === "look", mine = tabs.filter(function(t){ return t.group === group; }), t = mine.find(function(x){ return x.id === cur[group]; }) || mine[0], bar = $("gTabs"), body = $("gBody"), at = keep ? body.scrollTop : 0, bx = bar.scrollLeft, pg = null; $("uiGarage").classList.toggle("tune", !looks);
+  document.querySelectorAll("[data-gg]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.gg === group)); b.hidden = !tabs.some(function(x){ return x.group === b.dataset.gg; }); });
+  bar.innerHTML = ""; if (looks){ railDraw(mine, t); var stock = L.stock(S.bodyIdx); pg = t.pages && pageOf(t); if (t.pages) pagesOf(t).forEach(function(p){ var k = p.slot || p.on; bar.appendChild(tabBtn(p.name, p === pg, function(){ sub[t.id] = p.id; mixOpen = ""; render(); }, { slot:p.id }, k && draft[k] !== stock[k])); }); } else mine.forEach(function(x){ bar.appendChild(tabBtn(x.name, x === t, function(){ goTo(x.id); }, { gt:x.id })); });
+  bar.style.display = looks && t.pages && bar.childElementCount < 2 ? "none" : ""; bar.scrollLeft = bx; var on = bar.querySelector('[aria-pressed="true"]'); if (on){ var l = on.offsetLeft - bar.offsetLeft; if (l < bx + 20) bar.scrollLeft = l - 50; else if (l + on.offsetWidth > bx + bar.clientWidth - 20) bar.scrollLeft = l + on.offsetWidth - bar.clientWidth + 50; }
+  var name = group + (t ? t.id : "") + (pg ? pg.id : "") + S.bodyIdx; if (name !== seenPage){ seenPage = name; ST.aim(looks ? pg ? pg.aim || "" : "" : ""); }
+  thumbs = []; ST.quiet(); body.innerHTML = ""; if (t){ cur[group] = t.id; try{ if (pg) pg.render(body, api); else if (t.render) t.render(body, api); else note(body, "Body parts don't fit the " + carName() + ". Paint, wraps, lights and underglow do."); }catch(e){ console.error("garage tab " + t.id, e); body.appendChild(mk("p", "g-note", "This page could not open.")); } }
+  body.scrollTop = at; $("gName").innerHTML = brandLogo(BODIES[S.bodyIdx].brand, 20) + BODIES[S.bodyIdx].name; pay(); steps();
 }
-/* the sign with the player's name on it, once lit and once dark, each with its own glow */
-function makeSigns(night, name){
-  var words = name ? name + "'S" : "MY"; SIGNS = [0, 1].map(function(on){
-    var s = document.createElement("canvas"); s.width = W; s.height = 60; g = s.getContext("2d"); var y = signY(); g.translate(0, 20 - y);
-    if (on){ g.globalAlpha = night ? .10 : .06; neon(words, 9, "#ff5a3c"); neon(words, 5, "#ff5a3c"); } else { g.globalAlpha = .55; neon(words, 3, "#20242b"); } g.globalAlpha = 1; neon(words, 2, on ? "#ff5238" : "#6a3a38"); if (on) neon(words, 1, "#ffd9c4");
-    for (var i = 0; i < 6; i++) txt("GARAGE"[i], 199 + i * 8, y + 18, on ? "#7be6ff" : "#29505c"); [146, 252].forEach(function(x){ R(x, y + 20, 42, on ? 2 : 1, on ? "#3fd8ff" : "#29505c"); if (on) R(x, y + 20, 42, 1, "#c9f5ff"); }); return s; }); g = null;
+function pickGroup(g){ group = g; render(); if (window.MENUS) document.querySelectorAll("#gHead .gstrip button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.gs === g)); }); }
+function step(d){
+  var own = BODIES.map(function(_, i){ return i; }).filter(bodyOwned); if (own.length < 2){ tell("This is your only car. Buy more at the dealership."); return; }
+  drop(); equipBody(own[(own.indexOf(S.bodyIdx) + d + own.length) % own.length], true); startDraft(); render(true); ST.show(draft, S.bodyIdx); if (window.__saveGame) __saveGame();
 }
-/* the moving bits: sign flicker, wall clock, radio, dust in the lamp light */
-function live(c, off, t, night, name){
-  var sk = [key, name].join(); if (sk !== signKey){ signKey = sk; makeSigns(night, name); }
-  var y = signY(), f = pxHash(Math.floor(t * 14)), on = !(t % 11 < .5 && f > .5); c.drawImage(SIGNS[on ? 1 : 0], off, y - 20);
-  g = c; var x0 = off; c.save(); c.translate(x0, 0); var d = new Date(), m = (d.getMinutes() + d.getSeconds() / 60) * Math.PI / 30, hr = (d.getHours() % 12 + d.getMinutes() / 60) * Math.PI / 6, cx = CLOCK[0], cy = hz + CLOCK[1];
-  line(cx, cy, cx + Math.sin(hr) * 6, cy - Math.cos(hr) * 6, 2, "#23272f"); line(cx, cy, cx + Math.sin(m) * 10, cy - Math.cos(m) * 10, 1, "#23272f"); var se = d.getSeconds() * Math.PI / 30; line(cx, cy, cx + Math.sin(se) * 10, cy - Math.cos(se) * 10, 1, "#d8342b"); R(50, hz - 71, Math.floor(1 + pxHash(Math.floor(t * 6)) * 5), 2, "#c9ffd2");
-  if (!night) for (var i = 0; i < 16; i++){ var u = (pxHash(i) + t * (.006 + pxHash(i + 40) * .008)) % 1, v = (pxHash(i + 9) + t * .010 * (1 + pxHash(i + 3))) % 1; R(30 + u * 380 + Math.sin(t * .5 + i) * 6, lampY() + 18 + v * 110, 1, 1, "rgba(255,246,214," + (.22 + .3 * Math.sin(v * 3.14)).toFixed(2) + ")"); }
-  c.restore(); g = null;
+$("gPrev").addEventListener("click", function(){ step(-1); }); $("gNext").addEventListener("click", function(){ step(1); });
+function drop(){ if (!draft) return; var u = L.unpaid(draft); if (u.length) try{ say("Not bought, so not fitted: " + u.map(function(p){ return p.name; }).join(", ") + "."); }catch(e){} }
+function open(g, id){ group = homeOf(g, id); if (id) cur[group] = id; seenPage = ""; startDraft(); U.open("uiGarage"); shutName(); ST.reset(); ["gRoll","gNight"].forEach(function(k){ $(k).setAttribute("aria-pressed", "false"); }); $("gZoom").setAttribute("aria-pressed", "true"); ST.show(draft, S.bodyIdx); pickGroup(group); if (!S.playerName) tell("Tap the neon sign to put your name on it."); if (!raf) loop(); }
+function close(){ drop(); U.close("uiGarage"); $("gSay").innerHTML = ""; thumbs = []; ST.reset(); done.clear(); if (window.__saveGame) __saveGame(); if (window.renderShowroom) renderShowroom(); U.sync(); }
+$("gClose").addEventListener("click", close);
+[["gNight","night"],["gRoll","roll"],["gZoom","zoom"]].forEach(function(p){ $(p[0]).addEventListener("click", function(){ this.setAttribute("aria-pressed", String(ST.toggle(p[1]))); }); });
+/* drag the car to turn it; a tap skips the effect that is running */
+var drag = null, st = $("gStage"); st.addEventListener("pointerdown", function(e){ if (drag || e.target.closest("button")) return; drag = { id:e.pointerId, x:e.clientX, y:e.clientY, on:false }; try{ st.setPointerCapture(e.pointerId); }catch(x){} });
+st.addEventListener("pointermove", function(e){ if (!drag || e.pointerId !== drag.id) return; var d = document.body.classList.contains("rot") ? e.clientY - drag.y : e.clientX - drag.x; if (!drag.on){ if (Math.abs(d) < 7) return; drag.on = true; ST.held("start"); } ST.held("move", d / 150); });
+["pointerup","pointercancel"].forEach(function(n){ st.addEventListener(n, function(e){ if (!drag || e.pointerId !== drag.id) return; if (drag.on) ST.held("end"); else if (n === "pointerup") ST.skip(); drag = null; }); });
+
+/* ---------- every frame: the stage, then a few small pictures ---------- */
+var raf = 0;
+function loop(t){
+  raf = isOpen() ? requestAnimationFrame(loop) : 0; if (!raf) return; t = (t || performance.now()) / 1000; var cv = $("gCanvas"), w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+  if (thumbs.length && ST.pending < 3){ var end = performance.now() + 5; do { var q = thumbs.shift(); if (q[0].isConnected) thumb(q[0], q[1], q[2], q[3]); } while (thumbs.length && performance.now() < end && ST.pending < 3); }
+  /* the free part of the picture: between the groups and the panel sideways, above the tools; upright the panel is below */
+  var top = $("gHead").offsetHeight, up = $("gPanel").offsetTop > h * .5 || $("gPanel").offsetWidth > w * .8, L0 = up || group !== "look" ? 0 : $("gRail").offsetWidth, R0 = up ? 0 : $("gPanel").offsetWidth, more = up ? 50 : 0;
+  ST.frame(cv, t, { x:L0, y:top + more, w:w - L0 - R0, h:h - top - more }, up ? 74 : 82, { look:draft, i:S.bodyIdx, up:up }); signBox();
 }
-/* the car upside down in the floor, fading out below its wheels */
-var MIR = null;
-function mirror(c, car, w, h, gy){
-  var n = Math.min(h - gy, 84), i, s = 3; c.save(); for (i = 2; i < n; i += s){ c.globalAlpha = .30 * Math.pow(1 - i / n, 1.4); c.save(); c.translate(0, gy + i); c.scale(1, -1); c.drawImage(car, 0, gy - i - s, w, s, 0, -s, w, s); c.restore(); } c.restore();
-}
-return { W:W, signY:signY, draw:draw, live:live, mirror:mirror };
+
+/* ---------- ways in ---------- */
+var hb = mk("button", "", "Customize"); hb.id = "uiCustomBtn"; $("homeCar").appendChild(hb); hb.addEventListener("click", function(){ open(); });
+var pb = mk("button", "ui-btn", "Customize"); pb.id = "uiPauseCustom"; $("uiPauseGarage").insertAdjacentElement("afterend", pb); pb.addEventListener("click", function(){ open(); });
+return { addTab:add, name:askName, group:pickGroup, open:open, close:close, page:function(id, p){ sub[id] = p; cur.look = id; if (group !== "look") pickGroup("look"); else render(); }, wear:change, refresh:function(){ render(true); }, get draft(){ return draft; }, pages:PAGES };
 })();

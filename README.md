@@ -18,6 +18,20 @@ python3 -m http.server 8000
 - **Sound** — per-engine raw samples with load-based response, dyno room echo, radio
 - **Controls** — touch pedals and shifter, arrow steering, tilt, gamepad
 
+## Offline
+
+Served over HTTP(S), a service worker (`sw.js`) caches the game shell and
+scripts after the first load, so later launches work offline and refresh in
+the background when a new version is deployed.
+
+## Update catalog
+
+In game: **Updates** button on the home screen (yellow dot = new version
+since you last looked). Data lives in `js/29.js` and is mirrored in
+`updates.json`. Every release bumps the version and adds an entry at the
+top of both. Improvements land slowly through GitHub: branch, PR,
+CodeRabbit review, merge, sync to the playable game, attach the file.
+
 ## Code layout
 
 `index.html` holds the markup/styles and loads the game scripts from `js/`

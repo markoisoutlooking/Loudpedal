@@ -1,171 +1,244 @@
 
-/* window.HOMEFX: the frame code (62, 65, 61j) asks it where the car stands, and lets it draw behind and in front of the car */
+/* =====================================================================
+   THE SHOP IN DETAILED PIXEL ART. The room, the light in it, what is
+   outside its windows, the lift, the mechanic and the cars.
+   Pictures come from SHOP_PICS (96h3z). Outside and the light follow
+   the time and weather picked in the game (S.cond).
+   IX, IY are places on the room picture, 1920 x 640; its things stand
+   on the line FLOOR.
+   ===================================================================== */
+window.SHOP_ROOM = (function(){
+"use strict";
+var TAU = Math.PI * 2, FLOOR = 455, IW = 1920, IH = 640, P = window.SHOP_PICS, pics = {}, KS = new WeakMap();
+function kit(c){ var k = KS.get(c); if (!k) KS.set(c, k = engKit(c)); return k; }
+function scale(c){ return Math.max(.2, c.getTransform().a); }
+function mk(w, h){ var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+function img(n){ var i = pics[n]; if (!i){ i = pics[n] = new Image(); i.src = P[n]; } return i.complete && i.naturalWidth ? i : null; }
+function add(c, fn){ c.save(); c.globalCompositeOperation = "lighter"; fn(); c.restore(); }
+/* decode the pictures while nothing else is going on, so the first visit does not wait */
+setTimeout(function(){ ["atlas", "room", "day", "night", "store"].forEach(img); }, 2500);
+
+/* ---------- the time and weather picked in the game ---------- */
+function sky(){ var k = S.cond; if (k === "cycle"){ var p = ((S.time || 0) % 240) / 240; k = p < .38 ? "day" : p < .52 ? "sunset" : p < .86 ? "night" : "sunset"; } return LIGHT[k] ? k : "day"; }
+/* room: light that is everywhere; lamp: how much the lamps matter; sun: light through the door; thing: light on cars and people */
+var LIGHT = {
+  day:    { room:"#f1f3f8", lamp:.10, sun:["255,244,214", .30], thing:"#ffffff" }, desert:{ room:"#f8efe2", lamp:.10, sun:["255,232,184", .34], thing:"#fff8ee" },
+  sunset: { room:"#b28c94", lamp:.42, sun:["255,150,80", .34], thing:"#f3d6cc" },  night: { room:"#363f64", lamp:.86, sun:["110,140,220", .07], thing:"#b4bbd8" },
+  rain:   { room:"#97a3b4", lamp:.46, sun:["190,210,230", .10], thing:"#d9dfe8" }, storm: { room:"#59647c", lamp:.70, sun:["150,170,200", .06], thing:"#bfc6d8" },
+  snow:   { room:"#cbd5e4", lamp:.26, sun:["225,238,255", .22], thing:"#eef2fa" }, fog:   { room:"#a9b3ba", lamp:.40, sun:["215,225,228", .16], thing:"#dfe4e8" } };
+
+/* ---------- what is outside, 1536 x 512 ---------- */
+var out = null, outKey = "";
+function outside(){
+  var k = sky(), im = img(k === "night" ? "night" : "day"); if (!im) return null; if (outKey === k) return out; outKey = k; out = mk(1536, 512); var c = out.getContext("2d"), g, fill = function(op, f, a, y0, y1){ c.globalCompositeOperation = op; c.globalAlpha = a; c.fillStyle = f; c.fillRect(0, y0 || 0, 1536, (y1 || 512) - (y0 || 0)); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; }, lin = function(l){ g = c.createLinearGradient(0, 0, 0, 512); l.forEach(function(q){ g.addColorStop(q[0], q[1]); }); return g; }; c.drawImage(im, 0, 0, 1536, 512);
+  if (k === "sunset"){ fill("saturation", "#808080", .55); fill("multiply", lin([[0, "#6a4a92"], [.28, "#e0707a"], [.46, "#ffb566"], [.60, "#a8627a"], [1, "#6a4860"]]), 1); g = c.createRadialGradient(1180, 228, 6, 1180, 228, 420); g.addColorStop(0, "rgba(255,244,200,1)"); g.addColorStop(.07, "rgba(255,214,130,.85)"); g.addColorStop(1, "rgba(255,120,60,0)"); fill("lighter", g, .75); }
+  if (k === "rain" || k === "storm"){ fill("saturation", "#808080", .75); fill("multiply", k === "rain" ? lin([[0, "#7d8996"], [.5, "#b4bfc8"], [1, "#7c8791"]]) : lin([[0, "#323a4a"], [.5, "#6d7888"], [1, "#454e5c"]]), 1); }
+  if (k === "snow"){ fill("saturation", "#808080", .7); fill("screen", "#c3cfdf", .55); fill("screen", lin([[0, "rgba(255,255,255,0)"], [.62, "rgba(255,255,255,0)"], [.72, "rgba(255,255,255,.75)"], [1, "rgba(255,255,255,.55)"]]), 1); }
+  if (k === "fog") fill("source-over", lin([[0, "rgba(190,202,206,.72)"], [.45, "rgba(208,216,218,.93)"], [1, "rgba(196,206,208,.62)"]]), 1);
+  if (k === "desert") fill("multiply", "#ffe2b4", .8); return out;
+}
+/* the holes in the room picture, and which bit of outside is seen through each */
+var HOLES = [[36, 82, 390, 68, 60, 176, 408, 71], [522, 82, 369, 68, 560, 176, 386, 71], [1385, 118, 389, 264, 880, 132, 554, 376]];
+
+/* ---------- the room with its light on, 1920 x 640, once for every kind of light ---------- */
+var lit = null, litKey = "", tint = null, tintKey = "";
+var LAMPS = [185, 687, 1115, 1550];
+function room(){
+  var im = img("room"), k = sky(), o = outside(); if (!im || !o) return null; if (litKey === k) return lit; litKey = k; var L = LIGHT[k], c, m, g, A = "rgba(255,238,206,"; lit = lit || mk(IW, IH); c = lit.getContext("2d"); c.globalCompositeOperation = "copy"; c.drawImage(im, 0, 0); c.globalCompositeOperation = "source-over";
+  /* how much light falls where */
+  var lm = mk(480, 160); m = lm.getContext("2d"); m.scale(.25, .25); m.fillStyle = L.room; m.fillRect(0, 0, IW, IH); m.globalCompositeOperation = "lighter";
+  LAMPS.forEach(function(x){ m.save(); m.beginPath(); m.moveTo(x - 90, 30); m.lineTo(x + 90, 30); m.lineTo(x + 330, IH); m.lineTo(x - 330, IH); m.clip(); g = m.createLinearGradient(0, 30, 0, IH); g.addColorStop(0, A + L.lamp * .8 + ")"); g.addColorStop(.6, A + L.lamp * .42 + ")"); g.addColorStop(1, A + L.lamp * .14 + ")"); m.fillStyle = g; m.fillRect(0, 0, IW, IH); m.restore(); g = m.createRadialGradient(x, 60, 10, x, 60, 420); g.addColorStop(0, A + L.lamp * .7 + ")"); g.addColorStop(1, A + "0)"); m.fillStyle = g; m.fillRect(0, 0, IW, IH); });
+  g = m.createRadialGradient(1130, 190, 20, 1130, 190, 330); g.addColorStop(0, "rgba(255,196,120," + L.lamp * .9 + ")"); g.addColorStop(1, "rgba(255,170,90,0)"); m.fillStyle = g; m.fillRect(760, 0, 740, IH);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.globalCompositeOperation = "multiply"; c.filter = "blur(6px)"; c.drawImage(lm, 0, 0, IW, IH); c.filter = "none"; c.globalCompositeOperation = "destination-in"; c.drawImage(im, 0, 0);
+  /* the lamps themselves and the counter's lights stay bright */
+  add(c, function(){ LAMPS.forEach(function(x){ g = c.createRadialGradient(x, 36, 2, x, 36, 170); g.addColorStop(0, A + (.30 + L.lamp * .4) + ")"); g.addColorStop(1, A + "0)"); c.save(); c.translate(0, 36); c.scale(1, .42); c.translate(0, -36); c.fillStyle = g; c.fillRect(x - 170, -140, 340, 350); c.restore(); }); });
+  /* daylight lies on the floor under the door, and the floor shows the view upside down */
+  c.save(); c.beginPath(); c.moveTo(1375, 384); c.lineTo(1785, 384); c.lineTo(1860, 600); c.lineTo(1330, 600); c.clip(); c.globalAlpha = .26; c.globalCompositeOperation = "screen"; c.translate(0, 764); c.scale(1, -.9); c.drawImage(o, 880, 132, 554, 376, 1385, 118 + 285, 389, 264); c.restore();
+  add(c, function(){ var s = L.sun; [[1387, 1772, 380, -560, 1.0], [40, 420, 380, 210, .55], [526, 888, 380, 210, .55]].forEach(function(q, i){ g = c.createLinearGradient(0, 384, 0, 640); g.addColorStop(0, "rgba(" + s[0] + "," + s[1] * q[4] + ")"); g.addColorStop(1, "rgba(" + s[0] + ",0)"); c.fillStyle = g; for (var n = 0; n < (i ? 3 : 1); n++){ var W = q[1] - q[0], a = i ? q[0] + n * W / 3 + 6 : q[0], b = i ? a + W / 3 - 14 : q[1], sh = i ? 150 : -330; c.beginPath(); c.moveTo(a + (i ? 40 : 0), 388); c.lineTo(b + (i ? 40 : 0), 388); c.lineTo(b + sh, 640); c.lineTo(a + sh - (i ? 0 : 90), 640); c.fill(); } }); });
+  return lit;
+}
+/* ---------- what the pump guy and the shop guy wear. The p_ pieces come in red and navy; dress() recolors them and adds the rest ---------- */
+var WEAR = "race", SHEET = 738, sheets = {}, OUTFIT = {
+  driver:{ shirt:"#24272e", trim:"#c9342a", pants:"#3a4a63", boots:"#e6e2d8", cap:"#3a271b", beanie:1, bare:1, sleeve:1, band:"#c9342a" },          /* the player */
+  crew:  { shirt:"#e8741c", trim:"#eceadc", pants:"#2c3a55", boots:"#3b3026", cap:"#e8741c", brim:"#c45a10", stripe:"#eef0c4", sleeve:1 },   /* roadside help */
+  red:   null,
+  race:  { shirt:"#2b2f38", trim:"#ffc82e", pants:"#2b2f38", boots:"#3a3d44", cap:"#23262d", brim:"#ffc82e", stripe:"#ffc82e", headset:1 },
+  old:   { shirt:"#5f7f9c", trim:"#d8d3c4", pants:"#5f7f9c", boots:"#6d4527", cap:"#7a5a38", brim:"#7a5a38", hair:"#b9b6b0", beard:1, sleeve:1 },
+  street:{ shirt:"#7b828c", trim:"#eceef1", pants:"#6f93bd", boots:"#eef0f2", cap:"#e8641c", beanie:1, sleeve:1, shades:1 } };
+function dress(im, who){                                       /* only the rows of the sheet with people on them, SHEET is where they start */
+  if (sheets[who]) return sheets[who]; var o = OUTFIT[who], cv = sheets[who] = mk(im.naturalWidth, im.naturalHeight - SHEET), c = cv.getContext("2d", { willReadFrequently:true }), rgb = function(h){ return [1, 3, 5].map(function(i){ return parseInt(h.substr(i, 2), 16); }); }; c.drawImage(im, 0, -SHEET); if (!o) return cv;
+  Object.keys(P.at).filter(function(n){ return /^p_/.test(n) && !/mask|torch|wrench|rag/.test(n); }).forEach(function(n){
+    var q = [P.at[n][0], P.at[n][1] - SHEET, P.at[n][2], P.at[n][3]], w = q[2], h = q[3], D = c.getImageData(q[0], q[1], w, h), d = D.data, far = /2$/.test(n) ? .72 : 1, kind = n.replace(/2$/, "").slice(2), x, y, i, r, g, b, v, put = function(col, v, floor){ col = rgb(col); d[i] = Math.min(255, col[0] * v + (floor || 0)); d[i + 1] = Math.min(255, col[1] * v + (floor || 0)); d[i + 2] = Math.min(255, col[2] * v + (floor || 0)); };
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++){
+      i = (y * w + x) * 4; if (d[i + 3] < 8) continue; r = d[i]; g = d[i + 1]; b = d[i + 2]; v = Math.max(r, g, b); var red = r > 52 && r > g * 1.95 && r > b * 1.7, cream = v > 105 && r < g * 1.25 && r >= b, skin = !red && r > 60 && r > g * 1.18 && g > b * 1.05, dark = v < 40;
+      if (kind === "head"){
+        if (y < 38 && red){ var peak = x > 57 && y > 21; if (o.beanie && x > 61){ d[i + 3] = 0; continue; } put(peak ? o.brim || o.cap : o.cap, v / 178); if (o.bare){ var hs = pxHash(Math.floor(x * .8 - y * .5) * 3.1); put(o.cap, .55 + hs * .75 + (y < 9 ? .35 : 0)); } else if (o.beanie && y > 22) put(o.cap, v / 178 * ((x >> 1) % 2 ? 1.12 : .84)); }
+        else if (o.beanie && y < 36 && x > 61) d[i + 3] = 0;
+        else if (y < 30 && cream) put(o.bare ? o.cap : o.trim, o.bare ? .9 : v / 228);
+        else if (o.hair && !skin && v < 82 && x < 36 && y > 26 && v > 16) put(o.hair, .35 + v / 74);
+        else if (o.beard && skin && y > 49 && x > 30 + Math.max(0, 56 - y) * 1.2 && x < 63 && y < 75 && !(y > 59 && y < 62 && x > 52)) { var e = Math.min(1, (y - 49) / 7); if (y < 56 && x > 47) continue; var z = pxHash(x * 3.7 + y * 11.3); put(o.hair, (.62 + v / 520 + z * .24) * (.8 + .2 * e)); }
+      }
+      else if (kind === "boot"){ if (!dark) put(o.boots, Math.pow(v / 100, .8) * far / .95); }
+      else if (kind === "torso" || kind === "upper"){ if (red) put(o.shirt, v / 176 * (far < 1 ? 1 : 1)); else if (cream) put(o.trim, v / 228); else if (o.sleeve && kind === "upper" && skin) put(o.shirt, v / 236); }
+      else if (kind === "fore" || kind === "fist"){ if (o.sleeve && skin && y < h * .60) put(o.shirt, v / 236 * (y > h * .54 ? .72 : 1)); }
+      else if (v > 26 && !(kind === "hip" && y < 15)) put(o.pants, v / 66 * (o.pants === "#2b2f38" ? 1.1 : .92));
+    }
+    c.putImageData(D, q[0], q[1]); c.save(); c.beginPath(); c.rect(q[0], q[1], w, h); c.clip(); c.translate(q[0], q[1]); c.globalCompositeOperation = "source-atop"; var F = function(col, pts){ c.fillStyle = col; c.beginPath(); pts.forEach(function(p, i){ c[i ? "lineTo" : "moveTo"](p[0], p[1]); }); c.closePath(); c.fill(); };
+    if (o.stripe){ c.globalAlpha = far < 1 ? .6 : .92; if (kind === "torso"){ F(o.stripe, [[2, 88], [80, 76], [80, 83], [3, 96]]); F("#f3f4f6", [[3, 98], [80, 85], [80, 87], [3, 101]]); } if (kind === "thigh") F(o.stripe, [[30, 0], [35, 0], [33, 136], [28, 136]]); if (kind === "shin") F(o.stripe, [[19, 0], [24, 0], [22, 107], [17, 107]]); c.globalAlpha = 1; }
+    if (o.band && far === 1 || o.band && kind === "upper"){ c.globalAlpha = .95; if (kind === "torso"){ F(o.band, [[2, 70], [80, 58], [80, 66], [2, 79]]); F("#e9ebee", [[2, 81], [80, 68], [80, 70], [2, 84]]); c.fillStyle = "rgba(210,215,222,.7)"; c.fillRect(75, 22, 1.4, 118); } if (kind === "upper") F(o.band, [[30, 0], [36, 0], [35, 97], [30, 97]]); c.globalAlpha = 1; }
+    if (kind === "torso" && who === "street"){ c.fillStyle = "rgba(20,24,30,.55)"; c.fillRect(40, 96, 38, 1.5); c.fillStyle = "#eceef1"; c.fillRect(66, 26, 1.6, 26); c.fillRect(71, 26, 1.6, 22); }
+    if (kind === "torso" && who === "old"){ c.fillStyle = "rgba(24,30,40,.75)"; c.fillRect(77, 20, 1.2, 120); }
+    c.globalCompositeOperation = "source-over";
+    if (kind === "head" && o.headset){ c.strokeStyle = "#0b0d11"; c.lineWidth = 6; c.beginPath(); c.moveTo(27, 42); c.quadraticCurveTo(24, 16, 34, 2); c.stroke(); c.strokeStyle = "#59626e"; c.lineWidth = 3; c.stroke(); c.fillStyle = "#0b0d11"; c.beginPath(); c.ellipse(28, 45, 10, 12, 0, 0, 7); c.fill(); c.fillStyle = "#ffc82e"; c.beginPath(); c.ellipse(28, 45, 7.6, 9.6, 0, 0, 7); c.fill(); c.fillStyle = "#23262d"; c.beginPath(); c.ellipse(28, 45, 4.6, 6.4, 0, 0, 7); c.fill(); c.strokeStyle = "#0b0d11"; c.lineWidth = 2.6; c.beginPath(); c.moveTo(31, 54); c.quadraticCurveTo(42, 68, 59, 62); c.stroke(); c.fillStyle = "#0b0d11"; c.beginPath(); c.ellipse(60, 61.5, 4, 2.8, 0, 0, 7); c.fill(); }
+    if (kind === "head" && o.shades){ c.fillStyle = "#0b0d11"; c.fillRect(30, 38, 24, 2.4); F("#0b0d11", [[46, 36], [63, 36], [62, 45], [57, 47], [49, 46]]); F("#3b6f9a", [[49, 38], [56, 38], [52, 44], [50, 44]]); }
+    c.restore();
+  });
+  return cv;
+}
+/* people in an outfit, in the light of the room; bright: as painted, for places that light things themselves */
+var lits = {};
+function people(who, bright){ var im = img("atlas"), k = sky(), id = who; if (!im) return null; var cv = dress(im, who); if (bright || LIGHT[k].thing === "#ffffff") return cv; var v = lits[id] || (lits[id] = mk(cv.width, cv.height)); if (v.sky === k) return v; v.sky = k; var c = v.getContext("2d"); c.globalCompositeOperation = "copy"; c.drawImage(cv, 0, 0); c.globalCompositeOperation = "multiply"; c.fillStyle = LIGHT[k].thing; c.fillRect(0, 0, v.width, v.height); c.globalCompositeOperation = "destination-in"; c.drawImage(cv, 0, 0); return v; }
+/* every part, person and tool in the same light */
+function atlas(){ var im = img("atlas"), k = sky(); if (!im) return null; if (tintKey === k) return tint; tintKey = k; tint = tint || mk(im.naturalWidth, im.naturalHeight); var c = tint.getContext("2d"); c.globalCompositeOperation = "copy"; c.drawImage(im, 0, 0); if (LIGHT[k].thing !== "#ffffff"){ c.globalCompositeOperation = "multiply"; c.fillStyle = LIGHT[k].thing; c.fillRect(0, 0, tint.width, tint.height); c.globalCompositeOperation = "destination-in"; c.drawImage(im, 0, 0); } c.globalCompositeOperation = "source-over"; return tint; }
+/* draw one thing from the atlas: x is its middle, y its foot, h its height */
+function put(c, n, x, y, h, flip, bright){ var a = bright ? img("atlas") : atlas(), q = P.at[n]; if (!a || !q) return 0; var w = q[2] * h / q[3]; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; if (flip){ c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(a, q[0], q[1], q[2], q[3], -w / 2, y - h, w, h); c.restore(); } else c.drawImage(a, q[0], q[1], q[2], q[3], x - w / 2, y - h, w, h); return w; }
+
+/* ---------- the room on the screen: the part of the picture from x0 to x1 fills the width, its floor line on gy ---------- */
+var V = null;
+function fit(w, gy, x0, x1){ x0 = x0 || 0; x1 = x1 || IW; var s = w / (x1 - x0), ox = -x0 * s, oy = gy - FLOOR * s; return { s:s, w:w, gy:gy, x:function(v){ return v * s + ox; }, y:function(v){ return v * s + oy; } }; }
+var NIGHTCAR = { t:0 };
+function back(c, w, h, gy, dark, x0, x1, t){
+  V = fit(w, gy, x0, x1); var r = room(), o = outside(), s = V.s; c.fillStyle = "#101216"; c.fillRect(0, 0, w, h); if (!r) return V; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; var k = sky();
+  HOLES.forEach(function(q, i){ var X = V.x(q[0]), Y = V.y(q[1]), W = q[2] * s, H = q[3] * s; if (X > w || X + W < 0) return; c.save(); c.beginPath(); c.rect(X, Y, W, H); c.clip(); c.drawImage(o, q[4], q[5], q[6], q[7], X, Y, W, H); weather(c, X, Y, W, H, k, t || 0, i); c.restore(); });
+  var top = V.y(0), end = V.y(IH); c.drawImage(r, V.x(0), top, IW * s, IH * s);
+  if (top > 0){ var cg = c.createLinearGradient(0, 0, 0, top); cg.addColorStop(0, "#0b0c10"); cg.addColorStop(1, "#1a1c21"); c.fillStyle = cg; c.fillRect(0, 0, w, top + 1); for (var i = 1; i * 46 * s * 2 < top; i++){ var by = top - i * 92 * s; c.fillStyle = "#262a31"; c.fillRect(0, by, w, 14 * s); c.fillStyle = "#3a4049"; c.fillRect(0, by, w, 2 * s); c.fillStyle = "#07080b"; c.fillRect(0, by + 14 * s, w, 3 * s); } } if (end < h) c.drawImage(r, 0, 610, IW, 30, V.x(0), end - 1, IW * s, h - end + 2);
+  if (dark){ c.fillStyle = "rgba(8,11,17," + dark + ")"; c.fillRect(0, 0, w, h); } return V;
+}
+/* rain, snow, stars, lightning and the cars that pass by the door */
+function weather(c, X, Y, W, H, k, t, i){
+  var n, a, b;
+  if (i === 2){ var trip = t % 9 / 3.2, way = Math.floor(t / 9) % 2; if (trip < 1.15){ var id = (Math.floor(t / 9) * 7) % BODIES.length, L = W * .34, q = car(L * scale(c), { i:id, paint:["#c22d25", "#dfe6ee", "#2f6db3", "#e8b62c", "#3a414b"][id % 5], lit:k === "night" || k === "storm" || k === "rain", far:1 }), z = L / q.cv.width, px = way ? X + W - trip * (W + L) : X - L + trip * (W + L); c.save(); if (way){ c.translate(px + L, 0); c.scale(-1, 1); c.translate(-px, 0); px = px; } c.drawImage(q.cv, px, Y + H * .985 - q.h * z, L, q.cv.height * z); if (k === "night") add(c, function(){ var g = c.createRadialGradient(px + L, Y + H * .9, 1, px + L, Y + H * .9, L * .6); g.addColorStop(0, "rgba(255,240,200,.65)"); g.addColorStop(1, "rgba(255,240,200,0)"); c.fillStyle = g; c.fillRect(px + L * .4, Y, L * 1.2, H); }); c.restore(); } }
+  if (k === "night") add(c, function(){ for (n = 0; n < 16; n++){ a = pxHash(n * 3 + i * 50); b = pxHash(n * 7 + i * 31); c.fillStyle = "rgba(" + (i < 2 || b < .5 ? "225,235,255," : "255,214,140,") + (.5 + .5 * Math.sin(t * (1 + a * 3) + n)) * .8 + ")"; c.fillRect(X + a * W, Y + (i < 2 ? b * H * .6 : b < .5 ? b * H * .5 : H * (.50 + b * .16)), 1, 1); } });
+  if (k === "rain" || k === "storm"){ c.strokeStyle = "rgba(205,222,240,.55)"; c.lineWidth = .7; c.beginPath(); for (n = 0; n < W / 2.6; n++){ a = pxHash(n + i * 97) * W * 1.1; b = (pxHash(n * 5) + t * (2.1 + pxHash(n) * .8)) % 1; c.moveTo(X + a - b * 5, Y + b * H * 1.1 - 6); c.lineTo(X + a - b * 5 - 1.4, Y + b * H * 1.1 + 2); } c.stroke(); }
+  if (k === "storm" && t % 7 < .5 && pxHash(Math.floor(t * 18)) > .45){ c.fillStyle = "rgba(225,235,255,.6)"; c.fillRect(X, Y, W, H); }
+  if (k === "snow"){ c.fillStyle = "rgba(255,255,255,.95)"; for (n = 0; n < W / 3; n++){ a = pxHash(n + i * 61); b = (pxHash(n * 9) + t * (.10 + a * .10)) % 1; c.fillRect(X + ((a * W + Math.sin(t + n) * 4) % W), Y + b * H, 1.3, 1.3); } }
+}
+/* ---------- what moves in the room: light, dust, the fan ---------- */
+function live(c, w, h, gy, t, soft){
+  if (!V || !lit) return; var k = sky(), L = LIGHT[k], K = kit(c), s = V.s, a = soft || 1, i;
+  add(c, function(){ LAMPS.forEach(function(x, n){ var X = V.x(x), Y = V.y(40); if (X < -80 || X > w + 80) return; var on = n === 1 && t % 11 < .5 && pxHash(Math.floor(t * 20)) > .5 ? 0 : 1; c.globalAlpha = a * on * (.06 + L.lamp * .20); c.fillStyle = K.lin(0, Y, 0, gy + 16, ["rgba(255,244,218,1)", "rgba(255,240,210,.25)", "rgba(255,240,210,0)"]); c.beginPath(); c.moveTo(X - 82 * s, Y); c.lineTo(X + 82 * s, Y); c.lineTo(X + 230 * s, gy + 16); c.lineTo(X - 230 * s, gy + 16); c.fill(); });
+    /* sunbeams with dust in them */
+    c.globalAlpha = a * L.sun[1] * (.7 + .1 * Math.sin(t * .4)); [[40, 420], [526, 888]].forEach(function(q){ for (i = 0; i < 3; i++){ var W = (q[1] - q[0]) / 3, x = V.x(q[0] + i * W + 8), e = V.x(q[0] + (i + 1) * W - 8), y = V.y(84), y1 = V.y(520); if (e < 0 || x > w) continue; c.fillStyle = K.lin(0, y, 0, y1, ["rgba(" + L.sun[0] + ",.55)", "rgba(" + L.sun[0] + ",0)"]); c.beginPath(); c.moveTo(x, y); c.lineTo(e, y); c.lineTo(e + 150 * s, y1); c.lineTo(x + 150 * s, y1); c.fill(); } }); c.globalAlpha = a;
+    for (i = 0; i < 36; i++){ var p = (pxHash(i) + t * (.004 + pxHash(i + 40) * .010)) % 1, v = (pxHash(i + 9) + t * .012 * (1 + pxHash(i + 3))) % 1; c.fillStyle = "rgba(255,240,206," + (.34 * Math.sin(v * Math.PI)).toFixed(2) + ")"; c.fillRect(p * w + Math.sin(t * .5 + i) * 6, gy * (.1 + v * .9), 1, 1); } });
+  /* the wall fan turns */
+  var FX = V.x(1866), FY = V.y(235), R = 34 * s; if (FX < w + 40 && FX > -40){ c.save(); c.beginPath(); c.arc(FX, FY, R, 0, 7); c.clip(); c.translate(FX, FY); c.rotate(t * 7); c.drawImage(lit, 1866 - 38, 235 - 38, 76, 76, -38 * s, -38 * s, 76 * s, 76 * s); c.restore(); }
+}
+/* a neon word */
+function neon(c, s, x, y, px, col, t, seed){ var on = (t + (seed || 0) * 3.7) % 9 < .45 && pxHash(Math.floor(t * 16)) > .45 ? .25 : 1; c.save(); c.font = "800 " + px + "px 'Barlow Race','Barlow Game',sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round"; c.globalCompositeOperation = "lighter"; c.strokeStyle = col; [[.42, .10], [.24, .20], [.10, .75]].forEach(function(q){ c.globalAlpha = q[1] * on; c.lineWidth = px * q[0]; c.strokeText(s, x, y); }); c.globalAlpha = on; c.lineWidth = px * .035; c.strokeStyle = "#fff"; c.strokeText(s, x, y); c.restore(); }
+
+/* ---------- cars, finished to match the room ---------- */
+var cars = [];
+function polish(cv, m, gy){
+  var c = cv.getContext("2d"), w = cv.width, h = cv.height, g, sil = mk(w, h), z = sil.getContext("2d"), r = Math.max(1, Math.round(w / 420)), i;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-atop"; g = c.createLinearGradient(0, m, 0, gy); g.addColorStop(0, "rgba(255,255,255,.26)"); g.addColorStop(.22, "rgba(255,255,255,.04)"); g.addColorStop(.52, "rgba(10,12,30,0)"); g.addColorStop(.86, "rgba(8,10,26,.36)"); g.addColorStop(1, "rgba(4,6,16,.55)"); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  /* the ceiling lamps slide along the shoulder */
+  c.globalCompositeOperation = "overlay"; for (i = 0; i < 5; i++){ var x = w * (.12 + i * .19); g = c.createRadialGradient(x, 0, 1, x, 0, w * .10); g.addColorStop(0, "rgba(255,255,255,.55)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.save(); c.translate(0, gy * .56); c.scale(1, .16); c.fillStyle = g; c.fillRect(x - w * .1, -w * .1, w * .2, w * .2); c.restore(); }
+  z.drawImage(cv, 0, 0); z.globalCompositeOperation = "source-in"; z.fillStyle = "#0a0c12"; z.fillRect(0, 0, w, h);
+  c.globalCompositeOperation = "destination-over"; [[-r, 0], [r, 0], [0, -r], [0, r], [-r, -r], [r, -r], [-r, r], [r, r]].forEach(function(q){ c.drawImage(sil, q[0], q[1]); }); c.restore();
+  var col = LIGHT[sky()].thing; if (col !== "#ffffff"){ z.globalCompositeOperation = "copy"; z.drawImage(cv, 0, 0); c.save(); c.globalCompositeOperation = "multiply"; c.fillStyle = col; c.fillRect(0, 0, w, h); c.globalCompositeOperation = "destination-in"; c.drawImage(sil, 0, 0); c.restore(); }
+}
+function car(L, spec){                                              /* L in canvas dots; spec {} is the player's car, { i, paint, look } another one */
+  spec = spec || {}; L = Math.max(24, Math.min(1000, Math.round(L / 2) * 2)); var i = spec.i === undefined ? S.bodyIdx : spec.i, own = spec.i === undefined, b = BODIES[i], key = [L, i, own ? JSON.stringify(S.look) : spec.look ? JSON.stringify(spec.look) : spec.paint, own ? Math.round(S.damage) : 0, own ? Math.round((S.dirtLevel || 0) * 8) : 0, spec.rot || 0, spec.lit ? 1 : 0, sky()].join(), had = cars.find(function(q){ return q.key === key; }); if (had) return had;
+  var o = own ? LOOKS.opts(S.look, i) : spec.look ? LOOKS.opts(spec.look, i) : {}, f = pxSolidFit(b.style, o, L, 1e9, 1e9), m = 14, cv = mk(L + m * 2, Math.ceil(f.b.h * f.L) + m * 2), c = cv.getContext("2d"), gy = cv.height - m;
+  var at = pxCar(c, Math.round(cv.width / 2 + f.off), gy, Math.round(f.L), b.style, own ? S.look.paint : spec.paint, Object.assign({}, o, { wheelRot:.6 + (spec.rot || 0) * TAU / 30, time:0, bounce:0, seed:7, lights:!!spec.lit, dirt:own ? S.dirtLevel || 0 : 0, damage:own ? S.damage : 0, lenM:b.len }));
+  polish(cv, m, gy); var q = { key:key, cv:cv, h:gy, m:m, L:f.L, fit:f, at:at }; cars.unshift(q); if (cars.length > 18) cars.pop(); return q;
+}
+/* the car between x0 and x1, its wheels up above the floor, with the floor's reflection and what is under it */
+function park(c, x0, x1, gy, up, floor){
+  var k = scale(c), q = car((x1 - x0) * k), w = q.cv.width / k, h = q.cv.height / k, x = (x0 + x1) / 2 - w / 2, y = gy - up - q.h / k, L = x1 - x0; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  if (up > L * .05){ var xr = x + q.at.wxR / k, xf = x + q.at.wxF / k, by = gy - up - L * .055; c.fillStyle = "#14171d"; c.fillRect(xr, by - L * .02, xf - xr, L * .022); put(c, "gearbox_auto", xf - L * .16, by + L * .045, L * .075); put(c, "exh", xr + L * .06, by + L * .04, L * .07); c.fillStyle = "#59626e"; c.fillRect(xr + L * .11, by + L * .008, xf - xr - L * .30, L * .010); }
+  if (floor){ c.save(); c.beginPath(); c.rect(x0 - 20, floor, x1 - x0 + 40, 200); c.clip(); c.globalAlpha = .20; c.translate(0, floor * 2 + up * .4); c.scale(1, -1); c.drawImage(q.cv, x, y + up * .4, w, h); c.restore(); } c.drawImage(q.cv, x, y, w, h); return { h:(q.h - q.m) / k };
+}
+/* ---------- the lift: two posts behind the car, their arms under it ---------- */
+function posts(c, x0, x1, gy, top, W){ [x0, x1].forEach(function(x, i){ c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(x, gy, W * 1.7, 3, 0, 0, 7); c.fill(); var a = atlas(), q = P.at.post; if (!a) return; var w = W * 3.1, foot = w * .42, cut = 70; c.save(); if (i){ c.translate(x * 2, 0); c.scale(-1, 1); } c.drawImage(a, q[0], q[1], q[2], q[3] - cut, x - w * .60, top, w, gy - foot - top + 1); c.drawImage(a, q[0], q[1] + q[3] - cut, q[2], cut, x - w * .60, gy - foot, w, foot + 3); c.restore(); }); }
+function arms(c, x0, x1, y, L){ var a = atlas(), q = P.at.arm, w = Math.min(L * .30, (x1 - x0) * .52), h = w * q[3] / q[2]; if (!a) return; [x0, x1].forEach(function(x, i){ c.save(); if (i){ c.translate(x * 2, 0); c.scale(-1, 1); } c.drawImage(a, q[0], q[1], q[2], q[3], x - w * .09, y, w, h); c.restore(); }); }
+
+/* ---------- the mechanic, about 92 s tall: the pump attendant's clothes and way of moving, in detail. He is a puppet: every piece is a picture (p_... in SHOP_PICS)
+   that turns around a joint, so nothing jumps from one drawing to the next. Sizes are in hundredths of his height, y up, feet at 0. JOINT: where the joint is on each piece.
+   busy: true welds overhead, "reach" turns a wrench, "counter" is the one in the parts store. Gives where the torch is ---------- */
+var JOINT = {head:[6.36,16.62],mask:[4.43,16.9],torso:[10.25,32.98],upper:[5.09,4.0],fore:[3.81,3.17],fist:[3.81,3.1],thigh:[7.62,5.24],shin:[4.87,3.11],boot:[4.56,7.34],hip:[7.79,2.5],rag:[2.89,0.44],wrench:[3.16,15.05],torch:[4.84,13.58]}, PER = 4.4, folk = new WeakMap();
+function mix(a, b, k){ return a.map(function(v, i){ return v + (b[i] - v) * k; }); }
+function ease(u){ u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
+/* the bend between two bones: from a towards b, side says which way it points */
+function bend(a, b, l1, l2, side){ var dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1e-6, m = clamp(n, Math.abs(l1 - l2) + .5, l1 + l2 - .05); dx *= m / n; dy *= m / n; var u = (l1 * l1 - l2 * l2 + m * m) / (2 * m), h = Math.sqrt(Math.max(0, l1 * l1 - u * u)) * side; return [[a[0] + dx / m * u - dy / m * h, a[1] + dy / m * u + dx / m * h], [a[0] + dx, a[1] + dy]]; }
+/* one step: the foot rolls from heel to toe on the floor, then swings forward */
+function foot(p){ p -= Math.floor(p); if (p < .6){ var u = p / .6; return [18 - 36 * u, 4 + Math.max(0, u - .72) * 13, u < .15 ? -.32 * (1 - u / .15) : Math.max(0, u - .72) * 2.4]; } u = (p - .6) / .4; return [-18 + 36 * ease(u), 4 + 3.6 * (1 - u) + 5 * Math.sin(u * Math.PI), .67 * (1 - u) * (1 - u) - .32 * u * u]; }
+/* what he does with nothing to do: [near hand, far hand, lean, look, wiping] */
+function idle(t, counter){
+  var u = t % 19, sway = Math.sin(t * .8) * .5;
+  if (counter) return u < 8 ? [[14, 54.5], [18, 55], .10, Math.sin(t * .6) * .05, 0] : u < 13 ? [[14 + Math.sin(t * 5) * 2, 61 + Math.cos(t * 5)], [16 - Math.sin(t * 5) * 1.4, 60], .04, .20, 1] : [[2 + sway, 47.5], [17, 55], .05, -.06, 0];
+  return u < 6 ? [[-1 + sway, 47.6], [7 + sway, 47.8], 0, Math.sin(t * .7) * .05, 0] : u < 12 ? [[13 + Math.sin(t * 5) * 2.2, 60 + Math.cos(t * 5) * 1.2], [15 - Math.sin(t * 5) * 1.6, 59], .05, .24, 1] : u < 15.5 ? [[-.5, 48], [6, 48], -.03, -.20, 0] : [[4.5, 52.5], [7, 48], 0, .04, 0];
+}
+function man(c, x, gy, s, t, dir, walk, busy){
+  var m = folk.get(c.canvas); if (!m || t < m.t || t - m.t > .6){ m = { t:t, x:x, w:0, b:walk ? 1 : 0, a:0, f:dir < 0 ? -1 : 1, near:[-1, 47.6], far:[7, 47.8], lean:0, look:0, does:"" }; folk.set(c.canvas, m); }
+  var dt = t - m.t, H = 92 * s, k = H / 100, counter = busy === "counter", weld = busy === true, work = weld || busy === "reach", to = function(v, g, r){ return v + (g - v) * (1 - Math.exp(-dt * r)); };
+  m.w += Math.min(Math.abs(x - m.x) / (H * .6), .2); m.x = x; m.t = t; m.b = to(m.b, walk ? 1 : 0, 9); m.a = to(m.a, work ? 1 : 0, 7); m.f = to(m.f, dir < 0 ? -1 : 1, 13); if (work) m.does = weld ? "weld" : "reach";
+  var g = m.does === "weld" && work ? [[15 + Math.sin(t * 2.3) * .8, 97 + Math.sin(t * 3.1) * .5], [13.5 + Math.sin(t * 2.3) * .8, 88], -.05, -.16, 0] : work ? [[19 + Math.cos(t * 4.4) * 2.4, 84 + Math.sin(t * 4.4) * 2.6], [19, 74], .05 + Math.sin(t * 4.4) * .012, -.10, 0] : idle(t, counter), r = 1 - Math.exp(-dt * 8); m.near = mix(m.near, g[0], r); m.far = mix(m.far, g[1], r); m.lean = to(m.lean, g[2], 7); m.look = to(m.look, g[3], 6);
+  var b = m.b, breath = Math.sin(t * 1.9) * .3, gait = Math.cos(m.w * TAU), lean = m.lean * (1 - b) + .06 * b, hip = mix([-.2 + Math.sin(t * .7) * .3, 50], [0, 48.4 + Math.cos((m.w - .3) * 2 * TAU) * 1.1], b), fN = mix([-2.8, 4, 0], foot(m.w), b), fF = mix([5.4, 4, 0], foot(m.w + .5), b);
+  var P = rig(hip, lean, breath), wipes = g[4] && b < .3 && m.a < .3, tipAt = null;
+  c.fillStyle = "rgba(4,6,10,.42)"; c.beginPath(); c.ellipse(x, gy, 19 * s, 3 * s, 0, 0, TAU); c.fill();
+  P.fN = fN; P.fF = fF; P.near = mix(m.near, P.swing(P.shN, -.42 * gait), b); P.far = mix(m.far, P.swing(P.shF, .42 * gait), b); P.tip = lean * .5 + m.look * (1 - b); P.mask = m.does === "weld" && m.a > .5; P.fistN = m.a > .5 || wipes; P.fistF = wipes || m.a > .5; P.rag = wipes ? null : Math.sin(m.w * 2 * TAU) * .16 * b + .05;
+  body(c, x, gy + 1, k, (m.f < 0 ? -1 : 1) * Math.max(.4, Math.abs(m.f)), P, function(grip, piece){
+    if (m.a > .5){ if (m.does === "weld"){ c.strokeStyle = "#0c0e12"; c.lineWidth = 1.5; c.lineCap = "round"; c.beginPath(); c.moveTo(grip[0] - 1, -grip[1] + 3); c.bezierCurveTo(grip[0] + 4, -grip[1] + 34, grip[0] - 3 + Math.sin(t) * 1.4, -28, -13, -1); c.stroke(); c.save(); c.translate(grip[0], -grip[1]); c.scale(-1, 1); c.translate(-grip[0], grip[1]); piece("torch", grip, -.35); c.restore(); tipAt = [grip[0] + 8.2, grip[1] + 11]; } else piece("wrench", grip, .5 + Math.sin(t * 4.4) * .34); }
+    if (wipes) piece("rag", [grip[0], grip[1] + 2.4], -.2 + Math.sin(t * 5) * .22); });
+  tipAt = tipAt || [22, 108]; return { x:x + (dir < 0 ? -1 : 1) * tipAt[0] * k, y:gy - tipAt[1] * k };
+}
+/* the puppet itself, for anyone who works out his own pose (the gas station in 96j does). rig() gives the shoulders; then set
+   fN, fF feet (from foot()), near, far wrists, tip of the head, and if wanted fistN, fistF, mask, rag (its swing, or null).
+   who is an outfit (the pump guy's if left out), bright skips the room's light. held(grip, piece) draws what is in the near hand, in hundredths of his height with y down. False until the pictures are loaded */
+function rig(hip, lean, breath){
+  var turn = function(p, a, at){ var u = Math.sin(a), v = Math.cos(a); return [at[0] + p[0] * v + p[1] * u, at[1] - p[0] * u + p[1] * v]; }, T = function(p){ return turn(p, lean, hip); };
+  return { hip:hip, lean:lean, breath:breath, T:T, shN:T([-3.6, 25.6 + breath]), shF:T([3, 25.2 + breath]), tip:0, rag:null, swing:function(q, a){ var o = [q[0] + Math.sin(a) * 15.2, q[1] - Math.cos(a) * 15.2]; return [o[0] + Math.sin(a + .42) * 13, o[1] - Math.cos(a + .42) * 13]; } };
+}
+function body(c, x, y, k, face, q, held){
+  var at0 = people(q.who || WEAR, q.bright), hip = q.hip, T = q.T, aN = bend(q.shN, q.near, 15.2, 13, -1), aF = bend(q.shF, q.far, 15.2, 13, -1); if (!at0) return false;
+  c.save(); c.translate(x, y); c.scale(face * k, k); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  var piece = function(n, p, a, dark, from){ var q = P.at["p_" + n + (dark ? "2" : "")], j = JOINT[n]; if (!q) return; from = Math.round((from || 0) * q[3]); c.save(); c.translate(p[0], -p[1]); c.rotate(a); c.drawImage(at0, q[0], q[1] - SHEET + from, q[2], q[3] - from, -j[0], -j[1] + from / PER, q[2] / PER, (q[3] - from) / PER); c.restore(); };
+  var down = function(p, q){ return Math.atan2(-(q[0] - p[0]), -(q[1] - p[1])); };
+  var leg = function(h, f, dark){ var j = bend(h, f, 23.4, 22.6, 1); piece("boot", j[1], f[2], dark); piece("thigh", h, down(h, j[0]), dark); piece("shin", j[0], down(j[0], j[1]), dark); };
+  var arm = function(p, A, dark, fist){ piece("upper", p, down(p, A[0]), dark); piece(fist ? "fist" : "fore", A[0], down(A[0], A[1]), dark); };
+  arm(q.shF, aF, true, q.fistF); leg([hip[0] + 1.6, hip[1] - 1], q.fF, true); piece("hip", [hip[0] + .4, hip[1] - 1], q.lean * .4); leg([hip[0] - .8, hip[1] - 1], q.fN, false);
+  var nk = T([1, 29.6 + q.breath]); piece("head", nk, q.tip, false, q.mask ? .74 : 0); if (q.mask) piece("mask", [nk[0] + .6, nk[1] + .8], q.tip);
+  piece("torso", T([0, .4 + q.breath * .5]), q.lean); if (q.rag !== null) piece("rag", [hip[0] - 6.4, hip[1] - 1], q.rag);
+  var u = Math.hypot(aN[1][0] - aN[0][0], aN[1][1] - aN[0][1]) || 1; if (held) held([aN[1][0] + (aN[1][0] - aN[0][0]) / u * 4.4, aN[1][1] + (aN[1][1] - aN[0][1]) / u * 4.4], piece);
+  arm(q.shN, aN, false, q.fistN); c.restore(); return true;
+}
+/* ---------- sparks: one shower a scene. They fall, bounce and die ---------- */
+var hot = [];
+function shower(x, y, n, way, floor){ for (var i = 0; i < n && hot.length < 220; i++){ var a = (way || 0) + (Math.random() - .5) * 1.7, v = 40 + Math.random() * 130; hot.push({ x:x, y:y, vx:Math.sin(a) * v, vy:-Math.cos(a) * v * .8, l:.35 + Math.random() * .6, f:floor }); } }
+function sparks(c, dt, g){ if (!hot.length) return; c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round"; hot = hot.filter(function(q){ q.l -= dt; q.vy += (g || 300) * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.f && q.y > q.f && q.vy > 0){ q.y = q.f; q.vy *= -.42; q.vx *= .7; } var a = clamp(q.l * 2.4, 0, 1); [[2.2, "rgba(255,120,20," + a * .30 + ")"], [.8, q.l > .4 ? "rgba(255,248,214," + a + ")" : "rgba(255,170,60," + a + ")"]].forEach(function(z){ c.lineWidth = z[0]; c.strokeStyle = z[1]; c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x - q.vx * .022, q.y - q.vy * .022); c.stroke(); }); return q.l > 0; }); c.restore(); }
+/* the white-blue light of a welder */
+function arc(c, x, y, r, t){ var K = kit(c), f = .55 + pxHash(Math.floor(t * 40)) * .45; c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = f; c.fillStyle = K.rad(x, y, r, ["rgba(235,248,255,1)", [.08, "rgba(150,205,255,.8)"], [.35, "rgba(70,140,255,.22)"], [1, "rgba(40,90,255,0)"]]); c.fillRect(x - r, y - r, r * 2, r * 2); c.lineWidth = .8; c.strokeStyle = "rgba(225,242,255,.9)"; for (var i = 0; i < 6; i++){ var a = pxHash(Math.floor(t * 30) + i) * TAU, l = r * (.12 + pxHash(Math.floor(t * 30) + i * 7) * .2); c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } c.restore(); }
+return { outfits:OUTFIT, polish:polish, back:back, live:live, fit:fit, sky:sky, light:function(){ return LIGHT[sky()]; }, img:img, atlas:atlas, put:put, outside:outside, weather:weather, neon:neon, car:car, park:park, posts:posts, arms:arms, man:man, rig:rig, body:body, wear:function(n){ if (n in OUTFIT) WEAR = n; return WEAR; }, foot:foot, shower:shower, sparks:sparks, arc:arc, kit:kit, scale:scale, get lit(){ return lit; }, calm:function(){ hot = []; } };
+})();
+
+/* =====================================================================
+   PARTS IN THE SAME LOOK. Every shelf, button and box that shows a part
+   asks PART_ART.item; it now draws the detailed picture. The finish says
+   which stage it is: worn gray, plain, then a color.
+   ===================================================================== */
 (function(){
 "use strict";
-/* The look in use. To change it, change a word here: head plate, pedal or lights; look show, spec or line; motion drive, glide or flash */
-var STYLE = { head:"plate", look:"spec", motion:"glide" }; for (var sk in STYLE) if (!document.body.dataset[sk]) document.body.dataset[sk] = STYLE[sk];
-var $ = function(i){ return document.getElementById(i); }, body = document.body, H = $("uiHome"), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
-var mk = function(t, id, html){ var e = document.createElement(t); if (id) e.id = id; if (html) e.innerHTML = html; return e; };
-var secs = function(){ return performance.now() / 1000; }, cl = function(v){ return v < 0 ? 0 : v > 1 ? 1 : v; }, out3 = function(u){ return 1 - Math.pow(1 - cl(u), 3); }, out5 = function(u){ return 1 - Math.pow(1 - cl(u), 5); }, snd = function(n, o){ if (window.uiSnd) uiSnd(n, o); };
-var MO = function(){ return body.dataset.motion || "glide"; };
-
-/* ---------- metal brand badges ---------- */
-var arts = {}, badges = {}, art = function(id){ if (!arts[id]){ var im = arts[id] = new Image(); im.onload = function(){ badges = {}; stamp = ""; }; im.src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 24 24">' + BRAND_ART[id] + "</svg>"); } return arts[id]; };
-Object.keys(BRANDS).forEach(art);
-function badge(id, px){
-  px = Math.max(16, Math.round(px)); var k = id + px; if (badges[k]) return badges[k];
-  var cv = document.createElement("canvas"), c = cv.getContext("2d"), r = px / 2, g, i; cv.width = cv.height = px; c.translate(r, r);
-  g = c.createConicGradient(-2.2, 0, 0); [["#f7f9fb",0],["#8d97a3",.12],["#e6ebf0",.25],["#5a636e",.42],["#c6ced6",.55],["#737d88",.68],["#fbfdff",.82],["#98a2ad",.92],["#f7f9fb",1]].forEach(function(s){ g.addColorStop(s[1], s[0]); });
-  c.fillStyle = "#0b0d11"; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * .965, 0, 7); c.fill();
-  c.fillStyle = "#0b0d11"; c.beginPath(); c.arc(0, 0, r * .85, 0, 7); c.fill(); g = c.createRadialGradient(-r * .2, -r * .35, r * .05, 0, 0, r * .84); g.addColorStop(0, "#4a5260"); g.addColorStop(.6, "#232833"); g.addColorStop(1, "#12151b"); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * .81, 0, 7); c.fill();
-  c.strokeStyle = BRANDS[id].col; c.lineWidth = Math.max(1, r * .035); c.beginPath(); c.arc(0, 0, r * .78, 0, 7); c.stroke();
-  var a = art(id), s = r * 1.06; if (a.complete && a.naturalWidth){ c.save(); c.shadowColor = "rgba(0,0,0,.85)"; c.shadowBlur = r * .08; c.shadowOffsetY = r * .05; c.drawImage(a, -s / 2, -s / 2, s, s); c.restore(); }
-  c.save(); c.beginPath(); c.arc(0, 0, r * .81, 0, 7); c.clip(); g = c.createLinearGradient(0, -r * .8, 0, 0); g.addColorStop(0, "rgba(255,255,255,.30)"); g.addColorStop(1, "rgba(255,255,255,.02)"); c.fillStyle = g; c.beginPath(); c.ellipse(0, -r * .55, r * .85, r * .5, 0, 0, 7); c.fill(); c.restore();
-  return badges[k] = cv;
-}
-
-/* ---------- which car, and how it gets there ---------- */
-var A = null, drag = 0, hold = false, SPAN = .8;                         /* A: the change that is playing */
-var mine = function(){ return BODIES.map(function(_, i){ return i; }).filter(function(i){ return bodyOwned(i); }); };
-var next = function(d){ var o = mine(), at = o.indexOf(S.bodyIdx); return o[((at + d) % o.length + o.length) % o.length]; };
-function change(to, dir, from){
-  var old = S.bodyIdx; if (to === old) return; snd("flip", { dir:dir, motion:MO(), ms:MO() === "drive" ? 700 : 380 }); equipBody(to, true); __ui.sync();
-  A = still ? null : { kind:MO(), dir:dir, t:secs(), old:old, x:from || 0 }; info(); line(); fitName(); names(dir);
-}
-var fx = { hero:{ dx:0, pitch:0 }, metres:19, fit:null, step:function(d){ change(next(d), d); },
-  tick:function(now, up){
-    var h = fx.hero; h.dx = 0; h.pitch = 0; fx.ghost = null; fx.clip = null; H.classList.add("lk"); H.classList.toggle("upr", !!up);
-    var lk = body.dataset.look, st = road.parentElement, W = st.clientWidth, h2 = st.clientHeight; if (!W || !h2) return; if (!up) fx.metres = lk === "spec" ? 16.5 : lk === "line" ? 17 : 17.5;
-    if (up){ var y0 = lk === "show" ? h2 * .345 : lk === "line" ? 246 : 232, y1 = h2 - 300; fx.fit = { x:.5, w:(W - 132) / W, y:Math.min(.6, y1 / h2), h:Math.max(60, y1 - y0) / h2 }; }      /* between the card and the buttons */
-    else { var a0 = lk === "spec" ? 378 : 70, a1 = lk === "line" ? W - 14 : W - 70; if (lk === "line") a0 = Math.min(400, W * .5); fx.fit = { x:(a0 + a1) / 2 / W, w:(a1 - a0) / W, y:.655, h:lk === "spec" ? .36 : .27 }; }
-    if (hold || drag){ h.dx = drag; if (Math.abs(drag) > .01) fx.ghost = { i:next(drag < 0 ? 1 : -1), dx:drag + (drag < 0 ? SPAN : -SPAN), pitch:0 }; return; }
-    if (!A) return; var t = now - A.t, d = A.dir, u;
-    if (A.kind === "back"){ u = out5(t / .38); h.dx = A.x * (1 - u); if (u < .97 && Math.abs(A.x) > .01) fx.ghost = { i:next(A.x < 0 ? 1 : -1), dx:h.dx + (A.x < 0 ? SPAN : -SPAN), pitch:0 }; if (t > .38) A = null; return; }
-    if (A.kind === "drive"){
-      u = cl(t / .30); if (A.old >= 0 && t < .42){ fx.ghost = { i:A.old, dx:d * u * u * 1.0, pitch:-.03 * d * Math.min(1, u * 3) }; }
-      u = cl((t - .16) / .54); h.dx = -d * .95 * (1 - out5(u)); h.pitch = t < .16 ? 0 : u < 1 ? .034 * d * Math.sin(Math.min(1, u * 1.25) * Math.PI) : 0; if (t > .7) h.pitch = -.012 * Math.sin((t - .7) * 16) * Math.exp(-(t - .7) * 7); if (t > 1.6) A = null;
-    } else if (A.kind === "glide"){ u = out5(t / .38); h.dx = A.old < 0 ? 0 : (A.x + d * SPAN) * (1 - u); if (A.old >= 0 && u < .99) fx.ghost = { i:A.old, dx:h.dx - d * SPAN, pitch:0 }; if (t > .4) A = null; }
-    else { u = cl(t / .36); fx.clip = { u:d > 0 ? u : 1 - u, dir:d }; if (A.old >= 0) fx.ghost = { i:A.old, dx:0, pitch:0, cut:true }; if (u >= 1){ A = null; fx.clip = null; fx.ghost = null; } }
-  },
-  back:function(q){
-    var c = q.c, lk = body.dataset.look, b = BODIES[S.bodyIdx], a = A ? secs() - A.t : 9; fx.q = q;
-    if (lk === "show" && H.classList.contains("lk") && b.brand){
-      var D = q.VH * .31, y = q.VH * .345, k = 1, x = q.playerX, one = function(id, cx, sc, al){ var w = D * sc, m = badge(id, D * q.fine); if (w < 1) return; c.save(); c.globalAlpha = al; c.drawImage(m, cx - w / 2, y - D / 2, w, D); c.restore(); };
-      var g = c.createRadialGradient(x, y, D * .3, x, y, D * .95); g.addColorStop(0, "rgba(8,10,16,.62)"); g.addColorStop(1, "rgba(8,10,16,0)"); c.fillStyle = g; c.fillRect(x - D, y - D, D * 2, D * 2); c.imageSmoothingEnabled = true;
-      var was = A && A.old >= 0 ? BODIES[A.old].brand : ""; if (!was || was === b.brand || a > .5) one(b.brand, x, 1, 1); else { k = a / .4; if (k < .5) one(was, x, Math.cos(k * Math.PI), 1); else one(b.brand, x, Math.sin(cl(k - .5) * Math.PI) || .01, 1); }      /* turns over like a coin when the brand changes */
-      var sh = (q.now % 4) / .7; if (sh < 1 && a > .5){ c.save(); c.beginPath(); c.arc(x, y, D * .48, 0, 7); c.clip(); c.fillStyle = "rgba(255,255,255,.28)"; c.transform(1, 0, -.35, 1, x - D + sh * D * 2, y); c.fillRect(-D * .07, -D, D * .14, D * 2); c.restore(); } c.imageSmoothingEnabled = false;
-    }
-    if (fx.ghost) ghost(q, fx.ghost);
-    if (A && A.kind === "drive" && A.old >= 0 && A.dir > 0) smoke(q, a, q.playerX - q.L * .30);
-    if (fx.clip){ cut(q, fx.clip, true); }
-  },
-  front:function(c){
-    var q = fx.q; if (!q) return;
-    if (fx.clip){ c.restore(); var x = edge(q, fx.clip), s = fx.clip.dir, h = q.VH, bar = function(o, w, col){ c.fillStyle = col; c.beginPath(); c.moveTo(x + o + h * .14, 0); c.lineTo(x + o + w + h * .14, 0); c.lineTo(x + o + w, h); c.lineTo(x + o, h); c.fill(); }; bar(-16, 32, "#ffd21f"); bar(s > 0 ? 20 : -26, 6, "#fff"); bar(s > 0 ? -30 : 20, 10, "#e8342b"); }
-    if (A && A.kind === "drive" && A.dir > 0) brakePuff(q, secs() - A.t - .42);
-  }
+var old = PART_ART.item, SPIN = { disc:1 }, made = {}, SHADE = { cal:["grayscale(1) brightness(.8)", "", "hue-rotate(48deg) brightness(1.25)", "hue-rotate(212deg) brightness(1.15)"], susp:["grayscale(1) brightness(.62)", "hue-rotate(-45deg)", "hue-rotate(165deg)", ""], nos:["", "", "hue-rotate(50deg)", "hue-rotate(140deg)"] };
+var STAGE = ["grayscale(1) brightness(.72)", "", "sepia(.55) hue-rotate(175deg) saturate(1.7) brightness(1.08)", "sepia(.75) saturate(2.1) hue-rotate(-8deg) brightness(1.1)"];
+var HUE = [0, 215, 45, 140, 270, null, 22];
+function engine(id){ var E = ENGINES.find(function(e){ return e.id === id; }) || eng(), l = bayLayout(E), h = HUE[ENGINES.indexOf(E) % 7]; return [l === "electric" ? "e_ev" : l === "rotary" ? "e_rotary" : l === "flat" ? "e_flat" : l === "v" ? /super|blown|blower/i.test(E.name + " " + (E.short || "")) ? "e_blown" : E.cyl >= 10 ? "e_v12" : E.cyl === 8 ? "e_v8" : "e_v6" : E.cyl >= 5 ? "e_i6" : "e_i4", h === null ? "saturate(.12)" : h ? "hue-rotate(" + h + "deg)" + (h === 45 ? " brightness(1.35)" : "") : ""]; }
+function which(k, n){ if (k === "engine") return engine(n); if (k === "gearbox") return [n === "auto" ? "gearbox_auto" : "gearbox_manual", ""]; if (k === "tire") return ["tire", { slick:"brightness(.8)", drag:"sepia(.3)" }[n] || ""]; if (!SHOP_PICS.at[k]) return null; return [k, typeof n === "number" ? (SHADE[k] || STAGE)[clamp(n | 0, 0, 3)] : ""]; }
+function pic(q){ var key = q.join("|"), cv = made[key], im = SHOP_ROOM.img("atlas"), a = SHOP_PICS.at[q[0]]; if (cv || !im) return cv; cv = made[key] = document.createElement("canvas"); cv.width = a[2]; cv.height = a[3]; var c = cv.getContext("2d"); if (q[1] && "filter" in c) c.filter = q[1]; c.drawImage(im, a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]); return cv; }
+PART_ART.item = function(K, k, n, t){
+  var q = which(k, n), cv = q && pic(q), c = K.c; if (!cv) return old.apply(this, arguments); var s = Math.min(130 / cv.width, 100 / cv.height), w = cv.width * s, h = cv.height * s; c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.rotate(SPIN[k] ? t * .5 : Math.sin(t * 1.1 + w) * .022); c.drawImage(cv, -w / 2, -h / 2, w, h);
+  /* a band of light runs over the metal now and then */
+  var u = (t * .32 + w * .01) % 2.2; if (u < 1.2){ var x = -w * .75 + u * w * 1.25; c.beginPath(); c.moveTo(x, -h / 2); c.lineTo(x + w * .13, -h / 2); c.lineTo(x - w * .05, h / 2); c.lineTo(x - w * .18, h / 2); c.clip(); c.globalCompositeOperation = "lighter"; c.globalAlpha = .55; c.drawImage(cv, -w / 2, -h / 2, w, h); } c.restore();
 };
-window.HOMEFX = fx;
-var edge = function(q, k){ return -.2 * q.VW + k.u * 1.4 * q.VW; };
-function cut(q, k, fresh){ var c = q.c, x = edge(q, k), h = q.VH; c.save(); c.beginPath(); if (fresh === (k.dir > 0) || fresh && k.dir < 0 && false){ c.moveTo(-400, 0); c.lineTo(x + h * .14, 0); c.lineTo(x, h); c.lineTo(-400, h); } else { c.moveTo(q.VW + 400, 0); c.lineTo(x + h * .14, 0); c.lineTo(x, h); c.lineTo(q.VW + 400, h); } c.clip(); }
-function ghost(q, g){
-  var b = BODIES[g.i], L = LOOKS.lookOf(g.i), o = LOOKS.opts(L, g.i), bx = pxSolidBox(b.style, o), len = Math.min(b.len * q.ppm, q.fit.h * q.VH / bx.h, q.RW / q.fitScale * q.fit.w * .96 / Math.max(1, bx.r - bx.l)), c = q.c, x = q.playerX + g.dx * q.VW; if (x < -len || x > q.VW + len) return;
-  if (g.cut) cut(q, fx.clip, false);
-  c.fillStyle = "rgba(5,7,18,.42)"; c.beginPath(); c.ellipse(x, q.gy - 1, len * .5, 4, 0, 0, 7); c.fill();
-  pxCarFine(c, Math.round(x - len * (bx.l + bx.r) / 2), Math.round(q.gy), Math.round(len), b.style, L.paint, Object.assign(o, { spin:g.i === (fx.gs || {}).i ? fx.gs : fx.gs = { i:g.i }, wheelRot:q.dist / .33, wheelspin:A && A.kind === "drive" ? 1 : 0, drive:"rwd", time:q.now, night:q.night, lights:headlightsOn(PX.dark), speed:q.spd, seed:7, lenM:b.len, pitch:g.pitch }));
-  if (g.cut) c.restore();
-}
-/* tire smoke: every puff is worked out from the time alone, so nothing has to be kept */
-function smoke(q, t, x0){ var c = q.c, i, u, r; if (t > 1.3) return; for (i = 0; i < 16; i++){ u = (t - i * .014) / (.7 + (i % 5) * .1); if (u <= 0 || u >= 1) continue; r = q.L * (.035 + .10 * out3(u)) * (1 + (i % 3) * .25); c.globalAlpha = .5 * (1 - u); c.fillStyle = i % 3 ? "#d9dbe0" : "#b4b8c0"; c.beginPath(); c.arc(x0 + i * 3.1 * q.L / 150 - t * q.VW * .22 - (i % 4) * 5 * u, q.gy - r * .75 - u * q.L * (.02 + .03 * (i % 4)), r, 0, 7); c.fill(); } c.globalAlpha = 1; }
-function brakePuff(q, t){ var c = q.c, i, u, r; if (t < 0 || t > .8) return; for (i = 0; i < 8; i++){ u = (t - i * .02) / .6; if (u <= 0 || u >= 1) continue; r = q.L * (.02 + .045 * out3(u)); c.globalAlpha = .38 * (1 - u); c.fillStyle = "#d9dbe0"; c.beginPath(); c.arc(q.heroX + q.L * ((i % 2 ? .33 : -.31) - .05 * (i >> 1)) - u * q.L * .1, q.gy - r * .6, r, 0, 7); c.fill(); } c.globalAlpha = 1; }
-
-/* ---------- name, badge, numbers, lineup ---------- */
-var car = $("homeCar"), row = car.querySelector(".ui-carousel"), card = mk("div", "hcCard"), bd = mk("div", "hcBadge"), st = mk("div", "hcStats", "<div>Power<b></b><i><u></u></i></div><div>0 to 60<b></b><i><u></u></i></div><div>Grip<b></b><i><u></u></i></div>"), ln = mk("div", "hcLine"), ct = mk("div", "hcCount");
-card.className = "tap"; card.tabIndex = 0; card.setAttribute("role", "button"); card.setAttribute("aria-label", "Engine info"); card.appendChild(bd); card.appendChild(car.querySelector(".carname")); card.appendChild(st); row.appendChild(card); row.appendChild(ln); row.appendChild(ct); var stamp = "";
-function info(){
-  var b = BODIES[S.bodyIdx], own = mine(), k = [S.bodyIdx, body.dataset.look, own.length].join(); if (k === stamp) return; stamp = k;
-  var cv = document.createElement("canvas"), n = body.dataset.look === "line" ? 72 : 54, m = badge(b.brand, n * 3); cv.width = cv.height = n * 3; cv.style.width = cv.style.height = n + "px"; cv.getContext("2d").drawImage(m, 0, 0); bd.innerHTML = ""; bd.appendChild(cv); card.style.setProperty("--bcol", BRANDS[b.brand].col); ct.textContent = own.indexOf(S.bodyIdx) + 1 + " / " + own.length;
-  if (body.dataset.look === "spec"){ var a = __tune.stats(), hp = peakStats(eng()).pp, v = st.querySelectorAll("b"), u = st.querySelectorAll("u"); v[0].textContent = Math.round(hp) + " hp"; v[1].textContent = a.t60.toFixed(1) + " s"; v[2].textContent = a.lat.toFixed(2) + " g"; [cl(hp / 900), cl(1.1 - a.t60 / 12), cl((a.lat - .5) / 1.1)].forEach(function(f, i){ f = Math.max(.05, f); u[i].style.transform = "scaleX(" + f + ")"; if (!still) u[i].animate([{ transform:"scaleX(0)" }, { transform:"scaleX(" + f + ")" }], { duration:480, delay:120 + i * 60, easing:"cubic-bezier(.22,1,.36,1)", fill:"backwards" }); }); }
-}
-/* a long name gets smaller letters instead of being cut */
-var nm = $("uiBodyName"), nmWas = ""; function fitName(){ var k = [nm.textContent, card.offsetWidth, body.dataset.look].join(); if (k === nmWas || !card.offsetWidth) return; nmWas = k; nm.style.removeProperty("font-size"); var z = parseFloat(getComputedStyle(nm).fontSize), w = nm.parentNode.clientWidth, n; nm.style.setProperty("display", "inline-block"); nm.style.setProperty("white-space", "nowrap"); n = nm.offsetWidth; if (n > w) nm.style.setProperty("font-size", Math.max(17, Math.floor(z * w / n)) + "px", "important"); }
-var plain = $("uiBodyTrait"); function brandLine(){ if (body.dataset.look !== "spec") return; var b = BRANDS[BODIES[S.bodyIdx].brand], t = BODIES[S.bodyIdx].year + " " + b.name + ", " + b.from; if (plain.textContent !== t) plain.textContent = t; }
-new MutationObserver(brandLine).observe(plain, { childList:true });
-function line(){
-  if (body.dataset.look !== "line") return; var own = mine(), key = own.join();
-  if (ln.dataset.k !== key){ ln.dataset.k = key; ln.innerHTML = ""; own.forEach(function(i){ var b = mk("button", "", '<canvas width="208" height="88"></canvas>' + brandLogo(BODIES[i].brand, 17)), L = LOOKS.lookOf(i), o = LOOKS.opts(L, i), f = pxSolidFit(BODIES[i].style, o, 176, 64), c = b.firstChild.getContext("2d"); b.dataset.car = i; b.setAttribute("aria-label", BODIES[i].name); pxCar(c, Math.round(110 + f.off), 80, Math.round(f.L), BODIES[i].style, L.paint, Object.assign(o, { wheelRot:.6, time:1, lenM:BODIES[i].len })); b.addEventListener("click", function(){ change(i, mine().indexOf(i) > mine().indexOf(S.bodyIdx) ? 1 : -1); }); ln.appendChild(b); }); }
-  ln.querySelectorAll("button").forEach(function(b){ var on = +b.dataset.car === S.bodyIdx; b.setAttribute("aria-pressed", String(on)); if (on) ln.scrollTo({ left:b.offsetLeft - (ln.clientWidth - b.offsetWidth) / 2, behavior:still ? "auto" : "smooth" }); });
-}
-function names(d){
-  if (still) return; var m = MO(), e = [bd, $("uiBodyName"), $("uiBodyTrait")], ease = "cubic-bezier(.16,1,.3,1)";
-  e.forEach(function(x, i){ x.animate(m === "drive" ? [{ opacity:0, transform:"translateX(" + -d * 90 + "px) skewX(" + d * 14 + "deg)" }, { opacity:1, transform:"none" }] : m === "glide" ? [{ opacity:0, transform:"translateX(" + d * 26 + "px)" }, { opacity:1, transform:"none" }] : [{ clipPath:d > 0 ? "inset(-9px 100% -9px -9px)" : "inset(-9px -9px -9px 100%)" }, { clipPath:"inset(-9px -9px -9px -9px)" }], { duration:m === "drive" ? 460 : m === "glide" ? 380 : 220, delay:(m === "drive" ? 170 : m === "flash" ? 120 : 0) + i * 25, easing:ease, fill:"backwards" }); });
-}
-[["uiBodyPrev",-1],["uiBodyNext",1]].forEach(function(p){ $(p[0]).addEventListener("click", function(e){ e.stopImmediatePropagation(); fx.step(p[1]); }, true); });
-/* swipe on the car. The page may be turned on its side, so the finger's own direction is worked out first */
-var tap = $("carTap"), p0 = null, moved = false, at = function(e){ return body.classList.contains("rot") ? e.clientY : e.clientX; };
-tap.addEventListener("pointerdown", function(e){ p0 = { x:at(e), t:secs(), id:e.pointerId }; moved = false; try{ tap.setPointerCapture(e.pointerId); }catch(x){} });
-tap.addEventListener("pointermove", function(e){ if (!p0 || e.pointerId !== p0.id) return; var d = at(e) - p0.x; if (Math.abs(d) > 8) moved = true; if (moved && MO() === "glide" && !still && mine().length > 1){ A = null; hold = true; drag = d / H.offsetWidth; } });
-function drop(e){ if (!p0 || e.pointerId !== p0.id) return; var d = (at(e) - p0.x) / H.offsetWidth, fast = Math.abs(d) / Math.max(.03, secs() - p0.t) > .5, was = drag; p0 = null; hold = false; drag = 0; if (!moved) return; if (e.type === "pointerup" && mine().length > 1 && (Math.abs(d) > .16 || fast && Math.abs(d) > .03)) change(next(d < 0 ? 1 : -1), d < 0 ? 1 : -1, was); else if (was) A = { kind:"back", x:was, t:secs(), dir:1, old:-1 }; }
-tap.addEventListener("pointerup", drop); tap.addEventListener("pointercancel", drop); tap.addEventListener("click", function(e){ if (moved){ e.stopImmediatePropagation(); moved = false; } else kick = secs(); }, true);
-
-/* ---------- moving headings ---------- */
-var hd = mk("canvas", "hdLogo"), hc = hd.getContext("2d"), kick = -9, R = 3, HW = 190, HH = 76, parts = {}; hd.width = HW * R; hd.height = HH * R; H.appendChild(hd); hd.setAttribute("role", "img"); hd.setAttribute("aria-label", "Loud Pedal");
-var F = function(s){ return "800 " + s + 'px "Barlow Race"'; };
-/* thick metal letters: dark outline, a lower edge, a graded face and a light top rim */
-function word(txt, size, face, side, rim){
-  var k = txt + size + face; if (parts[k]) return parts[k]; var cv = document.createElement("canvas"), c = cv.getContext("2d"), i, g; c.font = F(size); var w = c.measureText(txt).width; cv.width = (w + 18) * R; cv.height = (size + 12) * R; c.scale(R, R); c.font = F(size); c.textBaseline = "alphabetic"; c.lineJoin = "round"; var x = 7, y = size * .80 + 4;
-  c.strokeStyle = "#0a0b10"; c.lineWidth = 6; for (i = 0; i <= 3; i++) c.strokeText(txt, x, y + i); c.fillStyle = side; for (i = 3; i > 0; i--) c.fillText(txt, x, y + i);
-  g = c.createLinearGradient(0, y - size * .72, 0, y); face.split(",").forEach(function(s){ s = s.split(" "); g.addColorStop(+s[1], s[0]); }); c.fillStyle = g; c.fillText(txt, x, y);
-  c.save(); c.globalCompositeOperation = "source-atop"; c.strokeStyle = rim; c.lineWidth = .9; c.globalAlpha = .75; c.beginPath(); c.rect(0, 0, w + 18, y - size * .36); c.clip(); c.strokeText(txt, x + .3, y + .5); c.restore(); cv.w = w + 18; cv.h = size + 12; return parts[k] = cv;
-}
-var put = function(m, x, y){ hc.drawImage(m, x, y, m.w, m.h); }, STEEL = "#ffffff 0,#eef1f5 .45,#aeb7c2 .55,#dfe5ea 1", GOLD = "#fff3a0 0,#ffd21f .45,#f0a000 1";
-var glint = function(t, y, h, every){ var u = (t % every) / .55; if (u > 1) return; hc.save(); hc.globalCompositeOperation = "source-atop"; hc.fillStyle = "rgba(255,255,255,.75)"; hc.transform(1, 0, -.3, 1, -20 + u * 240, 0); hc.fillRect(0, y, 13, h); hc.restore(); };
-var HEADS = {
-  plate:function(t, r){
-    var i, p, y; for (i = 0; i < 7; i++){ p = (t * (1.1 + (i % 3) * .35) * (1 + r) + i * .37) % 1; y = 39 + (i * 13 % 29); hc.fillStyle = i % 3 ? "#e8342b" : "#ff7a3a"; hc.globalAlpha = 1 - p * .9; hc.fillRect(44 - p * 46, y, 8 + 20 * (1 - p) + r * 8, 3); } hc.globalAlpha = 1;
-    hc.save(); hc.transform(1, 0, -.14, 1, 0, 0); hc.fillStyle = "#0a0b10"; hc.fillRect(47, 35, 116, 38); hc.fillStyle = "#8f6a00"; hc.fillRect(50, 38, 110, 32); var g = hc.createLinearGradient(0, 38, 0, 67); g.addColorStop(0, "#ffe678"); g.addColorStop(.2, "#ffd21f"); g.addColorStop(1, "#f5a800"); hc.fillStyle = g; hc.fillRect(50, 38, 110, 29); hc.fillStyle = "rgba(255,255,255,.6)"; hc.fillRect(50, 38, 110, 1.5); hc.restore();
-    hc.font = F(35); hc.fillStyle = "#15130a"; hc.fillText("PEDAL", 53, 65); put(word("LOUD", 40, STEEL, "#59626e", "#ffffff"), 24 + (r ? Math.sin(t * 90) * r : 0), -1); glint(t, 0, 74, 4);
-  },
-  pedal:function(t, r){
-    var beat = t % 2.6, push = r > .05 ? 1 : beat < .12 ? beat / .12 : beat < .75 ? 1 : beat < .95 ? 1 - (beat - .75) / .2 : 0, i, u, w; hc.save(); hc.translate(26, 72); hc.transform(1, 0, -.16 - push * .16, 1 - push * .10, 0, 0);
-    hc.fillStyle = "#0a0b10"; hc.beginPath(); hc.roundRect(-16, -66, 36, 66, 6); hc.fill(); var g = hc.createLinearGradient(-13, -63, 17, 0); g.addColorStop(0, "#ffffff"); g.addColorStop(.5, "#b9c2cc"); g.addColorStop(1, "#717c88"); hc.fillStyle = g; hc.beginPath(); hc.roundRect(-13, -63, 30, 58, 4); hc.fill(); hc.fillStyle = "#1a1e26"; for (i = 0; i < 15; i++){ hc.beginPath(); hc.arc(-6 + (i % 3) * 8, -55 + (i / 3 | 0) * 10.5, 2.7, 0, 7); hc.fill(); } hc.restore();
-    for (i = 0; i < 3; i++){ u = push > .5 ? cl((r > .05 ? (t * 5 + 3 - i) % 3 : (beat - .08 - i * .09) * 6)) : cl(1 - (beat - .85 - i * .06) * 5); if (beat < .08 && r <= .05) u = 0; w = ["#ffd21f","#ff9a1f","#e8342b"][i]; hc.lineCap = "round"; hc.strokeStyle = "#0a0b10"; hc.globalAlpha = .25 + .75 * u; hc.lineWidth = 8; hc.beginPath(); hc.arc(24, 40, 27 + i * 9, -.62, .62); hc.stroke(); hc.strokeStyle = w; hc.lineWidth = 4.6; hc.beginPath(); hc.arc(24, 40, 27 + i * 9, -.62, .62); hc.stroke(); } hc.globalAlpha = 1;
-    var j = push > .9 ? Math.sin(t * 80) * .8 : 0; put(word("LOUD", 37, STEEL, "#59626e", "#ffffff"), 82 + j, 0); put(word("PEDAL", 37, GOLD, "#7a4a00", "#fffbe0"), 76 - j, 31);
-  },
-  lights:function(t, r){
-    var cyc = t % 3.4, f = r > .02 ? cl(1.25 - Math.abs((secs() - kick) - .55) * 1.6) : cyc < 1.7 ? out3(cyc / 1.7) : cyc < 2.2 ? 1 : cl(1 - (cyc - 2.2) * 2), full = f > .97, on = !full || Math.floor(t * 14) % 2, i, x, c;
-    hc.font = F(39); if (full && on){ hc.shadowColor = "#ff3b2a"; hc.shadowBlur = 26; } put(word("LOUD", 38, STEEL, "#59626e", "#ffffff"), 0, 4); put(word("PEDAL", 38, GOLD, "#7a4a00", "#fffbe0"), 78, 4); hc.shadowBlur = 0;
-    hc.save(); hc.transform(1, 0, -.14, 1, 8, 0); hc.fillStyle = "rgba(10,11,16,.92)"; hc.fillRect(2, 54, 170, 15); for (i = 0; i < 12; i++){ x = 6 + i * 13.7; c = i < 5 ? "#35d86a" : i < 9 ? "#ffd21f" : "#ff3b2a"; var lit = i / 12 < f && on; hc.fillStyle = lit ? (full ? "#ff3b2a" : c) : "#2a2f39"; if (lit){ hc.shadowColor = hc.fillStyle; hc.shadowBlur = 14; } hc.fillRect(x, 57, 10.5, 9); hc.shadowBlur = 0; if (lit){ hc.fillStyle = "rgba(255,255,255,.55)"; hc.fillRect(x, 57, 10.5, 2.5); } } hc.restore();
-  }
-};
-var drawnAt = 0; function paintHead(){ requestAnimationFrame(paintHead); var t = secs(); if (t - drawnAt < .03 || !body.classList.contains("ui-home") || document.querySelector(".ui-overlay.open:not(#uiHome)")) return; drawnAt = t; hc.setTransform(R, 0, 0, R, 0, 0); hc.clearRect(0, 0, HW, HH); var k = t - kick; (HEADS[body.dataset.head] || HEADS.plate)(still ? 1.2 : t, still ? 0 : k < 1.1 ? 1 - k / 1.1 : 0); }
-document.fonts.load(F(40)).then(function(){ parts = {}; paintHead(); });
-
-/* ---------- pages ---------- */
-var wipe = mk("div", "moWipe", '<i class="c"></i><i class="a"></i><i class="b"></i>'); H.parentNode.appendChild(wipe);
-var EASE = "cubic-bezier(.22,1,.36,1)", go = function(e, k, ms, delay, ease){ return e.animate(k, { duration:ms, delay:delay || 0, easing:ease || EASE, fill:"backwards" }); };
-function sweep(d){ wipe.style.display = "block"; var W = H.parentNode.offsetWidth || innerWidth; go(wipe, [{ transform:"translateX(" + (d > 0 ? -12 : 104) + "%)" }, { transform:"translateX(" + (d > 0 ? 104 : -12) + "%)" }], 360, 0, "cubic-bezier(.45,0,.45,1)").onfinish = function(){ wipe.style.display = "none"; }; }
-function items(o){
-  var l = [].slice.call(o.querySelectorAll(".pgrid>*, .wgrid>*, .mrow, #carList .cev, #tab-license>*, #tab-records>*, #pauseG .big>*, #pauseG .sm>*, .g-tabs button, #gBody>*")).filter(function(e){ return e.offsetParent; }).slice(0, 14), m = MO();
-  l.forEach(function(e, i){ go(e, m === "drive" ? [{ opacity:0, translate:"70px 0" }, { opacity:1, translate:"0 0" }] : m === "glide" ? [{ opacity:0, translate:"0 14px" }, { opacity:1, translate:"0 0" }] : [{ opacity:0, scale:".92" }, { opacity:1, scale:"1" }], m === "drive" ? 380 : m === "glide" ? 340 : 180, i * 25 + (m === "flash" ? 90 : 40)); });
-}
-function homeIn(){ if (still) return; var m = MO(), up = m === "flash" ? 18 : 60; [].slice.call($("mHome").children).forEach(function(e, i){ go(e, [{ opacity:0, translate:"0 " + (m === "glide" ? 24 : up) + "px" }, { opacity:1, translate:"0 0" }], m === "flash" ? 200 : 420, i * 35); }); go($("uiDrive"), [{ opacity:0, translate:(m === "glide" ? 30 : 160) + "px 0" }, { opacity:1, translate:"0 0" }], m === "flash" ? 220 : 480, 120); go(hd, [{ opacity:0, translate:m === "drive" ? "-160px 0" : "0 -40px" }, { opacity:1, translate:"0 0" }], 460, 60); [$("mSet"), $("uiHomeCash")].forEach(function(e, i){ go(e, [{ opacity:0, translate:"0 -40px" }, { opacity:1, translate:"0 0" }], 380, 80 + i * 40); }); if (m === "flash") sweep(1); if (!A) A = { kind:m, dir:1, t:secs(), old:-1, x:0 }; }
-function pageIn(o){ if (still) return; var m = MO(); if (o === H){ homeIn(); return; } if (m === "drive") go(o, [{ translate:"100% 0" }, { translate:"0 0" }], 380); else if (m === "glide") go(o, [{ opacity:0, translate:"0 22px" }, { opacity:1, translate:"0 0" }], 320); else { go(o, [{ clipPath:"polygon(-12% 0,-12% 0,-17% 100%,-17% 100%)" }, { clipPath:"polygon(-12% 0,109% 0,104% 100%,-17% 100%)" }], 360, 0, "cubic-bezier(.45,0,.45,1)"); sweep(1); } items(o); }
-function pageOut(o){
-  if (still) return; var m = MO(), a; o.classList.add("mo-out"); if (o === H) a = go(o, [{ opacity:1, translate:"0 0" }, { opacity:0, translate:m === "drive" ? "-30% 0" : "0 30px" }], 200, 0, "ease-in");
-  else if (m === "drive") a = go(o, [{ translate:"0 0" }, { translate:"100% 0" }], 230, 0, "cubic-bezier(.5,0,.9,.5)"); else if (m === "glide") a = go(o, [{ opacity:1, translate:"0 0" }, { opacity:0, translate:"0 16px" }], 180, 0, "ease-out"); else { a = go(o, [{ clipPath:"polygon(-12% 0,109% 0,104% 100%,-17% 100%)" }, { clipPath:"polygon(-12% 0,-12% 0,-17% 100%,-17% 100%)" }], 360, 0, "cubic-bezier(.45,0,.45,1)"); sweep(-1); }
-  a.onfinish = a.oncancel = function(){ o.classList.remove("mo-out"); };
-}
-var SEEN = ["uiHome","uiModes","uiCareer","uiSettings","uiBank","uiPause","uiMyGarage","uiGarage","uiWorkshop","uiStore","uiDealer","uiGas"].map($).filter(Boolean), was = new Map();
-/* one look at all pages after each change: opened pages come in, closed ones leave, and a page changing to another only brings the new one in */
-function look(){
-  var into = [], off = []; SEEN.forEach(function(o){ var on = o.classList.contains("open"); if (was.get(o) === on) return; was.set(o, on); (on ? into : off).push(o); });
-  into.forEach(function(o){ o.classList.remove("mo-out"); o.getAnimations().forEach(function(a){ a.cancel(); }); pageIn(o); }); if (!into.length || into[0] === H) off.filter(function(o){ return o !== H || !into.length; }).slice(0, 1).forEach(pageOut);
-}
-SEEN.forEach(function(o){ was.set(o, o.classList.contains("open")); new MutationObserver(look).observe(o, { attributes:true, attributeFilter:["class"] }); });
-document.addEventListener("click", function(e){ var b = e.target.closest("[data-mtab],.g-tabs button,[data-gs]"); if (b && !still) setTimeout(function(){ var o = b.closest(".ui-overlay"); if (o) items(o); }, 0); });
-addEventListener("titleout", function(e){ if (body.classList.contains("ui-home") && !(e.detail && e.detail.ms > 400 && window.HOMESCENE && HOMESCENE.enter())) homeIn(); });      /* the title screen's flag starts to cross: move in with it */
-fx.demo = function(){ homeIn(); }; fx.arrive = function(wait){ A = { kind:"drive", dir:1, t:secs() + wait, old:-1, x:0 }; };      /* the car storms in and brakes */
-  fx.info = function(){ stamp = ""; if (body.dataset.look !== "spec") __ui.sync(); else brandLine(); info(); line(); };
-setInterval(function(){ if (body.classList.contains("ui-home")){ H.classList.toggle("solo", mine().length < 2); info(); line2(); fitName(); } }, 400); var lastBody = -1; function line2(){ if (body.dataset.look === "line" && (lastBody !== S.bodyIdx || ln.dataset.k !== mine().join())){ lastBody = S.bodyIdx; line(); } }
+PART_ART.sprite = function(k, n){ var q = which(k, n); return q && pic(q); };
 })();

@@ -1,137 +1,160 @@
 
-/* ===== Pop-up texts in many styles, phone messages, police stars =====
-   say(text) is still the one way to put a message on the road. This file decides how it
-   looks: LOOK maps what a message says to a style, and everything else stays plain.
-   chat() adds short lines of its own while you drive; they never replace a real message. */
-(function(){
+/* =====================================================================
+   PARTS AS PICTURES, and fitting them. PART_ART.item(K, part, stage, t)
+   draws one part around 0,0, about 120 wide: the parts store puts them on
+   its shelves and the workshop moves the same ones in and out of the car.
+   PART_ART.job(part, from, to) gives the steps and the moving picture, in
+   the same form as the repairs in 96h-workshop-art.html.
+   ===================================================================== */
+window.PART_ART = (function(){
 "use strict";
-var $ = function(i){ return document.getElementById(i); }, el = $("stageMsg"), pick = function(a){ return a[Math.floor(Math.random() * a.length)]; }, KEY = "carsim.popups.v1";
-var OPT = { texts:"lots", stars:true }; try{ var sv = JSON.parse(localStorage.getItem(KEY) || "{}"); if (/^(lots|some|plain)$/.test(sv.texts)) OPT.texts = sv.texts; if (sv.stars === false) OPT.stars = false; }catch(e){} S.starsOn = OPT.stars;
-var IC = {
-  warn:'<svg viewBox="0 0 30 30"><path d="M15 2 29 27H1z" fill="currentColor"/><path d="M13.4 10h3.2l-.5 9h-2.2zM13.5 21h3v3h-3z" fill="var(--bg)"/></svg>',
-  radio:'<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M4 10h8v13H4zM10 10V3" /><path class="w" d="M16 9a5 5 0 0 1 0 8"/><path class="w w2" d="M20 5a11 11 0 0 1 0 16"/></svg>' };
-var NEAR = ["Near miss!","So close!","Inches!","Paint check!","Threaded it!","Nice squeeze!","Too close!","Mirror to mirror!","Whoosh!","Missed by a hair!"];
-/* what the message says, its style, extra class, other ways to say its first words */
-var LOOK = [
-  [/^Near miss/, "hit", "", NEAR], [/^Airborne/, "hit", "", ["Airborne!","Lift-off!","Wheels up!","Flying!","Look, no road!"]], [/^(FLIP|Landed)/, "hit"], [/^Drift chain/, "hit"], [/^Clutch kick/, "hit"], [/^(Shunted|Good hit|Pushed)/, "hit", "x3"], [/^Ran a red light/, "stamp", "bad"], [/^Bonk/, "hit"], [/^Rev-matched/, "hit"], [/^Quack/, "hit"], [/^Grip is back/, "plain"],
-  [/^Crash/, "crash", "", ["Crash!","Crunch!","Ouch!","Bang!","That'll buff out!","Smash!"]], [/^Side scrape/, "crash", "", ["Side scrape!","Scraaape!","There goes the paint!"]], [/^(Bad landing|Grind|Straight through|You hit a|Rock hit|Tumbleweed|The deer leapt|Pothole)/, "crash"],
-  [/^(Police|Dispatch|Backup|More police|Another unit|They found|They clipped|Round two|Caught speeding|You're wanted|Police car out|Spike strip|Roadblock|One star|Lose the)/, "radio"],
-  [/^(You lost them|Robbers stopped|Dare done|Parked)/, "stamp", "good"], [/^(Busted|Red light! You|Dare lost|The robbers got)/, "stamp", "bad"], [/new best|^Achievement|^License .* passed|beaten!/i, "stamp"],
-  [/^(Roadworks|A truck lost|Oil on)/, "sign", "works"], [/^(Speed trap|Sheep cross|Deer cross|Ducks cross|Rockslide|Is that a wheel|Red light ahead|Ambulance behind|Strong side wind|Strong wind)/, "sign"], [/^(Supply drop)/, "sign", "info"],
-  [/^(Street racer|Dare:)/, "neon"], [/^Bank robbers/, "neon", "v2"], [/^(What is that light|Get under|Fireworks|Beamed up)/, "neon", "v3"],
-  [/^(A sudden downpour|Hydroplaning|Wet leaves|Rain|Snow|Fog)/, "wave"], [/📸|Speed camera/, "stamp", "bad"],
-  [/\+\$[\d,]+\.?$|^A money van|^Toll paid/, "cash"]
-];
-/* fetch the lettering now, or the first message of each style would start out blank */
-if (document.fonts && document.fonts.load) ["Pop Comic","Pop Stamp","Pop Radio","Pop Neon"].forEach(function(f){ document.fonts.load("20px \"" + f + "\""); });
-var timer = null, now = function(){ return performance.now(); }, shownAt = 0, until = 0, mine = false, lastNear = 0, streak = 0;
-function esc(t){ return t.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
-/* one box per letter, so letters can move; words stay whole */
-function letters(t, from){ var n = from || 0; return t.split(" ").map(function(w){ return '<span style="white-space:nowrap">' + Array.from(w).map(function(c){ return '<i style="--n:' + (n++) + '">' + esc(c) + "</i>"; }).join("") + "</span>"; }).join(" "); }
-function cut(t){ var m = t.match(/^(.{2,34}?[!?.:])\s+(\S.*)$/) || t.match(/^(.{2,30}?)\s+[—·]\s+(\S.*)$/); return m ? [m[1].replace(/[.:]$/, ""), m[2]] : [t.replace(/\.$/, ""), ""]; }
-function paint(kind, extra, head, sub){
-  el.classList.remove("msg-hide"); el.className = el.className.split(/\s+/).filter(function(c){ return !/^(pop-|x[234]$|v[23]$|good$|bad$|works$|info$)/.test(c); }).concat("pop-" + kind, extra ? extra.split(" ") : []).join(" ");
-  var h = head.indexOf("$") >= 0 ? esc(head) : null, S1 = sub ? '<span class="s">' + esc(sub) + "</span>" : "";
-  el.innerHTML = kind === "plain" ? '<span class="bx">' + esc(head) + "</span>"
-    : kind === "quip" ? '<span class="bx">' + letters(head) + "</span>"
-    : kind === "radio" ? '<span class="bx"><span class="ic">' + IC.radio + '</span><span class="t"><span class="h">' + (h || letters(head)) + "</span>" + (sub ? '<span class="s">' + (sub.indexOf("$") >= 0 ? esc(sub) : letters(sub, head.length)) + "</span>" : "") + "</span></span>"
-    : kind === "sign" ? '<span class="bx"><span class="ic">' + IC.warn + '</span><span><span class="h">' + esc(head) + "</span>" + S1 + "</span></span>"
-    : '<span class="bx"><span class="h">' + (h || (/hit|crash|wave/.test(kind) ? letters(head) : esc(head))) + "</span>" + S1 + "</span>";
-}
-function show(text, ms){ clearTimeout(timer); shownAt = now(); until = shownAt + ms; timer = setTimeout(function(){ el.classList.add("msg-hide"); }, ms); }
-var plainSay = say;
-say = function(text, sticky){
-  if (S.copRestart > 0 && S.mode !== "police" && !sticky) return;      /* the fine stays readable while you are stopped */
-  text = String(text).replace(/^Busted! (?=Fined)/, ""); mine = false; var ms = sticky ? 4200 : 2600; if (text.length > 55) ms = Math.max(ms, 3400);
-  if (OPT.texts === "plain"){ paint("plain", "", text, ""); show(text, ms); return; }
-  for (var i = 0; i < LOOK.length; i++) if (LOOK[i][0].test(text)){
-    var L = LOOK[i], p = cut(text.replace("📸 ", "")), extra = L[2] || "";
-    if (L[3]) p[0] = pick(L[3]);
-    if (L[3] === NEAR){ var t = now(); streak = t - lastNear < 6500 ? streak + 1 : 1; lastNear = t; if (streak > 1){ p[0] += " x" + streak; extra = "x" + Math.min(4, streak); } p[1] = p[1].replace(/^\+150 · /, ""); }
-    if (L[1] === "cash" && !p[1]){ var q = p[0].match(/^(.*?)\s*(\+\$[\d,]+)$/); if (q) p = [q[1], q[2]]; }
-    if (L[1] === "crash") p[1] = (p[1].match(/^[^.!?]+[.!?]/) || [p[1]])[0];
-    if (L[1] === "stamp" && p[0].length > 24 && /new best/i.test(p[0])) p = ["New best!", p[0].replace(/\s*[—·,-]?\s*new best!?/i, "")];
-    if (p[0].length > 44 && /hit|neon|stamp|wave/.test(L[1])) break;
-    paint(L[1], extra, p[0], p[1]); show(text, ms); if (window.sfx && !S.uiPaused){ if (L[1] === "radio") sfx("police_radio", { gain:.8 }); else if (L[1] === "cash") sfx("coin", { gain:.7 }); else if (L[3] === NEAR) sfx("whoosh", { gain:.7 }); else if (/neon|sign|stamp|wave/.test(L[1])) sfx("popup", { gain:.6 }); } return; }
-  paint("plain", "", text, ""); show(text, ms);
+var W = WORK_ART.kit, bolt = W.bolt, hole = W.hole, shadow = W.shadow, blend = WORK_ART.blend, ease = WORK_ART.ease, TAU = Math.PI * 2;
+/* the finish gets better with the stage: plain, machined, coloured, gold */
+var TONE = ["#6b727c", "#aab4c0", "#5b8fd0", "#d8a83a"], tone = function(n){ return TONE[clamp(n | 0, 0, 3)]; };
+var metal = function(K, a, b, col, up){ return up ? K.lin(a, 0, b, 0, [blend(col, "#000000", .5), col, blend(col, "#ffffff", .55), col, blend(col, "#000000", .55)]) : K.lin(0, a, 0, b, [blend(col, "#ffffff", .55), col, blend(col, "#000000", .35), blend(col, "#000000", .6)]); };
+function ring(K, x, y, r, f, ink){ K.c.beginPath(); K.c.arc(x, y, r, 0, 7); K.fill(f, ink); }
+function word(K, s, x, y, px, col, a){ var c = K.c; c.save(); c.translate(x, y); c.rotate(a || 0); c.font = "800 " + px + "px 'Barlow Race','Barlow Game',sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = col; c.fillText(s, 0, 0); c.restore(); }
+
+var I = {};
+/* an engine out of the car, from what it really is */
+I.engine = function(K, id, t){
+  var E = ENGINES.find(function(e){ return e.id === id; }) || eng(), lay = bayLayout(E), c = K.c, i, n = Math.min(6, lay === "v" || lay === "flat" ? Math.ceil((E.cyl || 4) / 2) : E.cyl || 4), col = ["#b3261e","#1f5fb8","#d8a02c","#2f9a55","#7a3fb0","#8d98a5","#e0641c"][ENGINES.indexOf(E) % 7];
+  if (lay === "electric"){ K.rr(-52, -30, 92, 62, 14, metal(K, -30, 32, "#8d98a5"), 1.2); for (i = 0; i < 8; i++) K.rr(-42 + i * 10, -32, 4, 66, 2, metal(K, -32, 34, "#59626e"), .7); K.wheel(40, 0, 27, 8, "#c3ccd6"); K.tube([[-30, -30], [-30, -48], [18, -48]], 7, "#e8761c"); K.rr(10, -58, 34, 18, 3, metal(K, -58, -40, "#3a414b"), 1); word(K, "EV", 27, -49, 11, "#ffd23f"); return; }
+  if (lay === "rotary"){ for (i = 0; i < 3; i++) K.wheel(-44 + i * 28, 2, 36, 22, i % 2 ? "#aab3be" : "#59626e", i === 2 ? function(){ c.save(); c.rotate(t * 1.2); c.beginPath(); for (var q = 0; q < 3; q++) c.lineTo(Math.cos(q * TAU / 3) * 27, Math.sin(q * TAU / 3) * 27); c.closePath(); K.fill("#dfe6ee", 1); hole(K, 0, 0, 8); c.restore(); } : null); K.box(-34, -54, 62, 16, 26, blend(col, "#2a2f38", .2)); return; }
+  K.box(-54, -8, 98, 38, 34, "#4b535f"); c.beginPath(); c.moveTo(-54, 30); c.lineTo(44, 30); c.lineTo(34, 46); c.lineTo(-40, 46); c.closePath(); K.fill(metal(K, 30, 46, "#353c47"), 1);
+  if (lay === "v"){ K.box(-54, -34, 98, 24, 12, "#6d7783"); K.box(-34, -46, 98, 20, 12, "#8d98a5"); K.box(-50, -46, 88, 11, 14, blend(col, "#20242b", .15)); K.rr(-20, -64, 56, 14, 4, metal(K, -64, -50, "#aab3be"), 1); }
+  else if (lay === "flat"){ K.box(-66, -22, 40, 40, 26, "#6d7783"); K.box(20, -22, 40, 40, 26, "#6d7783"); K.box(-26, -38, 50, 20, 26, blend(col, "#20242b", .15)); }
+  else { K.box(-54, -34, 98, 25, 34, "#8d98a5"); K.box(-48, -48, 86, 13, 28, blend(col, "#20242b", .15)); }
+  for (i = 0; i < n; i++){ var x = -48 + (i + .5) * 88 / n; K.tube([[x, -12], [x - 3, 4], [x + 8, 16]], Math.min(8, 40 / n), "#8a7466"); }
+  K.wheel(-62, 14, 13, 6, "#aab3be"); K.wheel(-62, -14, 9, 6, "#59626e"); c.lineWidth = 2.5; c.strokeStyle = "#0d0f13"; c.beginPath(); c.moveTo(-64, 26); c.lineTo(-64, -22); c.stroke();
+  if (E.turbo) { c.save(); c.translate(46, 20); c.scale(.42, .42); I.turbo(K, 1, t); c.restore(); }
 };
-/* ---------- short lines while you drive ---------- */
-var Q = {
-  mph:{ 60:["Cruising now.","Sixty and smooth."], 80:["Moving along nicely.","Wind's picking up."], 100:["Triple digits!","One hundred!","Hold on tight."], 120:["Hats off. Literally.","The trees are a blur."], 150:["Is this thing legal?","150! Tyres are singing."], 180:["Low-flying aircraft!","180! Don't blink."], 200:["TWO HUNDRED!","Warp speed!"] },
-  pass:["Five passed. Easy.","They're all standing still.","Excuse me, coming through.","Left them behind.","Traffic? What traffic?"],
-  clean:["Smooth driving.","Not a scratch.","Your insurance company smiles.","Textbook stuff."],
-  brake:["Brakes work. Good.","Seatbelts earned their keep.","Nose down, eyes up."],
-  red:["Let it scream!","Redline symphony.","She's singing!","Shift. Any time now."],
-  slide:["Sideways is a way.","Hold it... hold it...","Smoke show!","Tyres hate this trick."],
-  still:["Nice parking.","Admiring the view?","The gas is on the right.","Birds are landing on you."],
-  night:["Quiet road tonight.","City lights, open road.","Stars are out.","Night owls only."],
-  rain:["Wipers earning their pay.","Puddles ahead. Probably.","Easy on the gas, it's wet."], winter:["Black ice loves a hero.","Gloves on."], desert:["Hot road, hotter tyres.","Sand gets everywhere."], city:["Watch the crosswalks.","Smells like street food."], mountain:["Eyes on the bends.","That's a long way down."], highway:["Next exit: glory.","Keep right. Or don't."],
-  any:["Good road, good car.","This is the good part.","Loud pedal, right side.","Just you and the road.","Somewhere, a song fits this.","Turn it up.","Smells like petrol.","No destination needed.","Sunday drivers beware.","Engine sounds happy.","Best seat in the house."],
-  hurt:["Something is rattling.","That noise is new.","She's held on by hope."], dirt:["Is it brown or is it dirt?","Someone wrote 'wash me'."], dodge:["Clear road. Breathe.","Heart rate: dropping."] };
-var WHO = { Mom:["M","#c2417c"], Tony:["T","#2f7fe0"], Vex:["V","#7a3ff2"], Boss:["B","#3c4452"], Grandpa:["G","#8a5a2b"], Insurance:["$","#1f8f4e"], Unknown:["?","#111318"], Dex:["D","#d8542a"] };
-var P = {
-  any:[["Mom","Are you driving? Don't answer this."],["Mom","Dinner is at 7. Not 7:30."],["Grandpa","In my day we had three gears and no doors."],["Grandpa","Is it a stick? Good."],["Vex","Saw your car. Cute."],["Vex","My lap time says hi."],["Tony","Got a cam in the shop with your name on it."],["Tony","Oil is cheaper than engines. Just saying."],["Dex","Meet tonight. Bring something loud."],["Dex","Who taught you to drive? Asking for a friend."],["Unknown","Nice paint. Shame if someone overtook it."],["Boss","Traffic again? That's four Mondays."],["Mom","Your cousin got a sensible car."],["Dex","New stretch of road just opened. Empty."],["Grandpa","Check the tyre pressures. Always."],["Vex","Race you to anywhere."],["Unknown","Wrong number. Cool exhaust though."],["Boss","Take the long way. I would."]],
-  crash:[["Insurance","We have noticed. Again."],["Tony","I heard that from here."],["Mom","Was that you on the traffic report?"],["Vex","Bold parking."],["Insurance","Your monthly rate says ouch."]],
-  chase:[["Mom","Why are you on the news?!"],["Dex","Helicopter over my house. That you?"],["Boss","So not coming in today, then."],["Vex","Okay. That was actually good."]],
-  bust:[["Mom","We will talk about this."],["Dex","I don't have bail money. Sorry."],["Vex","Haha."]],
-  fuel:[["Tony","Fuel light is not a suggestion."],["Grandpa","Running on fumes? Coast downhill."]], hurt:[["Tony","Bring it in before a door falls off."],["Tony","That smoke isn't a feature."]], dirt:[["Mom","When did you last wash that car?"],["Dex","Car wash. Please. We have standards."]],
-  night:[["Mom","It's late. Text me when you're home."],["Dex","Streets are empty. Just saying."]], fast:[["Vex","Who just went past my window?"],["Mom","I have a bad feeling. Slow down."]] };
-var used = {}; function fresh(list, id){ var u = used[id] || (used[id] = []); if (u.length >= list.length) u.length = 0; var o = list.map(function(_, i){ return i; }).filter(function(i){ return u.indexOf(i) < 0; }), i = pick(o); u.push(i); return list[i]; }
-function quip(id, list){ if (OPT.texts !== "lots" || now() < until + 1200) return false; nextQuip = now() + 13000 + Math.random() * 12000; paint("quip", "", fresh(list || Q[id], id), ""); mine = true; show("", 2100); return true; }
-var ph = document.createElement("div"); ph.id = "phoneX"; ph.setAttribute("role", "status"); ph.innerHTML = "<em></em><div><b></b><span></span></div>"; document.body.appendChild(ph); var phT = 0, phOn = false;
-function phone(id){
-  if (OPT.texts === "plain" || phOn) return; var m = fresh(P[id], "p" + id), w = WHO[m[0]], sh = document.querySelector(".shifter"); phOn = true; nextPhone = now() + (OPT.texts === "some" ? 95000 : 42000) + Math.random() * 40000;
-  if (sh && sh.offsetHeight){ var b = sh.offsetTop + sh.offsetHeight + 8, gas = document.querySelector(".pedals-card"), room = (gas && gas.offsetHeight ? gas.offsetTop : innerHeight) - b; document.documentElement.style.setProperty("--px-top", b + "px"); }
-  ph.querySelector("em").textContent = w[0]; ph.querySelector("em").style.background = w[1]; ph.querySelector("b").textContent = m[0]; ph.querySelector("span").innerHTML = "<u></u><u></u><u></u>"; ph.className = "on buzz"; if (window.sfx) sfx("notify"); else if (typeof beep === "function"){ beep(988, .07, .035); setTimeout(function(){ beep(1319, .09, .035); }, 90); }
-  clearTimeout(phT); phT = setTimeout(function(){ ph.querySelector("span").textContent = m[1]; phT = setTimeout(function(){ ph.className = ""; phOn = false; }, 4600); }, 850);
+I.gearbox = function(K, kind, t){ var c = K.c; c.save(); c.translate(6, 0); c.scale(.62, .62); W.casing(K, -100, 0, 1, null, null, t, false); if (kind === "auto"){ K.rr(-62, 34, 96, 17, 3, metal(K, 34, 51, "#353c47"), 1); K.wheel(-118, 0, 46, 14, "#b58a4a"); } else { K.tube([[-6, -34], [2, -76]], 7, "#c3ccd6"); ring(K, 3, -82, 12, K.rad(0, -86, 14, ["#ffffff", "#c22d25", "#5a0f0b"]), 1); W.clutchDisc(K, -118, 0, 0, 0); } c.restore(); };
+I.turbo = function(K, n, t){                                    /* n: 1 small, 2 big */
+  var c = K.c, r = n >= 2 ? 40 : 32, i; K.tube([[r * .2, -r], [r + 12, -r - 2], [r + 26, -r - 4]], r * .55, "#c3ccd6"); ring(K, -r * 1.0, 4, r * .82, K.lin(-r * 2, -r, 0, r, ["#a8745a", "#6b4030", "#2e1a14"]), 1.2); K.barH(-r * .7, -6, r, 14, "#8d98a5", 1);
+  ring(K, 8, 0, r, K.lin(-r, -r, r, r, ["#f4f7fa", "#aab3be", "#59626e", "#2a2f38"]), 1.3); ring(K, 8, 0, r * .68, "#14171c", 1); c.save(); c.translate(8, 0); c.rotate(t * 9); for (i = 0; i < 9; i++){ c.rotate(TAU / 9); c.beginPath(); c.moveTo(3, -2); c.quadraticCurveTo(r * .4, -r * .22, r * .62, -r * .02); c.lineTo(r * .56, r * .12); c.quadraticCurveTo(r * .3, 0, 3, 3); c.closePath(); K.fill(K.lin(0, -6, 0, 6, ["#ffffff", "#8d98a5"]), .5); } ring(K, 0, 0, r * .16, "#d8a83a", .8); c.restore();
+};
+I.kit = I.turbo;
+I.ecu = function(K, n, t){ K.box(-46, -20, 84, 44, 26, n ? "#2f3642" : "#59626e"); for (var i = 0; i < 7; i++) K.rr(-40 + i * 11, -14, 5, 32, 1, "rgba(0,0,0,.28)"); K.rr(-30, -8, 52, 20, 2, blend(tone(n), "#000000", .15), .8); word(K, ["ECU", "STREET", "SPORT", "RACE"][n | 0], -4, 2.5, 13, "#fff"); K.rr(-58, -10, 13, 24, 2, "#14171c", 1); ring(K, 31, 16, 3, Math.sin(t * 6) > 0 ? "#5dff9a" : "#17502c", .6); };
+I.air = function(K, n){ var c = K.c, i; if (n >= 2){ K.box(-56, 6, 104, 14, 20, "#aab3be"); for (i = 0; i < 4; i++){ var x = -42 + i * 27; K.barV(x - 8, -20, 16, 28, "#c3ccd6", 1); c.beginPath(); c.ellipse(x, -24, 12, 5, 0, 0, 7); K.fill("#d8a83a", 1); c.beginPath(); c.ellipse(x, -24, 7.5, 3, 0, 0, 7); K.fill("#0b0d11"); } return; }
+  if (n === 1){ K.tube([[56, 12], [22, 10], [-4, -2]], 20, "#c3ccd6"); c.beginPath(); c.moveTo(-6, -24); c.lineTo(-50, -14); c.lineTo(-50, 18); c.lineTo(-6, 26); c.closePath(); K.fill(metal(K, -24, 26, "#c22d25"), 1.2); for (i = 0; i < 9; i++){ c.beginPath(); c.moveTo(-10 - i * 4.6, -23 + i); c.lineTo(-10 - i * 4.6, 25 - i * .8); c.strokeStyle = "rgba(40,4,2,.55)"; c.lineWidth = 1.3; c.stroke(); } K.rr(-58, -16, 9, 36, 3, metal(K, -16, 20, "#dfe6ee"), 1); return; }
+  K.box(-42, -18, 74, 42, 26, "#2f343d"); K.tube([[34, 4], [58, 2]], 16, "#20242b"); for (i = 0; i < 6; i++) K.rr(-34 + i * 11, -10, 4, 28, 1, "#14171c"); };
+I.exh = function(K, n){ var i, col = ["#7a5648", "#c3ccd6", "#8fa4d8"][Math.min(2, n | 0)]; if (!n){ K.box(-54, -26, 100, 15, 10, col); K.tube([[-40, -14], [-20, 14], [20, 22], [50, 34]], 16, col); K.tube([[30, -14], [26, 8], [20, 22]], 14, col); return; } K.rr(-58, -34, 108, 11, 2, metal(K, -34, -23, "#8d98a5"), 1); for (i = 0; i < 4; i++) K.tube([[-46 + i * 27, -24], [-46 + i * 27, -4 + i * 3], [6 + i * 5, 14 + i * 4], [36, 20 + i * 3]], 9, col, n > 1 ? .12 : 0); K.tube([[34, 24], [60, 30]], 18, col); };
+I.cams = function(K, n, t){ for (var j = 0; j < 2; j++){ var y = -16 + j * 32; K.barH(-58, y - 4, 112, 8, n ? "#dfe6ee" : "#8d98a5", 1); for (var i = 0; i < 7; i++){ var a = t * 3 + i * 1.7 + j, h = 9 + (n | 0) * 2.4; K.rr(-50 + i * 15, y - 8 - Math.max(0, Math.cos(a)) * h, 8, 16 + Math.abs(Math.cos(a)) * h, 3, metal(K, y - 18, y + 18, n ? tone(n) : "#7d8793"), .9); } K.wheel(54, y, 15, 5, n ? tone(n) : "#59626e"); } };
+I.forged = function(K, n, t){ for (var i = 0; i < 3; i++){ var x = -36 + i * 36, y = -6 + Math.sin(t * 2 + i * 2) * 2, p; K.barV(x - 4, y + 4, 8, 34, "#c3ccd6", .9); ring(K, x, y + 40, 9, metal(K, y + 31, y + 49, "#aab3be"), 1); hole(K, x, y + 40, 4.5); p = engPiston(15, Math.min(2, n | 0), 2); K.c.drawImage(p.cv, x - p.ox, y - 26, p.w, p.h * 1.35); } };
+I.cool = function(K, n, t){ var c = K.c, i; K.rr(-50, -34, 100, 68, 3, "#14171c", 1.2); for (i = 0; i < 9; i++) K.barH(-48, -32 + i * 7.4, 96, 4, n ? "#c3ccd6" : "#8a8f96"); K.rr(-60, -36, 14, 72, 4, metal(K, -60, -46, n ? "#8d98a5" : "#353c47", true), 1); K.rr(46, -36, 14, 72, 4, metal(K, 46, 60, n ? "#8d98a5" : "#353c47", true), 1); if (n >= 2) [-22, 22].forEach(function(x){ ring(K, x, 0, 19, "rgba(8,10,14,.86)", 1); c.save(); c.translate(x, 0); c.rotate(t * 7); for (i = 0; i < 5; i++){ c.rotate(TAU / 5); K.rr(3, -3, 14, 6, 2, "#59626e", .5); } c.restore(); }); else word(K, n ? "COOL" : "", 0, 0, 20, "rgba(20,24,32,.8)"); };
+function bottle(K, col, txt){ var c = K.c; c.save(); c.rotate(-.28); K.rr(-46, -17, 80, 34, 14, metal(K, -17, 17, col), 1.2); K.barH(33, -6, 10, 12, "#c3ccd6", 1); K.rr(42, -9, 9, 18, 2, metal(K, -9, 9, "#d8a83a"), 1); K.rr(-28, -17, 6, 34, 1, "#20242b", .7); K.rr(14, -17, 6, 34, 1, "#20242b", .7); word(K, txt, -4, 0, 17, "#fff"); c.restore(); }
+I.nos = function(K, n){ if (n) bottle(K, ["#1d6fb8", "#1d6fb8", "#7a3fb0", "#c22d25"][n], "N2O"); };
+I.meth = function(K, n){ if (!n) return; K.box(-34, -22, 58, 48, 24, "#dfe6ee"); K.rr(-30, 0, 50, 22, 1, "rgba(80,190,255,.6)"); K.rr(-14, -40, 18, 10, 2, "#c22d25", 1); K.tube([[30, 6], [54, 10], [58, -18]], 5, "#2f7fd0"); word(K, "METH", -5, 11, 14, "#14171c"); };
+I.e85 = function(K, n){ if (!n) return; K.rr(-28, -40, 56, 80, 6, metal(K, -28, 28, "#2f9a55", true), 1.2); [-22, 18].forEach(function(y){ K.rr(-30, y, 60, 5, 2, metal(K, y, y + 5, "#59d08a"), .8); }); word(K, "E85", 0, 2, 22, "#fff"); };
+I.box = function(K, n, t){ var c = K.c; [[-38, 27], [2, 22], [36, 16]].forEach(function(g, i){ var x = g[0], r = g[1], k = Math.round(r * .8); c.save(); c.translate(x, i % 2 ? 10 : -6); c.rotate((i % 2 ? -1 : 1) * t * 20 / r); for (var j = 0; j < k; j++){ c.rotate(TAU / k); K.rr(r - 3, -2.4, 7, 4.8, 1, "#59626e", .5); } ring(K, 0, 0, r, K.lin(-r, -r, r, r, [blend(tone(n), "#ffffff", .6), tone(n), blend(tone(n), "#000000", .5)]), 1); hole(K, 0, 0, r * .3); for (j = 0; j < 5; j++){ var a = j * TAU / 5; hole(K, Math.cos(a) * r * .62, Math.sin(a) * r * .62, r * .13); } c.restore(); }); };
+I.clutch = function(K, n, t){ W.clutchDisc(K, -8, 0, n ? 0 : .35, t); K.wheel(22, 0, 42, 7, tone(n)); };
+I.diff = function(K, n, t){ var c = K.c; K.barH(-62, -7, 124, 14, "#6d7783", 1); ring(K, 0, 0, 34, K.lin(-34, -34, 34, 34, ["#c3ccd6", "#6d7783", "#2a2f38"]), 1.3); ring(K, 0, 0, 25, "#14171c", 1); c.save(); c.rotate(t * 1.4); for (var j = 0; j < 14; j++){ c.rotate(TAU / 14); K.rr(18, -2.2, 6, 4.4, 1, tone(n + 1), .5); } ring(K, 0, 0, 18, metal(K, -18, 18, tone(n)), .8); c.restore(); K.rr(-7, -7, 14, 14, 2, "#d8a83a", 1); };
+I.cal = function(K, n){ K.c.save(); K.c.rotate(-Math.PI / 2); W.caliper(K, 0, 0, n ? [0, "#c22d25", "#e0a81c", "#1f7fd0"][n] : "#59626e"); K.c.restore(); };
+I.disc = function(K, n, t){ var c = K.c; c.save(); c.scale(.74, .74); W.disc(K, 0, 0, 0, t * .8); if (n >= 2) for (var i = 0; i < 8; i++){ c.save(); c.rotate(i * TAU / 8 + t * .8); c.strokeStyle = "rgba(20,24,32,.75)"; c.lineWidth = 2.4; c.beginPath(); c.moveTo(33, -4); c.quadraticCurveTo(47, 2, 57, 13); c.stroke(); c.restore(); } if (n === 3){ ring(K, 0, 0, 62, "rgba(30,24,22,.5)"); W.hub(K); } c.restore(); };
+I.pads = function(K, n){ [[-20, -4, -.12], [22, 4, .1]].forEach(function(p){ W.pad(K, p[0], p[1], 0, p[2]); K.rr(p[0] - 1, p[1] - 14, 8, 28, 1, n ? tone(n + 1) : "#59626e", .6); }); };
+I.duct = function(K, n){ if (!n) return; var c = K.c; K.tube([[-34, -18], [0, -24], [26, 4], [54, 14]], 22, "#20242b"); for (var i = 0; i < 9; i++){ var k = i / 8, x = -26 + k * 74, y = -19 + Math.pow(k, 1.6) * 32; ring(K, x, y, 11.5, "rgba(0,0,0,0)"); c.strokeStyle = "#59626e"; c.lineWidth = 1.6; c.stroke(); } c.beginPath(); c.ellipse(-40, -16, 9, 19, 0, 0, 7); K.fill("#c22d25", 1.2); c.beginPath(); c.ellipse(-41, -16, 5, 14, 0, 0, 7); K.fill("#07090c"); };
+I.susp = function(K, n, t){ var sq = 1 + Math.sin(t * 3) * .05, col = ["#454d59", "#c22d25", "#1f7fd0", "#e0a81c"][n | 0], i; K.barV(-6, -48, 12, 40, "#dfe6ee", 1); K.barV(-11, -6, 22, 50, n >= 2 ? "#d8a83a" : "#59626e", 1); for (i = 0; i < 6; i++) K.tube([[-19, -34 + i * 10 * sq], [19, -40 + i * 10 * sq]], 5.4, col); K.rr(-22, -48, 44, 7, 2, metal(K, -48, -41, "#aab3be"), 1); K.rr(-21, 20, 42, 6, 2, metal(K, 20, 26, "#aab3be"), 1); ring(K, 0, 46, 8, "#59626e", 1); hole(K, 0, 46, 3.5); };
+I.aero = function(K, n){ var c = K.c; if (!n){ K.rr(-46, -4, 92, 9, 4, metal(K, -4, 5, "#3a414b"), 1); return; } [-28, 24].forEach(function(x){ K.rr(x, -10, 5, 36, 1, metal(K, x, x + 5, "#8d98a5", true), 1); }); if (n >= 2) K.rr(-56, -34, 112, 7, 3, metal(K, -34, -27, tone(n)), 1); K.rr(-60, -18, 120, 11, 4, metal(K, -18, -7, "#20242b"), 1.2); for (var i = 0; i < 12; i++){ c.fillStyle = "rgba(255,255,255,.10)"; c.fillRect(-56 + i * 10, -16, 5, 4); c.fillRect(-51 + i * 10, -12, 5, 4); } [-64, 58].forEach(function(x){ K.rr(x, n >= 2 ? -40 : -24, 6, n >= 2 ? 40 : 24, 2, S.look.paint, 1); }); };
+I.weight = function(K, n){ var c = K.c, col = n ? "#23262d" : "#6b5a48"; c.beginPath(); c.moveTo(-30, -46); c.quadraticCurveTo(-12, -54, 2, -44); c.lineTo(12, 10); c.lineTo(44, 14); c.quadraticCurveTo(50, 30, 38, 34); c.lineTo(-16, 34); c.quadraticCurveTo(-26, 10, -30, -46); c.closePath(); K.fill(metal(K, -30, 44, col, true), 1.3); if (n){ for (var i = 0; i < 5; i++){ c.strokeStyle = "rgba(255,255,255,.13)"; c.lineWidth = 2; c.beginPath(); c.moveTo(-24 + i * 3, -36 + i * 16); c.lineTo(-4 + i * 3, -40 + i * 16); c.stroke(); } K.tube([[-16, -30], [-4, 4], [20, 18]], 4, "#c22d25"); K.tube([[-4, -34], [2, 0], [24, 16]], 4, "#c22d25"); } else { c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 1.6; for (i = 0; i < 4; i++){ c.beginPath(); c.moveTo(-25 + i * 4, -30 + i * 14); c.lineTo(2 + i * 3, -32 + i * 14); c.stroke(); } } K.barH(-22, 36, 62, 6, "#59626e", 1); };
+/* things for in the car, from the used and extras page */
+I.chains = function(K, n, t){ var c = K.c, i; I.tire(K, "winter", 0); for (i = 0; i < 10; i++){ c.save(); c.rotate(i * TAU / 10); K.rr(26, -3, 26, 6, 3, metal(K, -3, 3, "#c3ccd6"), .8); c.restore(); } c.beginPath(); c.arc(0, 0, 28, 0, 7); c.strokeStyle = "#e8b62c"; c.lineWidth = 3; c.stroke(); };
+I.jump = function(K, n, t){ K.box(-40, -18, 72, 48, 20, "#d8342b"); K.rr(-24, -44, 48, 12, 5, metal(K, -44, -32, "#353c47"), 1); K.rr(-32, -8, 30, 16, 2, "#0d2a1c", .8); for (var i = 0; i < 4; i++) K.rr(-29 + i * 7, -5, 5, 10, 1, i <= (t * 2 | 0) % 5 ? "#5dff9a" : "#17502c"); K.tube([[14, 14], [40, 30], [56, 6]], 5, "#14171c"); K.tube([[4, 18], [30, 42], [58, 34]], 5, "#c22d25"); K.rr(50, -6, 15, 9, 2, "#59626e", .8); K.rr(52, 29, 15, 9, 2, "#e0a81c", .8); };
+I.ext = function(K, n){ K.rr(-18, -26, 36, 76, 10, metal(K, -18, 18, "#d8342b", true), 1.2); K.rr(-6, -38, 12, 13, 2, "#59626e", 1); K.rr(-20, -46, 34, 7, 3, "#14171c", 1); K.tube([[6, -34], [30, -28], [32, 8]], 5, "#14171c"); K.rr(-14, 0, 28, 20, 2, "#f2efe6", .8); word(K, "FIRE", 0, 10, 12, "#c22d25"); };
+I.cage = function(K, n){ if (!n) return; var col = "#d9dfe6"; K.tube([[-54, 40], [-46, -30], [-10, -38], [26, -36], [52, 40]], 7, col); K.tube([[-26, 40], [-18, -36]], 7, col); K.tube([[-50, 14], [44, 18]], 6, col); K.tube([[-18, -30], [46, 24]], 6, col); };
+I.tire = function(K, n, t){ var c = K.c, col = { street:"#aab3be", sport:"#e8b62c", slick:"#e8342b", rain:"#2f7fd0", winter:"#dfe6ee", offroad:"#2f9a55" }[n] || "#aab3be", big = n === "offroad" ? 7 : n === "winter" || n === "rain" ? 4.5 : n === "slick" ? 0 : 3, i; c.save(); c.rotate(t * .7); if (big) for (i = 0; i < 30; i++){ c.save(); c.rotate(i * TAU / 30); c.fillStyle = "#23272e"; c.fillRect(42, -3, big + 2, 6); c.restore(); } ring(K, 0, 0, 44, K.rad(0, 0, 44, ["#14171c", "#14171c", "#30353e", "#1b1f26"]), 1.2); c.lineWidth = 2.4; c.strokeStyle = col; c.beginPath(); c.arc(0, 0, 35, 0, 7); c.stroke(); ring(K, 0, 0, 27, "#0b0d11"); for (i = 0; i < 5; i++){ c.rotate(TAU / 5); K.rr(4, -4, 22, 8, 2, metal(K, -4, 4, "#aab3be"), .7); } ring(K, 0, 0, 7, "#dfe6ee", .8); c.restore(); };
+function item(K, p, n, t){ if (I[p]){ K.c.save(); I[p](K, n, t || 0); K.c.restore(); } }
+
+/* ---------- where it goes ---------- */
+var SC = {};
+/* the nose with the hood up: wings in the car's paint either side of the hole */
+SC.bay = function(K, w, t){ var c = K.c, p = S.look.paint, d = blend(p, "#000000", .5); c.beginPath(); c.moveTo(-190, -60); c.lineTo(190, -60); c.lineTo(214, 118); c.lineTo(-214, 118); c.closePath(); K.fill(K.lin(0, -60, 0, 118, [blend(p, "#ffffff", .25), p, d]), 1.4); K.rr(-150, -48, 300, 142, 12, K.lin(0, -48, 0, 94, ["#0b0d11", "#1b1f26", "#101317"]), 1.4);
+  K.rr(-142, -42, 284, 12, 3, metal(K, -42, -30, "#353c47"), .9); K.tube([[-140, -10], [-118, 24], [-128, 84]], 7, "#3a414b"); K.tube([[140, -14], [122, 20], [130, 80]], 7, "#c9742c"); K.rr(-138, 50, 40, 34, 3, metal(K, 50, 84, "#20242b"), 1); K.rr(-132, 46, 8, 5, 1, "#c22d25", .7); K.rr(-112, 46, 8, 5, 1, "#59626e", .7);
+  [-176, 176].forEach(function(x){ ring(K, x * .98, 104, 17, K.rad(x * .98, 100, 18, ["#ffffff", "#c3ccd6", "#59626e"]), 1.2); }); K.rr(-96, 98, 192, 16, 3, "#0b0d11", 1); for (var i = 0; i < 16; i++) K.rr(-90 + i * 12, 100, 3, 12, 1, "#3a414b"); };
+/* the side of the engine, with the head on */
+SC.head = function(K, w, t, open){ var i; K.box(-164, -4, 322, 108, 40, "#4b535f"); for (i = 0; i < 4; i++) K.rr(-146 + i * 80, 14, 52, 74, 5, "rgba(0,0,0,.22)"); K.box(-164, -46, 322, 41, 40, "#8d98a5"); for (i = 0; i < 4; i++) K.rr(-140 + i * 78, -36, 46, 18, 6, "#14171c", 1); if (open) return K.rr(-140, -62, 300, 14, 3, "#14171c", 1); K.box(-152, -68, 298, 20, 34, blend(S.look.paint, "#2a2f38", .2)); word(K, "LOUD PEDAL", 0, -57.5, 15, "rgba(255,255,255,.85)"); };
+SC.under = function(K, w, t){ W.drive(K, 1, t, 0); K.tube([[-206, 74], [40, 78], [206, 74]], 12, "#6b4a3a"); };
+SC.axle = function(K){ K.barH(-206, -8, 412, 16, "#3a414b", 1); [-1, 1].forEach(function(s){ K.rr(s * 178 - 25, -72, 50, 144, 12, K.lin(s * 178 - 25, 0, s * 178 + 25, 0, ["#0f1115", "#31363f", "#0d0f13"]), 1.3); for (var i = 0; i < 12; i++){ K.c.fillStyle = "#0b0d11"; K.c.fillRect(s * 178 - 22, -66 + i * 12, 44, 2); } K.tube([[s * 120, -120], [s * 132, -4]], 9, "#c22d25"); }); K.tube([[0, -130], [0, -30]], 15, "#8d98a5"); };
+SC.corner = function(K, w){ W.corner(K); W.disc(K, 0, 12, w.discs, 0); };
+SC.trunk = function(K){ var c = K.c, p = S.look.paint; c.beginPath(); c.moveTo(-196, -92); c.lineTo(196, -92); c.lineTo(212, 112); c.lineTo(-212, 112); c.closePath(); K.fill(K.lin(0, -92, 0, 112, [p, blend(p, "#000000", .5)]), 1.4); K.rr(-162, -76, 324, 156, 14, K.lin(0, -76, 0, 80, ["#0d0f13", "#23272f", "#2f343d"]), 1.4); for (var i = 0; i < 90; i++){ c.fillStyle = i % 2 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.25)"; c.fillRect(-154 + pxHash(i) * 306, -10 + pxHash(i * 3 + 1) * 84, 3, 1.4); } K.rr(-70, 84, 140, 22, 3, "#f1efe6", 1); word(K, "LOUD PDL", 0, 95.5, 17, "#1b2230"); [-182, 182].forEach(function(x){ K.rr(x - 13, 60, 26, 34, 4, "#c22d25", 1.1); }); };
+SC.cabin = function(K){ var c = K.c, p = S.look.paint; c.beginPath(); c.moveTo(-206, 118); c.lineTo(-198, -12); c.quadraticCurveTo(-150, -116, -70, -122); c.lineTo(120, -120); c.quadraticCurveTo(176, -112, 204, -4); c.lineTo(206, 118); c.closePath(); K.fill(K.lin(0, -122, 0, 118, [blend(p, "#ffffff", .3), p, blend(p, "#000000", .5)]), 1.4); c.beginPath(); c.moveTo(-180, 88); c.lineTo(-176, -8); c.quadraticCurveTo(-134, -98, -66, -104); c.lineTo(114, -102); c.quadraticCurveTo(156, -96, 180, -2); c.lineTo(180, 88); c.closePath(); K.fill(K.lin(0, -104, 0, 88, ["#20262f", "#14171c", "#1f232b"]), 1.4); c.beginPath(); c.moveTo(150, 88); c.lineTo(136, 6); c.lineTo(176, 0); c.lineTo(180, 88); c.closePath(); K.fill("#2f343d", 1); c.save(); c.translate(120, 4); c.rotate(.5); c.scale(.34, 1); c.lineWidth = 7; c.strokeStyle = "#0b0d11"; c.beginPath(); c.arc(0, 0, 30, 0, 7); c.stroke(); c.restore(); K.rr(-176, 74, 352, 14, 0, "#2a2f38", 1); };
+/* the tail from behind, where the wing goes on */
+SC.tail = function(K){ var c = K.c, p = S.look.paint, d = blend(p, "#000000", .5); shadow(K, 0, 126, 190, 8); [-130, 98].forEach(function(x){ K.rr(x, 74, 32, 52, 5, "#14171c", 1.2); }); c.beginPath(); c.moveTo(-112, 2); c.lineTo(-84, -66); c.quadraticCurveTo(0, -80, 84, -66); c.lineTo(112, 2); c.closePath(); K.fill(K.lin(0, -76, 0, 2, [blend(p, "#ffffff", .35), p]), 1.4); c.beginPath(); c.moveTo(-94, -2); c.lineTo(-74, -56); c.quadraticCurveTo(0, -66, 74, -56); c.lineTo(94, -2); c.closePath(); K.fill(K.lin(-90, -60, 90, 0, ["#3a4a5a", "#14171c", "#2a3644"]), 1.2);
+  K.rr(-158, -2, 316, 98, 16, K.lin(0, -2, 0, 96, [blend(p, "#ffffff", .4), p, d]), 1.5); K.rr(-150, 1, 300, 3, 1, "rgba(255,255,255,.35)"); K.rr(-148, 22, 296, 22, 4, "#14171c", 1); [-144, 88].forEach(function(x){ K.rr(x, 25, 56, 16, 3, K.lin(0, 25, 0, 41, ["#ff6a55", "#c22d25", "#6b1410"]), .8); }); K.rr(-40, 52, 80, 22, 3, "#f1efe6", 1); word(K, "LOUD", 0, 63.5, 17, "#1b2230"); K.rr(-160, 82, 320, 18, 5, "#20242b", 1.2); [-96, 82].forEach(function(x){ ring(K, x + 7, 100, 8, "#aab3be", 1); hole(K, x + 7, 100, 5); }); };
+/* the cover off, so the cams have a place to lie; and the gearbox opened up */
+SC.cams = function(K){ SC.head(K, 0, 0, true); }; SC.gears = function(K, w, t){ SC.under(K, w, t); K.rr(-62, -66, 206, 126, 12, metal(K, -66, 60, "#6d7783"), 1.4); K.rr(-50, -54, 182, 102, 8, "#14171c", 1.2); };
+
+/* ---------- how each part goes in. at: its place, out: the way it leaves, bolts: from its middle, none: stage 0 is nothing at all ---------- */
+var B4 = [[-46, -28], [46, -28], [-46, 28], [46, 28]], B2 = [[-40, 0], [40, 0]];
+var FIT = {
+  engine:{ scene:"bay", at:[0, 18], out:[0, -230], s:1.25, bolts:[[-74, 30], [74, 30], [-60, 52], [60, 52]], tool:"gun", crane:true, words:["Undo the engine mounts", "Hoist the old engine out", "Lower the new engine in", "Bolt the mounts down"], last:["Start it up", "ok", 1.8] },
+  gearbox:{ scene:"under", at:[26, 0], out:[290, 90], s:1.5, bolts:[[-90, -46], [-90, 0], [-90, 46]], tool:"gun", jack:true, words:["Unbolt the gearbox", "Roll the old one away", "Lift the new one up", "Bolt it to the engine"] },
+  turbo:{ scene:"head", at:[84, 22], out:[190, 50], s:1.05, bolts:B4, tool:"ratchet", words:["Undo the turbo", "Take the old turbo off", "Set the new turbo on", "Tighten it down"], last:["Spin it up", "ok", 1.4] },
+  kit:{ scene:"head", at:[84, 22], out:[190, 50], s:1.05, bolts:B4, tool:"ratchet", none:true, words:["Undo the turbo", "Take the turbo off", "Set the turbo on the exhaust", "Tighten it down"], last:["Spin it up", "ok", 1.4] },
+  ecu:{ scene:"bay", at:[4, 24], out:[0, -190], s:1.3, bolts:[[-56, 30], [48, 30]], tool:"ratchet", words:["Undo two screws", "Unplug the old computer", "Plug the new one in", "Screw it down"], last:["Load the map", "ok", 1.8] },
+  air:{ scene:"head", at:[-40, -84], out:[0, -170], s:1.15, bolts:B2, tool:"ratchet", words:["Loosen the clamps", "Pull the old intake off", "Push the new intake on", "Tighten the clamps"] },
+  exh:{ scene:"head", at:[-6, 12], out:[0, 190], s:1.9, bolts:[[-88, -54], [-36, -54], [16, -54], [68, -54]], tool:"ratchet", words:["Undo the header nuts", "Drop the old manifold", "Lift the new headers up", "Tighten the nuts"] },
+  cams:{ scene:"cams", at:[4, -66], out:[0, -170], s:1.35, bolts:[[-80, -20], [-26, -20], [26, -20], [70, -20]], tool:"ratchet", words:["Undo the cam caps", "Lift the old cams out", "Lay the new cams in", "Tighten the caps"], last:["Line up the timing", "ratchet", 1.2] },
+  cool:{ scene:"bay", at:[0, 24], out:[0, -210], s:1.5, bolts:[[-84, -46], [84, -46], [-84, 46], [84, 46]], tool:"ratchet", words:["Undo the brackets", "Lift the old cooler out", "Drop the new one in", "Tighten the brackets"] },
+  e85:{ scene:"trunk", at:[0, 0], out:[0, -190], s:1.3, bolts:[[-46, 44], [46, 44]], tool:"ratchet", none:true, words:["Undo the drum", "Take the drum out", "Set the fuel drum in", "Strap it down"], last:["Load the fuel map", "ok", 1.6] },
+  meth:{ scene:"trunk", at:[0, 8], out:[0, -190], s:1.4, bolts:B2.map(function(b){ return [b[0] * 1.4, 34]; }), tool:"ratchet", none:true, words:["Undo the tank", "Lift the tank out", "Set the tank in", "Bolt it down"] },
+  nos:{ scene:"trunk", at:[0, 0], out:[0, -190], s:1.7, bolts:[[-60, 34], [56, 34]], tool:"ratchet", none:true, words:["Undo the straps", "Take the bottle out", "Lay the bottle in", "Tighten the straps"], last:["Open the valve", "fluid", 1.2] },
+  box:{ scene:"gears", at:[40, -4], out:[60, 200], s:1.35, bolts:[[-76, -40], [76, -40], [-76, 40], [76, 40]], tool:"ratchet", words:["Undo the cover", "Take the old gears out", "Slide the new gears in", "Close the cover"] },
+  clutch:{ scene:"under", at:[-84, 0], out:[0, 210], s:1.1, bolts:[[-2, -38], [-2, 0], [-2, 38]], tool:"ratchet", words:["Unbolt the clutch", "Take the old clutch out", "Fit the new clutch", "Tighten it evenly"] },
+  diff:{ scene:"axle", at:[0, 0], out:[0, 210], s:1.5, bolts:[[-34, -36], [34, -36], [-34, 36], [34, 36]], tool:"gun", words:["Undo the housing", "Drop the old diff", "Lift the new diff in", "Bolt it up"] },
+  cal:{ scene:"corner", wheel:true, at:[62, 8], out:[190, -60], s:1, turn:-Math.PI / 2, bolts:[[14, -36], [14, 38]], tool:"ratchet", words:["Undo the caliper", "Slide the old caliper off", "Slide the new one over the disc", "Bolt it on"] },
+  disc:{ scene:"hub", wheel:true, at:[0, 12], out:[-290, 30], s:1.35, bolts:[[0, -23]], tool:"ratchet", words:["Undo the disc screw", "Pull the old disc", "Push the new disc on", "Tighten the screw"] },
+  pads:{ scene:"corner", wheel:true, at:[62, 8], out:[190, -50], s:1, bolts:[[14, -36], [14, 38]], tool:"ratchet", words:["Undo the caliper", "Pull the old pads out", "Slide the new pads in", "Bolt the caliper back"] },
+  duct:{ scene:"corner", wheel:true, at:[-62, 26], out:[-220, 40], s:1.1, bolts:[[-34, 16], [44, 24]], tool:"ratchet", none:true, words:["Undo the hose", "Pull the hose off", "Push the hose up to the disc", "Tighten the clamps"] },
+  susp:{ scene:"strut", wheel:true, at:[-44, -30], out:[-60, 220], s:1.25, bolts:[[-20, -58], [20, -58], [0, 58]], tool:"gun", words:["Undo the strut", "Drop the old spring", "Lift the new one up", "Bolt it top and bottom"] },
+  aero:{ scene:"tail", at:[0, -26], out:[0, -170], s:2, bolts:[[-51, 42], [53, 42]], tool:"ratchet", none:true, words:["Undo the wing", "Lift the wing off", "Set the kit on the car", "Bolt it down"] },
+  weight:{ scene:"cabin", at:[-10, 22], out:[-20, 230], s:1.3, bolts:[[-26, 52], [44, 52]], tool:"ratchet", words:["Undo the seat rails", "Throw the heavy parts out", "Set the light ones in", "Bolt the rails down"] },
+  cage:{ scene:"cabin", at:[0, 2], out:[0, 230], s:2, bolts:[[-104, 74], [-50, 74], [98, 74]], tool:"weld", none:true, words:["Cut the welds", "Take the cage out", "Slide the cage in", "Weld it to the floor"] }
+};
+SC.hub = function(K){ W.corner(K); W.bareHub(K, 0, 12); };
+SC.strut = function(K, w){ W.corner(K, true); W.disc(K, 0, 12, w.discs, 0); W.caliper(K, W.CX, W.CY + 6, W.rim().cal); };
+function job(p, from, to){
+  if (p === "tire") return Object.assign({}, WORK_ART.jobs.tires, { steps:WORK_ART.jobs.tires.steps.map(function(s, i){ return Object.assign({}, s, { t:[s.t, "Roll the old set away", "Roll the " + ((__tune.TIRES[to] || {}).name || "new").toLowerCase() + " tires in", s.t][i] }); }) });
+  if (p === "forged") return Object.assign({}, WORK_ART.jobs.engine, { steps:WORK_ART.jobs.engine.steps.map(function(s, i){ return i === 2 ? Object.assign({}, s, { t:to ? "Swap in the forged pistons" : "Put the standard pistons back" }) : s; }) });
+  var f = FIT[p], old = !(f.none && !from), put = !(f.none && !to), st = [], ix = {}, n = f.bolts.length, X = f.at[0], Y = f.at[1], add = function(k, s){ ix[k] = st.length; st.push(s); }, weld = f.tool === "weld";
+  var at = function(k){ return [X + f.bolts[k][0], Y + f.bolts[k][1]]; }, go = f.tool === "gun" ? "impact_gun" : weld ? "weld" : "ratchet", mid = function(){ return [X, Y]; };
+  if (f.wheel) add("off", W.wheelOff);
+  if (old){ add("undo", { t:f.words[0], n:n, dur:.5, sfx:go, tool:f.tool, at:at }); add("out", { t:f.words[1], n:1, dur:1.1, sfx:f.crane || f.jack ? "jack" : "metal_drop", at:mid }); }
+  if (put){ add("in", { t:f.words[2], n:1, dur:1.1, sfx:f.crane || f.jack ? "jack" : "metal_drop", at:mid }); add("do", { t:f.words[3], n:n, dur:weld ? .8 : .5, sfx:go, tool:f.tool, at:at }); }
+  if (put && f.last) add("last", { t:f.last[0], n:1, dur:f.last[2], sfx:f.last[1], at:mid });
+  if (f.wheel) add("on", W.wheelOn);
+  return { steps:st, draw:function(K, P, w, t){
+    var c = K.c, q = function(k){ return ix[k] === undefined ? 0 : P.q(ix[k]); }, u = ease(q("out")), v = q("in"), last = q("last"), run = last > 0 ? 1 : 0; SC[f.scene](K, w, t);
+    var one = function(n, k, inn){ c.save(); c.translate(X + f.out[0] * k, Y + f.out[1] * k + (run && f.crane ? Math.sin(t * 60) * 1.2 : 0));
+      if (f.crane && k > .02){ K.barV(-3, -190, 6, 118, "#8d98a5", .8); K.tube([[0, -74], [-46, -44]], 4, "#d4a017"); K.tube([[0, -74], [46, -44]], 4, "#d4a017"); K.rr(-9, -84, 18, 14, 3, "#e8b62c", 1); }
+      if (f.jack){ K.barV(-7, 46, 14, 78, "#c3ccd6", 1); K.rr(-52, 42, 104, 9, 2, "#c22d25", 1); K.rr(-46, 118, 92, 9, 3, "#c22d25", 1); }
+      c.scale(f.s, f.s); if (f.turn) c.rotate(f.turn); item(K, p, n, run || inn && k > 0 ? t : 0); c.restore(); };
+    if (old && u < 1 && !v) one(from, u, false); if (put && v > 0) one(to, 1 - ease(v), true);
+    if (p === "pads") W.caliper(K, W.CX, W.CY + 6 - ease(q("undo")) * (1 - ease(clamp(v * 3 - 2, 0, 1))) * 78, W.rim().cal);
+    if (!weld) f.bolts.forEach(function(b, i){ var o = v >= 1 ? 1 - P.n(ix["do"], i) : old && u <= 0 ? P.n(ix.undo, i) : 1; if (o < 1 || p !== "aero" && p !== "weight") bolt(K, X + b[0], Y + b[1], 5.4, o); });
+    else f.bolts.forEach(function(b, i){ if (v >= 1 && P.n(ix["do"], i) >= 1 || old && u <= 0 && P.n(ix.undo, i) < 1){ for (var j = -2; j < 3; j++) ring(K, X + b[0] + j * 4, Y + b[1], 3, "#c9742c", .6); } });
+    if (p === "ecu" || p === "e85") if (last > 0){ K.rr(-168, -112, 120, 76, 5, "#14171c", 1.4); K.rr(-161, -105, 106, 62, 2, "#0d2a1c"); word(K, last < 1 ? "LOADING" : "READY", -108, -88, 15, "#7dffb0"); K.rr(-150, -72, 84, 12, 2, "#07150e", .8); K.rr(-149, -71, 82 * last, 10, 1, "#5dff9a"); K.tube([[-108, -36], [-90, 6], [X - 60, Y + 4]], 3, "#59626e"); }
+    if (f.wheel) W.wheelStep(K, P.q(ix.off), P.q(ix.on), w);
+  } };
 }
-var nextQuip = now() + 9000, nextPhone = now() + 30000, st = { top:0, passed:0, crash:S.crashes || 0, cleanAt:0, still:0, red:0, v:0, vT:0, brakeAt:0, chase:false };
-function chat(dt){
-  var v = Math.abs(S.speed), t = now(), mph = v * 2.237, unit = S.units === "mph" ? mph : v * 3.6, night = typeof PXL !== "undefined" && PXL.n > .5;
-  if (S.crashes > st.crash){ if (Math.random() < .35 && t > nextPhone - 30000) setTimeout(phone, 2600, "crash"); st.cleanAt = S.distance; } st.crash = S.crashes || 0; if (S.distance < st.cleanAt) st.cleanAt = S.distance;
-  if (st.chase && !S.chase && S.chaseResult) setTimeout(phone, 3800, S.chaseResult.result === "busted" ? "bust" : "chase"); st.chase = S.chase;
-  if (S.nearMiss < st.near) st.near = 0;
-  /* speed milestones: once each, again after slowing right down */
-  if (v < 8) st.top = 0; for (var k in Q.mph) if (unit >= +k && st.top < +k){ var was = st.top; st.top = +k; if (+k >= 100 || !was) if (t > nextQuip - 9000 && quip("m" + k, Q.mph[k])) return; }
-  st.vT += dt; if (st.vT > .9){ if (st.v - v > 13 && S.brake > .4 && t - st.brakeAt > 45000 && S.crashes === st.crash){ st.brakeAt = t; quip("brake"); } st.v = v; st.vT = 0; }
-  st.red = S.rpm > eng().redline * .96 && v > 6 ? st.red + dt : 0; if (st.red > 1.3 && t > nextQuip - 6000){ st.red = -20; if (quip("red")) return; }
-  st.still = v < .4 && S.engineOn && S.mode !== "parking" && !(S.copRestart > 0) ? st.still + dt : 0; if (st.still > 14){ st.still = -40; quip("still"); return; }
-  if (v < 6) return;
-  if (t > nextPhone && !S.chase && !document.body.classList.contains("warned")){ phone(S.fuel < 14 ? "fuel" : S.damage > 55 && Math.random() < .6 ? "hurt" : S.dirtLevel > .7 && Math.random() < .5 ? "dirt" : mph > 130 && Math.random() < .5 ? "fast" : night && Math.random() < .35 ? "night" : "any"); return; }
-  if (t < nextQuip || S.chase || S.evt && S.evt.kind !== "fireworks") return;
-  if (Math.abs(S.yaw) > .4) return void quip("slide");
-  if (S.distance - st.cleanAt > 1800){ st.cleanAt = S.distance; return void quip("clean"); }
-  var a = ["any","any"]; if (night) a.push("night"); if (/rain|storm/.test(S.cond)) a.push("rain","rain"); if (S.season === "winter") a.push("winter"); if (Q[S.mode]) a.push(S.mode); if (S.mode === "rushhour") a.push("city"); if (S.damage > 50) a.push("hurt"); if (S.dirtLevel > .7) a.push("dirt"); if (S.traffic && !S.traffic.some(function(c){ return Math.abs(c.dist - S.distance) < 90; })) a.push("dodge"); if (mph > 70) a.push("pass"); quip(pick(a));
-}
-/* ---------- police stars ---------- */
-var LH = $("leftHud"), box = document.createElement("div"); box.id = "chaseHud"; var pt = function(R, r, a){ return [15 + Math.sin(a) * (a % 1 === 9 ? r : R), 15.5 - Math.cos(a) * R]; };
-function star(on){ var o = "", c = [15, 16], i, A = [], B = []; for (i = 0; i < 5; i++){ var a = i * 1.25664, b = a + .62832; A.push([15 + Math.sin(a) * 14, 16 - Math.cos(a) * 14]); B.push([15 + Math.sin(b) * 6.1, 16 - Math.cos(b) * 6.1]); }
-  var out = A.map(function(p, i){ return p.map(function(n){ return n.toFixed(1); }) + " " + B[i].map(function(n){ return n.toFixed(1); }); }).join(" "); o = '<polygon points="' + out + '" fill="' + (on ? "#15110a" : "rgba(0,0,0,.35)") + '" stroke="' + (on ? "#15110a" : "rgba(255,255,255,.38)") + '" stroke-width="' + (on ? 3.4 : 1.6) + '" stroke-linejoin="round"/>';
-  if (on) for (i = 0; i < 5; i++){ var L = B[(i + 4) % 5], R = B[i], tri = function(q, f){ return '<polygon points="' + [c, A[i], q].map(function(p){ return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") + '" fill="' + f + '" stroke="' + f + '" stroke-width=".4"/>'; }; o += tri(L, ["#fff0a3","#ffd84a","#f0ac17","#ffcb2e","#ffe88a"][i]) + tri(R, ["#ffcf2e","#e89d10","#c97f0a","#d98f0c","#f7b91e"][i]); }
-  return '<svg viewBox="0 0 30 30" aria-hidden="true">' + o + "</svg>"; }
-box.innerHTML = '<div class="st" id="chS">' + "<b>".repeat(5).split("<b>").slice(1).map(function(){ return "<b>" + star(false) + '<span class="f">' + star(true).replace("<svg", '<svg class="g"') + "</span></b>"; }).join("") + '</div><div class="ln"><span id="chT"></span><span id="chN"></span></div><div class="bar"><i id="chB"></i></div>';
-LH.insertBefore(box, LH.firstChild); box.querySelectorAll(".f").forEach(function(f){ f.style.cssText = "position:absolute;inset:0;display:block"; }); var ss = [].slice.call(box.querySelectorAll(".st b"));
-var dare = document.createElement("div"); dare.id = "dareHud"; dare.innerHTML = '<div class="ln"><span></span><span></span></div><div class="bar"><i></i></div>'; LH.appendChild(dare);
-var big = document.createElement("div"); big.id = "bigStamp"; big.innerHTML = "<b>BUSTED</b>"; document.body.appendChild(big);
-var last = {}, set = function(k, v, f){ if (last[k] !== v){ last[k] = v; f(v); } }, txt = function(e, k, v){ set(k, v, function(){ e.textContent = v; }); };
-function law(){
-  var on = !!S.chase, heat = !on && S.starsOn && (S.heat > .02 || S.lawEye) && !S.uiPaused, vis = on || heat || S.copRestart > 0 && !!S.chaseResult, run = window.__career && __career.RUN.e;
-  set("vis", vis, function(){ box.classList.toggle("on", vis); }); set("both", !!(vis && run), function(b){ LH.classList.toggle("both", b); }); set("big", S.copRestart > .2 && S.chaseResult && S.chaseResult.result === "busted", function(b){ big.classList.toggle("on", !!b); });
-  var d = S.dare; set("dare", !!d, function(b){ dare.classList.toggle("on", b); }); if (d){ var q = dare.querySelectorAll("span"); txt(q[0], "dn", d.name); txt(q[1], "dt", Math.max(0, Math.ceil(d.time - d.t)) + " s"); var w = Math.round(d.n * 100) + "%"; set("dw", w, function(){ dare.querySelector("i").style.width = w; }); }
-  if (!vis) return;
-  var w0 = on ? S.wanted : S.heat, n = on ? Math.max(1, Math.ceil(w0 - .001)) : 0;
-  /* the last star fills up as you get closer to it */
-  ss.forEach(function(b, i){ var p = i < n ? 100 : on ? 0 : i === 0 ? Math.round(w0 * 20) * 5 : 0; set("p" + i, p, function(){ b.style.setProperty("--p", p + "%"); }); });
-  if (last.n !== n){ if (n > (last.n || 0)) for (var i = last.n || 0; i < n; i++){ ss[i].classList.remove("new"); void ss[i].offsetWidth; ss[i].classList.add("new"); } last.n = n; ss.forEach(function(b, i){ if (i >= n) b.classList.remove("new"); }); if (on && typeof beep === "function") beep(n > 1 ? 740 : 620, .12, .05); }
-  var hot = S.bust > .02, cool = !hot && S.cool > .02, why = S.time - S.crimeAt < 2.6 && S.crimeWhy;
-  txt($("chT"), "t", !on ? S.copRestart > 0 ? "Busted" : S.lawEye ? S.heat > .02 ? "They see you!" : "Patrol car near" : S.crimeWhy || "Watch it" : hot ? "Keep moving!" : why ? why : cool ? "Losing them" : "Police"); txt($("chN"), "nn", on && S.policeGap < 159 && !why ? (S.units === "mph" ? Math.round(S.policeGap * 3.28) + " ft" : Math.round(S.policeGap) + " m") : "");
-  var wd = Math.round((hot ? S.bust : S.cool) * 100) + "%"; set("wd", wd, function(){ $("chB").style.width = wd; }); set("cls", (on ? "chase " : "heat ") + (hot ? "hot " : "") + (cool ? "cool" : ""), function(c){ ["chase","heat","hot","cool"].forEach(function(k){ box.classList.toggle(k, (" " + c + " ").indexOf(" " + k + " ") >= 0); }); });
-}
-/* ---------- settings ---------- */
-function keep(){ try{ localStorage.setItem(KEY, JSON.stringify(OPT)); }catch(e){} }
-function row(t, d, id, val, tap){ var ev = $("uiEventsBtn").closest(".ui-setting"), r = document.createElement("div"); r.className = "ui-setting"; r.innerHTML = '<div class="lab"><b>' + t + "</b><span>" + d + '</span></div><button class="ui-btn" id="' + id + '"></button>'; ev.parentNode.insertBefore(r, ev.nextSibling); var b = r.querySelector("button"), s = function(){ b.textContent = val(); }; s(); b.addEventListener("click", function(){ tap(); s(); b.setAttribute("aria-pressed", String(val() !== "Off")); keep(); }); }
-row("Pop-up texts", "Lots: every style, short lines and phone messages. Some: fewer messages. Plain: help and results only, one simple style.", "uiPopBtn", function(){ return { lots:"Lots", some:"Some", plain:"Plain" }[OPT.texts]; }, function(){ OPT.texts = { lots:"some", some:"plain", plain:"lots" }[OPT.texts]; });
-row("Police stars", "Speeding past patrol cars, crashes and speed cameras can start a chase.", "uiStarsBtn", function(){ return S.starsOn ? "On" : "Off"; }, function(){ OPT.stars = S.starsOn = !S.starsOn; });
-var lt = now(); (function tick(){ requestAnimationFrame(tick); var t = now(), dt = Math.min(.1, (t - lt) / 1000); lt = t; law(); if (!S.uiPaused && !document.body.classList.contains("ui-home") && !S.replayActive && ["dyno","mechanic","meet"].indexOf(S.mode) < 0) chat(dt); })();
-window.__pop = { say:say, quip:quip, phone:phone, paint:paint, show:show, LOOK:LOOK, Q:Q, P:P, OPT:OPT };
+
+/* ---------- a new belt, and a wash ---------- */
+var PUL = [[-86, 46, 40, "#59626e"], [30, 66, 26, "#8d98a5"], [104, 10, 24, "#59626e"], [48, -62, 22, "#8d98a5"], [-46, -56, 30, "#6d7783"], [0, 8, 15, "#c9742c"]];
+WORK_ART.jobs.belt = { steps:[ { t:"Pull the belt scraps out", n:3, dur:.6, sfx:"metal_drop", tool:"hand", at:function(k){ return [[-86, 86], [70, 40], [0, -84]][k]; } }, { t:"Push the tensioner back", n:1, dur:.8, sfx:"ratchet", tool:"ratchet", at:function(){ return [0, 8]; } }, { t:"Loop the new belt round", n:4, dur:.55, sfx:"ratchet", at:function(k){ return PUL[k]; } }, { t:"Let the tensioner go", n:1, dur:.7, sfx:"ratchet", tool:"ratchet", at:function(){ return [0, 8]; } }, { t:"Start it up", n:1, dur:1.6, sfx:"ok", at:function(){ return [0, 30]; } } ],
+  draw:function(K, P, w, t){ var c = K.c, run = P.q(4), a = run * 9 * t; K.box(-160, -110, 300, 222, 30, "#3a414b"); for (var i = 0; i < 5; i++) K.rr(-150 + i * 58, -100, 46, 200, 6, "rgba(0,0,0,.16)");
+    var slack = P.q(1) * (1 - P.q(3)), on = P.q(2), path = [[-86, 86], [30, 92], [128, 14], [58, -82], [-46, -86], [-126, 40]];
+    PUL.forEach(function(p, j){ var x = p[0], y = p[1] - (j === 5 ? slack * 16 : 0); shadow(K, x + 4, y + 6, p[2], p[2]); ring(K, x, y, p[2], K.lin(x - p[2], y - p[2], x + p[2], y + p[2], ["#f0f3f6", p[3], "#23272f"]), 1.3); ring(K, x, y, p[2] * .72, blend(p[3], "#000000", .35), .8); c.save(); c.translate(x, y); c.rotate(a * 30 / p[2]); for (var k = 0; k < 4; k++){ c.rotate(TAU / 4); hole(K, p[2] * .46, 0, p[2] * .13); } c.restore(); ring(K, x, y, p[2] * .2, "#dfe6ee", .8); });
+    if (on > 0){ var L = 0, pts = path.concat([path[0]]); for (i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); c.save(); c.lineJoin = "round"; c.setLineDash([L * on, L * 2]); c.beginPath(); pts.forEach(function(q, j){ j ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.lineWidth = 11; c.strokeStyle = "#07090c"; c.stroke(); c.lineWidth = 8; c.strokeStyle = "#23272f"; c.stroke(); if (on >= 1){ c.setLineDash([5, 6]); c.lineDashOffset = -a * 30; c.lineWidth = 3; c.strokeStyle = "#59626e"; c.stroke(); } c.restore(); }
+    [[-86, 86, .5], [70, 40, -.7], [0, -84, .2]].forEach(function(s, j){ var k = P.n(0, j); if (k >= 1) return; c.save(); c.translate(s[0] - k * 60, s[1] + k * k * 170); c.rotate(s[2] + k * 3); K.tube([[-34, 4], [-8, -7], [14, 6], [36, -5]], 7, "#1b1f26"); c.restore(); });
+    if (!on) WORK_ART.plate(K, 118, -92, "Belt snapped", "#e8342b"); else if (run > 0) WORK_ART.plate(K, 118, -92, "Charging", "#3fd17a"); } };
+/* one part inside the engine: the head comes off, or the part comes off the side */
+[["pistons","Swap in new pistons"],["gasket","Scrape the old gasket off, lay the new one"],["bearings","Press in new crank bearings"],["motor","Wind new coils"]].forEach(function(p){ WORK_ART.jobs[p[0]] = Object.assign({}, WORK_ART.jobs.engine, { steps:WORK_ART.jobs.engine.steps.map(function(s, i){ return i === 2 ? Object.assign({}, s, { t:p[1] }) : s; }) }); });
+WORK_ART.jobs.turbo = job("turbo", 1, 1); WORK_ART.jobs.valves = job("cams", 0, 0); WORK_ART.jobs.valves.steps = WORK_ART.jobs.valves.steps.map(function(s, i){ return i === 1 ? Object.assign({}, s, { t:"Pull the cams and the bent valves" }) : i === 2 ? Object.assign({}, s, { t:"Drop new valves and the cams in" }) : s; });
+var wash = null;
+WORK_ART.jobs.wash = { start:function(){ var B = W.body("side"), b = BODIES[S.bodyIdx], box = pxSolidBox(b.style, LOOKS.opts(S.look, S.bodyIdx), 0), L = Math.min(430 / (box.r - box.l), 170 / box.h), mk = function(d){ var cv = document.createElement("canvas"); cv.width = B.w; cv.height = B.h; var c = cv.getContext("2d"); c.imageSmoothingEnabled = false; pxCar(c, Math.round(B.w / 2 - L * (box.l + box.r) / 2), 226, Math.round(L), b.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), { wheelRot:.6, time:0, bounce:0, seed:7, lights:false, dirt:d, damage:S.damage, lenM:b.len })); return cv; }; wash = { a:mk(Math.max(.5, S.dirtLevel || 0)), b:mk(0), w:B.w, h:B.h }; },
+  steps:[ { t:"Rinse it", n:2, dur:.9, sfx:"wash", tool:"spray", at:function(k){ return [-90 + k * 160, 10]; } }, { t:"Soap it up", n:4, dur:.6, sfx:"wash", tool:"hand", at:function(k){ return [-140 + k * 92, 24 + k % 2 * 26]; } }, { t:"Rinse the foam off", n:3, dur:.9, sfx:"wash", tool:"spray", at:function(k){ return [-130 + k * 120, 10]; } } ],
+  draw:function(K, P, w, t){ if (!wash) this.start(); var c = K.c, x0 = -wash.w / 2, y0 = -wash.h / 2, q = P.q(2), i, k; c.imageSmoothingEnabled = false; c.drawImage(wash.a, x0, y0); c.save(); c.beginPath(); c.rect(x0, y0, wash.w * q, wash.h); c.clip(); c.drawImage(wash.b, x0, y0); c.restore();
+    for (i = 0; i < 150; i++){ var x = -190 + pxHash(i) * 380, y = -34 + pxHash(i * 3 + 7) * 122, s = P.n(1, clamp(Math.floor((x + 190) / 95), 0, 3)); if (s <= pxHash(i * 7) * .8 || x < x0 + wash.w * q) continue; ring(K, x, y + Math.sin(t * 2 + i) * 1.5, 4 + pxHash(i * 5) * 10 * s, "rgba(238,246,252,.88)"); ring(K, x - 2, y - 2, 2, "#ffffff"); }
+    var on = P.q(0) > 0 && P.q(0) < 1 || q > 0 && q < 1; if (on) for (i = 0; i < 46; i++){ k = (pxHash(i * 3) + t * 2.4) % 1; var ex = q > 0 ? x0 + wash.w * q : -150 + P.q(0) * 300; c.fillStyle = "rgba(170,215,255," + .7 * (1 - k) + ")"; c.fillRect(ex + (pxHash(i) - .5) * 70, -90 + k * 180, 2, 9); } } };
+return { item:item, job:job, has:function(p){ return !!FIT[p] || p === "tire" || p === "forged"; }, metal:metal, tone:tone };
 })();

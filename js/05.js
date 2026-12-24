@@ -1,213 +1,329 @@
 
-window.GARAGE = (function(){
+/* =====================================================================
+   PERFORMANCE PARTS AND TUNING, per car. S.carTune[bodyIdx] =
+   { own:{part:stage}, fit:{part:stage}, tires:{set:1}, set:{setting:value}, eng, drv }
+   fitTune() turns that into the numbers the physics reads: S.mod, TUNE and the
+   older S fields (tireSet, turboSize, weightStage...). The screens for it are
+   in 96b-performance.html.
+   ===================================================================== */
+(function(){
 "use strict";
-var $ = function(id){ return document.getElementById(id); }, U = window.__ui, L = LOOKS, ST = GARAGE_STAGE;
-var mk = function(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-var tabs = [], cur = { look:"paint", tune:"" }, group = "look", draft = null, sub = {}, mixOpen = "", thumbs = [], first = null, undo = [], redo = [];
-var isOpen = function(){ return $("uiGarage").classList.contains("open"); };
-/* names people use for the paints on the card */
-var NAMES = { "#e5e7eb":"Chalk white","#a9b2be":"Silver","#6b7482":"Gunmetal","#3a414d":"Slate","#1f2430":"Midnight","#c81e1e":"Signal red","#8f1420":"Wine","#c74e12":"Burnt orange","#f07a1e":"Tangerine","#eab308":"Taxi yellow","#f5dc7a":"Cream","#7ab62e":"Lime","#166534":"Racing green","#0f7a5a":"Jade","#0d9488":"Teal","#3fc1d0":"Lagoon","#7cc4f0":"Sky","#2563eb":"Bright blue","#1b3a8a":"Navy","#4338ca":"Indigo","#7c3aed":"Violet","#b56bf0":"Lilac","#db2777":"Magenta","#f59ac0":"Bubblegum","#7a4a2a":"Bronze brown","#c9a877":"Sand" };
-
-/* ---------- the look being tried on ---------- */
-function paidPart(d){   /* the draft with every unpaid part swapped for what is really fitted */
-  var o = Object.assign({}, d); L.unpaid(d).forEach(function(p){ o[p.slot] = S.look[p.slot]; }); return o; }
-/* which effect shows a change best */
-var FX = { paint:"spray", finish:"spray", roofCol:"down", wrap:"film", wrapCol:"quick", wrapCol2:"quick", stripe:"spray", stripeCol:"quick", number:"stick", plate:"stick", numCol:"stick", wheel:"wheels", rim:"wheels", rimFin:"wheels", rimSize:"", tyre:"wheels", caliper:"quick", calStyle:"quick", stance:"drop", trim:"quick", trimCol:"quick", glow:"glow", glowCol:"glow", lampCol:"lamp", tint:"", tintCol:"down" };
-function effect(a, b, keys){ var k = keys.find(function(q){ return a[q] !== b[q]; }); if (!k) return null; if (keys.filter(function(q){ return a[q] !== b[q]; }).length > 4) return { type:"quick" };
-  if (k in FX){ if (!FX[k]) return null; var tc = { stripe:b.stripeCol, wrapCol:b.wrapCol }[k]; return { type:k === "wrap" && !b.wrap || k === "stripe" && !b.stripe ? "quick" : FX[k], slot:k, col:tc }; } return { type:"part", slot:k, fresh:!!b[k] && b[k] !== "none" }; }
-function change(patch, o){
-  o = o || {}; var was = Object.assign({}, draft), k = Object.keys(patch); Object.assign(draft, patch); if (!k.some(function(q){ return was[q] !== draft[q]; })){ if (!o.quiet) render(true); return; }
-  if (!o.live || !undo.length || undo.live !== k[0]){ if (!o.back){ undo.push(was); if (undo.length > 40) undo.shift(); redo = []; } } undo.live = o.live ? k[0] : "";
-  L.wear(paidPart(draft)); pay(); ST.show(draft, S.bodyIdx, o.live ? null : o.fx || effect(was, draft, k)); if (!o.quiet) render(true); steps(); if (window.__ui) __ui.sync();
-}
-function startDraft(){ draft = Object.assign({}, S.look); first = draft && Object.assign({}, draft); undo = []; redo = []; pay(); steps(); }
-function steps(){ $("gUndoStep").disabled = !undo.length; $("gRedoStep").disabled = !redo.length; }
-function back(from, to){ if (!from.length) return; to.push(Object.assign({}, draft)); var d = from.pop(); undo.live = ""; change(d, { back:true }); steps(); }
-$("gUndoStep").addEventListener("click", function(){ back(undo, redo); }); $("gRedoStep").addEventListener("click", function(){ back(redo, undo); });
-/* hold Before to see how the car looked when you came in; a quick tap shows it for a moment */
-(function(){ var b = $("gCompare"), on = false, t = 0, off = function(){ if (!on) return; on = false; b.setAttribute("aria-pressed", "false"); ST.show(draft, S.bodyIdx, { type:"quick" }); }; b.setAttribute("aria-pressed", "false");
-  var go = function(){ if (on || !first) return; on = true; t = performance.now(); b.setAttribute("aria-pressed", "true"); ST.show(first, S.bodyIdx, { type:"quick" }); }, up = function(){ setTimeout(off, Math.max(0, 1100 - performance.now() + t)); };
-  b.addEventListener("pointerdown", go); ["pointerup","pointercancel","pointerleave"].forEach(function(n){ b.addEventListener(n, up); }); b.addEventListener("click", function(){ if (!on && performance.now() - t > 1300){ go(); up(); } }); })();
-function pay(){
-  var u = group === "look" ? L.unpaid(draft) : [], sum = u.reduce(function(a, p){ return a + p.price; }, 0), b = $("gBuy");
-  $("gPay").classList.toggle("on", !!u.length); $("gCash").textContent = fmtMoney(S.money); if (!u.length) return;
-  b.textContent = S.money >= sum ? "Buy for " + fmtMoney(sum) : "You need " + fmtMoney(sum - S.money) + " more"; b.classList.toggle("no", S.money < sum);
-  b.appendChild(mk("small", "", (u.length > 1 ? u.length + " parts" : u[0].name) + (S.money >= sum ? ", leaves you " + fmtMoney(S.money - sum) : ", " + fmtMoney(sum))));
-}
-$("gBuy").addEventListener("click", function(){
-  var u = L.unpaid(draft), sum = u.reduce(function(a, p){ return a + p.price; }, 0); if (!u.length) return;
-  if (S.money < sum){ tell("Not enough cash yet. Put it back, or earn more by driving."); return; }
-  if (!spendMoney(sum, "parts")) return;
-  u.forEach(function(p){ S.ownedLooks[p.slot + ":" + p.id] = true; }); try{ chirp(2); }catch(e){} L.wear(paidPart(draft)); pay(); render(true); ST.glint(); if (window.__ui) __ui.sync();
-  tell(u.length > 1 ? "Fitted. These parts are yours for every car." : "Fitted. " + u[0].name + " is yours for every car."); if (window.__saveGame) __saveGame();
-});
-$("gUndo").addEventListener("click", function(){ change(paidPart(draft)); });
-var sayT = 0; function tell(t){ $("gSay").innerHTML = ""; $("gSay").appendChild(mk("b", "", t)); clearTimeout(sayT); sayT = setTimeout(function(){ $("gSay").innerHTML = ""; }, 3200); }
-
-/* ---------- small pictures of the choices, 96 by 60, painted between frames and kept ---------- */
-var TW = 192, TH = 120, done = new Map(), FOCUS = { front:[.80, 330], hood:[.70, 280], roof:[.44, 250], wing:[.14, 290], skirt:[.50, 260], fender:[.30, 330], rear:[.12, 340], exhaust:[.18, 320], glow:[.5, 184], wrap:[.5, 184], stripe:[.5, 184], trim:[.5, 184], plate:[.48, 330], idea:[.5, 184] };
-var TURN = { front:.48, hood:.40, wing:-.72, rear:-.88, exhaust:-.72 };
-function wheelPic(c, look, slot){ var o = L.opts(look, S.bodyIdx), M = C3[BODIES[S.bodyIdx].style] || {}, kind = o.wheelKind || M.wheel || "five", near = slot === "calStyle" || slot === "tyre", r = near ? 96 : 54, x = slot === "calStyle" ? 60 : slot === "tyre" ? 130 : 96, y = slot === "tyre" ? 34 : slot === "calStyle" ? 66 : 60, g = c.createRadialGradient(96, 40, 4, 96, 60, 130); g.addColorStop(0, "#5b6674"); g.addColorStop(1, "#272d36"); c.fillStyle = g; c.fillRect(0, 0, TW, TH);
-  pxDrawWheel(c, x, y, r, .3, slot === "calStyle" ? "ten" : kind, o.rim || M.rimCol && !o.wheelKind && M.rimCol || (kind === "chrome" ? "#ccd4de" : "#c3ccd6"), o.caliper || M.caliper || "#b3231b", 0, 0, 1, 0, slot === "calStyle" ? 1 : o.rimSize, slot === "calStyle" ? Object.assign({}, o.brk, { c:3, d:4 }) : o.brk); pxWheelDepth(c, r, (PX_RIMS[slot === "calStyle" ? "ten" : kind] || PX_RIMS.five).rr * (slot === "calStyle" ? 1 : o.rimSize)); }
-function keep(cv, key){ var q = document.createElement("canvas"); q.width = TW; q.height = TH; q.getContext("2d").drawImage(cv, 0, 0); done.set(key, q); if (done.size > 110) done.delete(done.keys().next().value); }
-function thumb(cv, look, slot, key){
-  var c = cv.getContext("2d"), i = S.bodyIdx, b = BODIES[i], f = FOCUS[slot] || [.5, 170], dark = slot === "glow", o = L.opts(look, i); c.imageSmoothingEnabled = false;
-  if (slot === "finish"){ var g = c.createLinearGradient(0, 0, 0, TH); g.addColorStop(0, "#69727e"); g.addColorStop(1, "#30363f"); c.fillStyle = g; c.fillRect(0, 0, TW, TH); ST.sample(c, TW, TH, look.paint, look.finish); keep(cv, key); return; }
-  if (/^(wheel|rimFin|tyre|calStyle)$/.test(slot)){ wheelPic(c, look, slot); keep(cv, key); return; }
-  var yaw = TURN[slot] || 0, q0 = pxSolidBox(b.style, L.opts(L.stock(i), i), yaw), bx = { l:q0.l - ({ wing:.12, rear:.07, exhaust:.07 }[slot] || 0), r:q0.r + (slot === "front" ? .06 : 0), h:q0.h, w:ST.geom(i).w }, tall = bx.h + ({ wing:.09, roof:.06, hood:.02, idea:.05 }[slot] || 0), w = f[1] > 200 ? f[1] * .84 : Math.min(f[1], 178 / bx.w, 96 / tall), gy = Math.round(/wing|roof|hood/.test(slot) ? Math.max(104, 10 + w * tall) : 106); o = Object.assign(o, { night:dark, lights:dark, time:1, wheelRot:.6, yaw:yaw });
-  ST.small(b.style, look.paint, w, o, function(){ if (!cv.isConnected || S.bodyIdx !== i) return;
-    var g = c.createLinearGradient(0, 0, 0, TH); (dark ? [[0, "#0d0f16"], [.74, "#1a1e29"], [.75, "#0a0c11"], [1, "#12151c"]] : [[0, "#4b5460"], [.60, "#7b8693"], [.74, "#646e7a"], [.75, "#30363f"], [1, "#20242b"]]).forEach(function(q){ g.addColorStop(q[0], q[1]); }); c.fillStyle = g; c.fillRect(0, 0, TW, TH); if (!dark){ c.fillStyle = "rgba(233,244,255,.55)"; c.fillRect(22, 5, 62, 3); c.fillRect(110, 5, 62, 3); }
-    pxCar(c, Math.round(clamp(96 - w * (bx.l + (bx.r - bx.l) * f[0]), 184 - w * bx.r, 8 - w * bx.l)), gy, w, b.style, look.paint, o); keep(cv, key); });
-}
-function queue(cv, look, slot){ cv.width = TW; cv.height = TH; var key = [slot, S.bodyIdx, JSON.stringify(look), JSON.stringify(L.brakeKit(S.bodyIdx, look.calStyle))].join("|"), had = done.get(key); if (had){ cv.getContext("2d").drawImage(had, 0, 0); return; } thumbs.push([cv, look, slot, key]); }
-/* the group icons, drawn the way the cars are: small and in dots */
-var ICON = {
-  paint:function(R){ R(8,3,8,3,"#c3ccd6"); R(10,1,4,2,"#f1f5f9"); R(6,6,12,3,"#8b95a5"); R(5,9,14,17,"#e2382c"); R(5,9,3,17,"#ff7a6a"); R(16,9,3,17,"#9c1f16"); R(5,14,14,5,"#f4f2ec"); [[22,1],[25,4],[29,2],[23,7],[28,8],[32,5],[26,11],[31,11]].forEach(function(p, i){ R(p[0],p[1],i % 3 ? 2 : 3,i % 3 ? 2 : 3,i % 2 ? "#ff7a6a" : "#e2382c"); }); },
-  wrap:function(R){ R(3,3,22,22,"#7c3aed"); R(3,3,22,3,"#b56bf0"); [0,1,2].forEach(function(i){ for (var q = 0; q < 12; q++) R(4 + i * 8 + (q >> 1), 23 - q * 1.6, 4, 2, "#19d3c5"); }); R(25,2,8,25,"#4a2591"); R(27,2,2,25,"#c9a2ff"); R(26,0,6,3,"#8a7a62"); },
-  body:function(R){ R(3,5,24,4,"#ffd21f"); R(3,5,24,1,"#fff2a8"); R(2,2,3,11,"#d9a800"); R(26,2,3,11,"#d9a800"); R(9,9,3,7,"#8b95a5"); R(19,9,3,7,"#8b95a5"); R(4,16,29,7,"#59616e"); R(4,16,29,2,"#98a3b0"); R(1,23,34,3,"#23272f"); R(5,19,5,3,"#ff3b30"); R(26,19,5,3,"#ff3b30"); },
-  lights:function(R){ R(2,8,10,12,"#59616e"); R(2,8,10,2,"#98a3b0"); R(12,6,4,16,"#f4f9ff"); R(16,7,3,14,"#cfe4ff"); [[21,5,-3],[21,13,0],[21,21,3]].forEach(function(p){ for (var q = 0; q < 6; q++) R(p[0] + q * 2, p[1] + p[2] * q / 3, 2, 3, q < 4 ? "#ffd23a" : "#8f7620"); }); },
-  saved:function(R){ R(4,4,28,21,"#2b313b"); R(6,6,24,17,"#38bdf8"); R(6,16,24,7,"#3c7a3a"); R(9,14,18,5,"#e2382c"); R(13,11,10,4,"#e2382c"); R(14,12,4,3,"#bfe4ff"); R(19,12,3,3,"#bfe4ff"); R(11,18,4,4,"#14171d"); R(21,18,4,4,"#14171d"); R(24,0,8,12,"#ffd21f"); R(24,10,3,4,"#ffd21f"); R(29,10,3,4,"#ffd21f"); }
+/* stage i of a list is values[i], stage 0 is the standard part */
+var PARTS = {
+  ecu:   { name:"Engine computer", cost:[900,2400,5200], hp:1, stages:["Street map","Sport map and injectors","Race computer"], note:"More power everywhere, a higher speed limiter, and more room to tune boost and timing." },
+  air:   { name:"Air intake", cost:[350,1500], hp:1, stages:["Cone filter, metal plenum","Throttle body per cylinder"], note:"Lets the engine breathe. Helps most at high revs." },
+  exh:   { name:"Exhaust headers", cost:[500,1800], hp:1, stages:["Steel headers","Titanium race headers"], note:"Gets burnt gas out faster. Helps most in the middle of the revs." },
+  cams:  { name:"Camshafts", cost:[800,2100], hp:1, stages:["Street cams","Race cams"], note:"More power at the top, a little less down low. Unlocks cam timing." },
+  forged:{ name:"Forged pistons and rods", cost:[1800,4200], hp:1, stages:["Forged set","Race set, balanced crank"], note:"Raises the red line, and lets you run more boost and timing." },
+  kit:   { name:"Turbo kit", cost:[3200,6400], hp:1, stages:["Low boost kit","High boost kit"], note:"Puts a turbo on an engine that came without one. Hear it spool and blow off." },
+  turbo: { name:"Turbo", cost:[900,1400], hp:1, pick:1, stages:["Small, spools fast","Big, more top end and lag"], note:"Small wakes up early. Big hits harder at high revs, but you wait for it." },
+  cool:  { name:"Cooling", cost:[800,1500], stages:["Bigger intercooler","Race radiator and oil cooler"], note:"Keeps power when the engine works hard, and stops it overheating." },
+  e85:   { name:"Race fuel tune", cost:[700], hp:1, stages:["E85 fuel"], note:"5.5% more power. Pops more on lift-off." },
+  meth:  { name:"Meth injection", cost:[1100], hp:1, stages:["Injection kit"], note:"Cools the intake for extra power until its tank is empty. Switch it on in More." },
+  nos:   { name:"Nitrous", cost:[1200,2600,4800], stages:["Small shot","Medium shot","Big shot"], note:"Adds an N2O button while you drive. Hold it with the gas down, or tap it once to leave it on. It refills slowly by itself." },
+  box:   { name:"Gearbox", cost:[800,1900,4200], stages:["Short shifter","Sport gearbox","Race gearbox"], note:"Faster shifts. Each stage also lets you change the gearing more." },
+  clutch:{ name:"Clutch and flywheel", cost:[600,1500], stages:["Sport clutch, light flywheel","Race clutch, lightest flywheel"], note:"The engine revs up quicker and the clutch wears more slowly." },
+  diff:  { name:"Limited-slip diff", cost:[1100,2600], stages:["Sport diff","Adjustable race diff"], note:"Puts power down with less wheelspin and holds a slide better." },
+  cal:   { name:"Calipers", cost:[800,1800,3200], stages:["Sport calipers","Race calipers","Monoblock calipers"], note:"More pistons squeeze harder and more evenly, so the car stops shorter. You can see them through the wheels." },
+  disc:  { name:"Brake discs", cost:[900,1400,2400], stages:["Drilled, vented","Big slotted","Carbon ceramic"], note:"Bigger discs soak up more heat before they glow. Carbon ceramic glows brightest and still bites." },
+  pads:  { name:"Brake pads", cost:[600,1100], stages:["Sport pads","Race pads"], note:"Bite harder and take more heat before they fade. Race pads work best once they are warm." },
+  duct:  { name:"Brake cooling", cost:[600], stages:["Air ducts"], note:"Blows air on the discs, so they cool about twice as fast while you drive." },
+  susp:  { name:"Suspension", cost:[700,1700,3800], stages:["Sport springs","Coilovers","Race suspension"], note:"Quicker steering, more corner grip and less body roll." },
+  aero:  { name:"Downforce kit", cost:[900,2200,4600], stages:["Street kit","Sport kit","Race kit"], note:"More grip the faster you go. Costs some top speed." },
+  weight:{ name:"Weight reduction", cost:[1000,1000,1000], stages:["Seats and trim out","Light panels and glass","Carbon everything"], note:"Each stage takes 4.5% off the weight. Helps everything." },
+  cage:  { name:"Roll cage and harness", cost:[1300], stages:["Welded cage"], note:"Less crash damage. Adds a little weight." }
 };
-function icon(cv, id){ cv.width = 72; cv.height = 56; var c = cv.getContext("2d"); c.clearRect(0, 0, 72, 56); if (id === "wheels"){ pxDrawWheel(c, 36, 28, 26, .3, "five", "#f1f5f9", "#e2382c", 0, 0, 1, 0, 1, { c:2, d:3, t:"drill", s:"" }); return; } if (ICON[id]) ICON[id](function(x, y, w, h, f){ c.fillStyle = f; c.fillRect(Math.round(x * 2), Math.round(y * 2), w * 2, h * 2); }); }
-
-/* ---------- the player's name on the neon sign ---------- */
-var tidy = function(v){ return String(v || "").normalize("NFD").toUpperCase().replace(/[^A-Z0-9 -]/g, "").replace(/ +/g, " ").trim().slice(0, 10).trim(); };
-function askName(){ $("gNameIn").value = S.playerName || ""; $("gNameNote").textContent = "Up to 10 letters or numbers. Leave it empty for MY GARAGE."; $("gNameBox").classList.add("on"); $("gNameIn").focus(); }
-function shutName(){ $("gNameBox").classList.remove("on"); $("gNameIn").blur(); }
-$("gSign").addEventListener("click", askName); $("gNameNo").addEventListener("click", shutName);
-function signBox(){ var b = ST.signBox(), el = $("gSign"); if (!b){ el.style.display = "none"; return; } el.style.display = ""; var z = el.style; z.left = b.x + "px"; z.top = b.y + "px"; z.width = b.w + "px"; z.height = b.h + "px"; }
-$("gNameBox").addEventListener("submit", function(e){
-  e.preventDefault(); var v = $("gNameIn").value, n = tidy(v); if (v.trim() && !n){ $("gNameNote").textContent = "The sign can only light up letters A to Z and numbers. Try another name."; return; }
-  S.playerName = n; if (window.__saveGame) __saveGame(); shutName(); render(true); tell(n ? "The sign now says " + n + "'S GARAGE." : "The sign now says MY GARAGE."); });
-["keydown","keyup"].forEach(function(k){ $("gNameBox").addEventListener(k, function(e){ e.stopPropagation(); }); });      /* typing must not press the game's keys */
-
-/* ---------- pieces of a page ---------- */
-function head(el, t, r){ var h = mk("div", "g-h" + (el.childElementCount ? "" : " g-first"), t); if (r) h.appendChild(mk("span", "", r)); el.appendChild(h); }
-function cards(el, slot, big){
-  var g = mk("div", "g-grid" + (big ? " big" : "")); L.PARTS[slot].forEach(function(p){
-    var b = mk("button", "g-card"), cv = document.createElement("canvas"), patch = slot === "wrap" && p[0] !== draft.wrap ? L.wrapStart(p[0], draft.paint) : {}; patch[slot] = p[0]; queue(cv, Object.assign({}, draft, patch), slot);
-    b.appendChild(cv); b.appendChild(document.createTextNode(p[1])); var on = draft[slot] === p[0], own = L.owns(slot, p[0]);
-    b.appendChild(mk("small", own ? "" : "buy", !own ? (on ? "Trying, " : "") + fmtMoney(p[2]) : on ? "Fitted" : p[2] ? "Owned" : "Free")); b.setAttribute("aria-pressed", String(on)); b.dataset.part = slot + ":" + p[0];
-    b.addEventListener("click", function(){ if (ST.busy) ST.skip(); change(patch); }); g.appendChild(b); });
-  el.appendChild(g);
-}
-var hexOf = function(h){ return "#" + pxHsl(h[0], h[1], h[2]).map(function(n){ return clamp(n, 0, 255).toString(16).padStart(2, "0"); }).join(""); };
-function colours(el, key, list, noneText){
-  var g = mk("div", "g-dots"), v = draft[key], hit = false, mine = key === "paint" ? (S.paintMix || []).filter(function(h){ return /^#[0-9a-f]{6}$/.test(h) && list.indexOf(h) < 0; }).slice(0, 6) : [];
-  list.concat(mine).forEach(function(h){ var b = mk("button", h ? "" : "none", h ? "" : noneText || "Stock"); if (h) b.style.background = h; if (v === h) hit = true; b.setAttribute("aria-pressed", String(v === h)); b.setAttribute("aria-label", h ? NAMES[h] || "Color " + h : noneText || "Stock"); b.addEventListener("click", function(){ var p = {}; p[key] = h; mixOpen = ""; if (ST.busy) ST.skip(); change(p); }); g.appendChild(b); });
-  var m = mk("button", "mix", "Mix"); m.setAttribute("aria-pressed", String(mixOpen === key || !hit)); m.addEventListener("click", function(){ mixOpen = mixOpen === key ? "" : key; render(true); if (mixOpen){ var rows = $("gBody").querySelectorAll(".g-row"); [].slice.call(rows).filter(function(r){ return r.querySelector(".hue,.sat,.lum"); }).slice(-1).forEach(function(r){ r.scrollIntoView({ block:"end", behavior:"smooth" }); }); } }); g.appendChild(m); el.appendChild(g);
-  if (mixOpen !== key) return;
-  var hsl = pxToHsl(pxRGB(v || "#38bdf8")), A, B, C, tint = function(){ var full = hexOf([hsl[0], 1, .5]), th = hexOf(hsl); A.input.style.setProperty("--th", full); B.input.style.setProperty("--tr", "linear-gradient(90deg," + hexOf([hsl[0], 0, hsl[2]]) + "," + hexOf([hsl[0], 1, hsl[2]]) + ")"); C.input.style.setProperty("--tr", "linear-gradient(90deg,#111," + hexOf([hsl[0], hsl[1], .5]) + ",#fff)"); B.input.style.setProperty("--th", th); C.input.style.setProperty("--th", th); }, put = function(){ var p = {}; p[key] = hexOf(hsl); tint(); change(p, { live:true, quiet:true }); };
-  A = slider(el, "Color", 0, 359, hsl[0], function(x){ hsl[0] = x; put(); return Math.round(x) + "°"; }, "hue");
-  B = slider(el, "Strength", 0, 100, hsl[1] * 100, function(x){ hsl[1] = x / 100; put(); return Math.round(x) + "%"; }, "sat");
-  C = slider(el, "Light", 4, 96, hsl[2] * 100, function(x){ hsl[2] = x / 100; put(); return Math.round(x) + "%"; }, "lum"); tint();
-  if (key === "paint") [A, B, C].forEach(function(q){ q.input.addEventListener("change", function(){ var c = draft.paint, m = (S.paintMix || []).filter(function(h){ return h !== c; }); if (list.indexOf(c) < 0) m.unshift(c); S.paintMix = m.slice(0, 6); }); });
-}
-function slider(el, label, a, b, v, fn, cls){
-  var r = mk("div", "g-row"), i = document.createElement("input"), o = document.createElement("output"); i.type = "range"; i.min = a; i.max = b; i.value = Math.round(v); if (cls) i.className = cls; i.setAttribute("aria-label", label);
-  r.appendChild(mk("span", "", label)); r.appendChild(i); r.appendChild(o); i.addEventListener("input", function(){ o.textContent = fn(+i.value); }); el.appendChild(r); return { input:i, out:o };
-}
-function button(el, text, fn, id){ var b = mk("button", "ui-btn", text); if (id) b.id = id; b.style.cssText = "width:100%;margin-top:8px"; b.addEventListener("click", fn); el.appendChild(b); return b; }
-function note(el, t){ el.appendChild(mk("p", "g-note", t)); }
-
-/* ---------- the pages of Looks. aim = where the camera goes (AIM in the stage) ---------- */
-var carName = function(){ return BODIES[S.bodyIdx].name; };
-var PAGES = {
-  paint:[
-    { id:"color", name:"Color", render:function(el){ var n = mk("div", "g-now"), fin = L.PARTS.finish.find(function(p){ return p[0] === draft.finish; }); n.appendChild(mk("b", "", NAMES[draft.paint] || "Your own mix")); n.appendChild(document.createTextNode(", " + (fin ? fin[1] : "Gloss").toLowerCase())); el.appendChild(n); colours(el, "paint", L.COLOURS); } },
-    { id:"finish", name:"Finish", slot:"finish", render:function(el){ cards(el, "finish"); } },
-    { id:"roofcol", name:"Roof", aim:"roofCol", render:function(el){ head(el, "Roof color"); colours(el, "roofCol", [""].concat(L.BRIGHT), "Body"); } }],
-  wrap:[
-    { id:"wrap", name:"Wraps", aim:"wrap", slot:"wrap", render:function(el){ cards(el, "wrap"); } },
-    { id:"colors", name:"Colors", aim:"wrap", show:function(d){ return d.wrap && d.wrap !== "carbon" || d.stripe; }, render:function(el){ var one = /^(fade|checker|tiger|halftone)$/.test(draft.wrap); if (draft.wrap && draft.wrap !== "carbon"){ head(el, one ? "Wrap color" : "First wrap color"); colours(el, "wrapCol", L.BRIGHT); if (!one){ head(el, "Second wrap color"); colours(el, "wrapCol2", L.BRIGHT); } } if (draft.stripe){ head(el, "Stripe color"); colours(el, "stripeCol", L.BRIGHT); } } },
-    { id:"stripe", name:"Stripes", aim:"stripe", slot:"stripe", render:function(el){ cards(el, "stripe"); } },
-    { id:"number", name:"Number", aim:"number", on:"number", render:function(el){
-      head(el, "Race number", draft.number || "Off"); var g = mk("div", "g-num"); "1234567890".split("").forEach(function(d){ var b = mk("button", "", d); b.dataset.digit = d; b.addEventListener("click", function(){ var n = draft.number; n = n.length > 1 ? d : n + d; change({ number:n }); }); g.appendChild(b); });
-      var off = mk("button", "wide", "Take off"); off.dataset.digit = "off"; off.addEventListener("click", function(){ change({ number:"" }); }); g.appendChild(off); el.appendChild(g);
-      if (!draft.number){ note(el, "Tap one or two digits. The number goes on the door."); return; } head(el, "Color of the digits"); colours(el, "numCol", [""].concat(L.BRIGHT), "Black"); head(el, "Plate"); cards(el, "plate"); } }],
-  wheels:[
-    { id:"wheel", name:"Style", aim:"wheel", slot:"wheel", render:function(el){ if (L.fits(S.bodyIdx, "wheel")) cards(el, "wheel"); else note(el, "The " + carName() + " keeps its own heavy wheels. Brakes and ride height still change."); } },
-    { id:"rim", name:"Rims", aim:"rim", slot:"rimFin", render:function(el){ if (!L.fits(S.bodyIdx, "wheel")){ note(el, "The " + carName() + " keeps its own heavy wheels."); return; } head(el, "Rim color"); colours(el, "rim", [""].concat(L.RIMC)); var z = slider(el, "Rim size", 90, 110, draft.rimSize * 100, function(x){ change({ rimSize:x / 100 }, { live:true, quiet:true }); return x + "%"; }); z.out.textContent = Math.round(draft.rimSize * 100) + "%"; head(el, "Rim finish"); cards(el, "rimFin"); } },
-    { id:"tyre", name:"Tires", aim:"tyre", slot:"tyre", render:function(el){ if (!L.fits(S.bodyIdx, "tyre")){ note(el, "The " + carName() + " keeps its own tires."); return; } cards(el, "tyre"); note(el, "Off-road and white wall wheels keep their own tires."); } },
-    { id:"cal", name:"Brakes", aim:"cal", slot:"calStyle", render:function(el){ head(el, "Brake calipers"); colours(el, "caliper", [""].concat(L.BRIGHT.slice(3))); head(el, "Caliper finish"); cards(el, "calStyle"); button(el, "Bigger calipers and discs", function(){ close(); PARTS_STORE.open("brakes"); }, "gToBrakes"); } },
-    { id:"stance", name:"Height", aim:"stance", render:function(el){ var word = function(v){ return v < -.05 ? "Low" : v > .05 ? "High" : "Stock"; }; head(el, "Ride height", word(draft.stance)); var s = slider(el, "Height", -100, 100, draft.stance * 100, function(x){ change({ stance:x / 100 }, { live:true, quiet:true }); return word(x / 100); }); s.out.textContent = word(draft.stance);
-      var g = mk("div", "g-num"); [["Slammed", -1], ["Low", -.5], ["Stock", 0], ["High", .5], ["Lifted", 1]].forEach(function(p){ var b = mk("button", "wide", p[0]); b.addEventListener("click", function(){ change({ stance:p[1] }); }); g.appendChild(b); }); el.appendChild(g); note(el, "Looks only. How it drives is under Tune."); } }],
-  body:[["front","Front"],["hood","Hood"],["roof","Roof"],["wing","Wing"],["skirt","Skirts"],["fender","Fenders"],["rear","Rear"],["exhaust","Exhaust"]].map(function(q){ return { id:q[0], name:q[1], aim:q[0], slot:q[0], render:function(el){ cards(el, q[0]); } }; })
-    .concat([{ id:"trim", name:"Color", aim:"trim", slot:"trim", render:function(el){ head(el, "Color of added parts"); cards(el, "trim"); if (draft.trim === "accent"){ head(el, "Your color"); colours(el, "trimCol", L.BRIGHT); } } }]),
-  lights:[
-    { id:"glow", name:"Underglow", aim:"glow", slot:"glow", render:function(el){ cards(el, "glow"); if (draft.glow && draft.glow !== "rainbow"){ head(el, "Color of the light"); colours(el, "glowCol", L.NEON); } } },
-    { id:"lamp", name:"Headlights", aim:"lamp", on:"lampCol", render:function(el){ head(el, "Headlight color"); colours(el, "lampCol", L.LAMPC); } },
-    { id:"tint", name:"Windows", aim:"tint", on:"tintCol", render:function(el){ head(el, "Window tint", Math.round(draft.tint * 100) + "%"); var g = mk("div", "g-num"); [["Clear", 0], ["Factory", .35], ["Dark", .7], ["Limo", 1]].forEach(function(p){ var b = mk("button", "wide", p[0]); b.style.gridColumn = "span 3"; b.addEventListener("click", function(){ change({ tint:p[1] }, { fx:{ type:"down" } }); }); g.appendChild(b); }); el.appendChild(g);
-      var t = slider(el, "Tint", 0, 100, draft.tint * 100, function(x){ change({ tint:x / 100 }, { live:true, quiet:true }); return x + "%"; }); t.out.textContent = Math.round(draft.tint * 100) + "%"; head(el, "Tint color"); colours(el, "tintCol", L.TINTC, "Clear"); } }],
-  saved:[
-    { id:"ideas", name:"Ready made", render:function(el){
-      var two = mk("div", "g-two"), a = mk("button", "ui-btn", "Surprise me"), f = mk("button", "ui-btn", "Factory look"); two.appendChild(a); two.appendChild(f); two.style.marginTop = "4px"; el.appendChild(two); a.addEventListener("click", surprise); f.addEventListener("click", function(){ change(L.stock(S.bodyIdx)); tell("Back to how it left the factory. You still own your parts."); });
-      head(el, "Whole looks", "Try one on"); var g = mk("div", "g-grid big"); L.IDEAS.forEach(function(q){ var d = L.idea(q, S.bodyIdx), b = mk("button", "g-card"), cv = document.createElement("canvas"), sum = L.unpaid(d).reduce(function(n, p){ return n + p.price; }, 0), on = Object.keys(d).every(function(k){ return draft[k] === d[k]; }); queue(cv, d, "idea"); b.appendChild(cv); b.appendChild(document.createTextNode(q.name)); b.appendChild(mk("small", sum ? "buy" : "", sum ? fmtMoney(sum) : on ? "On the car" : "All yours")); b.dataset.idea = q.id; b.setAttribute("aria-pressed", String(on)); b.addEventListener("click", function(){ if (ST.busy) ST.skip(); change(d); }); g.appendChild(b); }); el.appendChild(g); } },
-    { id:"mine", name:"My looks", render:function(el){
-      head(el, "Saved looks", "Work on any car");
-      for (var n = 0; n < 8; n++) (function(n){ if (n > 3 && !S.lookSlots[n] && !S.lookSlots[n - 1]) return; var r = mk("div", "g-slot"), cv = document.createElement("canvas"), s = S.lookSlots[n], b1 = mk("button", "ui-btn", "Wear it"), b2 = mk("button", "ui-btn", s ? "Replace" : "Save here"); cv.width = TW; cv.height = TH; if (s) queue(cv, s, "idea"); r.appendChild(cv); b1.disabled = !s; r.appendChild(b1); r.appendChild(b2); el.appendChild(r); var sure = 0;
-        b1.addEventListener("click", function(){ change(Object.assign({}, S.lookSlots[n])); }); b2.addEventListener("click", function(){ if (s && !sure){ sure = 1; b2.textContent = "Sure?"; setTimeout(function(){ sure = 0; b2.textContent = "Replace"; }, 2600); return; } while (S.lookSlots.length < n) S.lookSlots.push(null); S.lookSlots[n] = Object.assign({}, S.look); if (window.__saveGame) __saveGame(); render(true); tell("Look saved."); }); })(n); } },
-    { id:"sign", name:"Sign", render:function(el){ head(el, "Garage sign", (S.playerName ? S.playerName + "'S" : "MY") + " GARAGE"); button(el, S.playerName ? "Change the name" : "Put your name on the sign", askName, "gNameOpen"); } }]
+var TIRES = {
+  street: { name:"Street", cost:0, note:"Fine for everything, best at nothing." },
+  sport:  { name:"Sport", cost:600, note:"10% more dry grip." },
+  slick:  { name:"Slick", cost:900, note:"16% more dry grip. Terrible in rain and snow." },
+  rain:   { name:"Rain", cost:550, note:"24% more grip in rain and storms." },
+  winter: { name:"Winter", cost:500, note:"Real grip on snow." },
+  offroad:{ name:"Off-road", cost:550, note:"Much more grip on dirt and rally roads." }
 };
-/* a random look from what is free or already owned, so it never costs money */
-function surprise(){
-  var pick = function(a){ return a[Math.floor(Math.random() * a.length)]; }, d = L.stock(S.bodyIdx); d.paint = pick(L.COLOURS);
-  Object.keys(L.PARTS).forEach(function(k){ var o = L.PARTS[k].filter(function(p){ return L.owns(k, p[0]); }); d[k] = Math.random() < .75 ? pick(o)[0] : d[k]; });
-  ["wrapCol","wrapCol2","stripeCol","trimCol"].forEach(function(k){ d[k] = pick(L.BRIGHT); }); d.glowCol = pick(L.NEON); d.rim = pick(L.RIMC); d.caliper = pick(L.BRIGHT); d.lampCol = pick(L.LAMPC); d.tintCol = pick(L.TINTC); d.tint = Math.random(); d.stance = -Math.random() * .9; d.roofCol = Math.random() < .35 ? pick(L.BRIGHT) : ""; d.number = Math.random() < .3 ? String(Math.floor(Math.random() * 100)) : "";
-  change(d);
+/* lim(f) gives [min,max] for the fitted parts; def is the standard value */
+var pm = function(d, list){ return function(f, k){ var v = list[Math.min(f[k] || 0, list.length - 1)]; return [d - v, d + v]; }; };
+var by = function(part, fn){ return function(f){ return fn(f, part); }; };
+var SET = {
+  boost:  { name:"Boost", part:"ecu", def:100, unit:"%", lim:function(f){ return [70, [100,112,125,140][f.ecu || 0] + 8 * (f.forged || 0)]; } },
+  timing: { name:"Ignition timing", part:"ecu", def:0, unit:"°", lim:function(f){ return [-4, [2,4,6,8][f.ecu || 0] + (f.forged || 0)]; } },
+  mix:    { name:"Fuel mix", part:"", def:100, unit:"%", lim:function(){ return [85, 115]; } },
+  cam:    { name:"Cam timing", part:"cams", def:0, unit:"°", need:"cams", lim:function(){ return [-10, 10]; } },
+  rev:    { name:"Rev limit", part:"", def:100, unit:"%", lim:function(){ return [80, 100]; } },
+  shot:   { name:"Nitrous shot", part:"nos", def:50, unit:"", need:"nos", lim:function(){ return [0, 100]; } },
+  launch: { name:"Launch revs", part:"", def:52, unit:"%", lim:function(){ return [25, 85]; } },
+  final:  { name:"Final drive", part:"box", def:100, unit:"%", lim:by("box", pm(100, [6,12,20,25])) },
+  spacing:{ name:"Gear spacing", part:"box", def:100, unit:"%", lim:by("box", pm(100, [0,4,8,12])) },
+  psi:    { name:"Tire pressure", part:"", def:32, unit:" psi", lim:function(){ return [22, 42]; } },
+  stiff:  { name:"Spring stiffness", part:"susp", def:50, unit:"%", lim:by("susp", pm(50, [10,25,40,50])) },
+  height: { name:"Suspension height", part:"susp", def:50, unit:"%", lim:by("susp", pm(50, [10,25,40,50])) },
+  bal:    { name:"Anti-roll balance", part:"susp", def:0, unit:"", lim:by("susp", pm(0, [0,20,35,50])) },
+  wing:   { name:"Downforce", part:"aero", def:40, unit:"%", lim:function(f){ return [[20,10,0,0][f.aero || 0], [60,75,90,100][f.aero || 0]]; } },
+  bias:   { name:"Brake balance", part:"cal", def:58, unit:"% front", lim:by("cal", pm(58, [0,4,8,12])) },
+  lock:   { name:"Diff lock", part:"diff", def:50, unit:"%", need:"diff", lim:by("diff", pm(50, [0,20,50])) }
+};
+for (var gi = 1; gi <= 6; gi++) SET["g" + gi] = { name:"Gear " + gi, part:"box", def:100, unit:"%", lim:by("box", pm(100, [0,0,0,15])) };
+
+var PRESETS = [
+  { id:"std", name:"Standard", note:"Every setting back to normal.", set:{} },
+  { id:"grip", name:"Corners", note:"Stiff, low, lots of downforce.", set:{ stiff:78, height:22, wing:85, psi:33, bal:8, lock:55, bias:57, final:104, boost:108 } },
+  { id:"drag", name:"Drag strip", note:"Hard launch, short gears, soft tires.", set:{ boost:140, timing:6, final:110, psi:27, stiff:35, wing:10, lock:90, launch:60, shot:85 } },
+  { id:"top", name:"Top speed", note:"Long gears, low and slippery.", set:{ boost:140, timing:5, final:88, wing:0, height:15, psi:35, shot:15 } },
+  { id:"drift", name:"Drift", note:"Loose tail, locked diff, easy slides.", set:{ bal:45, lock:100, bias:48, psi:36, stiff:70, wing:20, final:108, boost:115 } },
+  { id:"rally", name:"Dirt and snow", note:"Soft, tall, low tire pressure.", set:{ stiff:20, height:85, psi:26, bal:15, lock:65, wing:45, final:106 } }
+];
+
+/* ---------- a car's record ---------- */
+var guest = null, cur = -1, last = null;                 /* guest: a car on a test drive, always standard and never saved */
+function blank(){ return { own:{}, fit:{}, tires:{ street:1 }, tire:"street", set:{} }; }
+function rec(i){
+  if (!bodyOwned(i)){ if (!guest || guest.i !== i) guest = { i:i, t:blank() }; return guest.t; }
+  if (!S.carTune) S.carTune = {};
+  var t = S.carTune[i];
+  if (!t || typeof t !== "object") t = S.carTune[i] = blank();
+  ["own","fit","set"].forEach(function(k){ if (!t[k] || typeof t[k] !== "object") t[k] = {}; });
+  if (!t.tires) t.tires = { street:1 };
+  if (t.own.brake || t.fit.brake) splitBrakes(t);
+  if (!TIRES[t.tire] || !t.tires[t.tire]) t.tire = "street";
+  return t;
+}
+/* brakes used to be one part with three stages. Now they are four parts: what was paid for becomes at least as good */
+var OLD_BRAKES = [{}, { pads:1 }, { pads:1, disc:1, duct:1 }, { pads:1, disc:3, duct:1 }];
+function splitBrakes(t){
+  ["own","fit"].forEach(function(k){ var o = OLD_BRAKES[clamp(t[k].brake | 0, 0, 3)]; Object.keys(o).forEach(function(p){ t[k][p] = Math.max(t[k][p] || 0, o[p]); }); delete t[k].brake; });
+  if ((t.fit.disc || 0) > (t.own.disc || 0)) t.fit.disc = t.own.disc || 0;
+  if (t.set && typeof t.set.bias === "number" && !t.own.cal) delete t.set.bias;
+}
+function now(){ return rec(S.bodyIdx); }
+function range(t, k){ return SET[k].lim(t.fit, SET[k].part); }
+function val(t, k){ var r = range(t, k), v = t.set[k]; return clamp(typeof v === "number" && isFinite(v) ? v : SET[k].def, r[0], r[1]); }
+
+/* prices follow the kind of car */
+function price(part, stage, i){
+  var b = BODIES[i === undefined ? S.bodyIdx : i], k = { Exotic:3, Special:1.5, Sport:1.5 }[b.tier] || 1;
+  var c = part === "tire" ? TIRES[stage].cost : PARTS[part].cost[stage - 1];
+  return Math.round(c * k / 10) * 10;
+}
+function partsBack(i){
+  if (!bodyOwned(i)) return 0;
+  var t = rec(i), sum = 0;
+  Object.keys(PARTS).forEach(function(p){ if (PARTS[p].pick){ [1,2].forEach(function(n){ if (t.own[p] & n) sum += price(p, n, i); }); return; }
+    for (var n = 1; n <= (t.own[p] || 0); n++) sum += price(p, n, i); });
+  Object.keys(t.tires).forEach(function(s){ if (TIRES[s]) sum += price("tire", s, i); });
+  return Math.round(sum * 0.5);
+}
+/* turbo is a choice of two (bit 1 small, bit 2 big); the rest are stages that build on each other */
+function owns(t, p, n){ return n === 0 || (PARTS[p].pick ? !!((t.own[p] || 0) & n) : (t.own[p] || 0) >= n); }
+function useful(p){
+  var E = eng();
+  if (p === "turbo") return !!E.turbo && E.id !== "scv8";
+  if (p === "kit") return !E.electric && !ENGINES[S.engIdx].turbo;
+  if (["e85","meth","air","exh","cams","forged"].indexOf(p) >= 0) return !E.electric;
+  return true;
+}
+function usefulSet(k, t){
+  var E = eng();
+  if (k === "boost") return !!E.turbo;
+  if (k === "timing" || k === "mix" || k === "rev") return !E.electric;
+  if (k === "cam" && E.electric) return false;
+  return !SET[k].need || !!t.fit[SET[k].need];
 }
 
-/* ---------- my tabs: the groups on the left ---------- */
-var homeOf = function(g, id){ var t = tabs.find(function(x){ return x.id === id; }); return t ? t.group : g || "look"; };
-function add(t){ var n = t.after ? tabs.findIndex(function(x){ return x.id === t.after; }) : -1; if (n >= 0) tabs.splice(n + 1, 0, t); else tabs.push(t); if (isOpen()) render(); }
-[["paint","Paint"],["wrap","Wraps"],["wheels","Wheels"],["body","Body"],["lights","Lights"],["saved","Styles"]].forEach(function(q){ add({ id:q[0], group:"look", name:q[1], pages:PAGES[q[0]] }); });
-$("gRail").innerHTML = ""; var rail = {};
-function railDraw(mine, t){ mine.forEach(function(x){ var b = rail[x.id]; if (!b){ b = rail[x.id] = mk("button"); b.dataset.gt = x.id; if (x.pages){ var cv = document.createElement("canvas"); icon(cv, x.id); b.appendChild(cv); } b.appendChild(mk("span", "", x.name)); b.addEventListener("click", function(){ goTo(x.id); }); $("gRail").appendChild(b); } b.setAttribute("aria-pressed", String(x === t)); }); }
-function goTo(id){ cur[group] = id; mixOpen = ""; render(); }
-/* the pages of a group that this car can take */
-function pagesOf(t){ var ok = t.pages.filter(function(p){ return p.show ? p.show(draft) : !p.slot || t.id !== "body" || p.id === "trim" || L.fits(S.bodyIdx, p.slot); }); return t.id === "body" && ok.length < 2 ? [] : ok; }
-function pageOf(t){ var ok = pagesOf(t); return ok.find(function(p){ return p.id === sub[t.id]; }) || ok[0]; }
-
-/* ---------- panel ---------- */
-var api = { get car(){ return S.bodyIdx; }, refresh:function(){ render(true); }, say:tell }, seenPage = "";
-function tabBtn(name, on, fn, data, mark){ var b = mk("button", "", name); for (var k in data) b.dataset[k] = data[k]; b.setAttribute("aria-pressed", String(on)); if (mark) b.appendChild(mk("i")); b.addEventListener("click", fn); return b; }
-function render(keep){
-  if (!isOpen()) return; var looks = group === "look", mine = tabs.filter(function(t){ return t.group === group; }), t = mine.find(function(x){ return x.id === cur[group]; }) || mine[0], bar = $("gTabs"), body = $("gBody"), at = keep ? body.scrollTop : 0, bx = bar.scrollLeft, pg = null; $("uiGarage").classList.toggle("tune", !looks);
-  document.querySelectorAll("[data-gg]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.gg === group)); b.hidden = !tabs.some(function(x){ return x.group === b.dataset.gg; }); });
-  bar.innerHTML = ""; if (looks){ railDraw(mine, t); var stock = L.stock(S.bodyIdx); pg = t.pages && pageOf(t); if (t.pages) pagesOf(t).forEach(function(p){ var k = p.slot || p.on; bar.appendChild(tabBtn(p.name, p === pg, function(){ sub[t.id] = p.id; mixOpen = ""; render(); }, { slot:p.id }, k && draft[k] !== stock[k])); }); } else mine.forEach(function(x){ bar.appendChild(tabBtn(x.name, x === t, function(){ goTo(x.id); }, { gt:x.id })); });
-  bar.style.display = looks && t.pages && bar.childElementCount < 2 ? "none" : ""; bar.scrollLeft = bx; var on = bar.querySelector('[aria-pressed="true"]'); if (on){ var l = on.offsetLeft - bar.offsetLeft; if (l < bx + 20) bar.scrollLeft = l - 50; else if (l + on.offsetWidth > bx + bar.clientWidth - 20) bar.scrollLeft = l + on.offsetWidth - bar.clientWidth + 50; }
-  var name = group + (t ? t.id : "") + (pg ? pg.id : "") + S.bodyIdx; if (name !== seenPage){ seenPage = name; ST.aim(looks ? pg ? pg.aim || "" : "" : ""); }
-  thumbs = []; ST.quiet(); body.innerHTML = ""; if (t){ cur[group] = t.id; try{ if (pg) pg.render(body, api); else if (t.render) t.render(body, api); else note(body, "Body parts don't fit the " + carName() + ". Paint, wraps, lights and underglow do."); }catch(e){ console.error("garage tab " + t.id, e); body.appendChild(mk("p", "g-note", "This page could not open.")); } }
-  body.scrollTop = at; $("gName").innerHTML = brandLogo(BODIES[S.bodyIdx].brand, 20) + BODIES[S.bodyIdx].name; pay(); steps();
+/* ---------- parts + settings -> the numbers the physics uses ---------- */
+function fitTune(t){
+  var f = t.fit, V = function(k){ return val(t, k); }, L = function(p, a){ return a[Math.min(f[p] || 0, a.length - 1)]; };
+  var ev = eng().electric, M = S.mod, st = (V("stiff") - 50) / 50, h = (V("height") - 50) / 50, psi = V("psi") - 32,
+      b = (V("bias") - 58) / 12, lk = f.diff ? (V("lock") - 50) / 50 : 0, shot = V("shot") / 100, tim = ev ? 0 : V("timing"), mix = ev ? 100 : V("mix");
+  S.tireSet = t.tire; S.tirePressure = V("psi"); S.suspStiff = Math.max(0.01, V("stiff") / 100); S.suspHeight = V("height") / 100; S.aeroAngle = V("wing") / 100;
+  S.turboSize = f.turbo === 1 ? 0 : f.turbo === 2 ? 2 : 1; S.intercooler = !!f.cool; S.e85 = !!f.e85 && !ev; S.methKit = !!f.meth; if (!f.meth || ev) S.methOn = false;
+  S.weightStage = f.weight || 0; S.rollCage = !!f.cage; S.harness = !!f.cage;
+  S.tuneTiming = tim; S.tuneMix = mix; S.launchRpmFrac = V("launch") / 100; S.dynoBoostF = 1;
+  TUNE.final = V("final") / 100; TUNE.spacing = V("spacing") / 100; TUNE.boost = V("boost") / 100; TUNE.grip = 1;
+  for (var g = 1; g <= 6; g++) TUNE.gears[g] = V("g" + g) / 100;
+  var e = { air:L("air", [0, .022, .045]), exh:L("exh", [0, .025, .05]), cam:L("cams", [0, .07, .14]), camMid:.55 + V("cam") * .012, red:L("forged", [1, 1.04, 1.08]) * V("rev") / 100, kit:f.kit || 0 };
+  e.key = [e.air, e.exh, e.cam, e.cam ? e.camMid.toFixed(3) : 0, e.red.toFixed(3), e.kit].join("|"); S.engFit = e.key === "0|0|0|0|1.000|0" ? null : e;
+  M.power = L("ecu", [1, 1.07, 1.15, 1.26]); M.vmax = Math.max(L("ecu", [92, 98, 106, 116]), (BODIES[S.bodyIdx] || {}).tier === "Exotic" ? 118 : 0);      /* the factory limiter; the fastest cars leave without one */
+  M.inertia = L("clutch", [1, 0.84, 0.68]); M.clutch = L("clutch", [1, 0.55, 0.25]);
+  M.shift = L("box", [1, 0.78, 0.58, 0.38]);
+  M.brake = L("cal", [1, 1.07, 1.14, 1.21]) * L("pads", [1, 1.06, 1.13]) * L("disc", [1, 1.02, 1.05, 1.07]); M.fade = L("pads", [0, 90, 210]) + L("disc", [0, 25, 60, 190]) + L("cal", [0, 10, 25, 40]);
+  M.discMass = L("disc", [1, 1.18, 1.5, 1.12]); M.brakeAir = L("disc", [1, 1.2, 1.3, 1.45]) * (f.duct ? 1.9 : 1); M.feel = L("cal", [0, .03, .055, .08]) + L("pads", [0, .01, .02]); M.racePads = f.pads === 2; M.bias = b * .13;
+  M.cool = L("cool", [0, 4, 10]); M.heat = Math.max(0, tim) * 1.2 + Math.max(0, 100 - mix) * 0.5 + Math.max(0, V("boost") - 100) * 0.18;
+  M.trac = L("diff", [1, 1.05, 1.10]) * (1 + lk * 0.05) * (1 - psi * 0.008) * (1 - st * 0.05);
+  M.lat = L("susp", [1, 1.04, 1.08, 1.13]) * (1 + st * 0.03);
+  M.turn = L("susp", [1, 1.05, 1.10, 1.16]) * (1 - lk * 0.05) * (1 - h * 0.03);
+  M.resp = L("susp", [1, 1.06, 1.13, 1.22]) * (1 + st * 0.16) * (1 + psi * 0.012);
+  M.roll = L("susp", [1, 0.88, 0.74, 0.60]) * (1 + h * 0.18);
+  M.bal = V("bal") / 50; M.trail = 1 - b * 0.8; M.diff = L("diff", [1, 1.08, 1.15]) * (1 + lk * 0.40);
+  M.aero = L("aero", [1, 1.5, 2.1, 2.8]); M.aeroDrag = L("aero", [1, 1.8, 2.8, 4]); M.drag = 1 + h * 0.04 + psi * -0.002;
+  M.road = 1 - h * 0.03; M.rough = 1 + h * 0.09 - st * 0.08 - psi * 0.006;
+  M.nos = f.nos ? 1 + L("nos", [0, 0.20, 0.32, 0.48]) * (0.6 + 0.8 * shot) : 1; M.nosUse = 100 / (L("nos", [5, 5, 6, 7]) * (1.5 - shot));
 }
-function pickGroup(g){ group = g; render(); if (window.MENUS) document.querySelectorAll("#gHead .gstrip button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.gs === g)); }); }
-function step(d){
-  var own = BODIES.map(function(_, i){ return i; }).filter(bodyOwned); if (own.length < 2){ tell("This is your only car. Buy more at the dealership."); return; }
-  drop(); equipBody(own[(own.indexOf(S.bodyIdx) + d + own.length) % own.length], true); startDraft(); render(true); ST.show(draft, S.bodyIdx); if (window.__saveGame) __saveGame();
+function gifts(){ return { tireSet:S.tireSet, turboSize:S.turboSize, intercooler:S.intercooler, methKit:S.methKit, e85:S.e85, weightStage:S.weightStage, rollCage:S.rollCage }; }
+/* a part won at an auction, found in a barn or handed out by the debug menu
+   is set straight on S: put it on this car's list */
+function absorb(){
+  if (!last || cur !== S.bodyIdx) return;
+  var g = gifts(), t = now(), hit = false;
+  var give = function(p, n){ t.own[p] = PARTS[p].pick ? (t.own[p] || 0) | n : Math.max(t.own[p] || 0, n); t.fit[p] = n; hit = true; };
+  if (g.tireSet !== last.tireSet && TIRES[g.tireSet]){ t.tires[g.tireSet] = 1; t.tire = g.tireSet; hit = true; }
+  if (g.turboSize !== last.turboSize && g.turboSize !== 1) give("turbo", g.turboSize === 0 ? 1 : 2);
+  if (g.intercooler && !last.intercooler) give("cool", 1);
+  if (g.methKit && !last.methKit) give("meth", 1);
+  if (g.e85 && !last.e85 && !eng().electric) give("e85", 1);
+  if (g.weightStage > last.weightStage) give("weight", Math.min(3, g.weightStage));
+  if (g.rollCage && !last.rollCage) give("cage", 1);
+  if (hit) apply();
 }
-$("gPrev").addEventListener("click", function(){ step(-1); }); $("gNext").addEventListener("click", function(){ step(1); });
-function drop(){ if (!draft) return; var u = L.unpaid(draft); if (u.length) try{ say("Not bought, so not fitted: " + u.map(function(p){ return p.name; }).join(", ") + "."); }catch(e){} }
-function open(g, id){ group = homeOf(g, id); if (id) cur[group] = id; seenPage = ""; startDraft(); U.open("uiGarage"); shutName(); ST.reset(); ["gRoll","gNight"].forEach(function(k){ $(k).setAttribute("aria-pressed", "false"); }); $("gZoom").setAttribute("aria-pressed", "true"); ST.show(draft, S.bodyIdx); pickGroup(group); if (!S.playerName) tell("Tap the neon sign to put your name on it."); if (!raf) loop(); }
-function close(){ drop(); U.close("uiGarage"); $("gSay").innerHTML = ""; thumbs = []; ST.reset(); done.clear(); if (window.__saveGame) __saveGame(); if (window.renderShowroom) renderShowroom(); U.sync(); }
-$("gClose").addEventListener("click", close);
-[["gNight","night"],["gRoll","roll"],["gZoom","zoom"]].forEach(function(p){ $(p[0]).addEventListener("click", function(){ this.setAttribute("aria-pressed", String(ST.toggle(p[1]))); }); });
-/* drag the car to turn it; a tap skips the effect that is running */
-var drag = null, st = $("gStage"); st.addEventListener("pointerdown", function(e){ if (drag || e.target.closest("button")) return; drag = { id:e.pointerId, x:e.clientX, y:e.clientY, on:false }; try{ st.setPointerCapture(e.pointerId); }catch(x){} });
-st.addEventListener("pointermove", function(e){ if (!drag || e.pointerId !== drag.id) return; var d = document.body.classList.contains("rot") ? e.clientY - drag.y : e.clientX - drag.x; if (!drag.on){ if (Math.abs(d) < 7) return; drag.on = true; ST.held("start"); } ST.held("move", d / 150); });
-["pointerup","pointercancel"].forEach(function(n){ st.addEventListener(n, function(e){ if (!drag || e.pointerId !== drag.id) return; if (drag.on) ST.held("end"); else if (n === "pointerup") ST.skip(); drag = null; }); });
+function apply(){
+  fitTune(now()); cur = S.bodyIdx; last = gifts();
+  document.body.classList.toggle("has-nos", S.mod.nos > 1); if (!(S.mod.nos > 1)) S.nosHeld = false;
+}
+/* saves from before parts were per car: every car you own keeps what you had bought */
+function migrate(){
+  var g = gifts(), t0 = blank();
+  if (TIRES[g.tireSet]){ t0.tires[g.tireSet] = 1; t0.tire = g.tireSet; }
+  if (g.turboSize === 0 || g.turboSize === 2) t0.own.turbo = t0.fit.turbo = g.turboSize || 1;
+  [["cool", g.intercooler], ["meth", g.methKit], ["e85", g.e85], ["cage", g.rollCage], ["weight", clamp(g.weightStage | 0, 0, 3)]].forEach(function(x){ if (x[1]) t0.own[x[0]] = t0.fit[x[0]] = +x[1]; });
+  [["psi", S.tirePressure], ["stiff", S.suspStiff * 100], ["height", S.suspHeight * 100], ["wing", S.aeroAngle * 100], ["launch", S.launchRpmFrac * 100]].forEach(function(x){
+    var k = x[0], v = Math.round(x[1]), p = SET[k].part; if (!isFinite(v) || v === SET[k].def) return; t0.set[k] = v;
+    if (p) for (var n = 0; n <= 3; n++){ var f = {}; f[p] = n; var r = SET[k].lim(f, p); if (v >= r[0] && v <= r[1]){ if (n > (t0.own[p] || 0)) t0.own[p] = t0.fit[p] = n; break; } }
+  });
+  S.carTune = {};
+  Object.keys(S.ownedBodies).forEach(function(i){ S.carTune[i] = JSON.parse(JSON.stringify(t0)); });
+}
+function sync(){                                          /* keep the record in step with what is on the car */
+  if (S.replayActive || cur !== S.bodyIdx || !last) return;
+  absorb(); var t = now(); t.eng = eng().id; t.drv = S.drivetrain;
+}
+var baseEquip = window.equipBody;
+window.equipBody = function(i, quiet){
+  if (last) sync(); else if (!S.carTune || !Object.keys(S.carTune).length) migrate();
+  var prev = S.bodyIdx; guest = null;
+  baseEquip(i, quiet);
+  if (S.carTune && prev !== i && !bodyOwned(prev)) delete S.carTune[prev];
+  /* saves from before cars came with their own engine: swap out the two starter engines, keep any the player bought */
+  if (!S.engFactory){ S.engFactory = true; Object.keys(S.ownedBodies).forEach(function(k){ var o = rec(+k); if (!o.eng || o.eng === "i4t" || o.eng === "dsl") o.eng = factoryEngine(+k); }); }
+  /* saves from before some cars changed engine: the old one stays in the car and is the player's to keep */
+  if (!S.engSecond){ S.engSecond = true; Object.keys(S.ownedBodies).forEach(function(k){ var was = OLD_ENGINE[(BODIES[k] || {}).name], o = rec(+k); if (was && (!o.eng || o.eng === was)){ o.eng = was; S.ownedEngines[was] = true; } }); }
+  var t = now(), want = t.eng && engineOk(t.eng) ? t.eng : factoryEngine(i), e = ENGINES.findIndex(function(x){ return x.id === want; });
+  if (t.drv && t.drv !== S.drivetrain){ S.drivetrain = t.drv; document.querySelectorAll("[data-drivetrain]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.drivetrain === t.drv)); }); }
+  apply();
+  if (e >= 0 && e !== S.engIdx){ selectEngine(e); if (!quiet) say(BODIES[i].name + " with its " + eng().name + "."); }
+  try{ refreshSpecs(); }catch(x){}
+};
+try{ if (!localStorage.getItem("carsim.save.v1")) S.engFactory = S.engSecond = true; }catch(x){ S.engFactory = S.engSecond = true; }
+var baseEngine = onEngineChanged;
+onEngineChanged = function(){ baseEngine(); if (last && cur === S.bodyIdx){ absorb(); apply(); } };
 
-/* ---------- every frame: the stage, then a few small pictures ---------- */
-var raf = 0;
-function loop(t){
-  raf = isOpen() ? requestAnimationFrame(loop) : 0; if (!raf) return; t = (t || performance.now()) / 1000; var cv = $("gCanvas"), w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
-  if (thumbs.length && ST.pending < 3){ var end = performance.now() + 5; do { var q = thumbs.shift(); if (q[0].isConnected) thumb(q[0], q[1], q[2], q[3]); } while (thumbs.length && performance.now() < end && ST.pending < 3); }
-  /* the free part of the picture: between the groups and the panel sideways, above the tools; upright the panel is below */
-  var top = $("gHead").offsetHeight, up = $("gPanel").offsetTop > h * .5 || $("gPanel").offsetWidth > w * .8, L0 = up || group !== "look" ? 0 : $("gRail").offsetWidth, R0 = up ? 0 : $("gPanel").offsetWidth, more = up ? 50 : 0;
-  ST.frame(cv, t, { x:L0, y:top + more, w:w - L0 - R0, h:h - top - more }, up ? 74 : 82, { look:draft, i:S.bodyIdx, up:up }); signBox();
+/* ---------- what the car can do, worked out from the same numbers the physics uses ---------- */
+var KEYS = ["loadF","loadR","shiftW","absOn","engFit","tireSet","tirePressure","suspStiff","suspHeight","aeroAngle","turboSize","intercooler","e85","methKit","methOn","weightStage","rollCage","harness","tuneTiming","tuneMix","launchRpmFrac","dynoBoostF",
+  "cond","mode","speed","tireTemp","tireWear","flatTire","spikeDamage","hydro","launchTimer","airborne","fuel","damage","engDmg","chargeTemp","plugFoul","valveFloat","dirtLevel","topDown"];
+function sandbox(t, fn){
+  var car = CARS.now(), shape = Object.assign({}, car);      /* the car's record as it is: which part is worn and which side is dented must come back unchanged */
+  var keep = {}, mod = Object.assign({}, S.mod), tn = Object.assign({}, TUNE, { gears:TUNE.gears.slice() }), db = Object.assign({}, DBG);
+  KEYS.forEach(function(k){ keep[k] = S[k]; });
+  try{
+    fitTune(t);
+    Object.assign(S, { absOn:true, shiftW:0, loadF:0, loadR:0, cond:"day", mode:"drive", speed:0, tireTemp:70, tireWear:0, flatTire:false, spikeDamage:0, hydro:0, launchTimer:0, airborne:false, fuel:100, damage:0, engDmg:0, chargeTemp:40, plugFoul:0, valveFloat:0, dirtLevel:0, topDown:false, methOn:false });
+    DBG.grip = DBG.power = DBG.brake = 1;
+    return fn();
+  } finally { KEYS.forEach(function(k){ S[k] = keep[k]; }); Object.assign(car, shape); Object.assign(S.mod, mod); Object.assign(TUNE, tn); Object.assign(DBG, db); }
+}
+function boostF(E, boost){ return E.turbo ? 1 - E.turbo.share * 0.55 * (1 - clamp(boost / E.turbo.maxBoost, 0, 1.6)) : 1; }
+function boostAt(E, rpm){                                 /* full gas, settled */
+  var T = E.turbo; if (!T) return 0;
+  if (E.id === "scv8") return T.maxBoost * TUNE.boost * clamp(rpm / 2600, 0.25, 1);
+  return T.maxBoost * TUNE.boost * clamp((rpm - T.spoolStart) / (T.spoolFull - T.spoolStart), 0, 1) * (S.turboSize === 2 ? 1.22 : S.turboSize === 0 ? 0.88 : 1) * clamp(0.35 + clamp(rpm / E.redline, 0, 1.1) * 1.38, 0.35, 1.12);
+}
+function pullAt(E, rpm, boost){
+  return torqueAt(E, Math.max(rpm, 500)) * boostF(E, boost) * powerFactor() * (E.id === "i4t" && rpm > 5200 ? 1.085 : E.id === "flat6" && rpm > 6200 ? 1.05 : 1);
+}
+function curve(t){
+  return sandbox(t || now(), function(){ var E = eng(), o = []; for (var i = 0; i <= 40; i++){ var r = Math.max(600, E.redline * i / 40), n = pullAt(E, r, boostAt(E, r)); o.push([r, n, n * r / 9549 * 1.341]); } return o; });
+}
+var count = function(){ return window.carGears ? carGears() : 6; };       /* some cars have 4 or 5, electric ones 1 */
+function gearSpeeds(t){ return sandbox(t || now(), function(){ var o = [0]; S.speed = 60; for (var g = 1; g <= count(); g++) o.push(eng().redline * 2 * Math.PI / 60 * WHEEL_R / effRatio(g)); return o; }); }
+function stats(t){
+  return sandbox(t || now(), function(){
+    var E = eng(), m = effMass(), cd = 0.5 * 1.225 * effCdA(), roll = 0.011 * m * 9.81, lift = CHASSIS.spec(S.bodyIdx).lift, shift = 0;
+    var top = count(), slow = window.carShift ? carShift() : 1, v = 0, x = 0, g = 1, dt = 1 / 60, wait = 0, boost = 0, t60 = 0, q = 0, since = 9, load = 0, ct = 32, hp = 0, k = 9.5493 / WHEEL_R;
+    for (var n = 0; n < 60 * 60; n++){
+      S.speed = v; var R = effRatio(g), wr = v * k * R, rpm = Math.max(wr, Math.min(E.electric ? 2500 : E.idle + (E.redline - E.idle) * 0.30, E.redline * 0.5)), F = 0;
+      since += dt;
+      if (wait > 0) wait -= dt;
+      else {
+        if (wr > E.redline - 250 && g < top && since > 0.75){ g++; wait = 0.30 * S.mod.shift * slow; since = 0; }
+        else F = Math.max(0, pullAt(E, rpm, boost) - 10 - rpm * 0.0055) * R / WHEEL_R;
+      }
+      if (E.turbo){                                       /* same lag and heat soak as physicsCore */
+        var T = E.turbo, sz = S.turboSize, flow = clamp(rpm / E.redline, 0, 1.1) * (0.45 + load * 0.75);
+        load += (clamp((0.35 + 0.65 * rpm / E.redline) * (0.7 + 0.45 * boost / T.maxBoost), 0, 1.15) - load) * (1 - Math.exp(-dt / 0.25));
+        var want = E.id === "scv8" ? boostAt(E, rpm) : T.maxBoost * TUNE.boost * clamp((rpm - T.spoolStart) / (T.spoolFull - T.spoolStart), 0, 1) * (sz === 2 ? 1.22 : sz === 0 ? 0.88 : 1) * clamp(0.35 + flow * 1.15, 0.35, 1.12);
+        boost += (want - boost) * (1 - Math.exp(-dt / (want < boost ? 0.16 : E.id === "scv8" ? 0.07 : lerp(1.5, 0.42, clamp(flow, 0, 1)) * (sz === 2 ? 1.75 : sz === 0 ? 0.62 : 1))));
+        ct = S.chargeTemp = clamp(ct + (boost * 46 - (ct - 30) * (S.intercooler ? 0.30 : 0.16)) * dt, 24, 150);
+      }
+      F = Math.min(F, CHASSIS.driveCap(shift) * m * 9.81 * gripFactor() * S.mod.trac * (v > 1.5 ? 0.96 : 1)); shift += (clamp(F / m / 9.81 * lift, 0, .3) - shift) * (1 - Math.exp(-dt / .20));
+      if (wr > E.redline - (g === top ? 420 : -160)) F = 0;      /* the limiter bounces a little under the line in top gear */
+      v = Math.max(0, Math.min(S.mod.vmax, v + (F - cd * v * v - (v > 0.05 ? roll : 0)) / (m + E.inertia * S.mod.inertia * R * R / WHEEL_R / WHEEL_R) * dt)); x += v * dt;
+      if (!t60 && v >= 26.82) t60 = n * dt;
+      if (!q && x >= 402.3) q = n * dt;
+    }
+    S.chargeTemp = 40;
+    for (var j = 10; j <= 40; j++){ var r3 = E.redline * j / 40; hp = Math.max(hp, pullAt(E, r3, boostAt(E, r3)) * r3 / 9549 * 1.341); }
+    var stop = CHASSIS.sim(26.82).m;
+    S.speed = 30; var lat = 1.04 * gripFactor() * S.mod.lat;
+    var o = { hp:Math.round(hp), kg:Math.round(m), t60:t60 || 60, q:q || 60, top:v * 2.23694, stop:stop * 3.28084, lat:lat };
+    var P = clamp(100 * Math.log(26 / o.q) / Math.log(26 / 8), 0, 110) * 0.45 + clamp((o.top - 60) / 1.9, 0, 110) * 0.15 + clamp((lat - 0.7) / 0.014, 0, 110) * 0.27 + clamp((205 - o.stop) / 1.3, 0, 110) * 0.13;
+    o.pts = Math.round(100 + P * 8.5); o.cls = o.pts >= 850 ? "X" : o.pts >= 730 ? "S" : o.pts >= 610 ? "A" : o.pts >= 490 ? "B" : o.pts >= 370 ? "C" : "D";
+    return o;
+  });
 }
 
-/* ---------- ways in ---------- */
-var hb = mk("button", "", "Customize"); hb.id = "uiCustomBtn"; $("homeCar").appendChild(hb); hb.addEventListener("click", function(){ open(); });
-var pb = mk("button", "ui-btn", "Customize"); pb.id = "uiPauseCustom"; $("uiPauseGarage").insertAdjacentElement("afterend", pb); pb.addEventListener("click", function(){ open(); });
-return { addTab:add, name:askName, group:pickGroup, open:open, close:close, page:function(id, p){ sub[id] = p; cur.look = id; if (group !== "look") pickGroup("look"); else render(); }, wear:change, refresh:function(){ render(true); }, get draft(){ return draft; }, pages:PAGES };
+/* ---------- changing things ---------- */
+function clone(t){ return JSON.parse(JSON.stringify(t)); }
+function withPart(p, n){ var t = clone(now()); if (p === "tire"){ t.tires[n] = 1; t.tire = n; } else t.fit[p] = n; return t; }
+function fitPart(p, n){ var t = now(); if (p === "tire"){ if (!t.tires[n]) return false; if (t.tire !== n) S.tireWear = 0; t.tire = n; } else { if (!owns(t, p, n)) return false; t.fit[p] = n; } delete waiting(t)[p]; if (p === "nos" && n) S.nos = 100; apply(); try{ refreshSpecs(); }catch(e){} return true; }
+/* stages build on each other: the price of stage 3 includes stages you skipped */
+function costTo(p, n){ var t = now(), c = 0; if (p === "tire") return t.tires[n] ? 0 : price(p, n); if (owns(t, p, n)) return 0; if (PARTS[p].pick) return price(p, n); for (var i = (t.own[p] || 0) + 1; i <= n; i++) c += price(p, i); return c; }
+/* a part you buy goes on the shelf (t.wait says which are new) until someone puts it in the car */
+function stock(p, n){
+  if (!bodyOwned(S.bodyIdx)){ say("This is a test drive. Buy the car first."); return false; }
+  var c = costTo(p, n), t = now(); if (c > 0 && !spendMoney(c, p === "tire" ? TIRES[n].name + " tires" : PARTS[p].name)) return false;
+  if (p === "tire") t.tires[n] = 1; else if (PARTS[p].pick) t.own[p] = (t.own[p] || 0) | n; else t.own[p] = Math.max(t.own[p] || 0, n);
+  waiting(t)[p] = n; return true;
+}
+function waiting(t){ t = t || now(); if (!t.wait || typeof t.wait !== "object") t.wait = {}; return t.wait; }
+function buy(p, n){
+  if (!stock(p, n)) return false;
+  fitPart(p, n); if (p === "nos") S.nos = 100; if (typeof chirp === "function") chirp(2); return true;
+}
+function setTo(k, v){ var t = now(), r = range(t, k); t.set[k] = clamp(Math.round(v), r[0], r[1]); apply(); }
+function preset(id){ var p = PRESETS.find(function(x){ return x.id === id; }); if (!p) return; now().set = Object.assign({}, p.set); apply(); }
+function max(){ var t = now(); Object.keys(PARTS).forEach(function(p){ var n = PARTS[p].stages.length; t.own[p] = PARTS[p].pick ? 3 : n; t.fit[p] = n; }); Object.keys(TIRES).forEach(function(s){ t.tires[s] = 1; }); t.tire = "slick"; S.nos = 100; apply(); }
+
+/* before a save is loaded: what the game started with is not this car's record, so sync must not write it over the save.
+   While the page is still loading a timer can already have run apply() for the starter car. */
+function forget(){ last = null; }
+window.__tune = { forget:forget, PARTS:PARTS, TIRES:TIRES, SET:SET, PRESETS:PRESETS, now:now, rec:rec, range:range, val:val, owns:owns, useful:useful, usefulSet:usefulSet, costTo:costTo, buy:buy, stock:stock, waiting:waiting, price:price, fit:fitPart, withPart:withPart, set:setTo, preset:preset, engine:function(t){ return sandbox(t, eng); }, inside:sandbox,  stats:stats, curve:curve, gearSpeeds:gearSpeeds, partsBack:partsBack, sync:sync, apply:apply, max:max };
+
+/* ---------- the nitrous button, next to the indicators ---------- */
+var nb = document.createElement("button"); nb.className = "sig-btn"; nb.id = "hudNos"; nb.setAttribute("aria-label", "Nitrous, hold"); nb.innerHTML = "<i></i><b>N2O</b>"; $("signalPad").appendChild(nb);
+/* hold it, or tap once to leave it on until you tap again, lift off the gas or run out */
+var downAt = 0, latch = false;
+bindHold(nb, function(){ downAt = performance.now(); if (latch){ latch = false; S.nosHeld = false; downAt = 0; } else if (S.nos > 3) S.nosHeld = true; },
+  function(){ if (downAt && S.nosHeld && performance.now() - downAt < 260) latch = true; else S.nosHeld = latch = false; });
+window.addEventListener("keydown", function(e){ if (e.code === "KeyN" && !e.repeat && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && S.mod.nos > 1) S.nosHeld = true; });
+window.addEventListener("keyup", function(e){ if (e.code === "KeyN") S.nosHeld = false; });
+var was = false, lvl = -1;
+setInterval(function(){
+  if (!(S.mod.nos > 1)) return;
+  if (latch && (!S.nosHeld || S.throttle < 0.3 && !S.uiPaused)) S.nosHeld = latch = false;
+  var on = S.nosOn && !S.uiPaused, p = Math.round(S.nos);
+  if (on && !was){ spawnFlames(6); S.shake = Math.max(S.shake, 0.22); }
+  if (p !== lvl){ lvl = p; nb.firstChild.style.height = p + "%"; nb.classList.toggle("empty", p < 4); }
+  was = on;
+}, 90);
+setInterval(sync, 1000);
+/* after the whole page has loaded: a timer can fire before the save is read on a slow phone, and the first car then loses its engine and parts */
+document.addEventListener("DOMContentLoaded", function(){ if (!last){ if (!S.carTune || !Object.keys(S.carTune).length) migrate(); apply(); } });
 })();
