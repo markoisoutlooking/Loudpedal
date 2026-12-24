@@ -20,15 +20,15 @@ python3 -m http.server 8000
 
 ## Code layout
 
-Everything lives in `index.html` (HTML/CSS/JS, with embedded assets). It is large
-(~6 MB) because engine audio and art are embedded so the game works offline from
-a single file.
+`index.html` holds the markup/styles and loads the game scripts from `js/`
+(in order — `js/01.js` is core physics/audio). Engine audio and art are
+embedded as data URIs, so no other assets are needed.
 
 ## Reviewing with CodeRabbit
 
 `.coderabbit.yaml` is included. CodeRabbit reviews pull requests, so work on a
-branch and open a PR against `main` to get a review. Because `index.html` is a
-single huge file, reviews are most useful on small, focused diffs.
+branch and open a PR against `main` to get a review. Reviews are most useful on small, focused diffs; `js/01.js` and `js/13.js`
+are large because they embed audio/art data.
 
 ## Known quirks
 
