@@ -34,9 +34,10 @@
 
   var css = document.createElement("style");
   css.textContent =
-    "#lpUpdatesBtn{position:fixed;left:calc(12px + var(--sl,0px));bottom:calc(12px + var(--bo,0px));z-index:60;" +
+    "#lpUpdatesBtn{position:fixed;left:calc(12px + var(--sl,0px));bottom:calc(92px + var(--bo,0px));z-index:60;" +
     "min-height:44px;padding:10px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.55);" +
     "background:rgba(10,10,14,.72);color:#fff;font:800 14px system-ui,sans-serif;cursor:pointer}" +
+    "@media (orientation:portrait){#lpUpdatesBtn{bottom:calc(269px + var(--bo,0px));min-height:38px;padding:8px 12px;font-size:13px}}" +
     "body:not(.ui-home) #lpUpdatesBtn{display:none}" +
     "#lpUpdatesBtn .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ffd400;margin-left:7px;vertical-align:2px}" +
     "#lpUpdates{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}" +
