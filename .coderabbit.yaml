@@ -1,0 +1,25 @@
+# CodeRabbit configuration
+# Docs: https://docs.coderabbit.ai/reference/configuration
+language: en-US
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/*.min.js"
+  path_instructions:
+    - path: "index.html"
+      instructions: |
+        This is a single-file browser game (HTML/CSS/JS with embedded assets).
+        Focus on real bugs: broken state, controls that can stick, crash/damage
+        rendering that loses the car's dirt/damage state, audio nodes not being
+        cleaned up, and mobile touch handling. Ignore style nits and the size
+        of the file. Do not suggest splitting the file or adding a build step.
+chat:
+  auto_reply: true
