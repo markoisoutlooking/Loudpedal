@@ -1,258 +1,91 @@
 
-/* ================================================================
-   How the engine and gearbox live and break.
-   - S.revHeat (0 to 1.2) builds while the revs are held near the red
-     line, and fast air cools it. The heat itself is worked out in 10.
-   - S.cold (0 warm to 1 stone cold) weakens the engine, see 10.
-   - S.hot (0 normal to 1 boiling) takes up to half the power, slows the
-     shifts and makes it misfire. It comes back as it cools.
-   - S.hurt (0 fine to 1 nearly dead) comes from S.engDmg. That never
-     heals by itself: only a repair or another engine takes it away.
-   - S.knock (0 to 1) and S.lug (0 to 1) are worked out in 10: pinging under
-     load, and juddering below the working revs. Each worn part has its own
-     effect there too (rings, valves, gasket, bearings, turbo).
-   - misfire() drops a beat with a pop, smoke and flame, more often with
-     more damage. The smoke colors are listed in 65.
-   - Broken for good, until repaired (kept per car, see 50a):
-       beltBroken    no charging, no water pump: it soon overheats
-       pistonBroken  one cylinder dead: rough, weak, blue smoke
-       engBlown      it stops and will not start
-       boxBroken     no gear goes in
-     A repair clears the name. Setting S.engDmg or S.gearboxDmg back to
-     0 clears them too, so any full repair works.
-   - The car decides how it starts, its drive wheels, how its exhaust
-     sounds and when launch control is ready. There are no switches.
-   ================================================================ */
 (function(){
 "use strict";
-var $ = function(i){ return document.getElementById(i); };
-["beltBroken","pistonBroken","engBlown","boxBroken"].forEach(function(k){
-  if (k in CARS.NEW) return;
-  Object.defineProperty(S, k, { enumerable:true, configurable:true, get:function(){ return CARS.now()[k] === true; }, set:function(v){ CARS.now()[k] = !!v; } });
-});
-var STREET = ["drive","freeroam","highway","weave","city","rushhour","coast","desert","mountain"];
-var street = function(){ return STREET.indexOf(S.mode) >= 0; };
-var hit = function(perSec, dt){ return Math.random() < perSec * dt; };
-var saidAt = {};
-function warn(k, every, msg, loud){ if (S.time >= (saidAt[k] || -99) && S.time - (saidAt[k] || -99) < every) return; saidAt[k] = S.time; say(msg, loud); }
-
-/* ---------- breaking ---------- */
-function snapBelt(){
-  if (S.beltBroken || eng().electric) return; S.beltBroken = true; S.engDmg = Math.max(S.engDmg, 4);
-  S.shake = Math.max(S.shake, .5); audioClunk(.6); if (window.sfx) sfx("belt_snap"); say("The belt snapped! No charging and no cooling. Pull over before it overheats.", true);
-}
-function breakPiston(){
-  if (S.pistonBroken || S.engBlown || eng().electric) return; S.pistonBroken = true; S.engDmg = Math.max(S.engDmg, 45); S.pistonAt = S.time;
-  S.shake = 1; audioClunk(1.2); say("A piston broke! It runs rough now. Keep pushing and the engine will blow.", true);
-}
-function blow(){
-  if (S.engBlown || DBG.god) return; var E = eng(); S.engBlown = true; S.engDmg = 100; S.blowAt = S.time;
-  S.engineOn = false; S.cranking = 0; S.stalled = true; S.fuelCut = false; S.rpm *= .3; S.shake = 1; S.boost = 0;
-  audioClunk(1.9); if (window.sfx) sfx("engine_blow"); audioStall();
-  if (!E.electric){ S.oilLevel = Math.min(S.oilLevel, .2); if (typeof spawnFlames === "function") spawnFlames(10, true); if (Math.random() < .3) S.engineFire = true; }
-  say(E.electric ? "The motor burned out! It needs a repair or a new one." : "The engine blew! It needs a rebuild or a new engine.", true); refreshStartUI();
-}
-function breakBox(why){
-  if (S.boxBroken || DBG.god || eng().electric) return; S.boxBroken = true; S.gearboxDmg = 1; S.shake = 1;
-  audioClunk(1.4); if (window.sfx) sfx("box_break");
-  say((why || "The gearbox broke!") + " No gear goes in. It needs a repair or a new gearbox.", true); neutral();
-}
-function neutral(){ if (S.gear !== 0 || S.pendingGear !== null || S.auto && S.autoSel !== 0){ S.gear = 0; S.pendingGear = null; S.shiftTimer = 0; S.autoSel = 0; refreshGearUI(); } }
-/* called from 10 when the wheels spin the engine far past its red line: x = revs over red line */
-window.moneyShift = function(x, skipped){
-  if (DBG.god) return; var over = x - 1, down = S.lastShiftDir < 0 && S.time - S.lastShiftAt < 3;
-  S.temp += 6; S.valveFloat = 6; S.oilLevel = clamp(S.oilLevel - .06, .1, 1); S.speed *= .93; S.slip = Math.max(S.slip, .8); S.shake = 1;
-  S.engDmg = Math.min(100, S.engDmg + clamp(6 + over * 55, 8, 60)); audioClunk(1.3);
-  if (S.engDmg >= 100) blow();
-  if (down && (skipped || x > 1.3)) return breakBox("Money shift! The gears could not take it.");
-  S.gearboxDmg = Math.min(1, S.gearboxDmg + .3); if (S.gearboxDmg >= 1) return breakBox("Money shift! That finished the gearbox.");
-  if (!S.engBlown) say("Money shift! The revs went far past red. Engine damage " + Math.round(S.engDmg) + "%.");
+var $ = function(i){ return document.getElementById(i); }, W = 328, H = 80, K = 2;          /* 30 dash pixels wider than the dials on each side, at twice the detail */
+/* pictures on a 24 grid; "cut" is taken out again */
+var PIC = {
+  cel:{ f:"M7 5h8v2h-2v2h3l2 2h1V9h3v9h-3v-2h-1l-3 3H9l-3-3H4v2H2V9h2v3h2V9h3V7H7z", cut:"M13 10l-4 4h2.500l-1.500 3 4.500-4.200H12z" },
+  oil:{ f:"M1 8l4 1.500 2-1.500h2V6H7V4h7v2h-2v2h2l1.500 1.500L22 7l1 1.500L15 18H5v-6L1 10z M21.500 12c1.400 2.200 2 3.200 0 4.200-2-1-1.400-2 0-4.200z", cut:"M7 11.500v4h6.500l2-3.500-2.500-0.500z" },
+  temp:{ f:"M10 2h4v2h4v2h-4v1.500h4v2h-4V13a4 4 0 1 1-4 0z M1 19.500q2-2 4 0t3 0v2.500q-1.500 1-3.500 0T1 22z M16 19.500q2-2 4 0t3 0V22q-1.500 1-3.500 0T16 22z" },
+  batt:{ f:"M2 7h3V4h5v3h4V4h5v3h3v13H2z", cut:"M5 12h5v2H5z M14 12h5v2h-5z M15.500 10.500h2v5h-2z" },
+  brake:{ f:"M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16z M4 4.500l1.500 1.300a9.500 9.500 0 0 0 0 12.400L4 19.500A11.500 11.500 0 0 1 4 4.500z M20 4.500a11.500 11.500 0 0 1 0 15l-1.500-1.300a9.500 9.500 0 0 0 0-12.400z", cut:"M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z", f2:"M11 7.500h2.200v5.500H11z M11 14.500h2.200v2.200H11z" },
+  tire:{ f:"M5 3h2.500c-3 5-3 9 0 13h9c3-4 3-8 0-13H19c4 5 3.500 10 0.500 14v3h-15v-3C1.500 13 1 8 5 3z M10.900 4h2.300v7h-2.300z M10.900 12.500h2.300v2.200h-2.300z", cut:"M7 18h1.500v2H7z M11.200 18h1.500v2h-1.500z M15.500 18H17v2h-1.500z" },
+  fuel:{ f:"M4 3h10v8h2.500v6.500c0 1.300 1.700 1.300 1.700 0V10L15.500 7l1.200-1.300L20.500 9.500v8.500c0 3.800-6 3.800-6 0v-5H14v8H4z", cut:"M6 5h6v5H6z" },
+  lights:{ f:"M13 4c11 0 11 16 0 16-3-4-3-12 0-16z M1 5l8-1v2L1 7z M1 11h7v2H1z M1 17l8 1v2l-8-1z", cut:"M14 6.500c6 0.500 6 10.500 0 11-1.500-3-1.500-8 0-11z" },
+  car:{ f:"M6 5h12l2.500 5.500H22v7h-2V20h-4v-2.500H8V20H4v-2.500H2v-7h1.500z", cut:"M7.500 7h9l1.500 3.500H6z M4 12.500h4v2H4z M16 12.500h4v2h-4z" },
+  person:{ f:"M12 2a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z M10 8h4.500l4 4-1.500 1.500-3-2.500v3l3.500 7h-2.700L12 16l-2.500 5.500H7L10 14v-3l-2.500 3.500L6 13z" },
+  curve:{ f:"M6 22V13q0-6 6-6h3V3l7 6-7 6v-4h-3q-2 0-2 3v8z" }, bang:{ f:"M10 3h4.500l-0.700 11h-3z M10.300 16.500h3.800V21h-3.800z" },
+  hole:{ f:"M1 13h6v2h1.500v4h7v-4H17v-2h6v3h-3v6H4v-6H1z M12 2.500a5 5 0 1 1 0 10 5 5 0 0 1 0-10z", cut:"M12 5.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" },
+  turn:{ f:"M10 3v5h12v8H10v5L1 12z" }
 };
-
-/* how worn one engine part is, 0 to 1, for the smoke here and in 65 */
-window.partBad = function(k){ return window.ENGINE_PARTS && ENGINE_PARTS.state()[k] || 0; };
-/* a misfire: the engine drops a beat, coughs or pops, and spits smoke or flame. The torque cut is in 10, the smoke in 65 */
-function misfire(k){
-  var E = eng(), pop = !E.diesel && S.throttle > .25 && Math.random() < .25 + .5 * k;
-  S.missUntil = S.time + .09 + .09 * k; S.rpm = Math.max(E.idle * .6, S.rpm - 60 - 190 * k * Math.random()); S.shake = Math.max(S.shake, .06 + .14 * k);
-  if (window.engineCough) engineCough(k);
-  else if (AC){ burst({ type:"bandpass", freq:pop ? 760 : 260, freqEnd:pop ? 300 : 120, q:1, gain:.1 + .16 * k, dur:pop ? .07 : .12 }); thump(58, .12 * k, .16); }
-  if (pop && typeof spawnFlames === "function") spawnFlames(2 + Math.round(5 * k), k > .7);
+var TELL = { cel:"tellCel", oil:"tellOil", temp:"tellTemp", batt:"tellBatt", brake:"tellBrake", tire:"tellTire", fuel:"tellFuel", lights:"tellLights" }, IDS = Object.keys(TELL);
+var AMB = "#ffb52e", RED = "#ff4335", GRN = "#43e07b", YEL = "#ffd21f", made = {};
+/* a picture turned into hard pixels, n wide, in one colour */
+function pic(id, n, col, flip){
+  var key = [id, n, col, flip].join(); if (made[key]) return made[key];
+  var a = document.createElement("canvas"); a.width = a.height = n; var c = a.getContext("2d"), p = PIC[id]; c.scale(n / 24, n / 24); if (flip){ c.translate(24, 0); c.scale(-1, 1); }
+  c.fillStyle = "#fff"; c.fill(new Path2D(p.f)); if (p.cut){ c.globalCompositeOperation = "destination-out"; c.fill(new Path2D(p.cut)); c.globalCompositeOperation = "source-over"; } if (p.f2) c.fill(new Path2D(p.f2));
+  var d = c.getImageData(0, 0, n, n), q = d.data, r = parseInt(col.substr(1, 2), 16), g = parseInt(col.substr(3, 2), 16), b = parseInt(col.substr(5, 2), 16);
+  for (var i = 0; i < q.length; i += 4){ var on = q[i + 3] > 115, up = on && (i < n * 4 || q[i - n * 4 + 3] < 1), k = up ? 50 : 0; q[i] = Math.min(255, r + k); q[i + 1] = Math.min(255, g + k); q[i + 2] = Math.min(255, b + k); q[i + 3] = on ? 255 : 0; }
+  c.putImageData(d, 0, 0); return made[key] = a;
 }
-
-/* ---------- every step ---------- */
-var key = "", warm = {}, lastBody = -1, wasMode = "", told = {}, lastHome = 0, goD = false;
-function ambient(){ return S.cond === "snow" ? -4 : S.mode === "desert" ? 32 : { winter:3, spring:14, autumn:12 }[S.season] || 20; }
-window.engineAmbient = ambient;
-function step(dt){
-  var E = eng(), n = S.rpm / E.redline, on = S.engineOn && S.cranking <= 0, air = S.mode === "dyno" ? .7 : clamp(Math.abs(S.speed) / 26, 0, 1);
-  /* a full repair, however it was done, clears what was broken */
-  if (S.engDmg <= 0 && (S.beltBroken || S.pistonBroken || S.engBlown)) S.beltBroken = S.pistonBroken = S.engBlown = false;
-  if (S.engBlown && S.engDmg < 100) S.engDmg = 100;
-  if (S.boxBroken && S.gearboxDmg <= 0) S.boxBroken = false;
-  /* races start with a warm engine; it was driven to the line */
-  if (S.mode !== wasMode){ wasMode = S.mode; if (!street() && !S.engBlown){ S.temp = Math.max(S.temp, 82); S.oilTemp = Math.max(S.oilTemp, 80); } }
-
-  var lim = 1 - .4 * (S.hurt || 0), hold = on && !E.electric ? clamp((n / lim - .84) / .12, 0, 1.2) * (1 - .95 * air) : 0;      /* a damaged engine reaches its limit at lower revs */
-  S.revHeat = clamp((S.revHeat || 0) + (hold - (S.revHeat || 0)) * (1 - Math.exp(-dt / (hold > (S.revHeat || 0) ? 13 : 7))), 0, 1.2);
-  if (on && !E.electric){
-    if (S.hurt > .15 && S.throttle > .3) warn("hurt", 60, S.hurt > .55 ? "The engine is badly damaged. Get it repaired before it dies." : "The engine is damaged and runs rough. It stays like this until it's repaired.");
-    if (S.hot > .22 && S.throttle > .3) warn("hot", 25, "The engine is hot and losing power. Ease off and let it cool.");
-    if (S.missUntil > S.time + 1) S.missUntil = 0;
-    var bad = Math.max(S.hurt, S.pistonBroken ? .5 : 0), ill = bad > .1 ? bad * (.7 + 3.6 * S.throttle) : 0; if (S.hot > .4) ill += (S.hot - .4) * 3.5 * S.throttle;
-    ill += 2.2 * clamp((CARS.now().wValve || 0) / 60 - .2, 0, 1) * clamp((n - .5) / .4, 0, 1) * S.throttle;      /* a bent valve misses at high revs */
-    if (ill && S.time > (S.missUntil || 0) && hit(ill, dt)) misfire(clamp(Math.max(bad, S.hot) * (.6 + .5 * Math.random()), .1, 1));
-    if (S.pistonBroken ? S.time - (S.pistonAt || 0) > 8 : S.oilLevel < .35) warn("blue", 90, S.pistonBroken ? "Blue smoke: oil is getting past the broken piston." : "Blue smoke: the engine is burning its last oil.");
-    else if (partBad("gasket") > .4) warn("white", 90, "White smoke: coolant is leaking past the head gasket.");
-    else if (S.coolantLow) warn("white", 90, "Thick white smoke: the engine is losing coolant.");
-    else if (S.plugFoul > .6) warn("black", 90, "Black smoke: the spark plugs are fouled.");
-    if (S.revHeat > .3 && S.temp > 100 && n > .84 * lim) warn("rev", 9, S.temp > 112 ? "It's about to blow! Lift off!" : "You're cooking it. Ease off the revs.", S.temp > 112);
-    /* knock hammers the pistons and the gasket. With a knock sensor (newer cars) the computer saves most of it */
-    if (S.knock > .35){ var sensor = carHasAids(); S.engDmg = Math.min(100, S.engDmg + dt * (S.knock - .35) * (sensor ? .10 : .55));
-      if (S.knock > .5) warn("knock", 40, S.rpm < E.redline * .32 ? "It's knocking. The revs are too low for this much gas: shift down." : S.temp > 104 ? "It's knocking from the heat. Ease off and let it cool." : "It's knocking. Too much boost or ignition timing for this fuel."); }
-    if (S.lug > .35){ S.shake = Math.max(S.shake, .05 + .09 * S.lug); warn("lug", 30, "The engine is labouring. Shift down."); }
-    /* worn parts get worse in their own way: rings burn the oil, a leaking gasket loses the coolant, dry bearings go fast */
-    var worn = CARS.now(), wear = function(k){ return clamp((worn[k] || 0) / 60, 0, 1); };
-    if (wear("wPiston") > .15) S.oilLevel = clamp(S.oilLevel - dt * .0009 * wear("wPiston") * (.3 + n), .1, 1);
-    if (wear("wGasket") > .4 && S.temp > 102 && !S.coolantLow && hit(.02 * wear("wGasket"), dt)){ S.coolantLow = true; say("The head gasket is leaking coolant. Watch the temperature."); }
-    if (S.oilPressure < .8 && n > .45){ S.engDmg = Math.min(100, S.engDmg + dt * .9); warn("dry", 25, "Almost no oil pressure! Take the revs down now."); }
-    /* high revs on cold oil scrape the metal */
-    if (S.oilTemp < 45 && n > .68){ S.engDmg = Math.min(100, S.engDmg + dt * .35); warn("cold", 9, "The oil is still cold. High revs wear the engine now."); }
-    if (S.temp > 117 && !S.beltBroken && n > .5 && hit(.022 * (1 + S.engDmg / 40), dt)) snapBelt();
-    if (S.engDmg > 48 && n > .7 && S.temp > 110 && hit(.08, dt)) breakPiston();
-    if (S.pistonBroken){
-      S.oilLevel = clamp(S.oilLevel - dt * .0025, .1, 1); if (n > .6 || S.throttle > .7) S.engDmg = Math.min(100, S.engDmg + dt * 1.8 * Math.max(n, .7));
-      if (hit(9 - 4 * n, dt)){ S.rpm = Math.max(E.idle * .6, S.rpm - 130 - 200 * Math.random()); S.shake = Math.max(S.shake, .12); }
-    }
-    if (S.beltBroken){ S.battery = Math.max(10.2, S.battery - dt * .034); if (S.battery < 10.7){ S.engineOn = false; S.stalled = true; audioStall(); say("The battery ran out, so the engine died. It needs a new belt.", true); refreshStartUI(); } }
-  }
-  if (S.engDmg >= 100 && !S.engBlown) blow();
-  if (S.gearboxDmg >= 1 && !S.boxBroken) breakBox();
-  if (S.engBlown && (S.engineOn || S.cranking > 0 && !(window.CRANK && !CRANK.fires))){ S.engineOn = false; S.cranking = 0; S.stalled = true; refreshStartUI(); }
-  if (S.boxBroken) neutral();
-  /* pressing Drive starts the car and puts it back in D */
-  if (goD && S.engineOn){ goD = false; if (S.auto && S.autoSel === 0 && !S.boxBroken) requestGear(1); }
+var cv = document.createElement("canvas"); cv.id = "rlWarn"; cv.width = W * K; cv.height = H * K; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv); var c = cv.getContext("2d");
+var isOn = function(i){ var e = $(i); return !!e && /\bon\b/.test(e.className); };
+function glow(x, y, r){ var g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, YEL + "66"); g.addColorStop(1, YEL + "00"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+function skew(x, y, w, h, col){ c.fillStyle = col; for (var j = 0; j < h; j++) c.fillRect(Math.round(x + (h - j) * .16), y + j, w, 1); }
+/* turn arrows: three chevrons that run outward, beside the dash, or in its corners when the screen is narrow */
+function arrows(q, out, on, step){
+  [-1, 1].forEach(function(d, k){
+    var s = out ? 1 : .42, x = out ? (d < 0 ? 26 : W - 26) * K : (30 + q.al[k]) * K, y = (out ? 26 : q.lay === "screen" ? 9 : 7) * K, h = Math.round(17 * s), th = Math.max(2, Math.round(9 * s));
+    for (var i = 0; i < 3; i++){ var lit = on[k] && step >= i; if (lit && out) glow(x + d * i * 14, y, 26); c.fillStyle = lit ? ["#d9a400","#ffc81a","#ffe45c"][i] : out ? "#15171dcc" : "#262b33";
+      for (var j = -h; j <= h; j++) c.fillRect(Math.round(x + d * (i * 14 * s + (h - Math.abs(j)) * .6) - (d < 0 ? th : 0)), Math.round(y + j), th, 1); }
+  });
 }
-/* a hot gearbox and engine take longer over every shift */
-var core = physicsCore; physicsCore = function(dt){
-  if (S.shiftTimer > 0 && S.engineOn && S.hot > .1) S.shiftTimer += dt * .45 * S.hot;
-  core(dt); if (!DBG.god) step(dt); else if (S.engBlown || S.boxBroken || S.pistonBroken || S.beltBroken){ S.engDmg = 0; S.gearboxDmg = 0; step(dt); } };
+/* lamps: a lit one is a slanted colour tile */
+function lamps(q, st){
+  var x0 = (30 + q.x) * K - 4, y0 = (q.lay === "screen" ? 65 : 41) * K;
+  IDS.forEach(function(id, i){ var x = x0 + 22 * i, on = st[id]; skew(x, y0, 20, 22, on || "#20242c"); if (on) skew(x, y0 + 20, 20, 2, "#ffffff"); c.drawImage(pic(id, 17, on ? "#0d0f13" : "#444b57"), x + 3, y0 + 2); });
+}
+var since = 0, was = false, key = "", ban = "";
+function banner(now){
+  var h = window.__hazard, w = $("warnX"); if (!h || !w || !w.classList.contains("on")){ ban = ""; return; }
+  var step = Math.floor(now / 110) % 6, k = [h.label, h.level, h.dir, step].join(); if (k === ban) return; ban = k;
+  var a = w.querySelectorAll("canvas"), x = a[0].getContext("2d"), y = a[1].getContext("2d"), t = h.label, id = h.bend ? "curve" : /pothole|rough/i.test(t) ? "hole" : /person|sheep/i.test(t) ? (/person/i.test(t) ? "person" : "bang") : /car\b|truck|police|rival|racer/i.test(t) ? "car" : "bang", i, j;
+  x.clearRect(0, 0, 24, 24); x.drawImage(pic(id, 24, h.level === 3 ? "#ffffff" : "#15130a", h.bend && /left/i.test(t)), 0, 0); y.clearRect(0, 0, 48, 24);
+  if (!h.dir){ y.fillStyle = step % 3 ? RED : "#7a1f18"; for (i = 0; i < 3; i++) y.fillRect(6 + i * 13, 6, 9, 12); return; }
+  for (i = 0; i < 3; i++){ y.fillStyle = step >= i && step < i + 4 ? YEL : "#4a4632"; for (j = -10; j <= 10; j++){ var u = 3 + i * 14 + (10 - Math.abs(j)) * .6; y.fillRect(Math.round(h.dir > 0 ? u : 48 - u - 6), 12 + j, 6, 1); } }
+}
+function frame(now){
+  requestAnimationFrame(frame); if (document.body.classList.contains("ui-home")) return; banner(now);
+  var q = window.__rlWarn; if (!q || !document.body.classList.contains("rl-dials")) return;
+  var l = isOn("tellLeft"), r = isOn("tellRight"), st = {}, step; if ((l || r) && !was) since = now; was = l || r; step = Math.floor((now - since) / 85);
+  IDS.forEach(function(id){ var e = $(TELL[id]), on = isOn(TELL[id]), cls = e ? e.className : ""; if (id === "cel" && /flash/.test(cls) && Math.floor(now / 250) % 2) on = false; if (on) st[id] = /red|flash/.test(cls) ? RED : /green/.test(cls) ? GRN : AMB; else if (q.bulb) st[id] = AMB; });
+  var k = (parseFloat($("rlDash").style.width) || 402) / 268, out = !document.body.classList.contains("rl-cock") && W * k < (document.body.classList.contains("rot") ? innerHeight : innerWidth) - 380;
+  var now2 = [q.lay, q.x, k, out, l, r, was ? Math.min(step, 3) : 0, IDS.map(function(i){ return st[i]; })].join(); if (now2 === key) return; key = now2;
+  cv.style.width = W * k + "px"; cv.style.height = H * k + "px"; c.clearRect(0, 0, W * K, H * K); arrows(q, out, [l, r], step); lamps(q, st);
+}
+requestAnimationFrame(frame);
 
-/* nothing goes into a broken gearbox */
-var no = function(){ audioGrind(); warn("box", 2, "The gearbox is broken. No gear goes in."); };
-var req = requestGear; requestGear = function(g){ if (S.boxBroken){ if (g) no(); return; } req(g); };
-var by = shiftBy; shiftBy = function(d){ if (S.boxBroken) return no(); by(d); };
-
-/* ---------- starting ---------- */
-var tog = toggleEngine; toggleEngine = function(){
-  var off = !S.engineOn && !(S.cranking > 0), cold = S.temp < 45, sel = S.autoSel;
-  if (off && S.engBlown){ initAudio(); audioClunk(.5); say(eng().electric ? "Nothing happens. The motor is burned out." : "It won't turn. The engine is blown.", true); return; }
-  tog(); rest = off ? 2 : push() ? 1 : 0;
-  if (off && S.cranking > 0 && !eng().electric){
-    S.cranking *= 1 + 1.1 * clamp((45 - S.temp) / 45, 0, 1) + (S.pistonBroken ? .6 : 0) + .8 * clamp((S.engDmg - 12) / 70, 0, 1);
-    if (cold && !told[S.bodyIdx]){ told[S.bodyIdx] = 1; say("Cold start. It runs rough and weak until it's warm."); }
-  }
-  if (off && (performance.now() - lastHome < 600 || byHand()) && S.auto && sel === 1) goD = true;
+/* ---- cars about to appear: a marker in each lane at the right edge of the road (called from 62).
+   near: 0 far away, 1 about to appear. In your lane it turns amber, orange, then red, and the lane lights up ---- */
+/* the lower lanes run behind the brake and gas pedals: there the marker sits just left of them */
+var ped = { at:-9, x:1, y:1 };
+function pedals(){
+  var t = performance.now(); if (t - ped.at < 400) return ped; ped.at = t; var rot = document.body.classList.contains("rot"), w = rot ? innerHeight : innerWidth, h = rot ? innerWidth : innerHeight; ped.x = ped.y = 1;
+  ["pedalBrake","pedalGas"].forEach(function(i){ var e = $(i), b = e && e.getBoundingClientRect(); if (!b || !b.width) return; ped.x = Math.min(ped.x, (rot ? b.top : b.left) / w); ped.y = Math.min(ped.y, (rot ? innerWidth - b.right : b.top) / h); }); return ped;
+}
+window.pxLaneArt = function(c, by, lanes, FULL, yAt, lanePx){
+  var now = performance.now() / 1000, pd = pedals(), VH = FULL * road.clientHeight / road.clientWidth; c.save(); c.imageSmoothingEnabled = false; c.textBaseline = "middle";
+  by.forEach(function(h, li){
+    var y = yAt(li) - 1, low = y + 11 > pd.y * VH && pd.x > .5, VW = low ? Math.round(pd.x * FULL) - 4 : FULL, mine = Math.abs(lanes[li] - S.lat) < .42, near = clamp((6.5 - h.ttc) / 5, 0, 1), hot = mine && near > .72, flash = hot && now * 5 % 1 > .6;
+    var txt = String(Math.round(S.units === "mph" ? h.gap * 3.28 : h.gap)), icon = /person/i.test(h.label) ? "person" : /pothole/i.test(h.label) ? "hole" : /car\b|truck|police|rival|racer/i.test(h.label) ? "car" : "bang", col = hot ? RED : mine ? (near > .4 ? "#ff8a1f" : AMB) : "#2b303a", ink = hot || !mine ? "#ffffff" : "#15130a", i, j;
+    if (mine){ var len = 40 + 120 * near; for (i = 0; i < 12; i++){ c.globalAlpha = (hot ? .5 : .32) * near * (1 - i / 12); c.fillStyle = col; c.fillRect(VW - len * (i + 1) / 12, y - lanePx * .42, len / 12, lanePx * .84); } }
+    c.globalAlpha = mine ? 1 : .6 + .35 * near;
+    var n = Math.round(13 + 5 * near), hh = Math.round(16 + 6 * near), cnt = mine ? 1 + Math.round(2 * near) : 1; c.font = "800 " + (11 + 4 * near) + "px 'Barlow Game', sans-serif"; var w = n + Math.ceil(c.measureText(txt).width) + 14, x = VW - w;
+    var tile = function(x, w, q){ c.fillStyle = q; for (var j = 0; j < hh; j++) c.fillRect(Math.round(x + (hh - j) * .16), Math.round(y - hh / 2) + j, w, 1); };
+    tile(x - 3, low ? w + 1 : 60, flash ? "#ffffff" : "#15171d"); tile(x - 1, low ? w - 3 : 60, col); c.drawImage(pic(icon, n * 2, ink), x + 5, Math.round(y - n / 2), n, n); c.fillStyle = ink; c.fillText(txt, x + n + 8, y + 1);
+    for (i = 0; i < cnt; i++){ var lit = !mine || Math.floor(now * (5 + 6 * near)) % (cnt + 1) !== cnt - 1 - i, k = Math.round(hh * .36), cx = x - 8 - i * 8; c.fillStyle = !mine ? "#c3c7d0" : lit ? col : "#15171dcc"; for (j = -k; j <= k; j++) c.fillRect(cx - (k - Math.abs(j)) * .6 + 2, Math.round(y) + j, 5, 1); }
+  });
+  c.restore();
 };
-/* old cars have a key, new ones a button */
-var PUSH = /^(luxury|perfwagon|limo|gt|supercar|vanta|hyperion|track|trackhyper|evhyper|evhatch|crossover|suv)$/, PUSH2 = /^(muscle_mk2|pickup_volt|pickup_crew|jdm_tour|jdm_neo|jdm_attack)$/;
-function push(){ var b = BODIES[S.bodyIdx] || {}; return eng().electric || PUSH2.test(b.style) || PUSH.test(b.like || b.style); }
-var btn = $("startBtn"), cv = document.createElement("canvas"), x = cv.getContext("2d"), turn = 0, drawn = "", held = false; cv.width = cv.height = 54; cv.setAttribute("aria-hidden", "true"); btn.insertBefore(cv, btn.firstChild);
-/* The key has four places: S.keyPos 0 off, 1 accessory (radio, wipers), 2 on (warning lamps), 3 start.
-   Dragged, it stays where it is let go; Start springs back to on, and turning it back to accessory or off stops the engine.
-   A tap turns it all the way by itself, unless S.keyTurn is "manual". A car with a start button is left in accessory.
-   grip.at is where the finger has it, 0 to 1. */
-var grip = null, rest = 0, SPAN = 84, running = function(){ return S.engineOn && !(S.cranking > 0); };
-function byHand(){ return S.keyTurn === "manual" && !push(); }
-var place = function(at){ return at < .17 ? 0 : at < .5 ? 1 : 2; };
-S.keyPos = 0;
-btn.addEventListener("pointerdown", function(e){
-  held = true; if (push() || running() && !(window.DASH && DASH.on())) return;      /* a small on and off button outside the dashboard */
-  e.preventDefault(); e.stopImmediatePropagation(); try{ btn.setPointerCapture(e.pointerId); }catch(err){} initAudio();
-  var from = running() ? 2 : rest; grip = { x:e.clientX, y:e.clientY, id:e.pointerId, from:from / 3, at:from / 3, spot:from, moved:false, done:false };
-}, true);
-btn.addEventListener("pointermove", function(e){
-  if (!grip || e.pointerId !== grip.id) return; var dx = e.clientX - grip.x, dy = e.clientY - grip.y;
-  if (document.body.classList.contains("rot")){ var t = dx; dx = dy; dy = -t; }      /* the game is turned on an upright phone */
-  if (!grip.moved && Math.abs(dx) < 8) return; grip.moved = true;
-  grip.at = clamp(grip.from + dx / SPAN, 0, running() && !grip.done ? .72 : 1);
-  var spot = place(grip.at); if (spot !== grip.spot){ grip.spot = spot; if (window.sfx) sfx("key_turn", { gain:.6 }); }
-  if (grip.at >= .92 && !grip.done){ grip.done = true; if (!S.engineOn && !(S.cranking > 0)) toggleEngine(); }
-  if (grip.at < .85 && grip.done){ grip.done = false; if (byHand()) giveUp(); }
-  if (spot < 2 && (S.engineOn || S.cranking > 0)) toggleEngine();
-});
-btn.addEventListener("click", function(e){ if (e.detail !== 0) e.stopImmediatePropagation(); }, true);      /* the finger already did it; it must not count twice */
-function letGo(e){
-  if (!held || grip && e.pointerId !== grip.id) return;      /* another finger, on a pedal */
-  held = false; if (!grip) return; var g = grip; grip = null;
-  if (g.moved){ rest = place(g.at); if (g.done && byHand()) giveUp(); }
-  else if (!byHand()) toggleEngine();
-  else say(running() ? "Drag the key back to Off to stop the engine." : "Drag the key to Start and hold it there.");
-}
-function giveUp(){ if (S.cranking > 0 && !eng().electric){ S.cranking = 0; S.rpm = 0; S.stalled = !S.engBlown; say("Hold the key at Start until it fires."); refreshStartUI(); } }
-addEventListener("pointerup", letGo); addEventListener("pointercancel", letGo);
-function disc(cx, cy, r, col){ x.fillStyle = col; for (var j = -r; j <= r; j++){ var w = Math.floor(Math.sqrt(r * r + r - j * j)); x.fillRect(cx - w, cy + j, w * 2 + 1, 1); } }
-function drawStart(now, dt){
-  var off = !(S.engineOn && S.cranking <= 0), bc = document.body.classList; if (bc.contains("eng-off") !== off) bc.toggle("eng-off", off); if (bc.contains("eng-dead") !== S.engBlown) bc.toggle("eng-dead", S.engBlown);
-  S.keyPos = S.cranking > 0 ? 3 : grip ? place(grip.at) : S.engineOn ? 2 : rest;
-  if (S.engineOn && S.cranking <= 0){ turn = grip ? grip.at : 2 / 3; return; }
-  var p = push(), crank = S.cranking > 0, dead = S.engBlown, hand = byHand(), want = grip ? grip.at : crank ? 1 : p ? held ? .8 : 0 : rest / 3; turn += (want - turn) * (1 - Math.exp(-dt / .06));
-  var lbl = crank ? (grip && hand ? "Hold it" : "Starting") : dead ? "Engine blown" : p ? "Press to start" : hand ? "Turn the key" : "Tap to start", blink = Math.floor(now / 420) % 2, k = [p, Math.round(turn * 20), crank, dead, blink].join();
-  if ($("startLabel").textContent !== lbl) $("startLabel").textContent = lbl;
-  if (window.CONTROLS){ CONTROLS.start(cv, x, { push:p, turn:turn, crank:crank, dead:dead, power:!!eng().electric, now:now }); return; }   /* the art is in 96k-controls.html */
-  if (k === drawn) return; drawn = k; x.clearRect(0, 0, 54, 54);
-  var led = dead ? "#e2362b" : crank ? "#43e07b" : blink ? "#ffd21f" : "#a87c00", i, a;
-  disc(27, 27, 26, "#07090c"); disc(27, 27, 25, "#39414d"); disc(27, 26, 24, "#5b6675"); disc(27, 27, 23, "#1b2028");
-  if (p){
-    disc(27, 27, 20, led); disc(27, 27, 18, "#0b0d11"); disc(27, 27, 17, turn > .4 ? "#232933" : "#3a424f"); disc(27, turn > .4 ? 28 : 26, 15, turn > .4 ? "#1a1f27" : "#2a313c");
-    x.fillStyle = led; for (i = 0; i < 40; i++){ a = -Math.PI / 2 + .62 + i / 39 * (Math.PI * 2 - 1.24); x.fillRect(Math.round(26 + Math.cos(a) * 8), Math.round(27 + Math.sin(a) * 8), 2, 2); } x.fillRect(26, 16, 2, 10); return;
-  }
-  /* the lock: three marks, and the key turning past them */
-  [[-1.05, "#8b95a3"], [0, "#c9d1db"], [1.05, "#43e07b"]].forEach(function(m){ a = m[0] - Math.PI / 2; for (i = 18; i < 22; i++){ x.fillStyle = m[1]; x.fillRect(Math.round(26 + Math.cos(a) * i), Math.round(26 + Math.sin(a) * i), 2, 2); } });
-  disc(27, 27, 14, "#0b0d11"); disc(27, 27, 13, "#8b95a3"); disc(27, 28, 12, "#6a7482"); disc(27, 27, 10, "#495260");
-  a = -1.05 + turn * 2.1; var c = Math.cos(a), s = Math.sin(a), dot = function(u, v, col, w){ x.fillStyle = col; x.fillRect(Math.round(27 + u * c - v * s - w / 2), Math.round(27 + u * s + v * c - w / 2), w, w); };
-  /* the key: a black grip with a hole, seen from the end */
-  for (i = -14; i <= 9; i++) for (var j = -5; j <= 5; j++){ var top = i < -4, w = top ? 5 : 2; if (Math.abs(j) > w || top && i < -12 && Math.abs(j) > 3) continue; if (top && i > -12 && i < -8 && Math.abs(j) < 2) { dot(j, i, "#6a7482", 1.5); continue; } dot(j, i, top ? (j < -2 ? "#3b434f" : "#14181e") : j < 0 ? "#e6ebf1" : "#aeb7c3", 1.8); }
-  disc(27, 51, 1, led);
-}
-
-/* ---------- the car decides, no switches ---------- */
-function carSets(){
-  var b = BODIES[S.bodyIdx] || {}, ex = (S.look || {}).exhaust || "", k = [S.bodyIdx, ex].join();
-  if (k !== key){ key = k; S.drivetrain = b.drive || "rwd"; S.exhaustType = { twin:"sport", big:"titanium", side:"straight", sky:"straight", stacks:"straight" }[ex] || "sport"; SND.straight = S.exhaustType === "straight"; S.backfireMode = SND.straight ? "aggressive" : "realistic"; }
-  var launch = S.driveMode === "track"; if (S.launchArmed !== launch) S.launchArmed = launch;
-  var toe = S.assist === "casual" || push(); if (S.heelToe !== toe) S.heelToe = toe;
-}
-function hideRows(){
-  ["[data-drivetrain]","[data-exhaust]","[data-backfire]",'[data-proxy="heelToeBtn"]','[data-proxy="launchBtn"]',"#rlPad"].forEach(function(q){ var e = document.querySelector("#uiSettings " + q); if (!e) return;
-    var r = e.closest(".ui-setting"), box = r ? null : e.parentNode, hide = function(n){ n.style.setProperty("display", "none", "important"); };
-    if (r) hide(r); else { hide(box); if (box.previousElementSibling && box.previousElementSibling.classList.contains("ui-setting")) hide(box.previousElementSibling); } });
-}
-if (window.__realism && __realism.byCar) __realism.byCar();
-
-/* a car you leave cools down; one you have not driven yet is cold */
-function chill(first){
-  var i = S.bodyIdx, w = warm[i], air = ambient(), home = document.body.classList.contains("ui-home");
-  var t = w ? air + (w.t - air) * Math.exp(-(performance.now() - w.at) / 240000) : air;
-  if (S.mode === "dyno" || !street()) t = Math.max(t, 82);
-  S.temp = t; S.oilTemp = Math.max(air, t - 8); S.revHeat = 0; goD = false;
-  if (home || first){ S.engineOn = false; S.cranking = 0; S.stalled = false; S.rpm = 0; rest = S.keyPos = 0; refreshStartUI(); }
-}
-var settle = CARS.settle; CARS.settle = function(){ if (lastBody >= 0 && lastBody !== S.bodyIdx) warm[lastBody] = { t:lastTemp, at:performance.now() }; lastBody = S.bodyIdx; settle(); chill(); };
-var lastTemp = 20, last = 0;
-(function frame(now){
-  requestAnimationFrame(frame); var dt = Math.min(.1, (now - last) / 1000) || 0; last = now;
-  var home = document.body.classList.contains("ui-home"); if (home) lastHome = performance.now();
-  if (S.bodyIdx !== lastBody){ if (lastBody >= 0) warm[lastBody] = { t:lastTemp, at:now }; lastBody = S.bodyIdx; chill(); }
-  lastTemp = S.temp; carSets(); if (!home) drawStart(now, dt);
-})(performance.now());
-/* the help panel at the roadside, if it is there */
-addEventListener("load", function(){
-  hideRows(); lastBody = S.bodyIdx; chill(true);
-  if (!window.ROADSIDE || !ROADSIDE.add) return;
-  ROADSIDE.add({ id:"box", dead:1, test:function(){ return S.boxBroken; }, title:"Gearbox broken", text:"No gear goes in.", job:"gearbox" });
-  ROADSIDE.add({ id:"belt", dead:0, test:function(){ return S.beltBroken; }, title:"Belt snapped", text:"No charging and no cooling. It will overheat if you drive on.", job:"belt" });
-  ROADSIDE.add({ id:"piston", dead:0, test:function(){ return S.pistonBroken && !S.engBlown; }, title:"Broken piston", text:"One cylinder is dead. Keep pushing and the engine blows.", job:"pistons" });
-});
-window.__engine = { blow:blow, breakBox:breakBox, snapBelt:snapBelt, breakPiston:breakPiston, push:push, misfire:misfire, byHand:byHand, keyTurn:function(){ return turn; } };
 })();
