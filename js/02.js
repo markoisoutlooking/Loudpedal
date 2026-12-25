@@ -293,13 +293,26 @@ document.addEventListener("click", function(e){
 document.addEventListener("keydown", function(e){ if (leaveDialog.open) e.stopPropagation(); }, true);
 leaveDialog.addEventListener("close", function(){ leaveAction = null; });
 $("uiLeaveCancel").addEventListener("click", function(){ leaveDialog.close(); });
+/* Destinations that take you off the road for good. "Go" must end the
+   run first (the same leave as Home: parked, saved, driving off),
+   then open the destination over the home screen. Opening it over a
+   live run left the road running underneath, so closing the garage
+   dumped you straight back into driving. Settings, Restart, Photo,
+   Replay and Results stay with the run, and Home ends it itself. */
+var leaveRoad = { pGarage:1, uiPauseGarage:1, pCheck:1, uiPauseCustom:1,
+  pPlaces:1, uiPauseModes:1, uiPauseLearn:1 };
 $("uiLeaveContinue").addEventListener("click", function(){
   var action = leaveAction;
   leaveDialog.close();
   if (!action || !action.isConnected) return;
   $("uiPause").classList.remove("open"); /* never linger behind garage/shop/etc. */
   leaving = true;
-  try{ action.click(); } finally{ leaving = false; }
+  try{
+    if (leaveRoad[action.id]){
+      if (window.__ui && __ui.home) __ui.home(); else goHome();
+    }
+    action.click();
+  } finally{ leaving = false; }
 });
 
 /* ---------- wiring ---------- */
