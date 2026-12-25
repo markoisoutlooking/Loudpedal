@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
-var overlays = ["uiHome","uiModes","uiLearn","uiSettings","uiPause","uiResults","uiDebug","uiCareer","uiCareerEnd","uiMyGarage","uiGarage","uiWorkshop","uiStore","uiYard","uiDealer","uiBank","uiGas"];
+var overlays = ["uiAuction","uiHome","uiModes","uiLearn","uiSettings","uiPause","uiResults","uiDebug","uiCareer","uiCareerEnd","uiMyGarage","uiGarage","uiWorkshop","uiStore","uiYard","uiDealer","uiBank","uiGas","uiBiz","uiCrews","uiCheck"];
 var driving = false, counting = false, coachOn = false;
 document.body.classList.add("ui-home");
 try{ S.uiPaused = true; }catch(e){}
@@ -252,6 +252,7 @@ function syncLabels(){
 var leaveDialog = $("uiLeaveConfirm"), leaveAction = null, leaving = false;
 var leaveChoices = {
   pGarage:["Head to the garage?", "You'll leave the driving screen to visit your garage.", "Go to garage"],
+  pCheck:["Check your car?", "You'll leave the driving screen to look under the hood, scan for faults and check the book.", "Car check"],
   uiPauseGarage:["Head to the garage?", "You'll leave the driving screen to visit your garage.", "Go to garage"],
   uiPauseCustom:["Customize your car?", "You'll leave the driving screen to customize your car.", "Customize"],
   pPlaces:["Choose another place?", "You'll leave the driving screen to choose where to go next.", "Choose a place"],
