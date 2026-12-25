@@ -1,0 +1,23 @@
+<script>
+/* The list of engines for the parts store (96j), and the ways in to it. */
+(function(){
+"use strict";
+if (!window.GARAGE) return;
+/* from the smallest to the wildest, not the order they were added */
+var ORDER = ["i3t","i4t","vtwin","na4","i6","flat4t","v6","i5t","sb4","i6t","v6t","flat6","rotary","rot4","v8","ttv8","scv8","bbv8","i8","fpv8","v10","v12","w16","dsl","dslv8","ev"];
+function mk(tag, cls, html){ var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+function cars(id){ return BODIES.filter(function(b){ return b.sig === id; }).map(function(b){ return b.name; }); }
+function hear(id, warm){ try{ initAudio(); }catch(e){} S.hearBodyIdx = null; S.hearEng = id; S.hearFix = null; S.hearWarm = !!warm; S.hearRevAt = performance.now(); }
+window.ENGINE_LIST = { order:function(){ return ORDER.concat(ENGINES.map(function(e){ return e.id; }).filter(function(i){ return ORDER.indexOf(i) < 0; })); }, cars:cars, hear:hear };
+/* a way in from the home screen: the second tile of the engine row */
+var build0 = buildEnginePicker;
+buildEnginePicker = function(){
+  build0(); var box = document.getElementById("enginePicker"), first = box.firstElementChild, on = box.querySelector('[aria-pressed="true"]');
+  if (on && on !== first) box.insertBefore(on, first);
+  var t = mk("button", "engine-btn", "<b>All " + ENGINES.length + " engines</b><span>In the parts store</span>"); t.id = "uiEnginesBtn";
+  t.addEventListener("click", function(){ PARTS_STORE.open("engine"); }); (on || first).insertAdjacentElement("afterend", t);
+};
+buildEnginePicker();
+window.openEngines = function(){ PARTS_STORE.open("engine"); };
+})();
+</script>

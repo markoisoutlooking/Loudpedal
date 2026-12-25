@@ -1,0 +1,112 @@
+<script>
+/* =====================================================================
+   THINGS AT THE ROADSIDE you can hit. Cones, bins, mailboxes, signs,
+   fences, hydrants, benches... Each place has its own. They stand where
+   your car can get to, a light one flies, a tall one falls over, a fixed
+   one stops you unless you are fast enough to break it off. What is
+   knocked over stays there, spilled, until the drive ends. Other cars and
+   police knock things over too, and drive round what lies in their lane.
+     STUFF.at(i)  what stands in slot i (every 6 m)     STUFF.loose  what has been moved
+     STUFF.throwIt(kind, dist, lat, speed)     STUFF.thing(c, o, near, env)  draws S.things of this kind
+   Pictures: 99c0 (tools/b_stuff.py)
+   ===================================================================== */
+window.STUFF = (function(){
+"use strict";
+var P = null, IM = {}, DK = {}, L = window.LIFE, AB = Math.abs, R = Math.random, SL = 6, BIG = 1.22, API = { loose:[], gone:{}, drops:[] }, H = function(a, b){ return pxHash(a * 5.17 + b * 2.93 + 11.7); }, EVS = []; API.on = function(f){ EVS.push(f); };
+function say2(k, o, v){ for (var i = 0; i < EVS.length; i++) try{ EVS[i](k, o, v); }catch(e){ if (!API.err){ API.err = e; console.error(e); } } }
+function ready(){ if (P) return true; if (!window.STUFF_PICS || !L || !L.pack("stuff")) return false; P = STUFF_PICS; for (var k in P) (function(k){ var i = new Image(); i.onload = function(){ IM[k] = i; }; i.src = P[k][5]; })(k); return true; }
+API.meta = function(k){ return P && P[k] ? P[k][4] : null; };
+/* what belongs where: far side of the road, near side */
+var SET = { city:[["trash","hydrant","news","meter","bollard","planter","s_bus","bench","board","bags","s_park","meter","mailbox","bike","boxes"], ["trash","table","planter","bench","meter","bags","chair","board"]],
+  burb:[["postbox","trash","fence","hydrant","wheelie","s_35","bike","postbox"], ["fence","wheelie","postbox","bench","planter","trash"]],
+  farm:[["post","rail","milk","hay","s_deer","post","stone"], ["bale","rail","hay","logs","milk","post","crate","stone"]],
+  wood:[["post","stone","s_deer","logs","post"], ["logs","stone","rock","rail","post"]],
+  high:[["post","post","s_55","tire","barrel"], ["post","tire","crate","post"]],
+  beach:[["ring","bollard","bench","trash","bike"], ["parasol","deck","cooler","surf","deck","ring","parasol","pots"]],
+  dock:[["bollard","pots","drum","crate"], ["crate","pots","drum","boxes","drum"]],
+  sand:[["post","stone","drum"], ["cactus","rock","stone","cactus","drum","tire"]],
+  hill:[["snowpole","post","stone"], ["rock","stone","snowpole","logs"]],
+  race:[["tires","s_100","s_50","foam","cone"], ["tires","hay","water","foam","cone","hay","tires"]],
+  rally:[["hay","post","stone"], ["hay","logs","rock","stone","hay","rail"]],
+  yard:[["drum","tire","barrier","crate"], ["drum","tire","crate","bags","cart","boxes"]] };
+var RULE = [[/street|office|parkway|oldtown|hwCity/, "city"], [/hamlet|suburb|shops/, "burb"], [/farm|pasture|vine|lake|moor/, "farm"], [/wood|pine|maple|redwood|trail|heath/, "wood"], [/^hw|refinery|toll|gorge/, "high"], [/beach|headland/, "beach"], [/marina|harbour|quay|windcoast/, "dock"], [/mesa|dune|canyon|salt/, "sand"], [/valley|cliff|alpine|snow|hillfans/, "hill"], [/circuit|drift|cones|arena|show|strip/, "race"], [/rally|quarry/, "rally"], [/scrap/, "yard"]];
+var OFF = { dyno:1, mechanic:1, drag:1, pinkslip:1, meet:1, parking:1, runway:1, tunnel:1, drawbridge:1, train:1 }, nameSet = {};
+function setOf(b){ var n = b && b.name || ""; if (nameSet[n] === undefined){ var r = ""; for (var i = 0; i < RULE.length; i++) if (RULE[i][0].test(n)){ r = RULE[i][1]; break; } nameSet[n] = r; } return nameSet[n]; }
+function clear(d){ if (S.fuelStationAt && AB(d - S.fuelStationAt) < 26 || S.tollAt && S.mode === "highway" && AB(d - S.tollAt) < 14) return false; if (S.mode === "taxi" && AB(d - S.taxiDist) < 16 || (S.mode === "ambulance" || S.mode === "fire") && AB(d - S.incidentDist) < 60) return false; if (S.mode === "city" || S.mode === "taxi" || S.mode === "delivery"){ var q = nextCityLight(d - 20); if (AB(q.dist - d) < 19) return false; for (var i = Math.round((d - 20) / 41) - 1, j = i + 2; i <= j; i++){ var p = parkedSlot(i); if (p && AB(p.dist - d) < 4.2) return false; } } return true; }
+var memo = new Map(), mm = "";
+/* one slot: the same thing in the same place every time you pass */
+API.at = function(i){
+  if (S.mode !== mm){ memo.clear(); mm = S.mode; } var q = memo.get(i); if (q !== undefined) return q; if (memo.size > 500) memo.clear(); q = make(i); memo.set(i, q); return q; };
+function make(i){
+  if (OFF[S.mode] || i < 2) return null; var d = i * SL + 2 + H(i, 1) * (SL - 4), M = S.mode, e = tarmacEdge(), rm = M === "autocross";
+  if (rm){ var g = Math.round(i * SL / 34), gd = g * 34; if (g < 1 || AB(i * SL - gd) > SL * .51) return null; var c = g % 2 === 0 ? -.55 : .55; return { k:"cone", d:gd, lat:c - .34, two:c + .34, id:i }; }
+  /* road works on the near side, every 520 m */
+  if (/^(highway|weave|drive|city)$/.test(M) && !(window.LP_ROADS && LP_ROADS.on)){ var w = ((i * SL - 300) % 520 + 520) % 520; if (w < 60 && i * SL > 280 && clear(i * SL + 2)){ var n = Math.floor(w / SL); return { k:["s_works","cone","cone","cone","barrel","barrel","barrier","sandbarrel","barrel","cone"][n] || "cone", d:i * SL + 2, lat:e + [.20, .16, .12, .08, .09, .09, .20, .18, .09, .1][n], id:i }; } }
+  var L0 = limitsAt(Math.floor(d / EDGE_STEP)), b = PWS.at(M, d), s = SET[setOf(b)]; if (!s || inTunnel(d) || !clear(d)) return null; var near = H(i, 2) < .5, l = s[near ? 1 : 0], k = l[Math.floor(H(i, 3) * l.length)], lat; if (H(i, 4) > .72) return null; if (!P[k]) return null;
+  if (near){ if (L0.nearWall) return null; var C = PWS.PW.cur, ed = C && C.lanePx ? (C.bot - C.Y0) / C.lanePx : e; lat = Math.min(L0.near + .12, Math.max(e + .07 + P[k][4].w, ed + .20 + P[k][4].w * .5) + H(i, 5) * .16); } else lat = -(L0.farWall ? L0.far + .13 : e + .34 + H(i, 5) * .3); if (!near && P[k][4].l > .7) lat -= .03; if (AB(lat) > 2.35) return null; return { k:k, d:d, lat:lat, id:i, flip:H(i, 6) < .5 }; }
+/* ---------- moving ---------- */
+var LO = API.loose, G = 9.81;
+API.throwIt = function(k, d, lat, v, lv, flip){ if (!ready() || !P[k]) return null; var m = P[k][4], light = clamp(60 / (m.m + 20), .18, 1), o = { k:k, d:d, lat:lat, y:.02, v:v * (.72 + R() * .3), lv:(lv || 0) + (R() - .5) * .22 * light, vy:clamp(AB(v) * (.10 + R() * .12) * light + .6, .5, 7), rot:0, vr:(v < 0 ? -1 : 1) * clamp(AB(v) / Math.max(.5, m.l * 2) * (.35 + R() * .4), .8, 13), t:0, m:m, flip:flip, rest:false }; if (LO.length > 46){ var far = 0; LO.forEach(function(q, i){ if (AB(q.d - S.distance) > AB(LO[far].d - S.distance)) far = i; }); LO.splice(far, 1); } LO.push(o); return o; };
+function breakIt(o, v){ var m = o.m; if (m.after && !o.broke){ o.broke = 1; o.k = m.after; o.m = P[m.after][4]; o.rot = 0; o.flat = 1; } if (m.water) API.drops.push({ d:o.d0 === undefined ? o.d : o.d0, lat:o.lat0 || o.lat, t:0, k:"water" });
+  var sp = m.spill || m.straw && "straw"; if (sp) for (var i = 0, n = sp === "tires" ? 0 : 7; i < n; i++) API.drops.push({ d:o.d, lat:o.lat, y:.4 + R() * .5, v:v * (.3 + R() * .8), lv:(R() - .5) * .5, vy:1 + R() * 3.4, t:0, k:sp, c:Math.floor(R() * 5), r:R() * 6 }); if (API.drops.length > 60) API.drops.splice(0, API.drops.length - 60); }
+/* v: speed of what hits it, lv: sideways */
+function knock(q, v, lv, who){ var m = P[q.k][4], o = API.throwIt(q.k, q.d, q.lat, v, lv, q.flip); if (!o) return; o.d0 = q.d; o.lat0 = q.lat; if (m.soft){ o.vr *= .3; o.v *= .6; } breakIt(o, v); if (q.k === "tires") for (var i = 0; i < 4; i++){ var t = API.throwIt("tire", q.d + R() * .6, q.lat + (R() - .5) * .1, v * (.5 + R() * .6), lv, 0); if (t) t.y = .2 + i * .18; } if (q.k === "tires"){ LO.splice(LO.indexOf(o), 1); } if (q.id !== undefined) API.gone[q.id + (q.b ? "b" : "")] = 1;
+  var near = AB(q.d - S.distance); if (near < 60){ var g = clamp(1.1 - near / 60, .2, 1); audioClunk(clamp(.35 + m.m / 160 + AB(v) / 60, .35, 1.3) * g, m.m < 6 ? "cone" : m.m < 30 ? "scrape" : "crash"); } if (who !== 0) say2("hit", q, v); }
+/* your car, or another, against what stands there. Returns true when it is solid ground for this car */
+function meet(q, d, lat, hl, hw, v, lv, mass, mine){
+  var m = P[q.k][4], dl = q.lat - lat; if (AB(q.d - d) > hl + m.l || AB(dl) > hw + m.w) return 0; var av = AB(v); if (m.fixed === 1 || m.need && av < m.need) return 2; if (av < .25 && AB(lv || 0) < .3) return 1;
+  knock(q, v * mass * 1.15 / (mass + m.m), Math.sign(dl || 1) * clamp(.12 + av * .006, 0, .5), mine);
+  if (mine){ var dv = av * m.m / (mass + m.m) + (m.need ? m.need * .16 : 0); S.speed = Math.sign(v) * Math.max(0, av - dv); S.shake = Math.max(S.shake, clamp(m.m / 160 + .06, .08, .8)); if (!DBG.god && !m.soft && (m.hurt || m.m > 8)){ var dm = (m.hurt || m.m / 40) * clamp(av / 16, .15, 1.5) * (S.rollCage ? .72 : 1); S.damage = Math.min(100, S.damage + dm); if (dm > 1) CARS.hit(AB(q.d - d) > hl - .5 ? v > 0 ? "front" : "rear" : "side"); } S.crashes += m.m > 20 && !m.soft ? 1 : 0; }
+  return 1; }
+var FX = [], tick = 0;
+/* solid ones (rocks, log piles, posts you are too slow for) go to SOLID as bodies */
+SOLID.add(function(LL){ for (var i = 0; i < FX.length; i++){ var q = FX[i], m = q.meta, b = q._sb || (q._sb = {}); b.o = q; b.k = "post"; b.hl = m.l * .8; b.hw = m.w * .8; b.m = 1e6; b.fixed = 1; b.dead = 1; b.quiet = 0; b.ghost = 0; LL.push(b); } });
+var FO = {}; function solidOf(q){ var o = FO[q.id]; if (!o || o.k !== q.k){ o = FO[q.id] = { dist:q.d, lat:q.lat, speed:0, k:q.k, meta:P[q.k][4] }; } return o; }
+function each(d0, d1, f){ for (var i = Math.floor(d0 / SL) - 1, j = Math.ceil(d1 / SL) + 1; i <= j; i++){ var q = API.at(i); if (!q) continue; if (!API.gone[q.id]) f(q); if (q.two !== undefined && !API.gone[q.id + "b"]) f(q.t2 || (q.t2 = { k:q.k, d:q.d, lat:q.two, id:q.id, b:1 })); } }
+API.step = function(dt){
+  if (!ready() || S.replayActive || OFF[S.mode] === 1 && !LO.length) return; var B = BODIES[S.bodyIdx] || {}, hl = (B.len || 4.6) / 2, hw = (B.w || 1) * .205, ms = effMass(), air = S.airborne && (S.airY || 0) > .7, i, o, v = S.speed; tick++; FX.length = 0;
+  if (!OFF[S.mode]){ if (!air && !S.pull) each(S.distance - hl - 2, S.distance + hl + 2, function(q){ var r = meet(q, S.distance, S.lat, hl + .05, hw + .01, S.wreck ? S.speed : v, S.latVel, ms, 1); if (r === 2) FX.push(solidOf(q)); });
+    /* nose against a rock with the gas on: the wheels work you round it, so you are never stuck there */
+    if (FX.length && !S.wreck && AB(S.speed) < 1.2 && (S.throttle || 0) > .25){ API.push = (API.push || 0) + dt; if (API.push > .7) S.lat += (Math.sign(S.lat - FX[0].lat) || -Math.sign(S.lat) || 1) * .34 * dt; } else API.push = Math.max(0, (API.push || 0) - dt * 2);
+    /* others: police, racers, shoved cars */
+    if (tick % 4 === 0){ var A = SOLID.bodies(); for (i = 0; i < A.length; i++){ var b = A[i]; if (b.fixed || AB(b.o.lat || 0) < 1.02 && S.mode !== "autocross" || AB(b.o.dist - S.distance) > 70 || AB(b.o.speed || 0) < 1) continue; (function(b){ each(b.o.dist - b.hl - 1, b.o.dist + b.hl + 1, function(q){ meet(q, b.o.dist, b.o.lat, b.hl, b.hw, b.o.speed, 0, b.m, 0); }); })(b); } } }
+  /* what lies loose: it flies, bounces, rolls, and can be hit again */
+  for (i = LO.length - 1; i >= 0; i--){ o = LO[i]; if (AB(o.d - S.distance) > 420){ LO.splice(i, 1); continue; } o.t += dt;
+    if (!o.rest){ o.vy -= G * dt; o.y += o.vy * dt; o.d += o.v * dt; o.lat += o.lv * dt; o.rot += o.vr * dt; var lim = roadLim(o); if (o.lat < -lim[0]){ o.lat = -lim[0]; o.lv = AB(o.lv) * .5; } if (o.lat > lim[1]){ o.lat = lim[1]; o.lv *= -.3; }
+      if (o.y <= 0){ o.y = 0; var hitv = -o.vy; if (o.vy < -1.2){ o.vy = -o.vy * (o.m.m < 20 ? .38 : .22); if (AB(o.d - S.distance) < 40 && hitv > 2) audioClunk(clamp(hitv / 14, .15, .5), o.m.m < 6 ? "cone" : "scrape"); o.vr *= .7; } else o.vy = 0; var fr = o.m.roll ? 1.5 : 7.5; o.v = Math.sign(o.v) * Math.max(0, AB(o.v) - fr * dt); o.lv *= Math.exp(-dt * (o.m.roll ? 1.2 : 4)); if (o.m.roll) o.vr = o.v / Math.max(.15, o.m.l); else o.vr = AB(o.v) > .6 ? o.vr * Math.exp(-dt * 1.2) : settle(o, dt); if (AB(o.v) < .05 && AB(o.lv) < .02 && AB(o.vr) < .05 && o.vy === 0){ o.rest = true; o.v = o.lv = o.vr = 0; } } }
+    /* run over or pushed again */
+    if (!air && o.t > .35 && o.y < .5 && AB(o.d - S.distance) < hl + o.m.l && AB(o.lat - S.lat) < hw + o.m.w && AB(S.speed) > .4 && !(AB(o.v - S.speed) < .8)) again(o, S.speed, S.lat, ms, 1);
+    if ((tick + i) % 6 === 0 && AB(o.lat) < 1.4) for (var j = 0; j < S.traffic.length; j++){ var c = S.traffic[j]; if (AB(o.d - c.dist) < c.len / 2 + o.m.l * .7 && AB(o.lat - c.lat) < .2 + o.m.w && AB(o.v - c.speed) > 1 && c.speed > .6) again(o, c.speed, c.lat, 1500, 0); } }
+  /* drops: water, paper, straw, soil, cups */
+  for (i = API.drops.length - 1; i >= 0; i--){ o = API.drops[i]; o.t += dt; if (o.k === "water"){ if (o.t > 40 || AB(o.d - S.distance) > 120) API.drops.splice(i, 1); else if (AB(o.d - S.distance) < 3 && AB(o.lat - S.lat) < .5 && S.dirtLevel > .02) S.dirtLevel = Math.max(0, S.dirtLevel - dt * .25); continue; } if (AB(o.d - S.distance) > 200){ API.drops.splice(i, 1); continue; } if (o.y > 0 || o.vy > 0){ var air2 = o.k === "letters" || o.k === "straw" ? 2.4 : G; o.vy -= air2 * dt; if (air2 < 5){ o.vy = Math.max(o.vy, -.9); o.v *= Math.exp(-dt * 1.4); } o.y = Math.max(0, o.y + o.vy * dt); o.d += o.v * dt; o.lat += o.lv * dt; o.r += dt * 5; if (o.y === 0) o.vy = 0; } } };
+function settle(o, dt){ var want = o.flat || o.m.soft ? 0 : Math.round(o.rot / (Math.PI / 2)) * Math.PI / 2; if (!o.flat && !o.m.soft && Math.round(o.rot / (Math.PI / 2)) % 4 === 0 && tall(o)) want += (o.vr < 0 ? -1 : 1) * Math.PI / 2; var e = want - o.rot; if (AB(e) < .02){ o.rot = want; return 0; } return clamp(e * 9, -6, 6); }
+var tall = function(o){ var p = P[o.k]; return (p[1] > p[0] * 1.15 || /^(parasol|barrier|pots|deck)$/.test(o.k)) && o.k !== "cone"; };
+function again(o, v, lat, mass, mine){ var m = o.m; if (m.soft && !o.m.straw || m.m > 200 && AB(v) < 3) { if (mine && o.broke !== 2){ o.broke = 2; S.shake = Math.max(S.shake, .1); } return; } o.rest = false; o.t = 0; var k = mass / (mass + m.m); o.v = v * k * (.9 + R() * .3); o.lv = Math.sign(o.lat - lat || 1) * clamp(.1 + AB(v) * .008, .1, .5); o.vy = clamp(AB(v) * .10, .4, 3.5); o.vr = (v < 0 ? -1 : 1) * clamp(AB(v) * .5, .6, 9); if (mine){ S.speed *= 1 - clamp(m.m / (mass + m.m), 0, .4); S.shake = Math.max(S.shake, clamp(m.m / 200, .05, .5)); if (!DBG.god && m.m > 20) S.damage = Math.min(100, S.damage + clamp(m.m / 120 * AB(v) / 16, 0, 2)); audioClunk(clamp(.3 + m.m / 90, .3, 1), m.m < 6 ? "cone" : "scrape"); } }
+function roadLim(o){ var q = limitsAt(Math.floor(o.d / EDGE_STEP)); return [q.far + .26, q.nearWall ? q.near + .1 : 2.5]; }
+/* ---------- drawing ---------- */
+function pic(k, night){ if (!night) return IM[k]; var c = DK[k]; if (c || !IM[k]) return c; c = DK[k] = document.createElement("canvas"); c.width = P[k][0]; c.height = P[k][1]; var x = c.getContext("2d"); x.drawImage(IM[k], 0, 0); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(10,15,42,.46)"; x.fillRect(0, 0, c.width, c.height); return c; }
+function put(c, k, x, y, s, night, o){ var p = P[k], im = pic(k, night); if (!im) return; var u = s / 96, w = p[0] * u, h = p[1] * u; c.fillStyle = "rgba(6,8,12,.28)"; c.beginPath(); c.ellipse(x, y, Math.max(3, p[4].l * s * .95), Math.max(1.2, p[4].l * s * .16), 0, 0, 7); c.fill(); c.save(); c.imageSmoothingEnabled = true;
+  if (!o || !o.rot){ c.translate(x, y - (o ? o.y * s : 0)); if (o && o.flip && !/^s_/.test(k)) c.scale(-1, 1); c.drawImage(im, -p[2] * u, -p[3] * u, w, h); }
+  else { /* turn round the middle and stand on whatever is lowest */ var a = o.rot, hh = AB(Math.cos(a)) * h / 2 + AB(Math.sin(a)) * w / 2, base = o.m.roll && w / h > .8 && w / h < 1.25 ? h / 2 : hh; c.translate(x, y - o.y * s - base + 1); c.rotate(a); if (o.flip && !/^s_/.test(k)) c.scale(-1, 1); c.drawImage(im, -w / 2, -h / 2, w, h); }
+  c.restore(); }
+var CO = { letters:["#f4f2ec","#e8e4d6","#dfe8f2","#f4f2ec","#d8c9a0"], junk:["#e8e4d6","#c94b3a","#4a7fb0","#e8b62c","#7c5a3a"], straw:["#e0bd5a","#c79c38","#f0d480","#d9b44c","#b88a2a"], soil:["#5a3f2a","#6d4d31","#4d7a35","#e2445c","#f4d03f"], cups:["#f4f2ec","#d8432e","#7c4a2a","#f4f2ec","#c3cad3"], cans:["#d8321f","#c3cad3","#2f7fd0","#7fd6e8","#e8b62c"] };
+function draw(layer, c, v){
+  if (layer === "car" || !ready() || S.replayActive && !LO.length) return; var near = layer === "front", hl = S.lat || 0, s = v.ppm, i, o, x, d0 = v.dist - v.playerX / s - 3, d1 = v.dist + (v.VW - v.playerX) / s + 3, side = function(l){ return (l > hl + .03) === near; }, sc = function(l){ return s * (1 + l * .10) * BIG; };
+  if (!OFF[S.mode]) each(d0, d1, function(q){ if (!side(q.lat) || q.d < d0 || q.d > d1) return; x = v.onX(q.d); put(c, q.k, x, v.yOf(q.d, q.lat), sc(q.lat), v.night, q.flip ? { y:0, flip:1 } : null); if (q.k === "barrel" || q.k === "barrier"){ if (Math.floor(v.now * 2.4 + q.id) % 2 === 0){ var yy = v.yOf(q.d, q.lat) - (q.k === "barrel" ? 1.12 : 1.0) * sc(q.lat), xx = x - (q.k === "barrier" ? .46 * s : 0); c.fillStyle = "rgba(255,190,60,.35)"; c.beginPath(); c.arc(xx, yy, .28 * s, 0, 7); c.fill(); c.fillStyle = "#fff0b0"; c.fillRect(xx - 1.5, yy - 1.5, 3, 3); } } });
+  for (i = 0; i < LO.length; i++){ o = LO[i]; if (!side(o.lat) || o.d < d0 || o.d > d1) continue; put(c, o.k, v.onX(o.d), v.yOf(o.d, o.lat), sc(o.lat), v.night, o); }
+  for (i = 0; i < API.drops.length; i++){ o = API.drops[i]; if (!side(o.lat) || o.d < d0 - 2 || o.d > d1 + 2) continue; x = v.onX(o.d); var y = v.yOf(o.d, o.lat), S1 = sc(o.lat); if (o.k === "water"){ var a = clamp((40 - o.t) / 8, 0, 1) * (.8 + .2 * Math.sin(v.now * 9)), n = 120; c.fillStyle = "rgba(150,195,225,.25)"; c.beginPath(); c.ellipse(x, y + 1, clamp(o.t * .5, .5, 2.4) * S1, clamp(o.t * .09, .1, .34) * S1, 0, 0, 7); c.fill(); var ht = 2.9 * a * S1, gr = c.createLinearGradient(0, y, 0, y - ht); gr.addColorStop(0, "rgba(235,247,255,.92)"); gr.addColorStop(.6, "rgba(205,232,250,.62)"); gr.addColorStop(1, "rgba(205,232,250,0)"); c.fillStyle = gr; c.beginPath(); c.moveTo(x - .10 * S1, y); c.quadraticCurveTo(x - .10 * S1, y - ht * .7, x - (.34 + .05 * Math.sin(v.now * 17)) * S1, y - ht); c.lineTo(x + (.34 + .05 * Math.sin(v.now * 13)) * S1, y - ht); c.quadraticCurveTo(x + .10 * S1, y - ht * .7, x + .10 * S1, y); c.fill();
+      for (var j = 0; j < n; j++){ var p = (v.now * (.62 + H(j, 7) * .22) + H(j, 9)) % 1, dx = (H(j, 3) - .5) * 3.4, up = 4 * p * (1 - p) * (2.3 + H(j, 5) * 1.5) * a, big = 1 - p * .4; c.fillStyle = j % 3 ? "rgba(206,232,250,.80)" : "rgba(255,255,255,.92)"; c.fillRect(x + dx * p * S1, y - up * S1, Math.max(1.6, S1 * .065 * big), Math.max(2, S1 * (p < .4 ? .17 : .10) * big)); if (p > .93){ c.fillRect(x + dx * p * S1 - 3, y - 1, 6, 1.5); } }
+      c.fillStyle = "rgba(225,240,250,.18)"; for (j = 0; j < 5; j++){ var mx = x + Math.sin(v.now * .8 + j * 1.3) * .8 * S1; c.beginPath(); c.arc(mx, y - (1.2 + j * .36) * S1 * a, (.42 + .1 * j) * S1, 0, 7); c.fill(); } } else { c.save(); c.translate(x, y - (o.y || 0) * S1); c.rotate(o.y > 0 ? o.r : o.c * .4); c.fillStyle = CO[o.k][o.c]; var q = o.k === "letters" ? [.20, .13] : o.k === "straw" ? [.22, .035] : o.k === "soil" ? [.09, .07] : [.12, .12]; c.fillRect(-q[0] * S1 / 2, -q[1] * S1, q[0] * S1, Math.max(1, q[1] * S1)); if (v.night){ c.fillStyle = "rgba(10,15,42,.4)"; c.fillRect(-q[0] * S1 / 2, -q[1] * S1, q[0] * S1, Math.max(1, q[1] * S1)); } c.restore(); } } }
+if (L) L.on(draw);
+/* the loose objects of the road events look like these too */
+var KIND = { cone:"cone", crate:"crate", tyre:"tire", barrier:"barrier" };
+API.thing = function(c, o, near, e){ var k = KIND[o.kind]; if (!k || !ready()) return false; if (o.gone || o.flown || (o.lat > (S.lat || 0) + .05) !== near) return true; if (o.hit){ return true; } var x = e.onX(o.dist); if (x < -60 || x > e.VW + 60) return true; put(c, k, x, e.yOf(o.dist, o.lat), e.ppm * (1 + o.lat * .10) * BIG, e.night, null); return true; };
+API.takeThing = function(t){ var k = KIND[t.kind]; if (!k || !ready()) return false; t.flown = 1; knock({ k:k, d:t.dist, lat:t.lat }, S.speed * .9, Math.sign(t.lat - S.lat || 1) * .15, 1); return true; };
+/* a row of cones round an accident */
+API.ready = ready; API.put = put;
+var phys0 = physics; physics = function(dt){ if (!S.uiPaused || SOLID.test) API.step(dt); return phys0.apply(this, arguments); };
+var reset0 = resetMode; resetMode = function(){ LO.length = 0; API.drops.length = 0; API.gone = {}; FO = {}; memo.clear(); if (window.LPK && LPK.fetch) LPK.fetch("stuff"); return reset0.apply(this, arguments); };
+/* what lies in a lane is something to drive round */
+API.obstacles = function(A){ for (var i = 0; i < LO.length; i++){ var o = LO[i]; if (o.m.m > 12 && !o.m.soft && AB(o.lat) < 1.3) A.push({ k:"loose", o:{ dist:o.d, lat:o.lat, speed:o.v }, hl:o.m.l, hw:Math.min(.12, o.m.w) }); } };
+return API; })();
+</script>
