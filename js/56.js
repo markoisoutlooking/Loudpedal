@@ -1,97 +1,18 @@
 
-/* Loud Pedal update catalog: version history + what's coming.
-   Data mirrored in updates.json at repo root. Bump VERSION and add an
-   entry at the top of UPDATES for every release. */
-(function () {
-  var VERSION = "1.5.0";
-  var UPDATES = [
-    { v: "1.5.0", date: "2026-12-24", title: "Repair shop + road trip", items: [
-      "Your Repair Shop: customers, diagnose faults from symptoms, lift, junkyard salvage, test drives, reputation",
-      "Road Trip: coast, desert, snow pass, gorge bridge, mountain, old town, dirt, country and windy roads in one drive",
-      "Cylinder cutaway: tap the worn part inside the engine",
-      "Potholes, speed bumps and bent rims; crosswind on the gorge and windy coast" ] },
-    { v: "1.4.0", date: "2026-12-24", title: "Controls + navigation fixes", items: [
-      "Pause menu asks Stay / Continue before leaving the road",
-      "Held keys clear when the tab hides, no stuck gas",
-      "Gear lever survives finger release outside it",
-      "Small turbo spools like a small turbo, not stock" ] },
-    { v: "1.3.0", date: "2026-12-24", title: "Dirty crash fix", items: [
-      "Crash spin/roll keeps your dirt and damage",
-      "Muddy wheels, dead headlights and dents stay in the crash" ] },
-    { v: "1.2.0", date: "2026-12-24", title: "Dyno room + garage tabs", items: [
-      "Dyno room echo and roller-loaded engine sound",
-      "Garage Looks / Performance / Close up tabs",
-      "Tap the neon sign to rename your garage" ] },
-    { v: "1.1.0", date: "2026-12-24", title: "The forge", items: [
-      "Best parts of every version merged into one game",
-      "Tire-heat grip, knock and worn engine parts",
-      "Pink slip lights, chains, workshop games" ] },
-    { v: "1.0.0", date: "2026-12-22", title: "2D pixel Loud Pedal", items: [
-      "Full 2D pixel rebuild, Highway Weave main mode",
-      "Manual clutch, H-pattern, raw engine sounds" ] }
-  ];
-  var COMING = [
-    "Offline cache so the game loads with no internet",
-    "Hazard warnings that name the vehicle: Bus ahead, Truck ahead",
-    "More cars and engines, added slowly through GitHub"
-  ];
-  window.LOUD_PEDAL_VERSION = VERSION;
-  window.LOUD_PEDAL_UPDATES = UPDATES;
-
-  var css = document.createElement("style");
-  css.textContent =
-    "#lpUpdatesBtn{position:fixed;left:calc(12px + var(--sl,0px));bottom:calc(92px + var(--bo,0px));z-index:60;" +
-    "min-height:44px;padding:10px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.55);" +
-    "background:rgba(10,10,14,.72);color:#fff;font:800 14px system-ui,sans-serif;cursor:pointer}" +
-    "@media (orientation:portrait){#lpUpdatesBtn{bottom:calc(269px + var(--bo,0px));min-height:38px;padding:8px 12px;font-size:13px}}" +
-    "body:not(.ui-home) #lpUpdatesBtn{display:none}" +
-    "body:has(.ui-overlay.open:not(#uiHome)) #lpUpdatesBtn{display:none}" +
-    "#lpUpdatesBtn .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ffd400;margin-left:7px;vertical-align:2px}" +
-    "#lpUpdates{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}" +
-    "#lpUpdates.open{display:flex}" +
-    "#lpUpdates .card{width:min(560px,92vw);max-height:86vh;overflow:auto;border-radius:18px;padding:20px;" +
-    "background:#14141c;color:#fff;font-family:system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.5)}" +
-    "#lpUpdates h2{margin:0 0 4px;font-size:24px}#lpUpdates .sub{opacity:.75;margin:0 0 14px}" +
-    "#lpUpdates h3{margin:16px 0 6px;font-size:17px}#lpUpdates h3 span{opacity:.6;font-weight:600;font-size:13px}" +
-    "#lpUpdates ul{margin:0;padding-left:20px;line-height:1.45}" +
-    "#lpUpdates .close{margin-top:18px;width:100%;min-height:48px;border:0;border-radius:12px;" +
-    "background:#ffd400;color:#111;font:900 16px system-ui,sans-serif;cursor:pointer}";
-  document.head.appendChild(css);
-
-  var seen = null;
-  try { seen = localStorage.getItem("lpSeenVersion"); } catch (e) {}
-  var btn = document.createElement("button");
-  btn.id = "lpUpdatesBtn";
-  btn.type = "button";
-  btn.setAttribute("aria-label", "Updates, version " + VERSION);
-  btn.innerHTML = "Updates v" + VERSION + (seen === VERSION ? "" : '<span class="dot" aria-hidden="true"></span>');
-  document.body.appendChild(btn);
-
-  var panel = document.createElement("div");
-  panel.id = "lpUpdates";
-  panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", "Update catalog");
-  var html = '<div class="card"><h2>Update catalog</h2><p class="sub">Loud Pedal v' + VERSION +
-    " — improved slowly, release by release.</p>";
-  UPDATES.forEach(function (u) {
-    html += "<h3>v" + u.v + " — " + u.title + ' <span>' + u.date + "</span></h3><ul>" +
-      u.items.map(function (i) { return "<li>" + i + "</li>"; }).join("") + "</ul>";
-  });
-  html += "<h3>Coming next</h3><ul>" +
-    COMING.map(function (i) { return "<li>" + i + "</li>"; }).join("") + "</ul>" +
-    '<button class="close" type="button">Close</button></div>';
-  panel.innerHTML = html;
-  document.body.appendChild(panel);
-
-  function open() {
-    panel.classList.add("open");
-    try { localStorage.setItem("lpSeenVersion", VERSION); } catch (e) {}
-    var dot = btn.querySelector(".dot");
-    if (dot) dot.remove();
-  }
-  function close() { panel.classList.remove("open"); }
-  btn.addEventListener("click", open);
-  panel.querySelector(".close").addEventListener("click", close);
-  panel.addEventListener("click", function (e) { if (e.target === panel) close(); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+/* Plays the sounds in PLACE_SOUNDS (97g0) through the game's own mixer. One-shots become normal sfx names;
+   loops fade in and out: MY_SOUNDS.loop(name, 0..1), and road() picks the ones that belong to a place. */
+window.MY_SOUNDS = (function(){
+"use strict";
+var P = window.PLACE_SOUNDS, B = {}, on = {}, asked = {}, want = {};
+["gust:.55", "bell:.34", "press:.8", "magnet:.6", "counter:.45", "roll_in:.5"].forEach(function(q){ q = q.split(":"); SFX[q[0]] = [+q[1], 1]; });
+function bytes(b){ var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
+function get(n){ if (B[n]) return B[n]; if (asked[n] || typeof AC === "undefined" || !AC || !A || !A.smp) return null; asked[n] = 1; try{ var r = AC.decodeAudioData(bytes(P[n][1]), function(b){ B[n] = b; if (!P[n][0] && A.smp.buffers) A.smp.buffers[n] = b; }, function(){}); if (r && r.catch) r.catch(function(){}); }catch(e){} return null; }
+/* the one-shots are made ready as soon as there is sound at all */
+var base = sfx, mine = function(n, o){ if (P[n] && !P[n][0]){ if (!B[n]){ get(n); if (o && o.again || typeof AC === "undefined" || !AC) return false; setTimeout(function(){ if (B[n]) base(n, o); }, 160); return true; } if (A.smp.buffers && !A.smp.buffers[n]) A.smp.buffers[n] = B[n]; } return base(n, o); }; sfx = mine; window.sfx = mine;
+function loop(n, v){ want[n] = v; }
+function tick(){ if (typeof AC === "undefined" || !AC || !A || !A.ambBus) return; for (var n in want){ var v = S.sound ? want[n] : 0, q = on[n]; if (!q){ if (v < .01) continue; var b = get(n); if (!b) continue; var s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; s.loop = true; s.loopStart = .15; s.loopEnd = .15 + P[n][0]; g.gain.value = 0; s.connect(g); g.connect(/shop|yard/.test(n) ? A.fxBus : A.ambBus); s.start(0, .15); q = on[n] = { s:s, g:g, v:0 }; } if (Math.abs(q.v - v) > .004){ q.v = v; try{ q.g.gain.setTargetAtTime(v, AC.currentTime, .5); }catch(e){} q.off = 0; } if (v < .01){ q.off = (q.off || 0) + 1; if (q.off > 12){ try{ q.s.stop(); q.g.disconnect(); }catch(e){} delete on[n]; } } } }
+var PLACE = { windcoast:["sea_loop", .34, "wind_loop", .22], gorge:["falls_loop", .30, "wind_loop", .26], refinery:["plant_loop", .34], redwood:["forest_loop", .38], snowpass:["wind_loop", .22], scrap:["yard_loop", .30], shops:["shop_loop", .10] }, seen = 0, bell = 30;
+function road(kind, part, gust){ seen = performance.now(); var l = PLACE[part] || PLACE[kind] || [], i; ["sea_loop", "wind_loop", "falls_loop", "plant_loop", "forest_loop", "yard_loop", "shop_loop"].forEach(function(n){ i = l.indexOf(n); want[n] = i < 0 ? 0 : l[i + 1] * (n === "wind_loop" ? 1 + gust * 1.6 : 1); }); if (kind === "oldtown"){ if (bell-- < 0){ bell = 120 * 22; sfx("bell", { gain:.8 }); } } }
+setInterval(function(){ var ui = document.getElementById("uiBiz"), open = ui && ui.classList.contains("open"); if (performance.now() - seen > 700 || S.uiPaused) for (var n in want) want[n] = 0; if (open){ var y = MY_SHOP.view === "yard"; want.shop_loop = y ? 0 : .20; want.yard_loop = y ? .42 : 0; } tick(); }, 300);
+return { loop:loop, road:road, get:get, on:on, want:want };
 })();
