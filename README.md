@@ -1,40 +1,37 @@
 # Loud Pedal
 
-A mobile-first 2D pixel car simulator that runs in the browser.
+A mobile-first 2D pixel car simulator that runs in the browser. One file, no build step.
 
-## Play
-
-Serve the folder and open it (landscape on a phone works best):
+Open `index.html` in a browser (landscape on phone works best), or serve the folder:
 
 ```sh
 python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-The game loads its pictures and sounds in parts (`packs/`, `img/`) when a place needs them, so it has to be served over http; opening `index.html` straight from disk may not load every part.
-
 ## What's in it
 
-- **Driving**: manual clutch with bite point and stall, H-pattern and sequential shifting, rev-matching, launch control, drift, burnouts, handbrake
-- **Engines and gearboxes**: own sound for each engine, made in the game itself, with a start that differs by engine, pops and exhaust flames; engine fire that can blow up if not put out
-- **Traffic**: cars that brake, give way and can't be driven through, crossroads with cross traffic, people who react
-- **Places**: garage, dealer, used engines, car check, repair shop with a dyno, workshop, gas station with shop and car wash, auction, drag strip, rival crews, mountain pass, road trip
-- **Modes**: free drive, career, police chase, taxi, delivery, car meet and more
-- **Controls**: touch pedals and shifter, arrow steering, tilt, gamepad
+- **Driving** — manual clutch with bite point and stall, H-pattern and sequential shifting, rev-matching, heel-toe assist, launch control, drift, burnouts, handbrake
+- **Modes** — Highway Weave, Free Drive, Career, Police Chase, Top Speed Run, Hill Climb, City Streets, Delivery, Parking Challenge, Airport Drag, Taxi, Monster Truck Crush, Train Crossing, Drawbridge Jump, Pink Slip, Dyno
+- **Cars & engines** — garage, dealer and used lot, engine swaps (turbo, supercharger, rotary, diesel, electric), tuning, paint, wheels, repair workshop, licenses, money and records
+- **Realism** — cold starts and warm-up, knock and lugging, worn rings/valves/gasket/bearings/turbo, oil temperature and pressure, tire temperature and blowouts, brake heat and ABS, fuel use and gas stations, weather and day/night, traffic, police roadblocks/spike strips/helicopter, speed cameras
+- **Sound** — per-engine raw samples with load-based response, dyno room echo, radio
+- **Controls** — touch pedals and shifter, arrow steering, tilt, gamepad
 
-## Layout
+## Code layout
 
-- `index.html`, `voice.js`, `packs/`, `img/`, `files.json`: the built game, ready to play.
-- `source/src/`: the game source as numbered files, joined in order.
-- `source/split/`: the build step that splits the game into `index.html` plus loadable packs (see `source/split/README.md`).
-- `legacy/`: the earlier one-file version (Dec 24), kept as it was.
+`index.html` holds the markup/styles and loads the game scripts from `js/`
+(in order — `js/01.js` is core physics/audio). Engine audio and art are
+embedded as data URIs, so no other assets are needed.
 
-## Build from source
+## Reviewing with CodeRabbit
 
-```sh
-cd source
-python3 split/split.py src out/
-node split/build-voice.mjs src out/
-```
+`.coderabbit.yaml` is included. CodeRabbit reviews pull requests, so work on a
+branch and open a PR against `main` to get a review. Reviews are most useful on small, focused diffs; `js/01.js` and `js/13.js`
+are large because they embed audio/art data.
 
-`out/` then holds the same files as the top of this repo. `./build.sh` joins everything into one big HTML file for quick tests.
+## Known quirks
+
+- Some invisible legacy home controls remain in the markup because menus reuse
+  those nodes; removing them risks breaking the menus.
+- Sound quality is best judged on a real phone speaker/headphones.

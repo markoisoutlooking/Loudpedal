@@ -1,8 +1,0 @@
-<script>
-/* The room behind a car that is looked at up close at home: a cut of the garage picture (96h5a), with the feet of the car at gy.
-   W is the width the shop draws its room for. The old painted room that was here is gone. */
-window.GARAGE_ROOM = { W:440, draw:function(w, h, gy, night){
-  var q = document.createElement("canvas"), g = q.getContext("2d"), G = window.GARAGE2; q.width = Math.max(1, Math.round(w)); q.height = Math.max(1, Math.round(h)); g.fillStyle = "#2a1d1a"; g.fillRect(0, 0, q.width, q.height); g.fillStyle = "#26272b"; g.fillRect(0, gy - 20, q.width, q.height);
-  if (G && G.ready()){ var s = Math.max(w / 1920, gy / 520, (h - gy) / 120); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(G.pic(night ? "night" : "day"), w / 2 - 900 * s, gy - 520 * s, 1920 * s, 640 * s); } return q;
-} };
-</script>
