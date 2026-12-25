@@ -271,9 +271,18 @@ var leaveChoices = {
   uiPauseReplay:["Watch a replay?", "You'll switch from driving to a replay if one is available.", "Watch replay"]
 };
 document.addEventListener("click", function(e){
-  if (leaving || !driving || !$("uiPause").classList.contains("open")) return;
+  if (leaving || !$("uiPause").classList.contains("open")) return;
   var button = e.target.closest && e.target.closest("button"), choice = button && leaveChoices[button.id];
   if (!choice || !$("uiPause").contains(button)) return;
+  /* Only ask when a run is actually on the road: driving, not at home,
+     and the pause menu is the only screen open. In the shop, garage,
+     Places or any other menu, go straight there — and don't leave the
+     pause menu stacked open behind the destination. */
+  var onRoad = driving && !document.body.classList.contains("ui-home") &&
+    !leaveDialog.open &&
+    !($("drawer") && $("drawer").classList.contains("open")) &&
+    !overlays.some(function(id){ return id !== "uiPause" && $(id) && $(id).classList.contains("open"); });
+  if (!onRoad){ $("uiPause").classList.remove("open"); return; }
   e.preventDefault(); e.stopImmediatePropagation();
   leaveAction = button;
   $("uiLeaveTitle").textContent = choice[0];
@@ -288,6 +297,7 @@ $("uiLeaveContinue").addEventListener("click", function(){
   var action = leaveAction;
   leaveDialog.close();
   if (!action || !action.isConnected) return;
+  $("uiPause").classList.remove("open"); /* never linger behind garage/shop/etc. */
   leaving = true;
   try{ action.click(); } finally{ leaving = false; }
 });

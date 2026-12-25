@@ -3,8 +3,10 @@
    Data mirrored in updates.json at repo root. Bump VERSION and add an
    entry at the top of UPDATES for every release. */
 (function () {
-  var VERSION = "1.6.0";
+  var VERSION = "1.6.1";
   var UPDATES = [
+    { v: "1.6.1", date: "2026-12-24", title: "Exit menu fix", items: [
+      "Leave confirm only while driving: Garage, Shop, Home and Places open straight away when you are not on the road" ] },
     { v: "1.6.0", date: "2026-12-24", title: "Auction, crews + car check", items: [
       "Car Auction: five cars an evening, three looks, name the hidden fault, then bid against the room",
       "Car Check: scanner fault codes, 24-point inspection, oil, fluids, tires and battery, cold starts that matter",
