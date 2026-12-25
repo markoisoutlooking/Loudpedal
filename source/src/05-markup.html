@@ -1,0 +1,847 @@
+<body>
+<div class="rotate-banner" role="note"><span class="rotate-icon" aria-hidden="true">▭</span>
+  <span><b>Turn your phone sideways</b> — this game is built horizontal: full-screen road, steering left thumb, pedals right thumb.</span></div>
+<div class="wrap">
+
+  <!-- Engine picker + mode toggles -->
+  <div class="topbar">
+    <div class="engines" id="enginePicker" role="group" aria-label="Choose engine"></div>
+    <div class="toggles">
+      <div class="seg" role="group" aria-label="Transmission mode">
+        <button id="modeManual" aria-pressed="true">Manual</button>
+        <button id="modeAuto" aria-pressed="false">Automatic</button>
+      </div>
+      <div class="seg" role="group" aria-label="Speed units">
+        <button id="unitMph" aria-pressed="true">MPH</button>
+        <button id="unitKmh" aria-pressed="false">KM/H</button>
+      </div>
+      <button class="icon-btn" id="soundBtn" aria-pressed="true" title="Toggle sound">Sound on</button>
+    </div>
+  </div>
+
+  <!-- Mode / conditions / camera / panels -->
+  <div class="controlbar">
+    <div class="field">
+      <label for="modeSelect">Mode</label>
+      <select id="modeSelect">
+        <option value="drive">Free Drive · traffic</option>
+        <option value="drag">Drag Race · tree + ghost</option>
+        <option value="topspeed">Top Speed Run</option>
+        <option value="drift">Drift · score attack</option>
+        <option value="hill">Hill Climb</option>
+        <option value="city">City Streets</option>
+        <option value="tunnel">Tunnel Run · echo</option>
+        <option value="police">Police Chase</option>
+        <option value="delivery">Delivery Mission</option>
+        <option value="parking">Parking Challenge</option>
+        <option value="freeroam">Free Roam · jumps</option>
+        <option value="dyno">Dyno</option>
+        <optgroup label="Places">
+          <option value="rushhour">Rush Hour · heavy traffic</option>
+          <option value="highway">Highway · 4 lanes + exits</option>
+          <option value="weave" selected>Highway Weave · full-send traffic</option>
+          <option value="mountain">Mountain · hairpins</option>
+          <option value="coast">Beach Coast · ocean + palms</option>
+        <option value="desert">Desert Highway · mesas + cactus</option>
+          <option value="runway">Airport Runway Drag</option>
+          <option value="stunt">Stunt Park · big jumps</option>
+          <option value="meet">Car Meet · rev battle</option>
+          <option value="offroad">Off-Road · dirt + mud</option>
+          <option value="rally">Rally · co-driver notes</option>
+        </optgroup>
+        <optgroup label="Races + missions">
+          <option value="autocross">Autocross · cones</option>
+          <option value="airace">AI Race · 3 opponents</option>
+          <option value="championship">Championship · 3 rounds</option>
+          <option value="tandem">Drift Tandem · follow AI</option>
+          <option value="touge">Touge Battle · mountain duel</option>
+          <option value="pinkslip">Pink Slip Drag · bet cash</option>
+          <option value="taxi">Taxi Missions</option>
+          <option value="ambulance">Ambulance · lights + siren</option>
+          <option value="fire">Fire Truck · spray the fire</option>
+          <option value="monster">Monster Truck Crush</option>
+          <option value="train">Train Crossing</option>
+          <option value="drawbridge">Drawbridge Jump</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="field">
+      <label for="condSelect">Conditions</label>
+      <select id="condSelect">
+        <option value="sunset">Sunset</option>
+        <option value="day" selected>Day</option>
+        <option value="night">Night · headlights</option>
+        <option value="rain">Rain · puddles</option>
+        <option value="snow">Snow · slippery</option>
+        <option value="storm">Storm · lightning + wipers</option>
+        <option value="fog">Fog · low visibility</option>
+        <option value="cycle">Day / Night cycle</option>
+      </select>
+    </div>
+    <button class="ctl-btn" id="cameraBtn" aria-label="Change camera view">Camera: Side</button>
+    <button class="ctl-btn" id="launchBtn" aria-pressed="false" title="Arm launch control">Launch: Off</button>
+    <button class="ctl-btn" id="resetBtn" title="Reset position and run">Restart run</button>
+    <button class="ctl-btn" id="garageBtn">Garage</button>
+    <button class="ctl-btn" id="soundPanelBtn">Sound</button>
+    <button class="ctl-btn" id="recordsBtn">Records</button>
+    <button class="ctl-btn" id="photoBtn">Photo</button>
+    <button class="ctl-btn" id="extrasBtn">Extras</button>
+    <button class="ctl-btn" id="padBtn" aria-pressed="false" title="Bluetooth / USB controller">Pad: —</button>
+  </div>
+
+  <div class="layout">
+    <div class="left">
+      <!-- Road view -->
+      <section class="stage" aria-label="Road view">
+        <canvas id="roadCanvas"></canvas>
+        <div class="shift-flash" id="shiftFlash"></div>
+        <div class="chips">
+          <span class="chip warn" id="chipStall" hidden>STALLED</span>
+          <span class="chip warn" id="chipLimiter" hidden>REV LIMITER</span>
+          <span class="chip warn" id="chipSpin" hidden>WHEELSPIN</span>
+          <span class="chip boost" id="chipBoost" hidden>BOOST</span>
+          <span class="chip good" id="chipMatch" hidden>REV-MATCHED</span>
+          <span class="chip warn" id="chipHot" hidden>ENGINE HOT</span>
+          <span class="chip" id="chipAuto" hidden>AUTO</span>
+          <span class="chip warn" id="chipFuel" hidden>LOW FUEL</span>
+          <span class="chip good" id="chipDrift" hidden>DRIFT +0</span>
+          <span class="chip warn" id="chipHydro" hidden>HYDROPLANING</span>
+          <span class="chip warn" id="chipOffroad" hidden>OFF ROAD</span>
+          <span class="chip good" id="chipShift" hidden>PERFECT SHIFT</span>
+          <span class="chip" id="chipMoney">$3,000</span>
+          <span class="chip warn" id="chipWarn" hidden>WARNING</span>
+        </div>
+                <div class="police-flash" id="policeFlash"></div>
+        <div class="objective" id="objectiveBar">Free drive</div>
+        <div class="tree" id="treeLights" aria-hidden="true">
+          <span>DRAG TREE</span><i></i><i></i><i></i><i></i>
+        </div>
+        <button id="soundPill" hidden aria-label="Tap to enable sound">Tap for sound</button>
+        <button class="steer-btn" id="steerLeft" aria-label="Steer left, hold">◀</button>
+        <button class="steer-btn" id="steerRight" aria-label="Steer right, hold">▶</button>
+          <button class="pedal clutch" id="pedalClutch" data-slider="clutch" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Clutch slider, slide up to press the clutch, ease down through the bite zone to launch">
+            <span class="track-area"><span class="fill"></span><span class="bite-zone" id="biteZone"><span>BITE</span></span><span class="grip"></span>
+            <span class="ticks"><i data-tick="25"></i><i data-tick="50"></i><i data-tick="75"></i></span>
+            <span class="thumb"></span></span><span class="pval">0%</span>
+            <span class="pkey">SHIFT / C</span><span class="plabel">CLUTCH</span>
+          </button>
+        <div id="signalPad" role="group" aria-label="Turn signals">
+          <button class="sig-btn" id="sigLeftBtn" aria-pressed="false" aria-label="Left turn signal, tap to toggle"><span>◀</span><small>LEFT</small></button>
+          <button class="sig-btn haz" id="hazardPadBtn" aria-pressed="false" aria-label="Hazard lights, tap to toggle"><span>▲</span><small>HAZARD</small></button>
+          <button class="sig-btn" id="sigRightBtn" aria-pressed="false" aria-label="Right turn signal, tap to toggle"><span>▶</span><small>RIGHT</small></button>
+        </div>
+        <div class="stage-actions">
+          <button id="backfireBtn" aria-label="Backfire, tap for pops and flames">BACKFIRE</button>
+          <button id="stageBrake" aria-label="Handbrake, hold" aria-pressed="false"><span class="hb-sym" aria-hidden="true">(!)</span><small>H-BRAKE</small></button>
+        </div>
+        <div class="photo-bar" id="photoBar">
+          <button id="photoAngleBtn">Angle: Rear ¾</button>
+          <button id="photoSnapBtn">Save photo</button>
+          <button id="photoExitBtn">Exit photo</button>
+        </div>
+        <div class="replay-bar" id="replayBar">
+          <button id="replayPlayBtn">Pause</button>
+          <input type="range" id="replayScrub" min="0" max="1000" value="0" aria-label="Replay position">
+          <button id="replayAngleBtn">Angle: Chase</button>
+          <button id="replayExitBtn">Exit</button>
+        </div>
+        <button class="context-btn" id="contextBtn">Action</button>
+        <div class="backup-view" id="backupView"><span id="backupLabel">REAR CAM</span><canvas id="backupCanvas" width="460" height="288"></canvas></div>
+        <div class="stage-msg msg-hide" id="stageMsg" aria-live="polite"></div>
+      </section>
+
+      <div class="quickbar" aria-label="Quick actions">
+        <div class="stage-tools-row" aria-label="Quick actions">
+          <button id="hornBtn" aria-label="Horn, hold">HORN</button>
+          <button id="signalLeftBtn" aria-pressed="false" aria-label="Left turn signal">◀ SIG</button>
+          <button id="signalRightBtn" aria-pressed="false" aria-label="Right turn signal">SIG ▶</button>
+          <button id="hazardBtn" aria-pressed="false" aria-label="Hazard lights">HAZARD</button>
+          <button id="slowBtn" aria-pressed="false" aria-label="Slow motion">SLOW-MO</button>
+        </div>
+      </div>
+      <!-- Instrument cluster -->
+      <section class="card" aria-label="Instrument cluster">
+          <div class="telltale-row" id="telltaleRow" aria-label="Warning lights">
+            <span class="tell arrow" id="tellLeft" title="Left turn signal">◀</span>
+            <span class="tell cel" id="tellCel" title="Check engine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 10V7h4l2 3h5v7h-3l-2 2H7v-3H4v-6h3z" stroke-linejoin="round"/></svg></span>
+            <span class="tell" id="tellOil" title="Oil pressure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 13h4l2-4h7l2 3h3v5h-3v2H7v-2H3z" stroke-linejoin="round"/><path d="M18 5c1.2 1.6 1.2 2.8 0 3.8C16.8 7.8 16.8 6.6 18 5z" fill="currentColor" stroke="none"/></svg></span>
+            <span class="tell" id="tellTemp" title="Coolant temperature"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 18h3l1-5h3l1-4h4l1 4h3v5h-3l-1 2H8l-1-2H4z" stroke-linejoin="round"/><path d="M7 6v3M5.5 7.5h3"/></svg></span>
+            <span class="tell" id="tellBatt" title="Battery / charging"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="8" width="18" height="10" rx="1"/><path d="M7 8V5h4v3M13 8V5h4v3M7 13h3M15 11v4M13 13h4"/></svg></span>
+            <span class="tell" id="tellFuel" title="Low fuel">⛽</span>
+            <span class="tell" id="tellBrake" title="Brake / handbrake">(!)</span>
+            <span class="tell" id="tellAbs" title="ABS">ABS</span>
+            <span class="tell" id="tellTc" title="Traction control">TC</span>
+            <span class="tell" id="tellTire" title="Tire">◉</span>
+            <span class="tell" id="tellLights" title="Headlights">☀</span>
+            <span class="tell arrow" id="tellRight" title="Right turn signal">▶</span>
+          </div>
+        <div class="dash">
+          <div class="gauge" id="tachGauge">
+            <div class="gauge-label"><div class="val" id="rpmVal">0</div><div class="unit">RPM ×1000</div></div>
+          </div>
+          <div class="center-cluster">
+            <div class="shift-leds" id="shiftLeds" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="gear-big neutral" id="gearBig">N</div>
+            <div class="gear-sub" id="gearSub">NEUTRAL</div>
+            <div class="tach-bar" aria-hidden="true"><i id="tachBarFill"></i></div>
+            <div class="temp-pill" id="tempPill" aria-label="Engine temperature"><span>TEMP</span><b id="tempPillVal">78°C</b><span class="tr"><i id="tempPillFill"></i></span></div>
+            <div class="fuel-pill" id="fuelPill" aria-label="Fuel level"><span>FUEL</span><span class="tr"><i id="fuelPillFill"></i></span><b id="fuelPillVal">100%</b></div>
+            <div class="mini-warn" id="miniWarn"></div>
+            <div class="mini-bars" aria-hidden="true">
+              <div class="mb"><span>BOOST</span><div class="tr"><i id="miniBoost"></i></div></div>
+              <div class="mb temp"><span>TEMP</span><div class="tr"><i id="miniTemp"></i></div></div>
+              <div class="mb fuel"><span>FUEL</span><div class="tr"><i id="miniFuel"></i></div></div>
+            </div>
+            <button class="start-btn on" id="startBtn" aria-label="Start or stop engine"><small>ENGINE</small><span id="startLabel">STOP</span></button>
+          </div>
+          <div class="gauge" id="speedGauge">
+            <div class="gauge-label"><div class="val" id="speedVal">0</div><div class="unit" id="speedUnit">MPH</div></div>
+          </div>
+        </div>
+
+        <div class="race-dash" id="raceDash" aria-label="Race dash">
+          <div class="rd" style="flex:2 1 150px"><div class="k">Shift lights</div><div class="shift-lights" id="shiftLights"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="warn-lights" id="warnLights"></div></div>
+          <div class="rd"><div class="k">Boost peak</div><div class="v" id="rdBoost">0.00 bar</div></div>
+          <div class="rd"><div class="k">Oil · Water</div><div class="v" id="rdOil">—</div></div>
+          <div class="rd"><div class="k">Volts · G</div><div class="v" id="rdVolt">—</div></div>
+          <div class="rd"><div class="k">Odo · Trip</div><div class="v" id="rdOdo">0.0 km</div></div>
+        </div>
+        <div class="readouts">
+          <div class="readout">
+            <div class="k" id="boostKey">Boost</div>
+            <div class="v" id="boostVal">0.00 <small>bar</small></div>
+            <div class="meter"><i id="boostMeter"></i></div>
+          </div>
+          <div class="readout">
+            <div class="k">Engine temp</div>
+            <div class="v" id="tempVal">78 <small>°C</small></div>
+            <div class="meter temp"><i id="tempMeter"></i></div>
+          </div>
+          <div class="readout">
+            <div class="k">Engine load</div>
+            <div class="v" id="loadVal">0 <small>%</small></div>
+            <div class="meter"><i id="loadMeter" style="background:var(--orange)"></i></div>
+          </div>
+          <div class="readout">
+            <div class="k" id="accelKey">0–60 mph</div>
+            <div class="v" id="accelVal">— <small>s</small></div>
+            <div class="meter"><i id="tripMeter" style="background:var(--cyan)"></i></div>
+          </div>
+        </div>
+
+        <div class="inputs">
+          <div class="input-bar">
+            <div class="k"><span>Clutch</span><output id="clutchOut">0%</output></div>
+            <div class="track"><i id="barClutch"></i><span class="bite" id="biteMark" title="Bite point"></span></div>
+          </div>
+          <div class="input-bar">
+            <div class="k"><span>Brake</span><output id="brakeOut">0%</output></div>
+            <div class="track"><i id="barBrake"></i></div>
+          </div>
+          <div class="input-bar">
+            <div class="k"><span>Throttle</span><output id="throttleOut">0%</output></div>
+            <div class="track"><i id="barThrottle"></i></div>
+          </div>
+        </div>
+      </section>
+      <section class="stats-strip" aria-label="Car condition and score">
+        <div class="stat" id="statFuelBox"><div class="k" id="statFuelKey">Fuel</div><div class="v" id="statFuel">100%</div><div class="meter"><i id="statFuelMeter" style="background:var(--green)"></i></div></div>
+        <div class="stat" id="statDamageBox"><div class="k">Damage</div><div class="v" id="statDamage">0%</div><div class="meter"><i id="statDamageMeter" style="background:var(--red)"></i></div></div>
+        <div class="stat"><div class="k">Tires</div><div class="v" id="statTires">25°C</div><div class="meter"><i id="statTireMeter" style="background:var(--orange)"></i></div></div>
+        <div class="stat"><div class="k">Gearbox</div><div class="v" id="statGearbox">100%</div><div class="meter"><i id="statGearboxMeter" style="background:var(--cyan)"></i></div></div>
+        <div class="stat"><div class="k">Score</div><div class="v" id="statScore">0</div><div class="meter"><i id="statScoreMeter" style="background:var(--amber)"></i></div></div>
+        <div class="stat"><div class="k">Cash</div><div class="v" id="statMoney">$3,000</div><div class="meter"><i id="statMoneyMeter" style="background:var(--green);width:30%"></i></div></div>
+        <div class="stat"><div class="k" id="statModeKey">Best</div><div class="v" id="statMode">—</div><div class="meter"><i id="statModeMeter" style="background:var(--green)"></i></div></div>
+      </section>
+    </div>
+
+    <div class="right">
+      <!-- Shifter -->
+      <section class="card shifter" aria-label="Gear shifter">
+        <h2 style="padding:0">Shifter</h2>
+        <div class="gear-grid" id="gearGrid"></div>
+        <div class="paddles">
+          <button class="paddle" id="shiftDown" aria-label="Shift down">− &nbsp;SHIFT DOWN</button>
+          <button class="paddle" id="shiftUp" aria-label="Shift up">SHIFT UP&nbsp; +</button>
+        </div>
+        <button class="handbrake" id="handbrakeBtn" aria-pressed="false">(!)&nbsp; HANDBRAKE · Space</button>
+        <div class="mini-row" role="group" aria-label="Gearbox type">
+          <button id="gearboxHBtn" aria-pressed="true">H-pattern</button>
+          <button id="gearboxSeqBtn" aria-pressed="false">Sequential paddles</button>
+          <button id="heelToeBtn" aria-pressed="false">Heel-toe assist</button>
+        </div>
+        <div class="hgate-wrap" id="hgateWrap">
+          <div class="hgate" id="hgate" aria-label="H-pattern shifter. Drag the knob through the gates.">
+            <svg viewBox="0 0 320 196" preserveAspectRatio="none" aria-hidden="true">
+              <g stroke="#3d4d66" stroke-width="13" stroke-linecap="round">
+                <line x1="64" y1="34" x2="64" y2="162"/><line x1="128" y1="34" x2="128" y2="162"/>
+                <line x1="192" y1="34" x2="192" y2="162"/><line x1="256" y1="34" x2="256" y2="162"/>
+                <line x1="64" y1="98" x2="256" y2="98"/>
+              </g>
+              <g fill="#c3d2e2" font-family="IBM Plex Mono,monospace" font-size="17" font-weight="700" text-anchor="middle">
+                <text x="64" y="24">1</text><text x="128" y="24">3</text><text x="192" y="24">5</text><text x="256" y="24">R</text>
+                <text x="64" y="188">2</text><text x="128" y="188">4</text><text x="192" y="188">6</text>
+                <text x="160" y="92" font-size="11" fill="#5d6d80">N</text>
+              </g>
+            </svg>
+            <div class="knob" id="hKnob">N</div>
+          </div>
+          <p class="pedal-note" style="padding:7px 2px 0">Drag the knob through the gates. Clutch in — slam it diagonally or miss the gate and it grinds. Wrong revs = synchro fights you.</p>
+        </div>
+      </section>
+
+      <!-- Pedals -->
+      <section class="card pedals-card" aria-label="Pedals">
+        <h2>Pedals — drag the sliders</h2>
+        <div class="pedals">
+          <button class="pedal brake" id="pedalBrake" data-slider="brake" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Brake slider, slide up for more brake">
+            <span class="track-area"><span class="fill"></span><span class="grip"></span>
+            <span class="ticks"><i data-tick="25"></i><i data-tick="50"></i><i data-tick="75"></i></span>
+            <span class="thumb"></span></span><span class="pval">0%</span>
+            <span class="pkey">S / ↓</span><span class="plabel">BRAKE</span>
+          </button>
+          <button class="pedal gas" id="pedalGas" data-slider="gas" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Gas slider, slide up for more throttle">
+            <span class="track-area"><span class="fill"></span><span class="grip"></span>
+            <span class="ticks"><i data-tick="25"></i><i data-tick="50"></i><i data-tick="75"></i></span>
+            <span class="thumb"></span></span><span class="pval">0%</span>
+            <span class="pkey">W / ↑</span><span class="plabel">GAS</span>
+          </button>
+        </div>
+        <p class="pedal-note" id="pedalNote"><b>Drag</b> each slider — up is more. The response is adaptive: fine control at low gas/brake, and the clutch’s blue <b>BITE</b> zone is stretched over most of the travel so launches are easy to feather. All three work at once (multi-touch) alongside steering, shifting and the keyboard. Curve + spring-back settings live in <b>Garage</b>.</p>
+      </section>
+
+      <!-- Engine specs -->
+      <section class="card specs" aria-label="Engine specifications">
+        <h2>Engine</h2>
+        <div class="spec-name" id="specName">—</div>
+        <div class="spec-sub" id="specSub">—</div>
+        <div class="spec-grid" id="specGrid"></div>
+        <div class="curve-wrap">
+          <div class="k">Power and torque</div>
+          <canvas id="torqueCanvas" width="640" height="208"></canvas>
+        </div>
+        <div class="ratios" id="ratioChips"></div>
+        <div class="curve-wrap"><div class="k">Top speed in each gear</div>
+          <canvas id="gearGraphCanvas" width="640" height="190" style="width:100%;height:148px;display:block;background:var(--panel2);border:1px solid var(--line);border-radius:12px"></canvas></div>
+      </section>
+
+      <!-- How to drive -->
+      <section class="card" aria-label="How to drive">
+        <h2>How to drive</h2>
+        <p class="howto">
+          <b>Launch:</b> drag the clutch slider up (or hold Shift), select <b>1</b>, add gas to ~2,500 rpm, then ease the clutch slider <b>down</b> through the blue BITE zone.
+          <b>Shift:</b> clutch in → <b>E</b> up / <b>Q</b> down → clutch out.
+          <b>Steer:</b> drag on the road, hold ◀ ▶, or A/D. <b>Downshift smoothly:</b> blip the gas while the clutch is in so revs match the lower gear.
+          Lift off in gear and the engine brakes you; floor it in 1st and the driven wheels break loose.
+          <b>On phone:</b> drag the clutch, brake and gas sliders for analog control — hold the clutch in its blue BITE zone while you feed in gas with another finger, and steer or shift with a third.
+        </p>
+        <div class="keys">
+          <div><span>Gas</span><span><kbd>W</kbd> <kbd>↑</kbd></span></div>
+          <div><span>Brake</span><span><kbd>S</kbd> <kbd>↓</kbd></span></div>
+          <div><span>Clutch</span><span><kbd>Shift</kbd> <kbd>C</kbd></span></div>
+          <div><span>Shift up / down</span><span><kbd>E</kbd> <kbd>Q</kbd></span></div>
+          <div><span>Handbrake</span><kbd>Space</kbd></div>
+          <div><span>Start / stop</span><kbd>Enter</kbd></div>
+          <div><span>Next engine</span><kbd>F</kbd></div>
+          <div><span>Auto / manual</span><kbd>M</kbd></div>
+          <div><span>Steer</span><span><kbd>A</kbd> <kbd>D</kbd></span></div>
+          <div><span>Backfire</span><kbd>B</kbd></div>
+          <div><span>Camera</span><kbd>V</kbd></div>
+          <div><span>Launch control</span><kbd>L</kbd></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ===== UI overhaul shell ===== -->
+<div id="uiHudTop" aria-label="Driving menu">
+  <div class="ui-row"><button class="ui-hud-btn" id="uiMenuBtn" aria-label="Pause and menu">☰ Menu</button></div>
+  <div class="ui-row">
+    <span class="ui-hud-btn" id="uiMoney">$3,000</span>
+    <button class="ui-hud-btn" id="uiCameraBtn" aria-label="Change camera view">Camera</button>
+    <button class="ui-hud-btn" id="uiSoundBtn" aria-label="Sound on or off">Sound</button>
+    <button class="ui-hud-btn" id="uiAbBtn" aria-label="Flip sound between new and old mix">A/B · New</button>
+  </div>
+</div>
+<button id="uiHudReveal" aria-label="Show menu, camera and sound A B">···</button>
+
+<div class="ui-overlay open" id="uiHome" role="dialog" aria-label="Home">
+  <div class="ui-scrim"></div>
+  <div id="uiHomeTop"><div class="brand">LOUD <i>PEDAL</i></div><div id="uiHomeCash">$3,000</div></div>
+  <div class="ui-panel" id="uiHomePanel">
+    <h1>Ready to <i>drive?</i></h1>
+    <p class="ui-sub">Pick your car and where to drive. Then hit DRIVE.</p>
+    <h3>Your car</h3>
+    <div class="ui-carousel">
+      <button class="arrow" id="uiBodyPrev" aria-label="Previous car">‹</button>
+      <div class="carname"><b id="uiBodyName">Pico Hatch</b><span id="uiBodyTrait">Balanced and easy</span></div>
+      <button class="arrow" id="uiBodyNext" aria-label="Next car">›</button>
+    </div>
+    <div id="uiPaintDots" role="group" aria-label="Paint colour"></div>
+    <h3>Engine</h3>
+    <div id="uiEngineSlot"></div>
+    <p class="ui-sub" id="uiEngineSummary">—</p>
+    <div class="ui-row" style="margin-top:10px">
+      <button class="ui-btn" id="uiHearBtn">🔊 Hear it</button>
+      <button class="ui-btn" id="uiPistonsBtn">See the pistons</button>
+    </div>
+    <p class="ui-sub">Some engines pop and bang when you lift off. Some stay quiet. That is real — it depends on the engine.</p>
+    <h3>Where to drive</h3>
+    <div class="ui-mode3" id="uiModeTop3"></div>
+    <div class="ui-row" style="margin-top:8px"><button class="ui-btn" id="uiMoreModesBtn">More places &amp; races…</button></div>
+    <h3>Weather &amp; time</h3>
+    <div class="ui-chips" id="uiCondChips"></div>
+    <h3>Gearbox</h3>
+    <div class="ui-row">
+      <button class="ui-btn" id="uiManualBtn" aria-pressed="true">Manual — you shift</button>
+      <button class="ui-btn" id="uiAutoBtn" aria-pressed="false">Automatic — easy</button>
+    </div>
+    <p class="ui-sub" id="uiOrientNote">Orientation buttons sit beside DRIVE. Horizontal is best for driving.</p>
+  </div>
+  <div id="uiOrientBar" role="group" aria-label="Screen orientation">
+    <button class="ui-btn" data-orient="horizontal" aria-pressed="true">▭ Horizontal</button>
+    <button class="ui-btn" data-orient="vertical" aria-pressed="false">▯ Vertical</button>
+    <button class="ui-btn" data-orient="auto" aria-pressed="false">Auto</button>
+  </div>
+  <div id="uiHomeSecondary">
+    <button class="ui-btn" id="uiLearnBtn">Learn</button>
+    <button class="ui-btn" id="uiDealerBtn">Dealer</button>
+    <button class="ui-btn" id="uiGarageBtn">Garage</button>
+    <button class="ui-btn" id="uiShopBtn">Shop</button>
+    <button class="ui-btn" id="uiLicenseBtn">Licenses</button>
+    <button class="ui-btn" id="uiSettingsBtn">Settings</button>
+  </div>
+  <button class="ui-primary" id="uiDrive">DRIVE<small id="uiDriveSub">Free Drive · Day</small></button>
+</div>
+
+<div class="ui-overlay" id="uiModes" role="dialog" aria-label="Choose where to drive">
+  <div class="ui-scrim" data-close="uiModes"></div>
+  <div class="ui-panel ui-sheet">
+    <button class="ui-close" data-close="uiModes" aria-label="Close">✕</button>
+    <h2>Where to drive?</h2>
+    <p class="ui-sub">Tap a place. You can change any time from the menu.</p>
+    <div style="margin-top:14px"><input id="uiModeSearch" type="search" placeholder="Search places and races…" aria-label="Search modes"></div>
+    <div id="uiModeGroups"></div>
+    <p class="ui-sub" id="uiModeEmpty" hidden>Nothing matches that search. Try “city”, “drag” or “drift”.</p>
+    <h3>Weather &amp; time</h3>
+    <div class="ui-chips" id="uiCondChips2"></div>
+    <h3>Season</h3>
+    <div class="ui-chips" id="uiSeasonChips2"></div>
+    <div class="ui-row" style="margin-top:18px">
+      <button class="ui-btn ui-primary" id="uiModesDrive" style="font-size:19px">Drive here</button>
+    </div>
+  </div>
+</div>
+
+<div class="ui-overlay" id="uiLearn" role="dialog" aria-label="Learn to drive">
+  <div class="ui-scrim" data-close="uiLearn"></div>
+  <div class="ui-panel ui-sheet">
+    <button class="ui-close" data-close="uiLearn" aria-label="Close">✕</button>
+    <h2>Learn in 2 minutes</h2>
+    <p class="ui-sub">Plain and simple — six steps, then drive Highway Weave.</p>
+    <ol class="ui-learn-steps">
+      <li><b class="n">1</b><span><b>Clutch up.</b> Push the blue CLUTCH slider all the way up.</span></li>
+      <li><b class="n">2</b><span><b>Pick 1st gear.</b> Tap <b>1</b> in the gear box.</span></li>
+      <li><b class="n">3</b><span><b>A little gas.</b> Push the green GAS slider up a bit.</span></li>
+      <li><b class="n">4</b><span><b>Ease the clutch down</b> slowly, through the blue BITE zone. The car rolls.</span></li>
+      <li><b class="n">5</b><span><b>Steer</b> with the ◀ ▶ pads. <b>Brake</b> with the red slider.</span></li>
+      <li><b class="n">6</b><span><b>Shift up:</b> clutch up, tap the next gear, clutch down.</span></li>
+    </ol>
+    <div class="ui-row">
+      <button class="ui-btn ui-primary" id="uiPracticeBtn">Practice now</button>
+      <button class="ui-btn" data-close="uiLearn">Not now</button>
+    </div>
+    <div id="uiHowSlot"></div>
+  </div>
+</div>
+
+<div class="ui-overlay" id="uiSettings" role="dialog" aria-label="Settings">
+  <div class="ui-scrim" data-close="uiSettings"></div>
+  <div class="ui-panel ui-sheet">
+    <button class="ui-close" data-close="uiSettings" aria-label="Close">✕</button>
+    <h2>Settings</h2>
+    <h3>Orientation</h3>
+    <div class="ui-setting"><div class="lab"><b>Screen orientation</b><span>Horizontal forces a landscape layout, even if your phone is upright. Turn your phone sideways to match.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Orientation" style="margin-bottom:8px">
+      <button class="ui-btn" data-orient="horizontal" aria-pressed="true">▭ Horizontal</button>
+      <button class="ui-btn" data-orient="vertical" aria-pressed="false">▯ Vertical</button>
+      <button class="ui-btn" data-orient="auto" aria-pressed="false">Auto</button>
+    </div>
+    <h3>Driving</h3>
+    <div class="ui-setting"><div class="lab"><b>Gearbox</b><span>It belongs to the car. Tap to see it in the garage or swap it.</span></div>
+      <button class="ui-btn" id="uiSetGearbox">Manual</button></div>
+    <div class="ui-setting"><div class="lab"><b>Heel-toe help</b><span>Blips the gas for you on downshifts. Smoother, less jerky.</span></div>
+      <button class="ui-btn" data-proxy="heelToeBtn">Off</button></div>
+    <div class="ui-setting"><div class="lab"><b>Ignition key</b><span>Automatic: one tap turns it for you. Manual: drag the key to Start and hold it until the engine fires. For cars with a key.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Ignition key" style="margin-bottom:8px">
+      <button class="ui-btn" data-keyturn="auto" aria-pressed="true">Automatic</button>
+      <button class="ui-btn" data-keyturn="manual" aria-pressed="false">Manual</button>
+    </div>
+    <div class="ui-setting"><div class="lab"><b>Launch control</b><span>Holds the revs for a perfect start.</span></div>
+      <button class="ui-btn" data-proxy="launchBtn">Off</button></div>
+    <div class="ui-setting"><div class="lab"><b>Steering</b><span>Arrows in your left thumb zone, or tilt the phone.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Steering type" style="margin-bottom:8px">
+      <button class="ui-btn" data-steermode="arrows" aria-pressed="true">◀ ▶ Arrows</button>
+      <button class="ui-btn" data-steermode="tilt" aria-pressed="false">Tilt</button>
+    </div>
+    <div class="ui-slider-row"><span>Steering size</span>
+      <input type="range" id="uiSteerSize" min="70" max="140" value="100" aria-label="Steering size">
+      <output id="uiSteerSizeOut">100%</output></div>
+    <div class="ui-setting"><div class="lab"><b>Handling assist</b><span>Real: heavy steering, mild understeer, you catch every slide. Sport: balanced. Casual: extra grip and stability help.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Handling assist" style="margin-bottom:8px">
+      <button class="ui-btn" data-assist="real" aria-pressed="false">Real</button>
+      <button class="ui-btn" data-assist="sport" aria-pressed="true">Sport</button>
+      <button class="ui-btn" data-assist="casual" aria-pressed="false">Casual</button>
+    </div>
+    <div class="ui-setting"><div class="lab"><b>Drive mode</b><span>Eco caps the throttle and sips fuel. Sport is the normal map. Track is full attack — and the only mode where anti-lag bangs.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Drive mode" style="margin-bottom:8px">
+      <button class="ui-btn" data-drivemode="eco" aria-pressed="false">Eco</button>
+      <button class="ui-btn" data-drivemode="sport" aria-pressed="true">Sport</button>
+      <button class="ui-btn" data-drivemode="track" aria-pressed="false">Track</button>
+    </div>
+    <div class="ui-setting"><div class="lab"><b>Drivetrain</b><span>FWD is traction-limited and pushes wide. RWD rotates and drifts easiest. AWD puts power down hardest and stays planted.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Drivetrain" style="margin-bottom:8px">
+      <button class="ui-btn" data-drivetrain="fwd" aria-pressed="false">FWD</button>
+      <button class="ui-btn" data-drivetrain="rwd" aria-pressed="true">RWD</button>
+      <button class="ui-btn" data-drivetrain="awd" aria-pressed="false">AWD</button>
+    </div>
+    <div class="ui-setting"><div class="lab"><b>Turn signals</b><span>Tap ◀ ▶ above the steering (or , . / [ ] keys; / = hazard). Front + rear lamps and the dash arrows blink together with a relay click, and they cancel after the lane change settles. Hazard is the amber triangle.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Turn signal options" style="margin-bottom:8px">
+      <button class="ui-btn" id="uiSigClickBtn" aria-pressed="true">Click sound: On</button>
+      <button class="ui-btn" id="uiSigCancelBtn" aria-pressed="true">Auto-cancel: On</button>
+    </div>
+    <div class="ui-setting"><div class="lab"><b>Temperature unit</b><span>Coolant temp on the cluster. Blue = cold, amber = hot (105°C), red = overheating (115°C).</span></div>
+      <button class="ui-btn" id="uiTempUnitBtn" aria-pressed="false">°C</button></div>
+    <div class="ui-setting"><div class="lab"><b>Clean drive screen</b><span>Road, car, gauges, pedals, shifter, steering. Everything else waits in pause.</span></div>
+      <button class="ui-btn" id="uiCleanBtn" aria-pressed="true">On</button></div>
+    <div class="ui-setting"><div class="lab"><b>Button layout</b><span>Drag the pedals, shifter and steering where your thumbs want them.</span></div>
+      <button class="ui-btn" id="uiLayoutBtn">Edit layout</button></div>
+    <div class="ui-setting"><div class="lab"><b>Controller</b><span>Bluetooth or USB gamepad.</span></div>
+      <button class="ui-btn" data-proxy="padBtn">—</button></div>
+    <div class="ui-slider-row"><span>Pedal curve</span>
+      <input type="range" id="sliderCurve" min="0" max="100" value="60" aria-label="Pedal curve">
+      <output id="sliderCurveOut">60%</output></div>
+    <p class="ui-sub" id="sliderCurveNote" style="margin:4px 0 10px">Higher gives finer control at the start of the pedal, and full power comes in faster at the top.</p>
+    <div class="ui-row" style="margin-bottom:8px"><button class="ui-btn" id="sliderSpringBtn" aria-pressed="true">Gas/brake spring back: On</button></div>
+    <h3>Sound</h3>
+    <div class="ui-setting"><div class="lab"><b>Phone vibration</b><span>Feel the engine pull, the shifts, backfires and crashes. Calm cruising stays still.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Phone vibration" style="margin-bottom:8px">
+      <button class="ui-btn" data-haptic="off" aria-pressed="true">Off</button>
+      <button class="ui-btn" data-haptic="light" aria-pressed="false">Light</button>
+      <button class="ui-btn" data-haptic="strong" aria-pressed="false">Strong</button>
+    </div>
+    <div class="ui-setting"><div class="lab"><b>Sound</b><span>Engines, turbo, traffic, sirens, weather and road noise.</span></div>
+      <button class="ui-btn" data-proxy="soundBtn">On</button></div>
+    <div class="ui-setting"><div class="lab"><b>Sound mixer</b><span>Exhaust, turbo, intake and crackle volume, radio, and phone speaker or headphones.</span></div>
+      <button class="ui-btn" id="uiSetSoundPanel">Open</button></div>
+    <div class="ui-setting"><div class="lab"><b>Exhaust</b><span>Stock is quiet with few pops. Sport is the sweet spot. Titanium is brighter. Straight-pipe is loud, rough and pops hard.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Exhaust type" style="margin-bottom:8px">
+      <button class="ui-btn" data-exhaust="stock" aria-pressed="false">Stock</button>
+      <button class="ui-btn" data-exhaust="sport" aria-pressed="true">Sport</button>
+      <button class="ui-btn" data-exhaust="titanium" aria-pressed="false">Titanium</button>
+      <button class="ui-btn" data-exhaust="straight" aria-pressed="false">Straight-pipe</button>
+    </div>
+    <div class="ui-setting"><div class="lab"><b>Backfire</b><span>Earned, not random: hard driving loads the hot exhaust with unburnt fuel, then lift-off, downshifts and the limiter set it off in irregular clusters with pixel flames. Cold engine or stock exhaust: almost none. Gentle cruising: none. Each engine pops its own way. Diesel and electric: never. V6 and small three-cylinder: only with a straight pipe or anti-lag.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Backfire mode" style="margin-bottom:8px">
+      <button class="ui-btn" data-backfire="off" aria-pressed="false">Off</button>
+      <button class="ui-btn" data-backfire="realistic" aria-pressed="true">Realistic</button>
+      <button class="ui-btn" data-backfire="aggressive" aria-pressed="false">Aggressive</button>
+    </div>
+    <h3>Look</h3>
+    <div class="ui-setting"><div class="lab"><b>Graphics quality</b><span id="uiQualityNote">2D pixel mode: crisp integer-scaled pixels, locked smooth frame rate on phone.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Graphics quality" style="margin-bottom:8px">
+      <button class="ui-btn" data-quality="sharp" aria-pressed="true">Sharp</button>
+      <button class="ui-btn" data-quality="balanced" aria-pressed="false">Balanced</button>
+      <button class="ui-btn" data-quality="smooth" aria-pressed="false">Smooth</button>
+    </div>
+    <div class="ui-setting"><div class="lab"><b>Gauges</b><span>Modern, Classic dials, or Minimal gear + speed. Warning row: green arrows = signals, amber engine = check engine (flashing = serious, power cut), oil can, thermometer, battery, fuel, brake, ABS, TC, tire, lights. Only lit icons need attention.</span></div></div>
+    <div class="ui-row" role="group" aria-label="Gauge style" style="margin-bottom:8px">
+      <button class="ui-btn" data-gauge="modern" aria-pressed="true">Modern</button>
+      <button class="ui-btn" data-gauge="classic" aria-pressed="false">Classic</button>
+      <button class="ui-btn" data-gauge="minimal" aria-pressed="false">Minimal</button>
+    </div>
+    <div class="ui-setting"><div class="lab"><b>HUD size</b><span>Gauge cluster size. Small is made for phones sideways.</span></div></div>
+    <div class="ui-row" role="group" aria-label="HUD size" style="margin-bottom:8px">
+      <button class="ui-btn" data-hudsize="small" aria-pressed="false">Small</button>
+      <button class="ui-btn" data-hudsize="normal" aria-pressed="true">Normal</button>
+      <button class="ui-btn" data-hudsize="large" aria-pressed="false">Large</button>
+    </div>
+    <div class="ui-slider-row"><span>HUD size fine-tune</span>
+      <input type="range" id="uiHudScale" min="70" max="130" value="100" aria-label="HUD size fine tune">
+      <output id="uiHudScaleOut">100%</output></div>
+    <div class="ui-slider-row"><span>HUD opacity</span>
+      <input type="range" id="uiHudOpacity" min="35" max="100" value="94" aria-label="HUD opacity">
+      <output id="uiHudOpacityOut">94%</output></div>
+    <div class="ui-setting"><div class="lab"><b>Camera</b><span>Side, Side Far, Dash, Close, High, Low.</span></div>
+      <button class="ui-btn" data-proxy="cameraBtn">Side</button></div>
+    <div class="ui-setting"><div class="lab"><b>View distance</b><span>How much road you see. Wide is the default — car big and detailed at about a third from the left. Camera scale stays fixed while driving, so the car never shrinks as speed builds; warning signs call out far traffic. Ultra Wide sees furthest.</span></div></div>
+    <div class="ui-row" role="group" aria-label="View distance" style="margin-bottom:8px">
+      <button class="ui-btn" data-viewdist="close" aria-pressed="false">Close</button>
+      <button class="ui-btn" data-viewdist="normal" aria-pressed="false">Normal</button>
+      <button class="ui-btn" data-viewdist="wide" aria-pressed="true">Wide</button>
+      <button class="ui-btn" data-viewdist="ultra" aria-pressed="false">Ultra Wide</button>
+    </div>
+    <div class="ui-setting"><div class="lab"><b>Traffic warning sign</b><span>A sign at the edge warns you about a car ahead in your lane — amber, then orange, then red — with the distance and a green arrow to a clear lane, or BRAKE. Quiet beep when it turns urgent.</span></div>
+      <button class="ui-btn" id="uiWarnBeepBtn" aria-pressed="true">Beep: On</button></div>
+    <div class="ui-setting"><div class="lab"><b>Weather &amp; time</b><span>Day, sunset, night, rain and more.</span></div>
+      <button class="ui-btn" id="uiSetCond">Day</button></div>
+    <h3>Units</h3>
+    <div class="ui-setting"><div class="lab"><b>Speed units</b><span>Miles or kilometres per hour.</span></div>
+      <button class="ui-btn" id="uiSetUnits">MPH</button></div>
+    <h3>Dev</h3>
+    <div class="ui-setting"><div class="lab"><b>Debug menu</b><span>Add money, unlock everything, god mode, traffic, physics sliders and more. Session only.</span></div>
+      <button class="ui-btn" id="uiDebugBtn">Debug</button></div>
+  </div>
+</div>
+
+<div class="ui-overlay" id="uiPause" role="dialog" aria-label="Paused">
+  <div class="ui-scrim"></div>
+  <div class="ui-panel ui-sheet" style="width:min(560px,94vw)">
+    <h2>Paused</h2>
+    <p class="ui-sub" id="uiPauseSub">Take your time. Nothing moves while this is open.</p>
+    <div class="ui-row" style="margin-top:16px">
+      <button class="ui-btn ui-primary" id="uiResumeBtn" style="font-size:20px;min-height:64px">▶ Resume</button>
+    </div>
+    <div class="ui-row" style="margin-top:10px">
+      <button class="ui-btn" id="uiPauseModes">Change place</button>
+      <button class="ui-btn" id="uiPauseGarage">Garage</button>
+      <button class="ui-btn" id="uiPauseSettings">Settings</button>
+    </div>
+    <div class="ui-row" style="margin-top:10px">
+      <button class="ui-btn" id="uiPauseRestart">Restart run</button>
+      <button class="ui-btn" id="uiPauseReplay">Replay</button>
+      <button class="ui-btn" id="uiPauseResults">End run · results</button>
+      <button class="ui-btn" id="uiPauseHome">Home</button>
+    </div>
+    <div class="ui-row" style="margin-top:10px">
+      <button class="ui-btn" id="uiPausePhoto">Photo</button>
+      <button class="ui-btn" data-proxy="slowBtn">Slow-mo</button>
+      <button class="ui-btn" data-proxy="radioBtn">Radio</button>
+      <button class="ui-btn" id="uiPauseLearn">Learn</button>
+    </div>
+  </div>
+</div>
+
+<div class="ui-overlay" id="uiResults" role="dialog" aria-label="Your results">
+  <div class="ui-scrim"></div>
+  <div class="ui-panel ui-sheet" style="width:min(620px,94vw)">
+    <h2>Your run</h2>
+    <p class="ui-sub">Your cash and records are saved.</p>
+    <div class="ui-results">
+      <div class="num"><b id="uiResSpeed">0</b><span>Top speed</span></div>
+      <div class="num"><b id="uiResDist">0</b><span>Distance</span></div>
+      <div class="num"><b id="uiResCash" style="color:var(--gold)">$0</b><span>Cash earned</span></div>
+    </div>
+    <div class="ui-row">
+      <button class="ui-btn ui-primary" id="uiResAgain" style="font-size:19px;min-height:62px">Drive again</button>
+      <button class="ui-btn" id="uiResHome">Home</button>
+    </div>
+  </div>
+</div>
+
+<div class="ui-panel" id="uiCoach" role="status" aria-live="polite">
+  <div class="step" id="uiCoachStep">Step 1 of 8</div>
+  <div class="what" id="uiCoachWhat">Push the blue CLUTCH slider all the way up.</div>
+  <div class="dots" id="uiCoachDots"></div>
+  <div class="ui-row">
+    <button class="ui-btn" id="uiCoachSkip">Skip this step</button>
+    <button class="ui-btn ui-ghost" id="uiCoachEnd">End practice</button>
+  </div>
+</div>
+<div id="uiCountdown" aria-hidden="true"><b id="uiCountdownNum">3</b></div>
+
+
+
+<div class="ui-overlay" id="uiDebug" role="dialog" aria-label="Debug menu" style="z-index:95">
+  <div class="ui-scrim" id="uiDebugScrim"></div>
+  <div class="ui-panel ui-sheet" style="width:min(640px,94vw)">
+    <button class="ui-close" id="uiDebugClose" aria-label="Close debug menu">✕</button>
+    <h2>Debug / Dev</h2>
+    <p class="ui-sub">Session only — money, unlocks and cheats reset when you reload the page. Nothing here is saved.</p>
+    <p class="ui-sub" id="dbgStatus">—</p>
+
+    <h3>Money</h3>
+    <div class="ui-row">
+      <button class="ui-btn" data-dbg-money="1000">+$1k</button>
+      <button class="ui-btn" data-dbg-money="10000">+$10k</button>
+      <button class="ui-btn" data-dbg-money="100000">+$100k</button>
+      <button class="ui-btn" id="dbgClearLoan">Clear loan</button>
+    </div>
+    <div class="ui-row" style="margin-top:10px">
+      <input id="dbgMoneyCustom" type="number" inputmode="numeric" placeholder="Custom amount" aria-label="Custom money amount"
+        style="flex:1 1 140px;min-height:52px;border-radius:16px;padding:12px 16px;font-size:16px;background:rgba(255,255,255,.06);border:1px solid var(--glass-line);color:#fff">
+      <button class="ui-btn" id="dbgMoneyAdd">Add</button>
+      <button class="ui-btn" id="dbgMoneySet">Set balance</button>
+    </div>
+
+    <h3>Unlocks &amp; car</h3>
+    <div class="ui-row">
+      <button class="ui-btn" id="dbgUnlockAll">Unlock everything</button>
+      <button class="ui-btn" id="dbgMaxTune">Max tuning</button>
+    </div>
+    <div class="ui-row" style="margin-top:10px">
+      <button class="ui-btn" id="dbgRepair">Repair + fuel full</button>
+      <button class="ui-btn" id="dbgGod" aria-pressed="false">God / no damage: Off</button>
+    </div>
+    <div class="ui-row" style="margin-top:10px">
+      <input id="dbgLevel" type="number" inputmode="numeric" min="1" max="99" placeholder="Level" aria-label="Set level"
+        style="flex:1 1 100px;min-height:52px;border-radius:16px;padding:12px 16px;font-size:16px;background:rgba(255,255,255,.06);border:1px solid var(--glass-line);color:#fff">
+      <input id="dbgXp" type="number" inputmode="numeric" min="0" placeholder="XP" aria-label="Set XP"
+        style="flex:1 1 100px;min-height:52px;border-radius:16px;padding:12px 16px;font-size:16px;background:rgba(255,255,255,.06);border:1px solid var(--glass-line);color:#fff">
+      <button class="ui-btn" id="dbgLevelSet">Set level / XP</button>
+    </div>
+
+    <h3>World</h3>
+    <div class="dbg-slider"><span>Traffic density <output id="dbgTrafficOut">1.0×</output></span>
+      <input type="range" id="dbgTraffic" min="0" max="300" value="100" aria-label="Traffic density"></div>
+    <div class="ui-row">
+      <button class="ui-btn" id="dbgSpawnTraffic">Spawn traffic now</button>
+      <button class="ui-btn" id="dbgClearTraffic">Clear traffic</button>
+    </div>
+    <div class="ui-row" style="margin-top:10px">
+      <select id="dbgCond" aria-label="Weather and time" style="flex:1 1 160px;min-height:52px;border-radius:16px;padding:12px 16px;font-size:16px;background:rgba(255,255,255,.06);border:1px solid var(--glass-line);color:#fff"></select>
+      <button class="ui-btn" id="dbgSlow" aria-pressed="false">Slow-mo: Off</button>
+    </div>
+    <div class="dbg-slider"><span>Time scale <output id="dbgTimeOut">1.00×</output></span>
+      <input type="range" id="dbgTime" min="10" max="200" value="100" aria-label="Time scale"></div>
+    <div class="dbg-slider"><span>Camera FOV offset <output id="dbgFovOut">+0°</output></span>
+      <input type="range" id="dbgFov" min="-20" max="30" value="0" aria-label="Camera field of view offset"></div>
+
+    <h3>Physics</h3>
+    <div class="dbg-slider"><span>Grip <output id="dbgGripOut">1.00×</output></span>
+      <input type="range" id="dbgGrip" min="30" max="250" value="100" aria-label="Grip multiplier"></div>
+    <div class="dbg-slider"><span>Power <output id="dbgPowerOut">1.00×</output></span>
+      <input type="range" id="dbgPower" min="30" max="300" value="100" aria-label="Power multiplier"></div>
+    <div class="dbg-slider"><span>Brakes <output id="dbgBrakeOut">1.00×</output></span>
+      <input type="range" id="dbgBrake" min="30" max="300" value="100" aria-label="Brake multiplier"></div>
+
+    <h3>Display &amp; session</h3>
+    <div class="ui-row">
+      <button class="ui-btn" id="dbgFps" aria-pressed="false">FPS counter: Off</button>
+      <button class="ui-btn" id="dbgClutch" aria-pressed="false">Clutch overlay: Off</button>
+      <button class="ui-btn" id="dbgEdge" aria-pressed="false">DEV edge button: Off</button>
+    </div>
+    <div class="ui-row" style="margin-top:10px">
+      <button class="ui-btn ui-danger" id="dbgReset">Reset session</button>
+      <button class="ui-btn" id="dbgClose2">Back to game</button>
+    </div>
+    <p class="ui-sub">Tip: press the ` key any time to open or close this menu.</p>
+  </div>
+</div>
+<div id="dbgFpsBox" hidden aria-hidden="true">-- FPS</div>
+<div id="clutchDbgBox" hidden aria-hidden="true">clutch…</div>
+<button id="dbgEdgeBtn" hidden aria-label="Open debug menu">DEV</button>
+
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Garage, sound and records">
+  <div class="drawer-head">
+    <h2 id="drawerTitle">Garage</h2>
+    <button class="ctl-btn" id="drawerClose">Close</button>
+  </div>
+  <div class="tabs" role="group" aria-label="Panel tabs">
+    <button data-tab="garage" aria-pressed="true">Garage</button>
+    <button data-tab="sound" aria-pressed="false">Sound</button>
+    <button data-tab="shop" aria-pressed="false">Shop</button>
+    <button data-tab="mechanic" aria-pressed="false">Mechanic</button>
+    <button data-tab="license" aria-pressed="false">License</button>
+    <button data-tab="extras" aria-pressed="false">Extras</button>
+    <button data-tab="records" aria-pressed="false">Records</button>
+  </div>
+
+  <section id="tab-garage">
+    <h3>Buy and sell cars</h3>
+    <div class="btn-row"><button id="srDealer">Go to the dealership</button></div>
+    <h3>Paint, wheels and body parts</h3>
+    <div class="btn-row"><button id="srCustomize">Customize this car</button></div>
+    <h3>Dyno</h3>
+    <div class="btn-row"><button id="dynoModeBtn">Measure the power on the dyno</button></div>
+  </section>
+
+  <section id="tab-shop" hidden>
+    <div class="money-bar"><span class="big" id="shopMoney">$3,000</span><span id="shopDebt">No loan</span><span id="shopLicense">License: Learner</span></div>
+    <h3>Upgrades and parts</h3>
+    <div class="shop-grid" id="shopGrid"></div>
+    <h3>Money</h3>
+    <div class="btn-row">
+      <button id="loanBtn">Take $12,000 loan</button>
+      <button id="repayBtn">Repay loan</button>
+      <button id="insuranceBtn" aria-pressed="false">Insurance: Off ($250)</button>
+    </div>
+    <h3>Deals</h3>
+    <div class="shop-grid">
+      <div class="shop-item"><b>Auction lot</b><span id="auctionText">Candy paint finish and a big turbo. Two other buyers want it. You only pay if you win.</span><button id="auctionBtn">Start auction · bid $300</button></div>
+      <div class="shop-item"><b>Barn find</b><span id="barnText">There is a barn in Free Roam and Coast. Drive 600 m, stop, and tap Check the barn.</span></div>
+      <div class="shop-item"><b>Junkyard parts</b><span>A cheap used part for whatever is worn on your car. About 6 in 10 are good.</span><button id="junkBtn">Buy used part · $180</button></div>
+      <div class="shop-item"><b>Gas station shop</b><span>An energy drink that refills slow-mo, plus one fire extinguisher charge.</span><button id="gasShopBtn">Buy road kit · $120</button></div>
+    </div>
+    <p class="note">Earn cash from near misses, drift chains, deliveries, taxi fares, races, stunt landings, rev battles and license tests. Speed cameras, tolls and repair bills take it back.</p>
+  </section>
+
+  <section id="tab-mechanic" hidden>
+    <h3 id="bayTitle">Engine bay</h3>
+    <canvas id="engineBayCanvas" width="380" height="128" aria-label="Your engine, running"></canvas>
+    <p class="note" id="rebuildNote">Tap a part to see its condition.</p>
+    <h3>Condition</h3>
+    <div class="btn-row"><button id="workshopBtn">Open the workshop</button></div>
+    <div id="partsList"></div>
+    <h3>Your garage</h3>
+    <canvas id="garageHouseCanvas" width="760" height="260" aria-label="Your car outside the garage"></canvas>
+    <p class="note" id="garageInfo"></p>
+    <div class="btn-row"><button id="carWashBtn">Car wash · $60</button><button id="spareBtn" hidden>Fit the worn spare · free</button></div>
+  </section>
+
+  <section id="tab-license" hidden>
+    <h3>License tests · unlock faster engines</h3>
+    <div id="licenseList"></div>
+    <p class="note">Every license also unlocks more engines. You can buy engines outright too, in the parts store.</p>
+  </section>
+
+  <section id="tab-extras" hidden>
+    <h3>Driving aids</h3>
+    <div id="extrasSystems" class="set-grid"></div>
+    <h3>Car</h3>
+    <div id="extrasSetup" class="set-grid"></div>
+    <h3>Season</h3>
+    <div class="btn-row" id="seasonRow"></div>
+    <p class="note" id="eventNote"></p>
+  </section>
+
+  <section id="tab-sound" hidden>
+    <h3>Sound tuning</h3>
+    <div class="slider-row"><span>Exhaust</span><input type="range" id="sndExhaust" min="0" max="160" value="100"><output id="sndExhaustOut">100%</output></div>
+    <div class="slider-row"><span>Turbo</span><input type="range" id="sndTurbo" min="0" max="220" value="100"><output id="sndTurboOut">100%</output></div>
+    <div class="slider-row"><span>Intake</span><input type="range" id="sndIntake" min="0" max="220" value="100"><output id="sndIntakeOut">100%</output></div>
+    <div class="slider-row"><span>Crackle pops</span><input type="range" id="sndCrackle" min="0" max="220" value="100"><output id="sndCrackleOut">100%</output></div>
+    <div class="btn-row">
+      <button id="antilagBtn" aria-pressed="false">Anti-lag: Off</button>
+    </div>
+    <div class="btn-row" role="group" aria-label="Listening on">
+      <button data-sndout="speaker" aria-pressed="true">Phone speaker</button>
+      <button data-sndout="headphones" aria-pressed="false">Headphones</button>
+    </div>
+    <div class="btn-row">
+      <button id="radioBtn" aria-pressed="false">Radio: Off</button>
+    </div>
+    <div class="slider-row"><span>Radio</span><input type="range" id="sndRadio" min="0" max="200" value="100"><output id="sndRadioOut">100%</output></div>
+    <p class="note">Anti-lag keeps boost up between shifts with bangs and flames (turbo and supercharged engines). Tunnels add real echo. The radio has four stations of original music; tap to change station.</p>
+  </section>
+
+  <section id="tab-records" hidden>
+    <h3>Best runs by engine</h3>
+    <div style="overflow-x:auto">
+    <table class="records-table">
+      <thead><tr><th>Engine</th><th>0–60</th><th>¼ mile</th><th>Top mph</th><th>Drift</th></tr></thead>
+      <tbody id="recordsBody"></tbody>
+    </table>
+    </div>
+    <h3>Your stats</h3>
+    <div id="leaderboardBox"></div>
+    <h3>Achievements</h3>
+    <div id="achieveList" class="note">None yet — near misses, big speed, drift chains and licenses earn them.</div>
+    <p class="note">No account needed and nothing leaves this device. Saved per engine: best 0–60 and quarter-mile from any standing start, top speed from any run, best drift chain. Your best drag run becomes the ghost you race next time.</p>
+    <div class="btn-row"><button id="recordsClearBtn">Clear records</button></div>
+  </section>
+</div>
+

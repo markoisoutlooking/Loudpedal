@@ -1,0 +1,113 @@
+<script>
+/* =====================================================================
+   SOLID: one set of rules for everything that can be hit, in every drive.
+   After each step of the game (120 a second) every body near the car is a
+   box on the road: along it (metres) and across it (S.lat, 1 = 4.17 m).
+   Two boxes never stay inside each other. They part along the side they
+   met on, so nothing is driven through at any speed: where each body was a
+   step ago tells which side that was, even if one jumped past the other.
+     end to end   a real push: both speeds change by their weights, with a
+                  little bounce. The speed your car loses makes the damage.
+     side by side the cars shove each other over and scrape.
+   What cannot move (walls, a wreck with people round it) takes nothing.
+     SOLID.step(dt)      SOLID.bodies()     SOLID.add(fn)  fn(list) adds more
+     SOLID.on(fn)        fn(kind "end"|"side", body, speed, me)
+     body = { o, k kind, hl half length, hw half width, m weight, free, quiet }
+     o has dist, lat, speed (or get/set in body.g)
+   ===================================================================== */
+window.SOLID = (function(){
+"use strict";
+var U = 4.17, WT = { kei:780, hatch:1150, roadster:1100, rally:1250, jdm:1350, coupe:1400, sedan:1450, taxi:1550, wagon:1550, perfwagon:1700, classic:1650, vintage:1400, supercar:1450, muscle:1700, crossover:1650, minivan:1900, suv:2150, pickup:2100, driftpickup:1600, van:2350, police:1900, luxury:2100, evhatch:1750, lowrider:1800, buggy:800, limo:2700, armored:4200, foodtruck:3900, truck:6800, bus:11500 };
+var ADD = [], LIS = [], mem = new WeakMap(), API = { U:U, WT:WT, hits:0, deep:0, log:null, off:false }, now = function(){ return S.time || 0; };
+var me = { me:1, k:"you", o:S, quiet:0 }, IN = Math.max, AB = Math.abs;
+API.add = function(f){ ADD.push(f); }; API.on = function(f){ LIS.push(f); };
+function box(o, k, len, w, m, x){ var b = o._sb || (o._sb = {}); b.o = o; b.k = k; b.hl = len / 2; b.hw = w; b.m = m; b.fixed = 0; b.quiet = 0; b.dead = 0; b.give = 0; if (x) for (var q in x) b[q] = x[q]; return b; }
+Object.defineProperty && ["traffic"].forEach(function(){});
+var LIST = [];
+function bodies(){
+  var L = LIST, i, o, d = S.distance; L.length = 0;
+  for (i = 0; i < S.traffic.length; i++){ o = S.traffic[i]; L.push(box(o, "car", o.len || 4.6, (o.w || 1) * .205, (WT[o.style] || 1500) * (o.load || 1), { dead:o.parked ? 1 : 0 })); }
+  for (i = 0; i < (S.cops || []).length; i++){ o = S.cops[i]; L.push(box(o, "cop", 4.9, .21, 1950, { quiet:S.chase && !o.wreck ? 1 : 0, dead:o.wreck ? 1 : 0 })); }
+  for (i = 0; i < (S.movers || []).length; i++){ o = S.movers[i]; L.push(box(o, "mover", o.len || 4.7, .21, o.kind === "ambulance" ? 3200 : 1700, { quiet:o.kind === "getaway" && !o.wreck ? 1 : 0, dead:o.wreck ? 1 : 0 })); }
+  for (i = 0; i < (S.opponents || []).length; i++){ o = S.opponents[i]; o.bumpCd = 9; L.push(box(o, "foe", o.len || 4.6, .205, WT[o.style] || 1450)); }
+  if (o = S.rival){ o.bump = 9; L.push(box(o, "foe", o.len || 4.6, .205, WT[o.style] || 1450)); }
+  if (o = S.leaver) L.push(box(o, "help", o.len || 5.5, .21, 2600, { give:1 }));
+  for (i = 0; i < S.things.length; i++){ o = S.things[i]; if (o.gone || !o.solid) continue; if (o.kind === "block" || o.kind === "broken") L.push(box(o, "wreck", o.kind === "block" ? 3.4 : 4.6, o.kind === "block" ? .30 : .205, 1800, { dead:1 })); }
+  for (i = 0; i < ADD.length; i++) ADD[i](L, d);
+  return L; }
+API.bodies = bodies;
+/* a car that stands with its brakes on, or a wreck, slides to a halt */
+function rub(b, dt){ var o = b.o; if (!b.dead || b.fixed) return; var v = o.speed || 0; if (b.k === "wreck" || b.k === "cop" || b.slide){ if (v){ o.speed = Math.sign(v) * IN(0, AB(v) - 6.2 * dt); if (b.k === "wreck" || b.slide) o.dist += o.speed * dt; } } if (o.latSlip){ o.lat += o.latSlip * dt; o.latSlip *= Math.exp(-dt * 3.5); if (AB(o.latSlip) < .01) o.latSlip = 0; } }
+var hero = function(){ var b = BODIES[S.bodyIdx] || {}; me.hl = (b.len || 4.6) / 2; me.hw = (b.w || 1) * .205; me.m = effMass(); return me; };
+var spd = function(b){ return b.me ? S.speed : b.o.speed || 0; }, dist = function(b){ return b.me ? S.distance : b.o.dist; }, lat = function(b){ return b.me ? S.lat : b.o.lat || 0; };
+function setV(b, v){ if (b.me){ if (S.wreck){ var k = AB(S.speed) > .5 ? v / S.speed : 0; S.wreck.v0 = clamp(S.wreck.v0 * clamp(k, 0, 1.3), 0, 80); } S.speed = v; } else if (!b.fixed) b.o.speed = b.k === "wreck" || b.slide || b.back ? v : IN(0, v); }
+function mvD(b, d){ if (b.me) S.distance += d; else { b.o.dist += d; } } function mvL(b, d){ if (b.me) S.lat += d; else b.o.lat = (b.o.lat || 0) + d; }
+function rec(b, c){ var m = mem.get(b.o); if (!m) mem.set(b.o, m = new Map()); var r = m.get(c.o); if (!r){ if (m.size > 40) m.clear(); m.set(c.o, r = { rel:NaN, dl:NaN, at:-9, side:-9 }); } return r; }
+/* one pair. a, b: any two bodies */
+function pair(a, b, dt){
+  if (a.fixed && b.fixed) return false; var rel = dist(b) - dist(a), hl = a.hl + b.hl, r;
+  if (AB(rel) > hl + 14) return false; r = rec(a, b); var dl = lat(b) - lat(a), hw = a.hw + b.hw, pr = r.rel, pl = r.dl, was = pr === pr;
+  var over = AB(rel) < hl && AB(dl) < hw, jump = was && !over && AB(pr) >= hl - .02 && pr * rel < 0 && AB(rel) < hl + 9 && AB(pr) < hl + 9 && AB(dl) < hw && AB(pl) < hw;
+  if (!over && !jump){ r.rel = rel; r.dl = dl; return false; }
+  var end = jump || (was && AB(pr) >= hl - .06 ? true : was && AB(pl) >= hw - .012 ? false : (hl - AB(rel)) < (hw - AB(dl)) * U * 1.6), s, u, m1 = a.m, m2 = b.m, ia = a.fixed ? 0 : 1 / m1, ib = b.fixed ? 0 : 1 / m2;
+  if (a.give && !b.fixed){ ib = 0; ia = 1; } if (b.give && !a.fixed){ ia = 0; ib = 1; } var it = ia + ib;
+  if (end){
+    s = (jump ? pr : was && AB(pr) >= hl - .06 ? pr : rel) < 0 ? -1 : 1; var pen = hl - s * rel; u = s * (spd(a) - spd(b));
+    /* bodies: parted by weight. Your own car is never dragged forward by a light one */
+    mvD(a, -s * pen * ia / it); mvD(b, s * pen * ib / it);
+    if (u > 0){ var e = u > 3 ? .12 : 0, J = (1 + e) * u / it, da = J * ia, db = J * ib; setV(a, spd(a) - s * da); setV(b, spd(b) + s * db); ends(a, b, u, s, da, db, r); }
+    r.rel = s * hl; r.dl = lat(b) - lat(a); }
+  else {
+    s = (was && AB(pl) > .02 ? pl : dl) < 0 ? -1 : 1; var pn = hw - s * dl; mvL(a, -s * pn * ia / it); mvL(b, s * pn * ib / it); sides(a, b, s, r, dt, ia / it, ib / it); r.rel = dist(b) - dist(a); r.dl = s * hw; }
+  return true; }
+function tell(kind, b, u, x){ for (var i = 0; i < LIS.length; i++) try{ LIS[i](kind, b, u, x); }catch(e){ if (!API.err){ API.err = e; console.error(e); } } }
+var other = function(a, b){ return a.me ? b : b.me ? a : null; };
+var tough = function(){ return (S.rollCage ? .72 : 1) * (S.harness ? .9 : 1); };
+function ends(a, b, u, s, da, db, r){
+  var o = other(a, b); if (!o){ if (u > 1.5){ wake(a, u, s > 0 ? da : -da); wake(b, u, db); if (u > 4 && now() - r.at > .5){ r.at = now(); var near = AB(dist(a) - S.distance); if (near < 90) audioClunk(clamp(.5 + u / 22, .5, 1.2) * clamp(1.2 - near / 90, .3, 1), "crash"); tell("between", b, u, a); } } return; }
+  var mine = a.me ? da : db, front = a.me ? s > 0 : s < 0, imp = clamp(mine * 1.6, 0, 38); if (o.quiet){ if (mine > 2.4) S.shake = IN(S.shake, .3); return; }
+  if (u < .7) return; var t = now(); if (t - r.at < .3 && u < r.u * .6) return; r.at = t; r.u = u; API.hits++; wake(o, u, 0);
+  var walk = u < 2.2; S.shake = IN(S.shake, clamp(imp / 24 + .08, .1, 1)); audioClunk(clamp(.55 + imp / 20, .55, 1.7), walk ? "scrape" : "crash");
+  if (!walk && !DBG.god){ S.crashes++; o.o.hit = o.k === "car" ? true : o.o.hit; CARS.hit(front ? "front" : "rear"); S.damage = Math.min(100, S.damage + imp * (front ? .86 : .6) * tough()); S.hitCar = o.o; if (typeof onCrash === "function") onCrash(imp, false); if (o.k === "car" && u > 6) o.o.hurt = true; }
+  tell("end", o, u, { front:front, imp:imp }); }
+function sides(a, b, s, r, dt, ka, kb){
+  var o = other(a, b), t = now(), du = spd(a) - spd(b), k;
+  if (!o){ k = clamp(du, -1, 1) * dt * 2; if (!a.fixed) setV(a, spd(a) - k); if (!b.fixed) setV(b, spd(b) + k); if (a.o.targetLat !== undefined && !a.fixed) shy(a.o, -s); if (b.o.targetLat !== undefined && !b.fixed) shy(b.o, s); return; }
+  var m = a.me ? -s : s, mine = a.me ? ka : kb, into = -m * (S.latVel || 0), rv = AB(du), first = t - r.side > .6; r.side = t;        /* m: which way the other pushes me */
+  if (into > 0){ S.latVel = m * into * .22 * mine; if (!o.fixed && o.o.targetLat === undefined && !o.quiet) o.o.latSlip = (o.o.latSlip || 0) - m * into * .10; }
+  if (o.o.targetLat !== undefined) shy(o.o, -m); if (o.quiet) return;
+  if (Math.sign(S.yaw || 0) === -m) S.yaw *= Math.exp(-dt * 8); k = Math.min(rv, 5.2) * dt * .6 * (o.fixed ? 1.6 : 1); S.speed -= Math.sign(S.speed - spd(o)) * Math.min(k, rv); if (!o.fixed && !o.dead) o.o.speed = IN(0, (o.o.speed || 0) + Math.sign(S.speed - spd(o)) * k * .6);
+  if (rv > 2 && Math.random() < dt * 26 && typeof railSpark === "function") railSpark(-m); if (rv > 1.5) S.shake = IN(S.shake, .14);
+  if (!DBG.god && rv > 1) S.damage = Math.min(100, S.damage + rv * dt * .10 * tough());
+  if (first && (into > .5 || rv > 3)){ var imp = clamp(into * 1.7 + rv * .22, .8, 14); wake(o, imp, 0); API.hits++; if (!DBG.god && imp > 1.6){ S.crashes++; if (o.k === "car") o.o.hit = true; CARS.hit("side"); S.damage = Math.min(100, S.damage + imp * .42 * tough()); S.hitCar = o.o; if (typeof onCrash === "function") onCrash(imp, true); }
+    var rl = o.o.dist - S.distance; if (rl < -1.2 && rv > 2) S.yaw = clamp((S.yaw || 0) + m * clamp(imp / 45, .04, .28), -1.1, 1.1); S.shake = IN(S.shake, clamp(.2 + imp / 22, .2, .8)); audioClunk(clamp(.7 + imp / 18, .7, 1.4), "scrape"); tell("side", o, imp, { rv:rv }); } }
+/* a driver who is pushed in the side gives way a little and does not change lanes for a while */
+function shy(c, dir){ c.pendingLat = undefined; c.signalTimer = 0; c.signal = 0; c.changeCooldown = IN(c.changeCooldown || 0, 3); c.shoved = now(); }
+function wake(b, u){ var o = b.o; if (b.me) return; if (b.k === "car"){ o.hitAt = now(); o.hitBy = u; o.accel = -3; o.brakeLight = true; if (u > 3) o.hazard = true; } }
+/* walls and railings stay stronger than cars: pushed into one, the other car gives */
+function keepOn(L, dt){
+  var R = typeof roadSides === "function" ? roadSides(S.distance) : null; if (!R) return; var side = S.lat < 0 ? -1 : 1, lim = (side < 0 ? R.far : R.near) + .02, wall = side < 0 ? R.farWall : R.nearWall, soon = side < 0 ? R.farSoon : R.nearSoon; if (!wall || soon || side * S.lat <= lim) return; var back = side * S.lat - lim; S.lat = side * lim;
+  for (var i = 0; i < L.length; i++){ var b = L[i], rel = b.o.dist - S.distance, dl = (b.o.lat || 0) - S.lat; if (AB(rel) < b.hl + me.hl - .05 && AB(dl) < b.hw + me.hw){ if (b.fixed || back > .2){ var s = rel < 0 ? -1 : 1; S.distance = b.o.dist - s * (b.hl + me.hl); S.speed *= .4; } else b.o.lat = S.lat - side * (b.hw + me.hw); rec(me, b).dl = (b.o.lat || 0) - S.lat; } } }
+var CALM = { dyno:1, mechanic:1 };
+API.step = function(dt){
+  if (API.off || CALM[S.mode] || S.replayActive || S.pull) return; var L = bodies(), h = hero(), i, j, p, air = S.airborne && (S.airY || 0) > .9, helped = !!S.help, d = S.distance;
+  for (i = 0; i < L.length; i++) rub(L[i], dt);
+  L.sort(function(a, b){ return a.o.dist - b.o.dist; });
+  for (p = 0; p < 2; p++){ var any = false;
+    for (i = 0; i < L.length; i++) for (j = i + 1; j < L.length; j++){ if (L[j].o.dist - L[i].o.dist > L[i].hl + L[j].hl + 14) { if (L[j].o.dist - L[i].o.dist > 24) break; continue; } if (L[i].ghost || L[j].ghost) continue; if (pair(L[i], L[j], dt)) any = true; }
+    if (!air) for (i = 0; i < L.length; i++){ var b = L[i]; if (AB(b.o.dist - S.distance) > 26 + b.hl || b.ghost) { if (mem.has(S)) mem.get(S).delete(b.o); continue; } if (helped && b.k === "help") continue; if (pair(h, b, dt)) any = true; } else mem.delete(S);
+    if (!any) break; }
+  if (!air) keepOn(L, dt); };
+/* how deep anything still sits in your car, for tests: 0 is right */
+API.inside = function(){ var L = bodies(), h = hero(), w = 0; L.forEach(function(b){ var x = b.hl + h.hl - AB(b.o.dist - S.distance), y = (b.hw + h.hw - AB((b.o.lat || 0) - S.lat)) * U; if (x > 0 && y > 0) w = IN(w, Math.min(x, y)); }); return w; };
+var phys0 = physics; physics = function(dt){ var r = phys0.apply(this, arguments); if (!S.uiPaused || API.test) API.step(dt); return r; };
+var reset0 = resetMode; resetMode = function(){ mem = new WeakMap(); return reset0.apply(this, arguments); };
+/* ---------- parked cars: they stand in fixed places, but a hard hit moves them for the rest of the drive ---------- */
+var park0 = parkedSlot, MV = {}, PK = {}; parkedSlot = function(i){ var p = park0(i), m = p && MV[i]; if (m){ p.dist = m.dist; p.lat = m.lat; p.alarm = m.alarm; p.dmg = m.dmg; } return p; };
+API.moved = MV; API.add(function(L, d){
+  if (!(S.mode === "city" || S.mode === "taxi" || S.mode === "delivery")) return; var k = Math.round((d - 20) / 41); for (var i = k - 2; i <= k + 2; i++){ var p = park0(i); if (!p) continue; var o = PK[i]; if (!o || AB(o.home - p.dist) > .01){ o = PK[i] = { dist:p.dist, home:p.dist, lat:p.lat, speed:0, idx:i, style:p.style }; }
+    L.push(box(o, "parked", 4.4, .205, WT[p.style] || 1450, { dead:1, slide:1 })); if (o.speed || o.latSlip || AB(o.dist - o.home) > .02 || AB(o.lat - p.lat) > .004){ o.lat = clamp(o.lat, -1.34, 1.4); var m = MV[i] || (MV[i] = {}); m.dist = o.dist; m.lat = o.lat; m.alarm = o.alarm; m.dmg = o.dmg; } } });
+API.on(function(kind, b, u, x){ if (b && b.k === "parked" && (kind === "end" || kind === "side")){ b.o.dmg = Math.min(100, (b.o.dmg || 0) + (x.imp || u) * 2); if (!b.o.alarm && u > 2.5) b.o.alarm = S.time; } });
+var reset1 = resetMode; resetMode = function(){ for (var i in MV) delete MV[i]; for (i in PK) delete PK[i]; return reset1.apply(this, arguments); };
+return API; })();
+</script>

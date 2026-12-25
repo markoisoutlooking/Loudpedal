@@ -1,0 +1,110 @@
+<style>
+/* sideways the money stands in the bar already; nothing else is new here */
+#mgHint{ position:absolute; z-index:2; left:0; top:0; transform:translate(-50%,-100%); padding:5px 11px; background:#fbfbf7; color:#1a1e27; border-radius:8px; font-family:var(--sign,sans-serif); font-weight:600; font-size:15px; line-height:1.15; white-space:nowrap; pointer-events:none; opacity:0; transition:opacity .2s; box-shadow:0 2px 6px rgba(0,0,0,.4); } #mgHint.on{ opacity:1; }
+</style>
+<script>
+/* =====================================================================
+   YOUR GARAGE, second look. The room itself is ray traced (tools/gar.c)
+   by day, by night and with the lights off; 96h5 (HOME_ROOM) still draws
+   the street, the shutter, the neon and the cars, and asks here for the
+   room and for everything that moves in it: the dog, the radio, the
+   arcade, the calendar with the real date, steam, moths and the light
+   switch by the door. Places are dots of the 1920 x 640 picture.
+   ===================================================================== */
+window.GARAGE2 = (function(){
+"use strict";
+var im = {}, W = 1920, H = 640, T = 0, view = null, TAU = Math.PI * 2, still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+function mk(w, h){ var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+function pic(k){ var q = im[k], P = window.GAR_PICS || {}; if (!q){ if (!P[k]) return null; q = im[k] = new Image(); q.src = P[k]; } return q.complete && q.naturalWidth ? q : null; }
+function snd(a, o){ if (window.sfx) try{ sfx(a, o); }catch(e){} }
+function at(k){ var q = (window.GAR_AT || {})[k] || [0, 0]; return [q[0] * W, q[1] * H]; }
+function ready(){ var a = ["day", "night", "cup0", "cup1", "cup2", "cup3"].map(pic); return a.every(Boolean); }
+/* still on its way: wait for it, do not draw the old room for a moment. After six seconds the old room will do */
+var asked = 0; function soon(){ if (!window.GAR_PICS) return false; var t = performance.now(); asked = asked || t; return t - asked < 6000; }
+
+/* ---------- the room for this hour and this weather ---------- */
+var NIGHT = { day:0, desert:0, snow:.16, fog:.22, rain:.34, sunset:.52, storm:.80, night:1 }, TONE = { sunset:"#ffd9b4", rain:"#d3dde8", storm:"#cfd8e6", fog:"#e0e6ea", snow:"#e6eefa", desert:"#fff1d6" };
+function cups(c, won, X){ won.forEach(function(n, i){ var p = pic("cup" + n), z = i === 4 ? 62 : 52; if (!p) return; c.fillStyle = "rgba(10,5,6,.35)"; c.fillRect(X[i] * 2 - 11, 147, 26, 3); if (!n) c.globalAlpha = .9; c.drawImage(p, X[i] * 2 - z / 2, 150 - z * .945, z, z); c.globalAlpha = 1; }); }
+function paint(c, sky, won, X){ var u = NIGHT[sky] || 0; c.imageSmoothingEnabled = true; c.globalCompositeOperation = "copy"; c.drawImage(pic("day"), 0, 0, W, H); c.globalCompositeOperation = "source-atop"; if (u){ c.globalAlpha = u; c.drawImage(pic("night"), 0, 0, W, H); c.globalAlpha = 1; } c.globalCompositeOperation = "source-over"; cups(c, won, X); if (TONE[sky]){ c.globalCompositeOperation = "multiply"; c.fillStyle = TONE[sky]; c.fillRect(0, 0, W, H); c.globalCompositeOperation = "destination-in"; c.drawImage(pic("day"), 0, 0, W, H); } c.globalCompositeOperation = "source-over"; }
+
+/* upright there is more floor in front */
+var fl = null, flKey = ""; function floor(sky){ var d = Math.round(dark * 20), k = sky + d + !!pic("floord"); if (flKey === k) return fl; flKey = k; fl = fl || mk(960, 200); var g = fl.getContext("2d"), a = pic("floord"), b = pic("floorn"); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.fillStyle = "#2a2624"; g.fillRect(0, 0, 960, 200); if (a) g.drawImage(a, 0, 0, 960, 200); if (b && NIGHT[sky]){ g.globalAlpha = NIGHT[sky]; g.drawImage(b, 0, 0, 960, 200); g.globalAlpha = 1; } if (TONE[sky]){ g.globalCompositeOperation = "multiply"; g.fillStyle = TONE[sky]; g.fillRect(0, 0, 960, 200); g.globalCompositeOperation = "source-over"; } if (d){ g.fillStyle = "rgba(8,6,10," + dark * .86 + ")"; g.fillRect(0, 0, 960, 200); } return fl; }
+
+/* ---------- lights off ---------- */
+var off = false, dark = 0, dk = null, dkKey = "";
+function dim(c, s, z, x, y){ if (dark < .01){ if (shades.size) shades.clear(); return; } var p = pic("dark"), w = Math.round(W * s * z), h = Math.round(H * s * z); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = dark; if (p){ if (dkKey !== w + "/" + h){ dkKey = w + "/" + h; dk = dk || mk(1, 1); dk.width = w; dk.height = h; var g = dk.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(p, 0, 0, w, h); } c.drawImage(dk, Math.round(x * z), Math.round(y * z)); } c.restore(); }
+/* a picture that stands in the room, in the dark as well: k keeps the dark copy */
+var shades = new Map(); function shadeOf(cv){ var q = shades.get(cv); if (q) return q; if (shades.size > 7) shades.delete(shades.keys().next().value); q = mk(cv.width || cv.naturalWidth, cv.height || cv.naturalHeight); var g = q.getContext("2d"); g.drawImage(cv, 0, 0); g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(7,6,14,.74)"; g.fillRect(0, 0, q.width, q.height); var l = g.createLinearGradient(0, 0, 0, q.height); l.addColorStop(0, "rgba(255,70,40,.20)"); l.addColorStop(.55, "rgba(255,70,40,0)"); g.globalCompositeOperation = "source-atop"; g.fillStyle = l; g.fillRect(0, 0, q.width, q.height); shades.set(cv, q); return q; }
+function shadow(c, cv){ if (dark < .01) return false; var a = Array.prototype.slice.call(arguments, 2), was = c.globalAlpha; c.globalAlpha = was * dark; c.drawImage.apply(c, [shadeOf(cv)].concat(a)); c.globalAlpha = was; return true; }
+
+/* ---------- the calendar: this month, with today on it ---------- */
+var cal = null, calKey = "";
+function calendar(){ var d = new Date(), k = d.toDateString(); if (calKey === k) return cal; calKey = k; cal = cal || mk(224, 176); var g = cal.getContext("2d"), m = d.getMonth(), y = d.getFullYear(), one = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(), i, q; g.clearRect(0, 0, 224, 176); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 34px 'Barlow Game','Arial Narrow',sans-serif"; g.fillStyle = "#a82218"; g.fillText(d.toLocaleDateString("en-US", { month:"long" }).toUpperCase(), 112, 20); g.font = "700 20px 'Barlow Game','Arial Narrow',sans-serif"; for (i = 1; i <= n; i++){ q = one + i - 1; var X = 20 + q % 7 * 31, Y = 52 + Math.floor(q / 7) * 22; if (i === d.getDate()){ g.strokeStyle = "#c2281f"; g.lineWidth = 4; g.beginPath(); g.ellipse(X, Y - 1, 15, 12, -.2, .3, 6.7); g.stroke(); } else if (i < d.getDate()){ g.strokeStyle = "rgba(60,60,70,.55)"; g.lineWidth = 2; g.beginPath(); g.moveTo(X - 9, Y + 7); g.lineTo(X + 9, Y - 8); g.stroke(); } g.fillStyle = q % 7 ? "#2b2e37" : "#a82218"; g.fillText(i, X, Y); } return cal; }
+
+/* ---------- the arcade: a little race that plays by itself, and for a while with you when you tap it ---------- */
+var arc = null, arcAt = -1, coin = -99, score = 0;
+function arcade(){
+  if (arc && T - arcAt < .085 && T >= arcAt) return arc; arc = arc || mk(96, 62); var g = arc.getContext("2d"), y, i, me = T - coin < 14, v = me ? 2.1 : 1, p = T * 3.2 * v, bend = Math.sin(T * .33) * 26, R = function(x, y, w, h, c){ g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }; if (me) score += Math.round((T - Math.max(0, arcAt)) * 730 * 1); arcAt = T;
+  for (y = 0; y < 24; y += 2) R(0, y, 96, 2, ["#1a1450", "#2c1a6a", "#4a1f7c", "#7a2a84", "#b03a80", "#dd5670", "#f57c5c", "#ffa652", "#ffc860", "#ffe08a", "#ffe9a8", "#fff0c0"][y >> 1]); g.fillStyle = "#fff3c4"; g.beginPath(); g.arc(48 - bend * .5, 21, 8, 0, 7); g.fill(); for (i = 0; i < 8; i++) R(((i * 17 - bend * .8) % 120 + 120) % 120 - 12, 18 - i % 3 * 3, 13, 9, "#3b1c5c");
+  for (y = 24; y < 62; y++){ var z = 38 / (y - 22), c = 48 + bend * z * z * .045, w = 4 + (y - 24) * 1.28, on = Math.floor(z * 3.1 + p) & 1; R(0, y, 96, 1, on ? "#1f6b46" : "#257a50"); R(c - w - 2, y, w * 2 + 4, 1, on ? "#e8e8f0" : "#d8304a"); R(c - w, y, w * 2, 1, on ? "#43414e" : "#4a4856"); if (on) R(c - .5 - (y - 24) * .03, y, 1 + (y - 24) * .06, 1, "#f4f0d8"); }
+  for (i = 0; i < 3; i++){ var u = (T * .42 * v + i / 3) % 1, yy = 25 + u * u * 44, q = 1 + u * u * 11, z2 = 38 / (yy - 22), xx = 48 + bend * z2 * z2 * .045 + (pxHash(Math.floor(T * .42 * v + i / 3) * 3 + i) - .5) * 40 * u * u * 1.5; if (yy < 62){ R(xx - q, yy - q * .9, q * 2, q * .9, ["#ffd23f", "#3fa0ff", "#e8e8f0"][i]); R(xx - q * .7, yy - q * 1.4, q * 1.4, q * .6, "#22243a"); R(xx - q, yy - q * .4, q * .5, q * .25, "#ff3a2a"); R(xx + q * .5, yy - q * .4, q * .5, q * .25, "#ff3a2a"); } }
+  var mx = 48 + Math.sin(T * 1.3) * 13; R(mx - 9, 52, 18, 7, "#e0312b"); R(mx - 6, 48, 12, 5, "#7c1614"); R(mx - 5, 49, 10, 3, "#86c8f0"); R(mx - 9, 58, 4, 3, "#101018"); R(mx + 5, 58, 4, 3, "#101018"); R(mx - 8, 54, 3, 2, "#ffb0a0"); R(mx + 5, 54, 3, 2, "#ffb0a0");
+  g.font = "800 9px 'Barlow Game','Arial Narrow',sans-serif"; g.textBaseline = "top"; g.textAlign = "left"; g.fillStyle = "#ffffff"; g.fillText(("00000" + (me ? score : 48200)).slice(-6), 3, 2); if (!me && T % 1.4 < .9){ g.textAlign = "center"; g.fillStyle = "#ffe45c"; g.fillText("INSERT COIN", 48, 34); } if (me && T - coin < 1.4){ g.textAlign = "center"; g.fillStyle = "#ffe45c"; g.font = "800 15px 'Barlow Game','Arial Narrow',sans-serif"; g.fillText(T - coin < .8 ? "READY" : "GO!", 48, 28); } g.fillStyle = "rgba(0,0,0,.16)"; for (y = 0; y < 62; y += 2) g.fillRect(0, y, 96, 1); return arc;
+}
+
+/* ---------- the radio: off, a night drive, a slow blues ---------- */
+var station = 0, NAMES = ["", "Night drive", "Workshop blues"], buf = {}, on = null, seen = 0;
+function live(){ return typeof AC !== "undefined" && AC && typeof A !== "undefined" && A && A.fxBus && S.sound; }
+function tune(){
+  var want = station && live() && performance.now() - seen < 700 ? station : 0; if (on && on.n !== want){ try{ on.g.gain.setTargetAtTime(0, AC.currentTime, .06); on.s.stop(AC.currentTime + .4); }catch(e){} on = null; } if (!want || on) return; var k = "g_radio" + want, P = (window.GAR_RADIO || {})[k]; if (!P) return;
+  if (!buf[k]){ buf[k] = 1; try{ var s = atob(P[1]), a = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); var r = AC.decodeAudioData(a.buffer, function(b){ buf[k] = b; }, function(){}); if (r && r.catch) r.catch(function(){}); }catch(e){} return; } if (buf[k] === 1) return;
+  try{ var q = AC.createBufferSource(), g = AC.createGain(); q.buffer = buf[k]; q.loop = true; q.loopStart = .15; q.loopEnd = .15 + P[0]; g.gain.value = 0; q.connect(g); g.connect(A.fxBus); q.start(0, .15); g.gain.setTargetAtTime(.17, AC.currentTime, .15); on = { n:want, s:q, g:g }; }catch(e){}
+}
+setInterval(tune, 200);
+
+/* ---------- the dog. He sleeps in his basket, or on the floor next to you when a car hides the basket ---------- */
+var dog = { up:0, next:18, woke:-9, wag:0 };
+function basket(){ return !view || view.free !== false; }
+function hound(c, X, Y, s){
+  if (T > dog.next){ dog.up = T + 3 + Math.random() * 3; dog.next = T + 22 + Math.random() * 30; } var up = T < dog.up, happy = T - dog.woke < 5, home = basket(), a = at("dog"), f = happy ? [1, 2, 3, 2][Math.floor(T * 13) % 4] : up ? [1, 1, 1, 2, 3, 2][Math.floor(T * 5) % 6] : 0, p = pic("dog" + f); if (!p || !view.sign) return; if (still) f = 0;
+  var x = home ? a[0] : 1322, y = home ? a[1] - 3 : 568, z = home ? 148 : 201, w = .9045 * z, h = w * .8, br = f ? 1 + .006 * Math.sin(T * (happy ? 9 : 4)) : 1 + .016 * Math.sin(T * 1.55), top = y - (.24 / .7236 + .5) * h; c.save();
+  if (home){ c.beginPath(); c.rect(X(x - 90), Y(y - 150), 180 * s, (a[1] - 16 - y + 150) * s); c.ellipse(X(a[0]), Y(a[1] - 16.5), 62 * s, 9.5 * s, 0, 0, Math.PI); c.clip(); } else { c.fillStyle = "rgba(4,4,8,.42)"; c.beginPath(); c.ellipse(X(x), Y(y - 5), w * .40 * s, 9 * s, 0, 0, TAU); c.fill(); }
+  var H2 = h * br, yy = top + (h - H2) * .83; c.drawImage(p, X(x - w / 2), Y(yy), w * s, H2 * s); shadow(c, p, X(x - w / 2), Y(yy), w * s, H2 * s); c.restore();
+  if (!f && !still) for (var i = 0; i < 2; i++){ var u = (T * .22 + i * .5) % 1; c.globalAlpha = Math.sin(u * Math.PI) * .75; c.fillStyle = "#f3efe4"; c.font = "italic 800 " + (15 + u * 9) * s + "px 'Barlow Game',sans-serif"; c.textAlign = "center"; c.fillText("z", X(x - w * .16 + u * 26 + Math.sin(u * 7) * 4), Y(y - h * .42 - u * 38)); } c.globalAlpha = 1; dog.box = [x - w * .42, y - h * .72, x + w * .42, y + 6];
+}
+/* ---------- everything small, once a frame, after the room and before the cars ---------- */
+function glow(c, x, y, r, col, a){ if (a < .005) return; var was = c.globalAlpha; c.globalAlpha = Math.min(1, a); c.drawImage(HOME_ROOM.spot(col), x - r, y - r, r * 2, r * 2); c.globalAlpha = was; }
+function life(c, o, t, night){
+  view = o; var dt = Math.min(.12, Math.max(0, t - T)); T = t; seen = o.sign ? performance.now() : 0; var want = off && o.sign ? 1 : 0; dark += still ? want - dark : clamp(want - dark, -dt * 5, dt * 7); var s = o.s, X = function(q){ return o.x + q * s; }, Y = function(q){ return o.y + q * s; }, i, a, b, u, seenX = function(x, r){ return X(x + r) > 0 && X(x - r) < o.w; }; c.save(); c.imageSmoothingEnabled = true;
+  a = at("cal0"); b = at("cal1"); if (seenX(a[0], 60)){ c.globalAlpha = 1 - dark * .72; c.drawImage(calendar(), X(a[0]), Y(a[1]), (b[0] - a[0]) * s, (b[1] - a[1]) * s); c.globalAlpha = 1; }
+  a = at("sc0"); b = at("sc1"); if (seenX(a[0], 160)){ c.imageSmoothingEnabled = false; c.drawImage(arcade(), X(a[0]), Y(a[1]), (b[0] - a[0]) * s, (b[1] - a[1]) * s); c.imageSmoothingEnabled = true; c.globalCompositeOperation = "lighter"; glow(c, X((a[0] + b[0]) / 2), Y((a[1] + b[1]) / 2), 74 * s, "120,130,255", .13 + .05 * Math.sin(t * 6) + dark * .12); c.globalCompositeOperation = "source-over"; }
+  hound(c, X, Y, s);
+  /* radio: the dial moves, the notes come out */
+  a = at("rd0"); b = at("rd1"); if (seenX(a[0], 80)){ if (station){ c.fillStyle = "#ffcf6a"; c.fillRect(X(a[0]), Y(a[1]), (b[0] - a[0]) * s, (b[1] - a[1]) * s); c.fillStyle = "#c2281f"; c.fillRect(X(a[0] + (b[0] - a[0]) * (station === 1 ? .34 : .68) + Math.sin(t * .7) * .3), Y(a[1]), Math.max(1, 1.6 * s), (b[1] - a[1]) * s); c.globalCompositeOperation = "lighter"; glow(c, X((a[0] + b[0]) / 2), Y(a[1]), 46 * s, "255,190,90", .38); c.globalCompositeOperation = "source-over"; if (!still) for (i = 0; i < 3; i++){ u = (t * .34 + i / 3) % 1; c.globalAlpha = Math.sin(u * Math.PI) * .9; c.fillStyle = ["#ffd23f", "#8fd0ff", "#ff9d7a"][i]; c.font = "800 " + (22 + i * 3) * s + "px sans-serif"; c.textAlign = "center"; c.fillText(i & 1 ? "♫" : "♪", X(a[0] + 6 + u * 30 + Math.sin(u * 8 + i) * 9), Y(a[1] - 8 - u * 62)); } c.globalAlpha = 1; } else { c.fillStyle = "rgba(24,14,8,.72)"; c.fillRect(X(a[0]), Y(a[1]), (b[0] - a[0]) * s, (b[1] - a[1]) * s); } }
+  /* steam off the coffee, the lantern, moths round the middle lamp after dark */
+  a = at("mug"); if (!still && seenX(a[0], 40)) for (i = 0; i < 5; i++){ u = (t * .30 + i / 5) % 1; c.globalAlpha = .20 * Math.sin(u * Math.PI); c.drawImage(HOME_ROOM.spot("232,236,240"), X(a[0] - 7 + Math.sin(u * 5 + i * 2) * 5 - u * 4), Y(a[1] - 8 - u * 40), (14 + u * 14) * s, (14 + u * 14) * s); } c.globalAlpha = 1;
+  a = at("lant"); c.globalCompositeOperation = "lighter"; glow(c, X(a[0]), Y(a[1] - 4), 66 * s, "255,170,70", .30 + .12 * Math.sin(t * 9) * Math.sin(t * 5.3) + dark * .25); c.globalCompositeOperation = "source-over";
+  if (night > .4 && !still){ a = at("l1"); for (i = 0; i < 4; i++){ u = t * (1.1 + i * .23) + i * 2.1; var mx = a[0] + Math.sin(u) * (30 + i * 9) + Math.sin(u * 3.3) * 8, my = a[1] + 18 + Math.sin(u * 1.7 + i) * 15; c.fillStyle = "rgba(240,226,196," + (.75 * (1 - dark)) + ")"; var fl = Math.abs(Math.sin(t * 24 + i)) * 2.2 + .8; c.fillRect(X(mx - fl), Y(my), fl * 2 * s, 1.6 * s); } }
+  /* the switch by the door, and for a moment what can be touched */
+  a = at("btn"); if (off){ c.globalCompositeOperation = "lighter"; glow(c, X(a[0]), Y(a[1] - 7), 15 * s, "80,255,140", .5 + .2 * Math.sin(t * 3)); c.globalCompositeOperation = "source-over"; }
+  if (o.sign && shown > 0 && !still){ u = t - shown; if (u > 9 || u < 0) shown = u < 0 ? t : -1; else if (u > 1.6) spots().forEach(function(q, i){ var v = (u * .62 + i * .17) % 1; c.globalAlpha = Math.sin(v * Math.PI) * .8 * Math.min(1, (9 - u)); c.strokeStyle = "#ffd23f"; c.lineWidth = 2; c.beginPath(); c.arc(X(q[0]), Y(q[1]), (9 + v * 20) * Math.max(s, .42), 0, TAU); c.stroke(); }); c.globalAlpha = 1; }
+  c.restore(); hint(X, Y);
+}
+var shown = -1, note = null, el = null;
+function spots(){ var d = dog.box || [0, 0, 0, 0], r = at("rd0"), b = at("btn"), s = at("sc0"); return [[r[0] + 10, r[1] + 6, "radio", 48], [(d[0] + d[2]) / 2, (d[1] + d[3]) / 2, "dog", 62], [s[0] + 36, s[1] + 40, "arcade", 58], [b[0], b[1], "switch", 34]]; }
+function say(x, y, s){ note = { x:x, y:y, s:s, t:performance.now() }; }
+function hint(X, Y){ if (!el){ el = document.createElement("div"); el.id = "mgHint"; $id("uiMyGarage").insertBefore(el, $id("mgTop")); } var go = note && performance.now() - note.t < 1900 && view.sign; el.className = go ? "on" : ""; if (go){ if (el.textContent !== note.s) el.textContent = note.s; el.style.left = clamp(X(note.x), 70, Math.max(70, view.w - 80)) + "px"; el.style.top = Math.max(34, Y(note.y)) + "px"; } }
+function $id(i){ return document.getElementById(i); }
+/* a touch that hit no car */
+function tap(px, py, car){
+  if (!view) return false; var x = (px - view.x) / view.s, y = (py - view.y) / view.s, b = dog.box; if (car && !(b && !basket() && x > b[0] && x < b[2] && y > b[1] && y < b[3])) return false; var far = Math.max(1, 22 / view.s / 48), q = spots().filter(function(q){ return (!car || q[2] === "dog") && Math.abs(x - q[0]) < q[3] * far && Math.abs(y - q[1]) < q[3] * far; }).sort(function(a, b){ return Math.hypot(x - a[0], y - a[1]) - Math.hypot(x - b[0], y - b[1]); })[0]; if (!q) return false; var k = q[2];
+  if (k === "radio"){ station = (station + 1) % 3; snd("knob_turn"); snd("dash_switch", { gain:.4 }); say(q[0], q[1] - 46, station ? NAMES[station] : "Radio off"); tune(); }
+  if (k === "dog"){ dog.woke = T; dog.up = T + 6; dog.next = T + 34; snd("dog_woof"); setTimeout(function(){ snd("dog_pant"); }, 1100); say(q[0], q[1] - 56, ["Good boy!", "He knows your car by its sound", "Someone wants a ride"][Math.floor(Math.random() * 3)]); }
+  if (k === "arcade"){ coin = T; score = 0; snd("arcade_blip"); }
+  if (k === "switch"){ off = !off; snd("wall_switch"); say(q[0], q[1] - 34, off ? "Lights off" : "Lights on"); } return true;
+}
+function pet(){ dog.up = Math.max(dog.up, T + 4); }
+if (window.LPK) LPK.onLeave(["uiMyGarage", "uiGarage", "uiCheck"], function(){ im = {}; dk = fl = null; dkKey = flKey = ""; shades.clear(); asked = 0; buf = {}; station = 0; });
+return { floor:floor, pic:pic, ready:ready, soon:soon, paint:paint, dim:dim, shadow:shadow, life:life, tap:tap, at:at, arrive:function(){ shown = T || 1; }, pet:pet, spots:spots, get dark(){ return dark; }, get off(){ return off; }, set off(v){ off = v; }, get station(){ return station; }, view:function(){ return view; } };
+})();
+</script>

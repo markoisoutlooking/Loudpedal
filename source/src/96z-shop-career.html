@@ -1,0 +1,14 @@
+<script>
+/* Career chapter "Shop Owner": driving events on the new roads. Loaded before 97-career.html, which adds MORE_CHAPTERS.
+   road: the first kind of road (97e3). The chapter is open from the start and pays like chapter 2. */
+window.MORE_CHAPTERS = (window.MORE_CHAPTERS || []).concat([
+ { name:"Shop Owner", car:"Iron Pickup", free:1, pay:2, ev:[
+  { id:"s1", name:"Parts Run", mode:"trip", road:"scraprow", cond:"day", type:"time", dist:1100, s:[74,58,47] },
+  { id:"s2", name:"Customer's Car", mode:"trip", road:"oldtown", cond:"sunset", type:"clean", dist:800, limit:120, s:[18,8,1] },
+  { id:"s3", name:"Crosswind", mode:"trip", road:"windcoast", cond:"storm", type:"clean", dist:1200, limit:115, s:[25,12,3] },
+  { id:"s4", name:"Over the Gorge", mode:"trip", road:"gorge", cond:"day", type:"speed", limit:32, s:[48,58,66] },
+  { id:"s5", name:"Chains Not Included", mode:"trip", road:"snowpass", cond:"day", type:"time", dist:1100, s:[100,82,70] },
+  { id:"s6", name:"Night Shift at the Plant", mode:"trip", road:"refinery", cond:"night", type:"time", dist:1500, s:[80,62,50] },
+  { id:"s7", name:"The Rival Shop", boss:1, mode:"airace", cond:"sunset", type:"race", dist:1500, rivals:[["pickup",42],["rally",50],["muscle",57]] } ] }
+]);
+</script>

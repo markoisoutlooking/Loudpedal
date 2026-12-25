@@ -1,0 +1,54 @@
+<script>
+/* =====================================================================
+   PEOPLE NOTICE. A crash, a horn, a car on the sidewalk or something that
+   flies past: those near it jump, step back, turn and look, some film it,
+   then they walk on. People who want to cross look first: they wait for you,
+   hurry when you come close, and always get out of the way. Nobody walks
+   through a car, they go round it.
+     PEOPLE.fright(dist, how far it reaches, how bad 0..1)
+   ===================================================================== */
+window.PEOPLE = (function(){
+"use strict";
+var AB = Math.abs, R = Math.random, L = window.LIFE, API = { FR:[], hold:{}, looked:0 }, H = function(a, b){ return pxHash(a * 6.11 + b * 4.7 + 1.9); }, EV = [], hornAt = -9, wheelAt = -9;
+API.on = function(f){ EV.push(f); }; function ev(k, p){ for (var i = 0; i < EV.length; i++) try{ EV[i](k, p); }catch(e){ if (!API.err){ API.err = e; console.error(e); } } }
+API.fright = function(d, far, bad){ API.FR.push({ d:d, far:far, bad:bad, t:S.time || 0, id:Math.floor(R() * 1e6) }); if (API.FR.length > 6) API.FR.shift(); };
+SOLID.on(function(kind, b, u){ if (u > 4) API.fright((b.o.dist + S.distance) / 2, 12 + u, u > 10 ? 1 : .6); });
+if (window.STUFF) STUFF.on(function(k, q, v){ if (AB(v) > 3 && AB(q.d - S.distance) < 60) API.fright(q.d, 10, .6); });
+/* a walker: where they are held, and what they do. key: who, m: metres along the road, face: which way they walk */
+API.walker = function(key, m, face, speed){ var w = lights(key, m, face, speed); if (w.stand) return { m:w.m, held:1, q:9, hop:0, away:false, step:0, look:face, film:false }; return walker(key, w.m, face, speed); };
+/* at the lights: they wait at the curb while the side street has green, then catch up */
+var WT = {}; function lights(key, m, face, speed){
+  if (S.mode !== "city" && S.mode !== "taxi" && S.mode !== "delivery" || !window.CROSS) return { m:m }; var t = S.time || 0, q = WT[key]; if (q && (t < q.t || t - q.t > 6)){ delete WT[key]; q = null; } var at = m - (q ? q.b : 0), n = Math.round((at - 150) / 180), c = n * 180 + 150, side = (at - c) * face, p = cityLightPhase(n), dt = q ? t - q.t : 0, stop = p.state !== 2 || p.ph > 4.6, out = side > -6.4 && side < -5.7;
+  if (AB(at - c) < 6 && !(side < -5.7)) CROSS.walk.push(at); if (stop && out){ if (!q) q = WT[key] = { b:0, t:t }; if (AB(q.b) < 11){ q.b += speed * dt; q.t = t; return { m:m - q.b, stand:1 }; } } if (q){ q.t = t; q.b -= Math.sign(q.b) * MN2(AB(q.b), AB(speed) * .18 * dt); if (AB(q.b) < .02) delete WT[key]; } return { m:at }; }
+var MN2 = Math.min;
+function walker(key, m, face, speed){
+  var h = API.hold[key], t = S.time || 0; if (h && t - h.t0 > h.len + 60 && AB(m - h.m) > 200){ delete API.hold[key]; h = null; }
+  var at = m - (h ? h.back + (t < h.t0 + h.len ? (t - h.t0) * speed : h.len * speed) : 0);
+  if (!h || t > h.t0 + h.len){ for (var i = 0; i < API.FR.length; i++){ var f = API.FR[i]; if (t - f.t > .5 || AB(at - f.d) > f.far || h && h.id === f.id) continue; var back = h ? h.back + h.len * speed : 0; if (AB(back) > 11) break; API.hold[key] = h = { id:f.id, t0:t + H(key.length + at, f.id % 97) * .25, len:2.2 + f.bad * 2.6 + H(at, 7) * 2.4, back:back, d:f.d, bad:f.bad, m:m, film:f.bad > .5 && H(at, 9) < .4 }; break; } }
+  if (!h || t < h.t0 || t > h.t0 + h.len) return { m:h ? m - h.back - (t > h.t0 ? h.len * speed : 0) : m };
+  var q = t - h.t0; return { m:m - h.back - q * speed, held:1, q:q, hop:q < .34 ? Math.sin(q / .34 * Math.PI) * .20 * (.5 + h.bad) : 0, away:q > .3 && q < 1.0 && h.bad > .5, step:Math.min(.32, Math.max(0, q - .3) * .5) * h.bad, look:h.d > m - h.back - q * speed ? 1 : -1, film:h.film && q > 1.1 }; };
+/* people who cross */
+API.step = function(dt){
+  var A = S.peds, i, p, v = AB(S.speed), hl = ((BODIES[S.bodyIdx] || {}).len || 4.6) / 2, city = S.mode === "city" || S.mode === "taxi" || S.mode === "delivery";
+  if (["city","coast","rushhour","taxi"].indexOf(S.mode) < 0){ A.length = 0; return; }
+  if (A.length < 5 && R() < dt * .5) A.push({ dist:S.distance + 120 + R() * 110, lat:R() < .5 ? -1.25 : 1.25, dir:0, phase:R() * 9, color:["#c81e1e","#2563eb","#eab308","#0d9488"][Math.floor(R() * 4)], state:"wait", bold:R() });
+  for (i = A.length - 1; i >= 0; i--){ p = A[i]; var rel = p.dist - S.distance, dl = p.lat - S.lat, tt = rel > hl ? (rel - hl) / Math.max(.5, S.speed) : 9; if (rel < -40 || rel > 300){ A.splice(i, 1); continue; } p.t = (p.t || 0) + dt;
+    if (p.state === "wait" && rel < 85){ var need = 6.5; if (tt > need || v < 1.2 && AB(rel) > hl + .8 || (p.bold || 0) > .93 && tt > 3.2 && tt < 5){ if (!busy(p)){ p.state = "cross"; p.to = p.lat > 0 ? -1.25 : 1.25; p.from = p.lat; } } }
+    if (p.state === "cross"){ var hurry = tt < 3.5, sp = hurry ? 2.6 : .95, dir = Math.sign(p.to - p.lat), inway = AB(dl) < .36, danger = rel > -hl && tt < 1.25 && v > 2.5;
+      /* the car is coming at them: jump to the side that is nearer to safety */
+      if (danger && AB(dl) < .5){ if (!p.jump){ p.jump = dl === 0 ? dir : Math.sign(dl); if (AB(dl) < .12) p.jump = dir; p.jt = 0; if (S.time - (API.fineAt || -99) > 5 && tt < .9){ API.fineAt = S.time; var fine = 240; S.money = Math.max(0, S.money - fine); S.bills += fine; refreshMoneyUI(); say("Too close to a pedestrian! Fine " + fmtMoney(fine) + ". Brake for people.", true); honk(.6, false); S.score = Math.max(0, S.score - 250); crime(.5, "Nearly hit someone"); API.fright(p.dist, 14, .8); ev("jump", p); } } }
+      else if (hurry && !inway && dir * dl < 0 && AB(dl) < .95 && rel > -hl) sp = 0;        /* not in the way yet: they stand still and let you pass */
+      if (p.jump){ p.jt += dt; p.lat += p.jump * dt * 1.15; if (p.jt > .55 && !danger || p.jt > 1.1) p.jump = 0; } else if (blockedBy(p, dir, dt)) p.stuck = (p.stuck || 0) + dt; else p.lat += dir * sp * dt * .24; p.still = sp === 0 && !p.jump;
+      /* never inside a car: yours or any other */
+      if (AB(p.dist - S.distance) < hl + .2 && AB(p.lat - S.lat) < .27){ var s = Math.sign(p.lat - S.lat) || dir; p.lat = S.lat + s * .27; }
+      if (AB(p.lat - p.to) < .08 || AB(p.lat) > 1.3){ p.state = "done"; p.lat = clamp(p.lat, -1.32, 1.32); if (p.jump) p.jump = 0; } } }
+};
+function busy(p){ var B = SOLID.bodies(); for (var i = 0; i < B.length; i++){ var b = B[i], r = p.dist - b.o.dist, v = b.o.speed || 0; if (AB(r) < b.hl + 1.2 && v < 1) return true; if (r > 0 && v > 1 && (r - b.hl) / v < 4.2 && !b.o.atRed) return true; } return false; }
+/* a car stands in the way: walk round it */
+function blockedBy(p, dir, dt){ var B = SOLID.bodies(), hit = null, i; for (i = 0; i < B.length; i++) if (test(B[i].o.dist, B[i].o.lat, B[i].hl, B[i].hw)) hit = B[i].o.dist; if (test(S.distance, S.lat, ((BODIES[S.bodyIdx] || {}).len || 4.6) / 2, .2)) hit = S.distance; if (hit === null) return false; p.dist += (p.dist >= hit ? 1 : -1) * dt * 1.2; return true; function test(d, l, hl, hw){ return AB(p.dist - d) < hl + .35 && (l - p.lat) * dir > -.05 && (l - p.lat) * dir < hw + .16; } }
+var phys0 = physics; physics = function(dt){ if (!S.uiPaused || SOLID.test){ var t = S.time || 0, v = AB(S.speed); if (S.honking && t - hornAt > 2.5){ hornAt = t; API.fright(S.distance + 3, 9, .3); } if (S.crashes > (API.cr || 0) && S.shake > .3) API.fright(S.distance + 1, 18, 1); API.cr = S.crashes || 0;
+  if (v > 5 && t - wheelAt > .35 && typeof tarmacEdge === "function" && S.lat < -(tarmacEdge() - .1)){ wheelAt = t; API.fright(S.distance + 5, 8, 1); } if (v > 24 && t - wheelAt > 3 && S.lat < -.5){ wheelAt = t; API.fright(S.distance + 6, 5, .3); } }
+  return phys0.apply(this, arguments); };
+var reset0 = resetMode; resetMode = function(){ API.FR.length = 0; API.hold = {}; API.cr = 0; return reset0.apply(this, arguments); };
+return API; })();
+</script>

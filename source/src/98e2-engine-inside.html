@@ -1,0 +1,201 @@
+<style>
+#uiEngIn, #uiEngFail{ z-index:130 !important; padding:0; overflow:hidden; background:#0b0e13; } 
+.xStage{ position:absolute; left:0; top:0; bottom:0; right:42%; overflow:hidden; } .xStage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+.xPanel{ position:absolute; left:58%; right:0; top:0; bottom:0; display:flex; flex-direction:column; gap:5px; padding:8px calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) 11px; background:linear-gradient(180deg,#171c24,#0f1319); border-left:2px solid #0a0c10; min-height:0; }
+.xHead{ display:flex; align-items:center; justify-content:space-between; gap:8px; } .xHead h2{ margin:0; font-family:var(--head); font-weight:800; font-size:21px; line-height:1; min-width:0; }
+.xPanel button{ position:relative; isolation:isolate; border:0; background:none; color:var(--ink); font-family:var(--head); font-weight:800; font-size:16px; line-height:1.05; min-height:42px; padding:2px 10px 5px; } .xPanel button::before{ content:""; position:absolute; inset:0; z-index:-1; background:var(--bg, var(--panel2)); border-bottom:3px solid var(--edge, var(--line)); border-radius:3px; } .xPanel button[aria-pressed="true"]{ --bg:#2c2611; --edge:var(--accent); color:var(--accent); }
+.xPanel .hot{ --bg:var(--accent); --edge:#b98f00; color:var(--onacc); } .xPanel .xClose{ height:44px; padding:0 15px; font-size:18px; flex:none; --bg:var(--hot, #e8342b); --edge:#8c1812; } .xPanel .xClose::before{ transform:skewX(-8deg); }
+.xHead .xRow{ flex:1; min-width:0; } .xRow{ display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:5px; } .xSay{ min-height:56px; border-left:4px solid var(--c, var(--accent)); padding:1px 0 1px 9px; } .xSay b{ display:block; font-family:var(--head); font-weight:800; font-size:19px; line-height:1.05; } .xSay span{ display:block; font-size:14.5px; line-height:1.25; margin-top:2px; }
+#xChart{ flex:1; min-height:52px; width:100%; display:block; } .xNum{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; } .xNum div{ background:rgba(255,255,255,.05); padding:3px 7px 4px; font-family:var(--head); font-weight:800; font-size:16.5px; line-height:1.05; font-variant-numeric:tabular-nums; } .xNum small{ display:block; font-family:var(--sign); font-weight:600; font-size:12px; color:var(--dim); }
+#xSlow{ width:100%; height:30px; accent-color:var(--accent); margin:0; } .xSl{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:9px; align-items:center; font-weight:700; font-size:14px; } #uiEngIn #xGas{ min-height:52px; font-size:20px; touch-action:none; -webkit-user-select:none; user-select:none; } 
+.xName{ position:absolute; left:8px; top:8px; background:rgba(9,11,15,.82); border-left:4px solid var(--accent); padding:4px 11px 5px 9px; pointer-events:none; font-family:var(--head); } .xName b{ display:block; font-weight:800; font-size:18px; line-height:1; } .xName span{ font-family:var(--sign); font-weight:600; font-size:13px; color:var(--dim); } .xName.off{ opacity:0; transition:opacity .6s; }
+@media (orientation:portrait){ body:not(.rot) .xStage{ right:0; bottom:50%; } body:not(.rot) .xPanel{ left:0; top:50%; border-left:0; border-top:2px solid #0a0c10; } }
+@media (max-height:360px) and (orientation:landscape){ .xPanel{ gap:4px; padding-top:6px; } .xPanel button{ min-height:38px; } .xSay{ min-height:52px; } .xSay span{ font-size:13.5px; line-height:1.18; } #uiEngIn #xGas{ min-height:44px; } #xSlow{ height:24px; } }
+</style>
+<div class="ui-overlay" id="uiEngIn" role="dialog" aria-label="Inside your engine, in slow motion">
+  <div class="xStage"><canvas id="xCanvas" aria-label="Your engine cut open while it runs"></canvas><div class="xName"><b id="xName"></b><span id="xSub"></span></div></div>
+  <div class="xPanel"><div class="xHead"><div class="xRow" id="xViews"></div><button class="xClose" id="xClose" type="button">Done</button></div><div class="xSay" id="xSay" role="status"><b></b><span></span></div><canvas id="xChart" aria-label="Pressure in the cylinder"></canvas><div class="xNum" id="xNum"></div>
+  <div class="xSl"><label for="xSlow">Slow motion</label><input type="range" id="xSlow" min="0" max="100" value="62"></div><button id="xGas" class="hot" type="button">Hold for gas</button></div>
+</div>
+<script>
+/* =====================================================================
+   SECT: any engine cut open, drawn from the parts in ENG_SECT (98e6).
+   Units: bore 86, stroke 86, rod 140; x right, y up, head face at 0,
+   crank centre at y CY. Everything is a pure function of the crank angle
+   th (0..720, 360 fires), so it can run at any speed, stop and go back.
+     SECT.front(c, o)   from the front: straight, V, flat, W and rotary
+     SECT.row(c, o)     all cylinders of one bank from the side
+   o = { E, q: CUTAWAY.sim(...), th, cyc, bad, n: how many specks of gas }
+   ENGINE_INSIDE.open() is the slow motion screen for the engine in the
+   car: revs, gas, boost, heat and wear all come from the car itself.
+   ===================================================================== */
+window.SECT = (function(){
+"use strict";
+var RAD = Math.PI / 180, CR = 43, ROD = 140, CY = -215, TILT = .349, sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2, H = function(i){ return pxHash(i); };
+var lift = function(th, mid){ var a = ((th - mid) % 720 + 1080) % 720 - 360; return Math.max(0, 17 * cos(a / 2 * RAD) - 8); }, IN = 112, OUT = 608, pinY = function(th){ var x = CR * sin(th * RAD); return CY + CR * cos(th * RAD) + Math.sqrt(ROD * ROD - x * x); };
+var PIC = {}, CARVED = {}, mod = function(a, b){ return ((a % b) + b) % b; }, sm = function(a, b, x){ x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, mix = function(a, b, t){ return a + (b - a) * t; };
+var side = false; function load(all){ if (all) side = true; if (!window.ENG_SECT) return; Object.keys(ENG_SECT).forEach(function(k){ if (PIC[k] || !side && /^(row|thr|rpist|rrod)/.test(k)) return; var i = new Image(); i.src = ENG_SECT[k][5]; PIC[k] = i; }); }
+var ready = function(){ if (!window.ENG_SECT) return false; load(); return Object.keys(PIC).every(function(k){ return PIC[k].complete && PIC[k].naturalWidth; }); };
+function drop(){ side = false; PIC = {}; CARVED = {}; bgk = ""; if (bgc) bgc.width = bgc.height = 1; }
+/* a part at x, y; a turns it clockwise */
+function put(c, k, x, y, a, sx, sy, al){ var q = ENG_SECT[k.split("|")[0]], i = CARVED[k] || PIC[k]; if (!q || !i) return; c.save(); c.translate(x, -y); if (a) c.rotate(a); if (sx || sy) c.scale(sx || 1, sy || 1); if (al !== undefined) c.globalAlpha *= al; c.drawImage(i, -q[2] / q[4], -q[3] / q[4], q[0] / q[4], q[1] / q[4]); c.restore(); }
+/* a part with a piece missing: draw(c) paints the hole, in units, edge(c) what you see round it */
+function carve(k, tag, hole, edge){ var id = k + "|" + tag, q = ENG_SECT[k], i = PIC[k]; if (CARVED[id] || !i || !i.naturalWidth) return CARVED[id] ? id : k; var cv = document.createElement("canvas"); cv.width = q[0]; cv.height = q[1]; var c = cv.getContext("2d"); c.drawImage(i, 0, 0, q[0], q[1]); c.translate(q[2], q[3]); c.scale(q[4], q[4]); if (edge){ c.globalCompositeOperation = "source-atop"; edge(c); } c.globalCompositeOperation = "destination-out"; hole(c); CARVED[id] = cv; return id; }
+var bgc = null, bgk = "";
+function back(c, w, h, D){ var k = w + "x" + h, r = window.SHOP_PICS && SHOP_PICS.room; if (bgk !== k){ bgk = k; bgc = bgc || document.createElement("canvas"); bgc.width = Math.round(w * D); bgc.height = Math.round(h * D); var b = bgc.getContext("2d"), i; b.scale(D, D); var g = b.createRadialGradient(w * .5, h * .42, 10, w * .5, h * .5, Math.max(w, h) * .75); g.addColorStop(0, "#3a4656"); g.addColorStop(.5, "#1c232d"); g.addColorStop(1, "#090c11"); b.fillStyle = g; b.fillRect(0, 0, w, h); b.strokeStyle = "rgba(140,180,220,.055)"; b.lineWidth = 1; for (i = 0; i < w; i += 22){ b.beginPath(); b.moveTo(i + .5, 0); b.lineTo(i + .5, h); b.stroke(); } for (i = 0; i < h; i += 22){ b.beginPath(); b.moveTo(0, i + .5); b.lineTo(w, i + .5); b.stroke(); } void r; } c.drawImage(bgc, 0, 0, w, h); }
+
+/* ---------- colours ---------- */
+var rgba = function(a, k){ return "rgba(" + (a[0] | 0) + "," + (a[1] | 0) + "," + (a[2] | 0) + "," + k + ")"; };
+function heat(T){ var k = clamp((T - 500) / 1900, 0, 1); return k < .4 ? [255, 74 + k * 230, 22] : [255, 166 + (k - .4) * 140, 40 + (k - .4) * 300]; }
+function glow(c, x, y, r, col, al){ if (al <= .01) return; var g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(col, al)); g.addColorStop(.5, rgba(col, al * .35)); g.addColorStop(1, rgba(col, 0)); var o = c.globalCompositeOperation; c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.globalCompositeOperation = o; }
+function dot(c, x, y, r){ c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+/* a soft ball of flame or smoke, painted once and used everywhere */
+var PUFF = {}; function puff(c, x, y, r, col, al){ var k = col[0] >> 3 << 10 | col[1] >> 3 << 5 | col[2] >> 3, p = PUFF[k]; if (!p){ p = PUFF[k] = document.createElement("canvas"); p.width = p.height = 48; var q = p.getContext("2d"), g = q.createRadialGradient(24, 24, 0, 24, 24, 24); g.addColorStop(0, rgba(col, 1)); g.addColorStop(.45, rgba(col, .55)); g.addColorStop(1, rgba(col, 0)); q.fillStyle = g; q.fillRect(0, 0, 48, 48); } var o = c.globalAlpha; c.globalAlpha = o * clamp(al, 0, 1); c.drawImage(p, x - r, y - r, r * 2, r * 2); c.globalAlpha = o; }
+
+/* ---------- gas ---------- */
+var INP = [[-112, 86], [-88, 72], [-50, 52], [-33, 38], [-20, 14]], EXP = [[20, 14], [33, 38], [50, 52], [88, 46], [112, 41]];
+function along(P, t){ var n = P.length - 1, f = clamp(t, 0, .9999) * n, i = Math.floor(f), u = f - i, a = P[i], b = P[i + 1]; u = u * u * (3 - 2 * u) * .4 + u * .6; return [mix(a[0], b[0], u), mix(a[1], b[1], u)]; }
+/* what the cylinder holds, drawn into any shape: at(u, v) gives the place, u across, v from the top (0) to the piston (1) */
+function charge(c, o, th, q, at, box, sparks, N, Rmax){
+  var i = clamp(Math.floor(th), 0, 719), T = q.T[i], P = q.p[i], lit = q.spark && i > q.start && i < 520, x = q.burnt[i], di = q.E.diesel, dens = clamp(.10 + P / 60, 0, .72), k, burnt = i > 500 || lit && x > .97, hc = heat(T), hot = clamp((T - 700) / 1100, 0, 1);
+  c.fillStyle = i < q.start || !q.spark && i < 500 ? di ? rgba([90, 140, 190], dens * .8) : rgba([84, 140, 178], dens) : rgba([84, 72, 66], clamp(.30 + P / 70, 0, .62)); c.fillRect(box[0], box[1], box[2], box[3]);
+  if (T > 330 && !lit && i > 250 && i < 380) glow(c, sparks[0][0], sparks[0][1], Rmax, [255, 120, 60], clamp((T - 330) / 500, 0, .35));
+  if (lit || i >= 500 && T > 600){ var R = lit ? 5 + Rmax * Math.pow(clamp((i - q.start) / q.dur, 0, 1), .82) : Rmax * 1.2, o_ = c.globalCompositeOperation, al = lit ? Math.max(.25, hot) : hot * .7; if (q.knockAt && i > q.knockAt && i < q.knockAt + 70) R = Rmax * 1.2; c.globalCompositeOperation = "lighter";
+    sparks.forEach(function(s, si){ glow(c, s[0], s[1], R * 1.35 + 6, hc, al); var m = Math.round(N * .5) + 6; for (k = 0; k < m; k++){ var an = k / m * TAU + H(k + si * 31) + th * .004 * (k & 1 ? 1 : -1), rr = R * (k % 3 ? .82 + .22 * H(k * 3.3) + .05 * sin(th * .13 + k) : .45 * H(k * 5.1)); puff(c, s[0] + cos(an) * rr, s[1] + sin(an) * rr, 5 + R * (.26 + .12 * H(k * 7)), k % 3 ? [255, 120, 34] : [255, 214, 130], al * (lit ? .62 : .3)); } if (lit && i < q.start + 26) glow(c, s[0], s[1], 26, [170, 205, 255], .8 * (1 - (i - q.start) / 26)); });
+    c.globalCompositeOperation = o_; }
+  /* knock: the rest of the mix goes off by itself against the far wall and rings */
+  if (q.knockAt && i >= q.knockAt && i < q.knockAt + 46){ var ka = 1 - (i - q.knockAt) / 46; [[.94, .3], [-.94, .3]].forEach(function(e){ var z = at(e[0], e[1]); glow(c, z[0], z[1], 34, [255, 255, 255], ka * .9); c.strokeStyle = "rgba(255,255,255," + ka * .8 + ")"; c.lineWidth = 1.3; for (var r = 0; r < 3; r++){ c.beginPath(); c.arc(z[0], z[1], ((i - q.knockAt) * 1.6 + r * 9) % 64, 0, 7); c.stroke(); } }); }
+  /* specks of air, fuel and smoke: each keeps its place in the swirl */
+  var full = i < 230 ? sm(6, 226, i) : i > 490 ? 1 - .94 * sm(500, 712, i) : 1;
+  for (k = 0; k < N; k++){ if (H(k * 1.93) > full) continue; var a = H(k * 3.7) * TAU + th * .011 * (1 - .4 * H(k)), r0 = Math.sqrt(H(k * 5.3)), u = r0 * cos(a) * .96, v = .5 + .5 * r0 * sin(a), born = i < 230 ? sm(0, .16, full - H(k * 1.93)) : 1, z = at(u, v); if (born < 1){ var s0 = at(-.5, 0); z = [mix(s0[0], z[0], born), mix(s0[1], z[1], born)]; }
+    var fuel = !di && k % 5 === 0, near = lit && sparks.some(function(s){ return Math.hypot(z[0] - s[0], z[1] - s[1]) < R; }), done = burnt || near; if (done && lit && hot > .3){ c.fillStyle = "rgba(255,240,190,.9)"; } else c.fillStyle = done ? "rgba(168,150,138,.72)" : fuel ? "rgba(255,186,64,.95)" : "rgba(196,228,255,.85)"; dot(c, z[0], z[1], fuel && !done ? 1.35 : 1.05); }
+  return { T:T, P:P, hot:hot, lit:lit, i:i };
+}
+function ports(c, th, cyc, q, o, N){ var i = clamp(Math.floor(th), 0, 719), a = lift(th, IN), b = lift(th, OUT), E = q.E, bad = o.bad || {}, k, t, z, j, go;
+  go = cyc * 1.35 + sm(4, 232, th) * 1.35; for (k = 0; k < N; k++){ t = (H(k * 2.7) + go) % 1; z = along(INP, t); j = (H(k * 9.1) - .5) * 18; c.globalAlpha = Math.min(1, t * 7, (1 - t) * 9 + (a > .5 ? .5 : 0)) * .9; c.fillStyle = "rgb(186,222,255)"; dot(c, z[0] + j * .5, -z[1] + j * .8, 1.1 + H(k) * .7); } c.globalAlpha = 1;
+  if (!E.diesel){ c.fillStyle = "#59636f"; c.save(); c.translate(-76, -80); c.rotate(-.62 + Math.PI); c.fillRect(-3.4, -2, 6.8, 18); c.fillStyle = "#1d9b57"; c.fillRect(-4.6, 6, 9.2, 9); c.restore(); if (q.spark !== false && th > 20 && th < 150){ var u0 = (th - 20) / 130; for (k = 0; k < N; k++){ t = clamp(u0 * 1.6 - H(k * 4.4) * .8, 0, 1); if (!t || t >= 1) continue; z = [mix(-74, -20 + (H(k * 8) - .5) * 16, t), mix(77, 22, t) - 9 * sin(t * 3.1) * H(k * 2)]; c.fillStyle = "rgba(255,184,58," + .95 * (1 - t * .4) + ")"; dot(c, z[0] + (H(k * 6.1) - .5) * 16 * t, -z[1] + (H(k * 7.7) - .5) * 14 * t, 1.25); } } }
+  var P = q.p[i], T = q.T[i], out = b > .4, smoke = bad.pistons > .3 ? [112, 140, 214] : bad.gasket > .3 ? [236, 241, 246] : E.diesel ? [70, 66, 64] : [150, 134, 122], h2 = out ? clamp((T - 500) / 900, 0, 1) : 0; go = cyc * 1.5 + sm(490, 714, th) * 1.5; if (h2 > 0){ z = along(EXP, .14); glow(c, z[0], -z[1], 52, heat(T), h2 * .8); }
+  for (k = 0; k < N; k++){ t = (H(k * 3.9) + go) % 1; z = along(EXP, t); j = (H(k * 8.3) - .5) * 17; var al = Math.min(1, t * 6 + (out ? .5 : 0), (1 - t) * 5) * (out ? .8 : .45); puff(c, z[0] + j * .4, -z[1] + j * .8, 4.4 + H(k) * 3, h2 > .25 && t < .55 ? [255, 130, 50] : smoke, al * .7); }
+}
+
+/* ---------- one cylinder from the front ---------- */
+function unit(c, o, th){
+  var q = o.q, E = q.E, bad = o.bad || {}, i = clamp(Math.floor(th), 0, 719), N = o.n || 60, py = o.py !== undefined ? o.py : pinY(th) - (o.drop || 0), top = py + 32, a = o.lift ? o.lift[0] : lift(th, IN), b = o.lift ? o.lift[1] : lift(th, OUT), k, t = o.t || 0, bank = o.bank || (E.diesel ? "bankd" : E.id === "vtwin" ? "bankair" : "bank");
+  put(c, bank, 0, 0);
+  /* coolant in the jackets */
+  if (E.id !== "vtwin" && !o.noWater){ var hot = Math.max((bad.gasket || 0) * .6, clamp(((o.temp || 90) - 100) / 18, 0, 1)), nb = 7 + hot * 16; c.fillStyle = "rgba(206,232,255,.8)"; for (k = 0; k < nb; k++) for (var sd = -1; sd <= 1; sd += 2){ var u = (H(k * 3.1 + sd) + t * (.16 + H(k) * .15) * (1 + hot)) % 1; dot(c, sd * (54 + H(k * 7 + sd) * 8.5), 95 - u * 86, .7 + H(k * 5) * (.9 + hot * 1.7)); } }
+  /* gas */
+  var di = E.diesel, roof = function(x){ return di ? 1 : 17.3 - Math.abs(x) * .4; };
+  c.save(); c.beginPath(); c.moveTo(-43, 0); c.lineTo(-43, -top); c.lineTo(43, -top); c.lineTo(43, 0); if (di) c.lineTo(43, -1); else { c.lineTo(38, -3); c.lineTo(0, -17.3); c.lineTo(-38, -3); } c.closePath(); c.clip();
+  var at = function(u, v){ var x = u * 41; return [x, mix(-roof(x), -top, v)]; }, r = null; if (!o.empty) r = charge(c, o, th, q, at, [-44, -20, 88, 22 - top], di ? [[0, -top - 6]] : [[0, -13]], N, Math.max(30, Math.hypot(44, top + 17)));
+  if (di && q.spark && i > 350 - q.adv && i < 392){ c.strokeStyle = "rgba(255,214,120,.85)"; c.lineWidth = 1.4; var d0 = clamp((i - 350 + q.adv) / 16, 0, 1); for (k = -2; k <= 2; k++) if (k){ c.beginPath(); c.moveTo(0, 1); c.lineTo(k * 15 * d0, 1 + 12 * d0); c.stroke(); } }
+  if (o.water){ var wy = o.water; c.fillStyle = "rgba(58,150,226,.72)"; c.beginPath(); c.moveTo(-44, -top + 1); for (k = -44; k <= 44; k += 4) c.lineTo(k, Math.max(-17.3, wy + sin(k * .16 + t * 5) * (o.slosh || .8))); c.lineTo(44, -top + 1); c.fill(); c.fillStyle = "rgba(220,240,255,.8)"; for (k = 0; k < 14; k++) dot(c, (H(k) - .5) * 80, mix(wy, -top, H(k * 3)), .9); }
+  c.restore();
+  if (r && r.lit && r.hot > .2) glow(c, 0, -8, 120, heat(r.T), .30 * r.hot);
+  c.save(); ports(c, th, o.cyc || 0, q, o, Math.round(N * .42)); c.restore();
+  /* valves, springs, cams */
+  var stuck = o.lift ? 0 : (bad.valves || 0) > .25 ? bad.valves * 2.6 : 0, V = o.valves || ["vin", "vex"];
+  for (sd = -1; sd <= 1; sd += 2){ var s_ = sd < 0 ? 0 : 1, l = s_ ? Math.max(b, stuck) : a, cl = o.cam ? o.cam[s_] : s_ ? b : a, t2 = sd * TILT, A = function(z){ return [sd * 19.5 + sd * sin(TILT) * z, 12 + cos(TILT) * z]; }, e = A(60); put(c, "spring", e[0], e[1], t2, 1, (28 - l) / 40); e = A(-l); if (V[s_]) put(c, V[s_], e[0], e[1], t2 + (o.bend && s_ ? 0 : 0)); if (s_ && r && r.i > 380 && r.i < 700 && V[s_] === "vex"){ glow(c, e[0], -e[1], 17, [255, 90, 20], .30 + .25 * r.hot); } e = A(103 - l); put(c, "bucket", e[0], e[1], t2); e = A(120.8); put(c, "lobe", e[0], e[1], o.lobe !== undefined ? o.lobe[s_] : t2 + (th - (sd < 0 ? IN : OUT)) / 2 * RAD); void cl; }
+  put(c, di ? "inj" : "plug", 0, di ? 4 : 17.5);
+  if (!di && q.spark && i >= 360 - q.adv - 1 && i < 360 - q.adv + 12){ glow(c, 0, -13, 46, [150, 190, 255], .95 * (1 - (bad.plugs || 0) * .6)); c.strokeStyle = "rgba(226,238,255,.95)"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, -13.4); c.lineTo(1.2 * sin(i * 9), -12); c.lineTo(0, -10.6); c.stroke(); }
+  if (o.before) o.before(c, th, py, r);
+  if (o.piston !== null) put(c, o.piston || (di ? "pistond" : "piston"), 0, py, o.cock || 0);
+  /* oil thrown at the walls from below */
+  if (!o.noOil){ c.save(); c.beginPath(); c.rect(-42.5, -py + 27, 85, 400); c.clip(); c.fillStyle = "rgba(214,150,34,.85)"; for (k = 0; k < N * .3; k++){ var f = (H(k * 4.1) + (o.cyc || 0) * .9 + th / 360) % 1, x0 = (H(k * 6.7) - .5) * 60; dot(c, x0 + (H(k * 2.2) - .5) * 40 * f, 190 - 170 * f * (2 - f) * (.4 + .6 * H(k)), .9 + .6 * H(k * 9)); } c.restore(); }
+  if (bad.pistons > .2 && !o.piston){ c.strokeStyle = "rgba(10,8,8,.5)"; c.lineWidth = .7; for (k = 0; k < 12 * bad.pistons; k++){ var gx = -40 + H(k * 3.3) * 80, g0 = Math.max(6, -py + 30); c.beginPath(); c.moveTo(gx, g0); c.lineTo(gx + 1, g0 + 30 + H(k) * 60); if (g0 + 30 < 134) c.stroke(); } }
+  if (o.after) o.after(c, th, py, r); return py;
+}
+function rod(c, o, th, py){ if (o.rod === null) return; var x = CR * sin(th * RAD), y = CY + CR * cos(th * RAD), a = o.rodA !== undefined ? o.rodA : -Math.atan2(x, py - y); put(c, o.rod || "rod", 0, py, a); }
+
+/* ---------- the whole front ---------- */
+var LAY = { vtwin:[-23, 23], v6:[-30, 30], v6t:[-30, 30], v8:[-45, 45], ttv8:[-45, 45], scv8:[-45, 45], bbv8:[-45, 45], fpv8:[-45, 45], dslv8:[-45, 45], v10:[-42, 42], v12:[-30, 30], w16:[-53, 53, -37, 37], flat4t:[-90, 90], flat6:[-90, 90] };
+function lay(E){ return LAY[E.id] || [0]; }
+function size(E, v){ if (E.rotors) return v === "row" ? [-190 - 200 * (E.rotors - 1), -190, 190 + 200 * (E.rotors - 1), 190] : [-190, -190, 190, 190]; if (v === "row"){ var n = ROW(E).length; return [-n * 54.3 - 12, -166, n * 54.3 + 12, 323]; } var L = lay(E), b = Math.abs(L[0]); return b === 0 ? [-116, -166, 116, 323] : b > 80 ? [-385, -CY - 120, 385, -CY + 108] : b < 28 ? [-255, -180, 255, 323] : b < 36 ? [-300, -150, 300, 323] : [-345, -84, 345, 323]; }
+function front(c, o){
+  var E = o.E; if (E.rotors) return rotary(c, o, 0); var L = lay(E), base = o.th, t = o.t || 0, k; c.save(); c.translate(0, -CY);
+  var solo = o.solo; put(c, "case", 0, 0); /* oil in the pan */
+  var ol = 74 + 20 * (1 - clamp(o.oil === undefined ? 1 : o.oil, 0, 1)); c.fillStyle = o.milk ? "rgba(178,152,110,.95)" : (o.bad && o.bad.bearings > .5) ? "rgba(88,66,24,.94)" : "rgba(188,126,28,.92)"; c.beginPath(); c.moveTo(-97, 101); for (k = -97; k <= 97; k += 6) c.lineTo(k, ol + sin(t * 3 + k * .09) * 1.5); c.lineTo(97, 101); c.fill(); if (o.flakes){ c.fillStyle = "#f2dc9a"; for (k = 0; k < 22 * o.flakes; k++) if (sin(t * 5 + k * 2) > 0) c.fillRect(-90 + H(k) * 180, ol + 3 + H(k + 9) * 18, 1.6, 1.1); }
+  var phi = base + L[0], done = [], flat = Math.abs(L[0]) > 80; if (!o.noCrank){ if (flat) put(c, "crank", 0, 0, (phi + 180) * RAD, 1, 1, .75); put(c, "crank", 0, 0, (phi + (o.twist || 0)) * RAD); }
+  L.forEach(function(b, j){ if (solo && j) return; var th = mod(base + (flat ? j * 360 : L[0] - b + (j & 1) * 360), 720), back_ = L.length > 2 && j < 2; c.save(); c.rotate(b * RAD); c.translate(0, CY); if (back_){ c.save(); c.rotate(0); } var u = {}; for (var x in o) u[x] = o[x]; if (j && o.hurt){ ["piston", "rod", "py", "lift", "valves", "before", "after", "bank", "water", "empty", "cock", "rodA", "lobe"].forEach(function(z){ delete u[z]; }); } var py = unit(c, u, th); done.push([b, u, th, py]); if (back_) c.restore(); c.restore(); });
+  done.forEach(function(d){ c.save(); c.rotate(d[0] * RAD); c.translate(0, CY); rod(c, d[1], d[2], d[3]); c.restore(); });
+  if (o.over) o.over(c, base, phi); c.restore();
+}
+
+/* ---------- all cylinders of a bank, from the side ---------- */
+var F4 = [0, 180, 540, 360], F6 = [0, 480, 240, 600, 120, 360], F5 = [0, 144, 576, 288, 432];
+function ROW(E){ switch(E.id){ case "i3t":return [0, 240, 480]; case "i5t":return F5; case "i6":case "i6t":case "dsl":return F6; case "i8":return [0, 180, 450, 630, 270, 90, 540, 360]; case "vtwin":return [0]; case "v6":case "v6t":case "flat6":return [0, 240, 480]; case "v8":case "ttv8":case "scv8":case "bbv8":case "dslv8":return [0, 270, 450, 540]; case "fpv8":return F4; case "v10":return F5; case "v12":return F6; case "w16":return [0, 270, 450, 540, 90, 360, 180, 630]; case "flat4t":return [0, 360]; } return F4; }
+function row(c, o){
+  var E = o.E; if (E.rotors){ for (var r = 0; r < E.rotors; r++) { c.save(); c.translate((r - (E.rotors - 1) / 2) * 400, 0); rotary(c, o, r); c.restore(); } return; }
+  var F = ROW(E), n = F.length, W = 108.6, q = o.q, N = o.n || 34, di = E.diesel, bay = di ? "rowbayd" : "rowbay", i, k, t = o.t || 0, x0 = -(n - 1) * W / 2, ths = F.map(function(f){ return mod(o.th - f, 720); });
+  for (i = 0; i < n; i++){ put(c, "rowcase", x0 + i * W, 0); put(c, bay, x0 + i * W, 0); put(c, "rowtop", x0 + i * W, 0); } var ol = 292 + 18 * (1 - clamp(o.oil === undefined ? 1 : o.oil, 0, 1)); c.fillStyle = "rgba(188,126,28,.92)"; c.fillRect(x0 - W / 2, ol, n * W, 317 - ol); put(c, "rowend", x0 - W / 2 - 6, 0); put(c, "rowend", x0 + (n - .5) * W + 6, 0);
+  for (i = 0; i < n; i++){ var th = ths[i], x = x0 + i * W, py = pinY(th), top = py + 32, a = lift(th, IN), b = lift(th, OUT), res; c.save(); c.translate(x, 0);
+    /* crank first: two pictures laid over each other so it turns smoothly */
+    var f = mod(th, 360) / 10, j = Math.floor(f), m = f - j; put(c, "thr" + j * 10, 0, CY); if (m > .04) put(c, "thr" + (j + 1) % 36 * 10, 0, CY, 0, 1, 1, m);
+    c.save(); c.beginPath(); c.rect(-43, -16, 86, 16 - top); c.clip(); res = charge(c, o, th, q, function(u, v){ return [u * 41, mix(di ? -1 : -12, -top, v)]; }, [-44, -18, 88, 20 - top], di ? [[0, -top - 5]] : [[0, -11]], N, Math.max(30, Math.hypot(44, top + 15))); c.restore(); if (res.lit) glow(c, 0, -6, 92, heat(res.T), .28 * res.hot);
+    /* intake on the left, exhaust on the right */
+    for (var s = 0; s < 2; s++){ var l = s ? b : a, X = s ? 21 : -21; if (l > .4) for (k = 0; k < 9; k++){ var z = (H(k * 3.1) + th / 60) % 1; if (s) puff(c, X + (H(k) - .5) * 20, mix(0, -44, z), 5, res.T > 900 ? [255, 130, 50] : [160, 144, 132], .7 * (1 - z)); else { c.fillStyle = k % 4 ? "rgba(190,226,255,.9)" : "rgba(255,186,64,.95)"; dot(c, X + (H(k) - .5) * 20, mix(-44, 4, z), 1.3); } } put(c, "spring", X, 72, 0, 1, (28 - l) / 40); put(c, s ? "vex" : "vin", X, 12 - l); put(c, "bucket", X, 115 - l);
+      var la = (th - (s ? OUT : IN)) / 2 * RAD, lo = Math.min(-17.8, -17 * cos(la) - 9.8), hi = Math.max(17.8, -17 * cos(la) + 9.8), g = c.createLinearGradient(0, -132.8 - hi, 0, -132.8 - lo); g.addColorStop(0, "#6d7681"); g.addColorStop(.35, "#eef3f7"); g.addColorStop(.6, "#8e98a4"); g.addColorStop(1, "#2c323a"); c.fillStyle = g; c.fillRect(X - 7.5, -132.8 - hi, 15, hi - lo); }
+    put(c, "rowcam", 0, 132.8); put(c, di ? "inj" : "plug", 0, di ? 4 : 15.5); if (!di && q.spark && res.i >= 360 - q.adv - 1 && res.i < 372 - q.adv) glow(c, 0, -11, 46, [150, 190, 255], .95);
+    put(c, di ? "rpistond" : "rpiston", 0, py); put(c, "rrod", 0, py, 0, 1, (py - (CY + CR * cos(th * RAD))) / ROD);
+    c.font = "800 15px 'Barlow Game',sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "rgba(9,11,15,.8)"; dot(c, 0, -152, 11); c.fillStyle = res.lit ? "#ffd21f" : "#e8edf3"; c.fillText(String(i + 1), 0, -151.5); c.restore(); }
+}
+
+/* ---------- rotary ---------- */
+var RR = 150, EE = 21; function tro(a){ return [EE * sin(3 * a) + RR * sin(a), -(EE * cos(3 * a) + RR * cos(a))]; }
+function rotary(c, o, r){ r = r || 0;
+  var al = (o.th * 1.5 + (o.cyc || 0) * 1080 + r * (o.E.rotors === 4 ? 270 : 180)) * RAD, rot = mod(al / 3, TAU), cx = EE * sin(al), cy = -EE * cos(al), q = o.q, k, t = o.t || 0, N = o.n || 40, bad = o.bad || {}, out = []; put(c, "rhouse", 0, 0);
+  c.fillStyle = "rgba(206,232,255,.8)"; for (k = 0; k < 26; k++){ var ja = (H(k) + t * .03) % 1 * TAU; if (ja > 3.6 && ja < 5.8) continue; var J = tro(ja), l = Math.hypot(J[0], J[1]), f = (l + 17 + (H(k * 3) - .5) * 12) / l; dot(c, J[0] * f, J[1] * f, .9 + H(k * 5)); }
+  for (k = 0; k < 3; k++){ var a0 = rot + k * TAU / 3, a1 = a0 + TAU / 3, A = mod((a0 + a1) / 2 / RAD, 360), th = mod(360 + (A - 90) * 2, 720), i; c.save(); c.beginPath(); for (i = 0; i <= 26; i++){ var z = tro(mix(a0, a1, i / 26)); c.lineTo(z[0], z[1]); } c.lineTo(cx, cy); c.closePath(); c.clip();
+    var am = (a0 + a1) / 2, fl = function(u){ var w = am + u * 1.0472, h = 75 / cos(u * 1.0472) + 33 * (1 - u * u); return [cx + sin(w) * h, cy - cos(w) * h]; }, at = function(u, v){ var p0 = tro(am + u * 1.0), p1 = fl(u); return [mix(p0[0], p1[0], .08 + v * .84), mix(p0[1], p1[1], .08 + v * .84)]; };
+    var res = charge(c, o, th, q, at, [-200, -200, 400, 400], [[129, -26], [133, 16]], N, 170); c.restore(); out.push({ th:th, res:res });
+    /* ports: the seal opens them, there are no valves */
+    var P0 = Math.min(1, th < 250 ? 1 : 0), go; if (P0) for (i = 0; i < 12; i++){ go = (H(i * 2.7) + th / 150) % 1; c.fillStyle = i % 4 ? "rgba(190,226,255,.9)" : "rgba(255,186,64,.95)"; c.globalAlpha = Math.min(1, go * 5); dot(c, mix(-196, -124, go), -52 + (H(i * 9) - .5) * 20, 1.5); c.globalAlpha = 1; }
+    if (th > 500){ glow(c, -132, 52, 50, heat(res.T), .6 * clamp((res.T - 500) / 900, 0, 1)); for (i = 0; i < 14; i++){ go = (H(i * 3.7) + th / 120) % 1; puff(c, mix(-122, -198, go), 52 + (H(i * 9) - .5) * 20, 6, res.T > 800 && go < .6 ? [255, 130, 50] : bad.gasket > .3 ? [236, 241, 246] : [150, 134, 122], .75 * (1 - go * .6)); } }
+    if (q.spark && Math.abs(th - (360 - q.adv) - 5) < 7){ glow(c, 129, -26, 40, [150, 190, 255], .9); glow(c, 133, 16, 40, [150, 190, 255], .7); } if (res.lit) glow(c, 120, 0, 150, heat(res.T), .22 * res.hot); }
+  put(c, "rshaft", 0, 0, al); put(c, o.rotor || "rrotor", cx, -cy, rot); if (o.over) o.over(c, { cx:cx, cy:cy, rot:rot, al:al, f:out }); return out;
+}
+/* a camera: x, y in units (y down), z pixels per unit */
+function cam(c, w, h, v){ c.translate(w / 2, h / 2); c.scale(v.z, v.z); c.translate(-v.x, -v.y); }
+function fit(E, v, w, h, m){ var s = size(E, v), z = Math.min((w - (m || 16)) / (s[2] - s[0]), (h - (m || 16)) / (s[3] - s[1])); return { x:(s[0] + s[2]) / 2, y:(s[1] + s[3]) / 2, z:z }; }
+return { load:load, get ready(){ return ready(); }, drop:drop, put:put, carve:carve, back:back, front:front, row:row, unit:unit, rotary:rotary, size:size, lay:lay, ROW:ROW, fit:fit, cam:cam, glow:glow, puff:puff, dot:dot, heat:heat, rgba:rgba, pinY:pinY, lift:lift, sm:sm, mix:mix, mod:mod, tro:tro, CY:CY, CR:CR, IN:IN, OUT:OUT, TILT:TILT };
+})();
+
+/* the sounds of the bench and the films (98e8), unpacked when first heard and let go when you leave */
+window.ENG_SND = (function(){ var B = {}, last = {};
+  function hit(n, g, r){ var d = window.ENG_SOUNDS && ENG_SOUNDS[n]; if (!d || typeof AC === "undefined" || !AC || !A || !S.sound) return false; var now = performance.now(); if (now - (last[n] || -999) < 40) return true; last[n] = now;
+    var go = function(b){ if (!b || !S.sound) return; var s = AC.createBufferSource(), v = AC.createGain(); s.buffer = b; s.playbackRate.value = r || 1; v.gain.value = .55 * (g === undefined ? 1 : g); s.connect(v); v.connect(A.fxBus); s.onended = function(){ v.disconnect(); }; s.start(); };
+    if (B[n]) go(B[n]); else try{ var q = atob(d[1]), u = new Uint8Array(q.length); for (var i = 0; i < q.length; i++) u[i] = q.charCodeAt(i); AC.decodeAudioData(u.buffer, function(b){ B[n] = b; if (performance.now() - now < 400) go(b); }, function(){}); }catch(e){ return false; } return true; }
+  if (window.LPK && LPK.onDrop) LPK.onDrop("engine-sounds", function(){ B = {}; }); return { hit:hit, get kept(){ return Object.keys(B).length; } }; })();
+
+window.ENGINE_INSIDE = (function(){
+"use strict";
+var $ = function(i){ return document.getElementById(i); }, U = window.__ui, mk = function(t, c, x){ var e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+var isOpen = function(){ return $("uiEngIn").classList.contains("open"); }, E = null, view = "whole", th = 0, cyc = 0, rpm = 900, gas = 0, held = false, boost = 0, q = null, qk = "", raf = 0, last = 0, V = null, said = "", numAt = 0, keep = 0, t0 = 0, bad = {};
+var VIEWS = function(){ return E.rotors ? [["whole", "Whole"], ["close", "Close"], ["row", E.rotors + " rotors"]] : [["whole", "Whole"], ["close", "Close"]].concat(SECT.ROW(E).length > 1 ? [["row", SECT.lay(E).length > 1 ? "One bank" : "All " + E.cyl]] : []); };
+function worn(){ var c = CARS.now(), w = function(k){ return clamp((c[k] || 0) / 60, 0, 1); }; return { pistons:w("wPiston") * w("wPiston") * .7, valves:w("wValve") * .5, gasket:w("wGasket") * w("wGasket") * .8, bearings:w("wBearing") * .7, turbo:w("wTurbo") * .8, plugs:clamp(S.plugFoul || 0, 0, 1) * .8 }; }
+var STROKE = [["Intake", "The piston goes down and air rushes in past the open valve.", "#6db7ff"], ["Compression", "Both valves are shut. The mix is squeezed and gets hot.", "#b48cff"], ["Power", "It burns and pushes the piston down. This is what moves the car.", "#ff9a3d"], ["Exhaust", "The other valve opens and the burnt gas leaves.", "#9aa6b4"]], RSTROKE = ["The rotor opens the port and air is drawn in. There are no valves.", "The space shrinks and the mix is squeezed.", "Two plugs light it, and it pushes on the rotor's side.", "The seal passes the port and the burnt gas leaves."];
+function stroke(a){ return a < 180 ? 0 : a < 355 ? 1 : a < 500 ? 2 : 3; }
+function words(){ var s = stroke(th), t = E.rotors ? RSTROKE[s] : STROKE[s][1]; if (E.diesel && s === 0) t = "Only air goes in. A diesel gets its fuel later."; if (E.diesel && s === 1) t = "Squeezed this hard, the air gets hot enough to light diesel by itself."; if (E.diesel && s === 2) t = "Fuel is sprayed in and catches fire at once. No spark needed."; if (s === 2 && q.knock > .1) t = "Knock! The last of the mix goes off by itself and hammers the piston."; else if (s === 1 && bad.pistons > .25) t = "Some of it slips past the worn rings. That is lost power."; else if (s === 1 && bad.valves > .25) t = "A valve doesn't close right, so pressure leaks out."; else if (s === 3 && bad.gasket > .3) t = "White steam: coolant gets in past the head gasket."; else if (s === 3 && bad.pistons > .35) t = "Blue smoke: oil gets past the rings and burns."; else if (s === 0 && boost > .15) t = "The turbo pushes in more air than the engine could breathe."; return [STROKE[s][0], t, STROKE[s][2]]; }
+function sim(){ var r = Math.round(rpm / 60) * 60, g = Math.round(gas * 25) / 25, b = Math.round(boost * 12) / 12, k = r + "|" + g + "|" + b; if (k === qk) return; qk = k; var x = window.ENGINE_BUILD && !E.electric ? ENGINE_BUILD.fx() : null; q = CUTAWAY.sim({ E:E, c:bad, rpm:Math.max(300, r), gas:.12 + .88 * g, boost:b, adv:Math.round((E.diesel ? 6 + r / 900 : 10 + 14 * Math.min(1, r / 4000) + 10 * (1 - g) - b * 9)) + (x && x.knock > .1 ? 3 : 0), temp:S.temp || 88 }); }
+function chart(){ var cv = $("xChart"), w = cv.clientWidth, h = cv.clientHeight, D = Math.min(2, devicePixelRatio || 1), i; if (!w || !q) return; if (cv.width !== Math.round(w * D) || cv.height !== Math.round(h * D)){ cv.width = Math.round(w * D); cv.height = Math.round(h * D); } var c = cv.getContext("2d"), top = Math.max(30, q.peak * 1.08), X = function(a){ return a / 720 * w; }, Y = function(p){ return h - 14 - (h - 20) * p / top; }; c.setTransform(D, 0, 0, D, 0, 0); c.clearRect(0, 0, w, h); [[0, 180], [180, 355], [355, 500], [500, 720]].forEach(function(z, k){ c.globalAlpha = stroke(th) === k ? .30 : .12; c.fillStyle = STROKE[k][2]; c.fillRect(X(z[0]) + 1, 0, X(z[1]) - X(z[0]) - 2, h - 13); c.globalAlpha = 1; c.font = "700 11px 'Barlow Game',sans-serif"; c.textAlign = "center"; c.fillStyle = stroke(th) === k ? "#fff" : "#8b95a3"; c.fillText(["In", "Squeeze", "Burn", "Out"][k], X((z[0] + z[1]) / 2), h - 2); });
+  c.beginPath(); for (i = 0; i <= 719; i += 3) c.lineTo(X(i), Y(q.p[i])); c.strokeStyle = "#eaf0f6"; c.lineWidth = 2; c.lineJoin = "round"; c.stroke(); var a = Math.floor(th); c.fillStyle = "#ffd21f"; c.beginPath(); c.arc(X(a), Y(q.p[a]), 5, 0, 7); c.fill(); }
+function nums(){ var a = Math.floor(th), d = $("xNum"), psi = S.units !== "kmh", v = [["Pressure", psi ? Math.max(0, Math.round((q.p[a] - 1) * 14.5)) + " psi" : Math.max(0, q.p[a] - 1).toFixed(q.p[a] < 11 ? 1 : 0) + " bar"], ["Gas", psi ? Math.round(q.T[a] * 1.8 + 32) + " °F" : Math.round(q.T[a]) + " °C"], ["Engine", Math.round(rpm / 10) * 10 + " rpm"]]; if (!d.children.length) v.forEach(function(){ d.appendChild(mk("div")).innerHTML = "<small></small><i style='font-style:normal'></i>"; }); v.forEach(function(x, i){ var e = d.children[i]; if (e.firstChild.textContent !== x[0]) e.firstChild.textContent = x[0]; e.lastChild.textContent = x[1]; }); }
+function views(){ var b = $("xViews"); b.innerHTML = ""; VIEWS().forEach(function(v){ var e = mk("button", "", v[1]); e.type = "button"; e.dataset.v = v[0]; e.setAttribute("aria-pressed", String(v[0] === view)); e.addEventListener("click", function(){ view = v[0]; document.querySelector("#uiEngIn .xName").classList.add("off"); if (window.sfx) sfx("s_tab", { gain:.5 }); views(); }); b.appendChild(e); }); }
+function target(w, h){ if (view === "row") return SECT.fit(E, "row", w, h, 18); var f = SECT.fit(E, "", w, h, 16); if (view === "whole") return f; if (E.rotors) return { x:92, y:-2, z:Math.min(w / 230, h / 210) }; var b = SECT.lay(E)[0] * Math.PI / 180, d = 215 + 10; return { x:Math.sin(b) * d, y:215 - Math.cos(b) * d, z:Math.min(w / 236, h / 205) }; }
+function frame(ms){ raf = 0; if (!isOpen()) return; raf = requestAnimationFrame(frame); var t = ms / 1000, dt = clamp(t - last, 0, .05); last = t; if (window.LPK && LPK.need && (keep += dt) > 6){ keep = 0; LPK.need("uiEngIn"); }
+  var cv = $("xCanvas"), w = cv.clientWidth, h = cv.clientHeight, D = Math.min(2, devicePixelRatio || 1); if (!w) return; if (cv.width !== Math.round(w * D) || cv.height !== Math.round(h * D)){ cv.width = Math.round(w * D); cv.height = Math.round(h * D); } var c = cv.getContext("2d"); c.setTransform(D, 0, 0, D, 0, 0); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; SECT.back(c, w, h, D); if (!SECT.ready){ c.fillStyle = "#cfd6df"; c.font = "800 18px 'Barlow Game',sans-serif"; c.textAlign = "center"; c.fillText("Cutting it open...", w / 2, h / 2); return; }
+  /* the pedal: gas, then boost, then revs, each with its own weight */
+  gas += ((held ? 1 : 0) - gas) * Math.min(1, dt * 5); var tb = E.turbo ? E.turbo.maxBoost * clamp((rpm / E.redline - .28) / .3, 0, 1) * gas * (1 - .8 * (bad.turbo || 0)) : 0; boost += (tb - boost) * Math.min(1, dt * 1.6); rpm += (mix(E.idle || 850, E.redline * .97, Math.pow(gas, 1.3)) - rpm) * Math.min(1, dt * (held ? .75 : 1.0)); sim();
+  var sl = 1 - $("xSlow").value / 100, sp = 26 * Math.pow(60, sl) * (.55 + .45 * rpm / 3000); /* it lingers where it lights, that is the part worth seeing */ var slow = sl < .55 && view !== "row" && th > 338 && th < 402 ? .5 : 1; th += sp * dt * slow; if (th >= 720){ th -= 720; cyc = (cyc + 1) % 12; }
+  var T = target(w, h); if (!V) V = { x:T.x, y:T.y, z:T.z }; var e = 1 - Math.exp(-dt * 5); V.x += (T.x - V.x) * e; V.y += (T.y - V.y) * e; V.z += (T.z - V.z) * e; var sh = q.knock > .1 && th > q.knockAt && th < q.knockAt + 40 ? .9 : 0;
+  c.save(); SECT.cam(c, w, h, { x:V.x + sh * Math.sin(t * 90), y:V.y, z:V.z }); if (E.rotors && view !== "row"){} var o = { E:E, q:q, th:th, cyc:cyc, t:t, bad:bad, n:view === "close" ? 90 : view === "row" ? 22 : 46, temp:S.temp, oil:S.oilLevel }; if (view === "row") SECT.row(c, o); else SECT.front(c, o); c.restore();
+  var W = words(); if (W[0] + W[1] !== said){ said = W[0] + W[1]; var s = $("xSay"); s.style.setProperty("--c", W[2]); s.firstElementChild.textContent = W[0]; s.lastElementChild.textContent = W[1]; } chart(); if (t - numAt > .09){ numAt = t; nums(); } }
+var mix = function(a, b, t){ return a + (b - a) * t; };
+function can(){ var e = eng(); return !e.electric && !!window.CUTAWAY && !!(window.ENG_SECT || window.LPK); }
+function open(){ if (!can()) return; if (window.LPK && LPK.hold("uiEngIn", open, arguments)) return; E = eng(); if (E.unbuilt) E = E.unbuilt; bad = worn(); if (S.temp === undefined) bad.t = 0; th = 0; cyc = 0; gas = 0; boost = 0; held = false; rpm = E.idle || 850; qk = ""; V = null; view = "whole"; said = ""; $("xName").textContent = E.name; $("xSub").textContent = E.rotors ? E.rotors + " rotors" : (E.cyl || 4) + " cylinders"; $("xNum").innerHTML = ""; SECT.load(true); U.open("uiEngIn"); views(); var nm = document.querySelector("#uiEngIn .xName"); nm.classList.remove("off"); setTimeout(function(){ nm.classList.add("off"); }, 3200); last = performance.now() / 1000; if (!raf) raf = requestAnimationFrame(frame); }
+function close(){ held = false; U.close("uiEngIn"); if (window.ENGINE_ROOM && ENGINE_ROOM.shown && ENGINE_ROOM.shown()) ENGINE_ROOM.wake(); }
+$("xClose").addEventListener("click", close); $("xGas").addEventListener("pointerdown", function(e){ e.preventDefault(); held = true; }); ["pointerup", "pointercancel", "pointerleave"].forEach(function(k){ $("xGas").addEventListener(k, function(){ held = false; }); });
+if (window.LPK && LPK.onLeave) LPK.onLeave(["uiEngIn", "uiEngFail"], function(){ if (!isOpen() && !(window.ENGINE_FAIL && ENGINE_FAIL.live)) SECT.drop(); });
+return { open:open, close:close, can:can, set:function(o){ if (o.view){ view = o.view; views(); V = null; } if (o.th !== undefined) th = o.th; if (o.gas !== undefined){ held = o.gas > 0; } if (o.rpm) rpm = o.rpm; if (o.boost !== undefined) boost = o.boost; if (o.g !== undefined) gas = o.g; }, get th(){ return th; }, get q(){ return q; } };
+})();
+</script>

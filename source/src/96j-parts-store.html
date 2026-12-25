@@ -1,0 +1,226 @@
+<style>
+/* =====================================================================
+   PARTS STORE. Three looks at one shop: the wall with nine departments
+   (home), the shelf of one department (shelf), one part on its stand
+   (part). Rooms and parts are ray traced pictures (96h3z, 96h3y).
+   Buy a part and it goes on your shelf (Garage, Fit parts), or have it
+   fitted at once for the labour. Prices and stages come from 92, engines
+   from ENGINES, the part at work from 56 and 57.
+   ===================================================================== */
+#uiStore{ z-index:62; background:#0a0c10; color:var(--ink); --hd:calc(50px + var(--st)); }
+#sStage{ position:absolute; inset:0; overflow:hidden; } #sCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+#uiStore.part #sStage{ right:auto; width:calc(var(--lw)*.47); }
+#sTop{ position:absolute; z-index:4; left:calc(10px + var(--sl)); top:calc(6px + var(--st)); height:40px; display:flex; align-items:center; gap:12px; padding:0 16px 0 14px; background:rgba(9,11,15,.90); border-left:4px solid var(--accent); pointer-events:none; }
+#sTop h2{ margin:0; font-family:var(--head); font-weight:800; font-size:22px; line-height:1; white-space:nowrap; } #sCash{ font-size:16px; font-weight:700; color:var(--accent); white-space:nowrap; }
+#uiStore button{ position:relative; isolation:isolate; border:0; background:none; color:var(--ink); font-family:var(--head); font-weight:800; line-height:1.05; } #uiStore button::before{ content:""; position:absolute; inset:0; z-index:-1; background:var(--bg, var(--panel2)); border-bottom:3px solid var(--edge, var(--line)); border-radius:3px; }
+#uiStore #sClose{ position:absolute; z-index:5; right:calc(10px + var(--sr)); top:calc(6px + var(--st)); height:42px; min-width:78px; padding:0 16px; font-size:20px; --bg:var(--hot, #e8342b); --edge:#8c1812; } #sClose::before{ transform:skewX(-8deg); }
+/* the nine departments: on the wall itself, or a grid when the phone is upright */
+#sBays{ display:none; } #uiStore.home #sBays{ display:block; position:absolute; inset:0; z-index:2; }
+#uiStore .s-bay{ position:absolute; padding:0; font-size:0; } #uiStore .s-bay::before{ background:none; border:0; border-radius:5px; } #uiStore .s-bay:active::before, #uiStore .s-bay.on::before{ box-shadow:inset 0 0 0 3px var(--accent), 0 0 26px rgba(255,205,40,.55); } .s-bay canvas{ display:none; }
+#sBody{ position:absolute; z-index:3; left:0; right:0; top:var(--hd); bottom:0; display:none; } #uiStore.shelf #sBody, #uiStore.part #sBody{ display:block; }
+/* the shelf: everything stands on it, the price is on its front edge */
+#uiStore.shelf #sBody{ overflow-x:auto; overflow-y:hidden; scrollbar-width:none; padding:0 calc(14px + var(--sr)) 0 calc(14px + var(--sl)); display:grid; grid-auto-flow:column; grid-auto-columns:var(--iw); grid-template-rows:repeat(var(--rows), var(--rh)); justify-content:start; }
+#uiStore .s-it{ height:var(--rh); padding:0; } #uiStore .s-it::before{ background:radial-gradient(closest-side, rgba(0,0,0,.62), rgba(0,0,0,0)); border:0; inset:auto 8% calc(var(--rh)*.215) 8%; height:calc(var(--rh)*.085); border-radius:50%; }
+.s-it canvas{ position:absolute; left:50%; bottom:calc(var(--rh)*.238); width:calc(var(--rh)*.80); height:calc(var(--rh)*.60); margin-left:calc(var(--rh)*-.40); transition:transform .18s cubic-bezier(.3,1.6,.5,1); transform-origin:50% 92%; } .s-it:active canvas{ transform:scale(1.10) translateY(-6px); }
+.s-tag{ position:absolute; left:5px; right:5px; bottom:calc(var(--rh)*.018); height:calc(var(--rh)*.176); min-height:38px; padding:0 8px; display:flex; flex-direction:column; justify-content:center; gap:1px; background:linear-gradient(#f3f0e6,#d9d4c4); color:#15181d; border-radius:2px; box-shadow:0 2px 5px rgba(0,0,0,.6); text-align:left; overflow:hidden; } .s-tag b{ font-size:15.5px; line-height:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .s-tag span{ display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:16px; line-height:1; } .s-tag em{ font-style:normal; color:#a3150d; white-space:nowrap; } .s-tag em .mny, .s-tag em.mny{ color:#a3150d !important; } .s-tag i{ display:flex; gap:3px; } .s-tag u{ width:9px; height:9px; border-radius:50%; background:#aaa595; box-shadow:inset 0 1px 1px rgba(0,0,0,.5); } .s-tag u.on{ background:#1c9a4a; } .s-tag small{ font-family:var(--sign); font-weight:600; font-size:13px; color:#4b4f56; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.s-it.own .s-tag{ background:linear-gradient(#d8f2dd,#a9d8b4); } .s-it.own .s-tag em{ color:#0c5a2a; }
+/* one part: its stages, what it does, what it costs */
+#uiStore.part #sBody{ top:calc(5px + var(--st)); left:calc(var(--lw)*.47); overflow-y:auto; scrollbar-width:thin; padding:2px calc(10px + var(--sr)) 6px 12px; bottom:calc(58px + var(--bo)); background:linear-gradient(90deg,#0f1218,#14171e 30px); } #uiStore.part #sBody>:first-child{ margin-right:92px; }
+#sFoot{ position:absolute; z-index:3; display:none; gap:7px; } #uiStore.part #sFoot{ display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); left:calc(var(--lw)*.47); right:0; bottom:0; height:calc(58px + var(--bo)); padding:5px calc(12px + var(--sr)) calc(5px + var(--bo)) 14px; background:#0f1218; } #uiStore.home #sFoot:not(:empty), #uiStore.shelf #sFoot:not(:empty){ display:block; left:50%; transform:translateX(-50%); bottom:calc(6px + var(--bo)); } #uiStore.shelf #sFoot{ display:none !important; }
+#uiStore #sFoot .w-go{ min-height:46px; padding:3px 12px; font-size:18px; gap:8px; } #sFoot .w-go small{ font-size:12.5px; white-space:nowrap; } #sFoot .w-go b{ white-space:nowrap; } #uiStore.home #sFoot .w-go{ width:auto; }
+#sStg{ display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px; margin-bottom:6px; } #uiStore #sStg button{ min-width:0; padding:3px 3px 6px; font-size:14px; min-height:60px; } #sStg canvas{ display:block; width:60px; height:42px; margin:0 auto 1px; } #sStg span{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #sStg small{ display:block; font-family:var(--sign); font-weight:600; font-size:12.5px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #uiStore #sStg button[aria-pressed="true"]{ --bg:#2c2611; --edge:var(--accent); } #sStg button[aria-pressed="true"] small{ color:var(--accent); }
+.s-st{ display:grid; grid-template-columns:74px 1fr auto; align-items:center; gap:3px 9px; font-size:15px; margin:0 2px 5px; } .s-st>span{ color:var(--dim); font-family:var(--sign); font-weight:600; } .s-st>b{ font-family:var(--head); font-size:16px; white-space:nowrap; } .s-st>b.up{ color:var(--go); } .s-st>b.dn{ color:var(--danger); } .s-bar{ position:relative; height:9px; background:#07090c; border-radius:2px; overflow:hidden; } .s-bar i{ position:absolute; left:0; top:0; bottom:0; width:var(--w); background:linear-gradient(#ffe37a,#d99e08); transition:width .5s cubic-bezier(.2,.9,.3,1); } .s-bar i.g{ background:linear-gradient(#7dffb0,#1c9a4a); } .s-bar i.r{ background:linear-gradient(#ff9488,#c0281d); }
+#uiStore.part .w-text{ margin:3px 2px 5px; font-size:15px; line-height:1.32; } .s-duo{ display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px; } #uiStore .s-duo button{ width:100%; margin:0; min-height:42px; font-size:16px; padding:2px 10px; }
+#uiStore #sSee{ position:absolute; z-index:4; display:none; left:calc(10px + var(--sl)); bottom:calc(9px + var(--bo)); height:40px; padding:0 14px; font-size:16px; --bg:rgba(9,11,15,.90); --edge:var(--accent); } #uiStore.part.tv #sSee{ display:block; }
+#sTv{ position:absolute; z-index:3; display:none; left:calc(10px + var(--sl)); right:8px; top:calc(var(--hd) + 4px); bottom:calc(56px + var(--bo)); border:5px solid #14171c; border-radius:8px; outline:2px solid #3a414b; background:#0b0d11; overflow:hidden; } #uiStore.part.tv.see #sTv{ display:block; } #sTv canvas{ width:100%; height:100%; display:block; object-fit:contain; }
+@media (orientation:portrait){ body:not(.rot) #uiStore.home #sStage, body:not(.rot) #uiStore.part #sStage{ width:auto; right:0; bottom:auto; height:40%; }
+  body:not(.rot) #uiStore.home #sBays{ top:40%; padding:10px 12px calc(66px + var(--bo)); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; overflow-y:auto; background:#0f1218; } body:not(.rot) #uiStore .s-bay{ position:relative; font-size:16px; min-height:96px; padding:5px 3px 9px; left:auto !important; top:auto !important; width:auto !important; height:auto !important; } body:not(.rot) #uiStore .s-bay::before{ background:#1a1f28; border-bottom:3px solid var(--accent); } body:not(.rot) .s-bay canvas{ display:block; width:96px; height:66px; margin:0 auto 2px; }
+  body:not(.rot) #uiStore.shelf #sBody{ overflow-x:hidden; overflow-y:auto; grid-auto-flow:row; grid-template-rows:none; grid-auto-rows:var(--rh); grid-template-columns:repeat(var(--cols),minmax(0,1fr)); padding:0 8px; }
+  body:not(.rot) #uiStore.part #sBody{ left:0; top:40%; padding-top:10px; background:#14171e; } body:not(.rot) #uiStore.part #sFoot{ left:0; padding-left:8px; padding-right:8px; } body:not(.rot) #uiStore.part #sFoot .w-go{ padding:3px 8px; font-size:16px; gap:4px; } body:not(.rot) #uiStore.part #sFoot .w-go small{ font-size:11px; } body:not(.rot) #uiStore.part #sBody>:first-child{ margin-right:0; } }
+</style>
+<div class="ui-overlay home" id="uiStore" role="dialog" aria-label="Parts store">
+  <div id="sStage"><canvas id="sCanvas" aria-label="Inside the parts store"></canvas><div id="sTv"></div><button id="sSee" type="button">See it work</button></div>
+  <div id="sBays"></div><div id="sBody"></div><div id="sFoot"></div>
+  <div id="sTop"><h2 id="sTitle"></h2><span id="sCash"></span></div><button id="sClose">Done</button>
+</div>
+<script>
+window.PARTS_STORE = (function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); }, U = window.__ui, W = WORKSHOP, T = window.__tune, BOX = window.__box, snd = W.snd, RM = SHOP_ROOM, UI = $("uiStore"), TAU = Math.PI * 2;
+var mk = function(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }, hit = function(n, g, w){ if (window.SHOP_SND) SHOP_SND.hit(n, g, w); };
+var isOpen = function(){ return UI.classList.contains("open"); };
+var CATS = [
+  { id:"engine", name:"Engines", pic:["engine", "v8"] }, { id:"gearbox", name:"Gearboxes", pic:["gearbox", "manual"] }, { id:"power", name:"Engine parts", pic:["forged", 1], list:["ecu","air","exh","cams","forged","cool","e85"] },
+  { id:"boost", name:"Turbo and nitrous", pic:["turbo", 2], list:["kit","turbo","nos","meth"] }, { id:"drive", name:"Gears and clutch", pic:["box", 2], list:["box","clutch","diff"] }, { id:"brakes", name:"Brakes", pic:["cal", 1], list:["cal","disc","pads","duct"] },
+  { id:"tire", name:"Tires", pic:["tire", "sport"] }, { id:"body", name:"Body and springs", pic:["susp", 3], list:["susp","weight","aero","cage"] }, { id:"used", name:"Used and extras", pic:["nav", 5] } ];
+var cat = null, part = null, sel = null, note = "", sold = 0, boxed = "", tv = null, see = false, clerk = { x:0, to:0 }, zoom = null, came = 0, swap = null, base = {};
+function catOf(k){ return CATS.find(function(c){ return c.id === k || c.list && c.list.indexOf(k) >= 0; }); }
+function sells(c){ return c.id === "engine" ? ENGINE_LIST.order() : c.id === "gearbox" ? eng().electric ? [] : ["manual","auto"] : c.id === "tire" ? Object.keys(T.TIRES) : (c.list || []).filter(T.useful); }
+/* engines, gearboxes and tires are things of one kind; the other pages hold parts that come in stages */
+function flat(c){ return c && !c.list; }
+function has(k, n){ return W.yours(k).indexOf(n) >= 0; }
+function tired(k, n){                                      /* yours, but worn enough that a brand new one makes sense */
+  if (k === "engine"){ if (n === eng().id) return S.engBlown || S.engDmg > 30 || S.pistonBroken; var e = CARS.shelf("eng", n); return !!e && (e.engBlown || e.engDmg > 30 || e.pistonBroken); }
+  if (k === "gearbox") return n === BOX.fitted() && (S.boxBroken || S.gearboxDmg > .3); return false; }
+function waitsNew(k, n){ return T.waiting()["new_" + k] === n; }
+function price(k, n){
+  if (k === "engine") return has(k, n) ? tired(k, n) && !waitsNew(k, n) ? engPrice(n) : 0 : engPrice(n);
+  if (k === "gearbox") return has(k, n) ? tired(k, n) && !waitsNew(k, n) ? BOX.price(n) : 0 : BOX.cost(n);
+  return T.costTo(k, n); }
+function engPrice(id){ return (ENGINE_SHOP[id] || { price:900 }).price; }
+function state(k, n){ return waitsNew(k, n) ? "On your shelf, new" : n === W.inCar(k) ? tired(k, n) ? "In the car, worn" : "In the car" : has(k, n) ? "On your shelf" : fmtMoney(price(k, n)); }
+function buy(k, n){
+  if (!bodyOwned(S.bodyIdx)){ tell("This is a test drive. Buy the car first."); return false; }
+  var c = price(k, n); if (!c) return true; if (S.money < c){ snd("no"); tell("You need " + fmtMoney(c - S.money) + " more."); return false; }
+  if (k === "engine"){ if (!spendMoney(c, W.choiceName(k, n))) return false; if (has(k, n)) T.waiting().new_engine = n; S.ownedEngines[n] = true; T.waiting().engine = n; buildEnginePicker(); renderShop(); }
+  else if (k === "gearbox"){ if (has(k, n)){ if (!spendMoney(c, "a new gearbox")) return false; T.waiting().new_gearbox = n; T.waiting().gearbox = n; } else if (!BOX.stockUp(n)) return false; }
+  else if (!T.stock(k, n)) return false;
+  paid(); if (window.__saveGame) __saveGame(); return true;
+}
+function paid(){ sold = 1; boxHit = 0; boxed = part + ":" + sel; see = false; UI.classList.remove("see"); snd("buy"); hit("sh_scan", .7); hit("sh_till", 1, .16); hit("sh_box", 1, .42); hit("sh_stamp", 1, 1.32); }
+
+/* ---------- things that aren't tuning parts: extras for in the car, and the used part ---------- */
+function extras(){ return SHOP_ITEMS.filter(function(x){ return !/^eng_/.test(x.id); }); }
+function extra(id){ return extras().find(function(x){ return x.id === id; }); }
+function isExtra(k){ return k === "junk" || !!extra(k) && cat && cat.id === "used"; }
+
+/* ---------- the words and buttons ---------- */
+function tell(t){ note = t; render(); }
+function go(cls, name, small, cost, fn){ var b = mk("button", "w-go " + cls), l = mk("div", "", name); if (small) l.appendChild(mk("small", "", small)); b.appendChild(l); if (cost) b.appendChild(mk("b", "", fmtMoney(cost))); if (cost && S.money < cost) b.classList.add("no"); b.addEventListener("click", fn); $("sFoot").appendChild(b); return b; }
+function sizes(){                                             /* how tall one shelf is and how many fit */
+  var h = UI.clientHeight - 50, w = UI.clientWidth, up = h > w && !document.body.classList.contains("rot"), rows = up ? 1 : Math.max(1, Math.floor(h / 215)), rh = up ? Math.min(236, Math.max(196, w / Math.max(2, Math.round(w / 205)) * 1.08)) : h / rows, B = $("sBody"); B.style.setProperty("--rh", rh + "px"); B.style.setProperty("--rows", rows); B.style.setProperty("--iw", Math.round(rh * .765) + "px"); B.style.setProperty("--cols", Math.max(2, Math.round(w / 205))); return { rh:rh, up:up, w:w, h:h }; }
+function render(){
+  if (!isOpen()) return; var B = $("sBody"), F = $("sFoot"), key = [cat && cat.id, part].join(), same = B.dataset.at === key, sx = same ? B.scrollLeft : cat && !part ? cat.sx || 0 : 0, sy = same ? B.scrollTop : cat && !part ? cat.sy || 0 : 0; B.dataset.at = key; B.innerHTML = F.innerHTML = ""; $("sCash").textContent = fmtMoney(S.money); $("sClose").textContent = cat ? "Back" : "Done";
+  UI.classList.toggle("home", !cat); UI.classList.toggle("shelf", !!cat && !part); UI.classList.toggle("part", !!part); tvFor(); sizes();
+  $("sTitle").textContent = part ? isExtra(part) ? part === "junk" ? "Used part" : extra(part).name : flat(cat) ? W.choiceName(cat.id, sel) : W.kindName(part) : cat ? cat.name : "Parts store";
+  if (part) isExtra(part) ? detailExtra(B) : detail(B); else if (cat) shelf(B); else home();
+  if (note){ var q = mk("p", "w-text", note); q.id = "sNote"; q.setAttribute("role", "status"); q.style.color = "var(--accent)"; if (part) B.insertBefore(q, B.firstChild); note = ""; }
+  B.scrollLeft = sx; B.scrollTop = sy;
+}
+function home(){
+  var R = $("sBays"); if (!R.firstChild) CATS.forEach(function(c){ var b = mk("button", "s-bay"); b.type = "button"; b.dataset.cat = c.id; b.setAttribute("aria-label", c.name); b.appendChild(W.pic(c.pic[0], c.pic[1], 96, 66)); b.appendChild(document.createTextNode(c.name)); b.addEventListener("click", function(){ walkTo(c, b); }); R.appendChild(b); });
+  var n = W.waits().length; if (n) go("hot", "Fit what you bought, " + n + (n > 1 ? " parts" : " part"), "", 0, function(){ close(); W.open("fit"); });
+}
+/* the one in the shop walks over, the view goes in close, and you stand at the shelf */
+function walkTo(c, b){ if (zoom) return; try{ initAudio(); }catch(e){} var i = CATS.indexOf(c); zoom = { i:i, t:0, c:c }; if (b) b.classList.add("on"); hit("sh_light", .8); snd("ok", { gain:.25 }); if (c.id !== "used") sells(c).forEach(function(k){ sprite(flat(c) ? c.id : k, flat(c) ? k : 1); }); }
+function enter(c){ cat = c; part = sel = null; came = performance.now() / 1000; render(); }
+function item(B, k, n, name, small, right, own, pips, fn){ var b = mk("button", "s-it" + (own ? " own" : "")), g = mk("span", "s-tag"), l = mk("span"); b.type = "button"; b.dataset.item = k + ":" + n; b.appendChild(W.pic(k, n, Math.min(230, 200), Math.min(172, 150))); g.appendChild(mk("b", "", name)); if (pips){ var i = mk("i"); for (var q = 0; q < pips[1]; q++) i.appendChild(mk("u", q < pips[0] ? "on" : "")); l.appendChild(i); } else l.appendChild(mk("small", "", small || "")); l.appendChild(mk("em", "", right)); g.appendChild(l); b.appendChild(g); b.addEventListener("click", function(){ cat.sx = B.scrollLeft; cat.sy = B.scrollTop; fn(); }); B.appendChild(b); return b; }
+function shelf(B){
+  var c = cat, l = sells(c);
+  if (c.id === "used"){ extras().forEach(function(x){ var free = x.can(); item(B, x.id, 1, x.name, "", free ? fmtMoney(x.price) : x.id === "ext" ? "Full" : "Yours", !free, null, function(){ show(x.id, 1); }); }); var j = junkFix(); item(B, "nav", 5, "Used part", j ? "Fits your car" : "Nothing worn", j ? "$180" : "", false, null, function(){ show("junk", 1); }); return; }
+  if (c.id === "engine"){ var n = 0; try{ n = USED_ENGINES.mine ? USED_ENGINES.mine().length : 0; }catch(e){} var y = item(B, "nav", 5, "Used engines", n ? "You have " + n : "Cheap, test first", "Go", false, null, function(){ USED_ENGINES.open(); }); y.dataset.yard = "1"; }
+  if (!l.length){ var p = mk("p", "w-text", "Electric cars have one speed, so there is no gearbox to swap."); p.style.cssText = "width:300px;padding:14px;background:rgba(9,11,15,.9);align-self:center"; B.appendChild(p); return; }
+  if (flat(c)) l.forEach(function(n){ var e = c.id === "engine" && ENGINES.find(function(x){ return x.id === n; }), own = has(c.id, n); item(B, c.id, n, W.choiceName(c.id, n), e ? peakStats(e).pp + " hp" : c.id === "tire" ? { street:"All round", sport:"+10% grip", slick:"+16% dry", rain:"+24% wet", winter:"For snow", offroad:"For dirt" }[n] || "" : n === "auto" ? "Shifts itself" : "You shift", own ? n === W.inCar(c.id) ? "In car" : "Yours" : fmtMoney(price(c.id, n)), own, null, function(){ show(c.id, n); }); });
+  else l.forEach(function(k){ var P = T.PARTS[k], n = W.inCar(k), max = P.pick ? 0 : P.stages.length, have = T.now().own[k] || 0, next = P.pick ? [1, 2].find(function(x){ return !T.owns(T.now(), k, x); }) : have < max ? have + 1 : 0, dots = P.pick ? [1, 2].filter(function(x){ return T.owns(T.now(), k, x); }).length : have; item(B, k, next || n || 1, W.kindName(k), "", next ? fmtMoney(T.costTo(k, next)) : "Yours", !next, [dots, P.stages.length], function(){ show(k, next || n); }); });
+}
+function show(k, n){ var was = part; if (!(k === "junk" || cat && cat.id === "used" && extra(k))) cat = catOf(k) || cat; else cat = cat || CATS[8]; if (!was || was !== k || sel !== n){ swap = { from:was ? sprite(was, sel) : null, t:0 }; } if (was !== k) see = false; part = k; sel = n; sold = 0; boxed = ""; if (!was) hit("sh_turn", .8); hit("sh_place", .9, .12); render(); }
+/* what it does, in bars: how it is now and how it would be */
+function now(){ var t = T.now(), k = [S.bodyIdx, eng().id, JSON.stringify(t.fit), t.tire, JSON.stringify(t.set || "")].join(); if (base.k !== k) base = { k:k, s:T.stats(), c:{} }; return base; }
+function after(k, n){ var b = now(), q = k + ":" + n; return b.c[q] || (b.c[q] = T.stats(T.withPart(k, n))); }
+function bar(B, name, a, b, lo, hi, txt, less){ var r = mk("div", "s-st"), g = mk("div", "s-bar"), f = function(v){ return Math.max(3, Math.min(100, (v - lo) / (hi - lo) * 100)); }, x = f(a), y = f(b), better = less ? b < a : b > a, diff = Math.abs(a - b) > (hi - lo) * .002; if (less){ x = 103 - x; y = 103 - y; } var i = mk("i", better ? "g" : "r"), j = mk("i"); i.style.setProperty("--w", x + "%"); if (diff){ i.style.setProperty("--w", Math.max(x, y) + "%"); g.appendChild(i); } j.style.setProperty("--w", (diff ? Math.min(x, y) : x) + "%"); g.appendChild(j); r.appendChild(mk("span", "", name)); r.appendChild(g); r.appendChild(mk("b", diff ? better ? "up" : "dn" : "", diff ? txt(a) + " → " + txt(b) : txt(b))); B.appendChild(r); return diff; }
+function detail(B){
+  var k = part, one = flat(cat), P = !one && T.PARTS[k], cur = W.inCar(k);
+  if (!one){ var g = mk("div"); g.id = "sStg"; (cur ? [0] : []).concat(P.stages.map(function(_, i){ return i + 1; })).forEach(function(n){ var b = mk("button"); b.type = "button"; b.dataset.stage = n; b.setAttribute("aria-pressed", String(n === sel)); b.title = W.choiceName(k, n); b.appendChild(W.pic(k, n, 66, 46)); b.appendChild(mk("span", "", W.choiceName(k, n).split(",")[0])); b.appendChild(mk("small", "", state(k, n).replace("On your shelf", "Yours").replace(", new", ""))); b.addEventListener("click", function(){ show(k, n); }); g.appendChild(b); }); if (g.children.length > 1) B.appendChild(g); }
+  var p = mk("p", "w-text");
+  if (k === "engine"){ var e = ENGINES.find(function(x){ return x.id === sel; }), d = e.desc.split("· ")[1] || e.desc, h = mk("button", "s-hear", "Hear it rev"), D = mk("div", "s-duo"), me = peakStats(eng()).pp, it = peakStats(e).pp; h.dataset.hear = sel; h.addEventListener("click", function(){ ENGINE_LIST.hear(sel); }); D.appendChild(h); D.appendChild(ENGINE_INFO.button(sel, "Engine info")); B.appendChild(D); bar(B, "Power", me, it, 0, 1100, function(v){ return Math.round(v) + " hp"; }); if (!e.electric && !eng().electric) bar(B, "Red line", eng().redline, e.redline, 3000, 14500, function(v){ return v.toLocaleString("en-US"); });
+    p.textContent = d.replace(/^./, function(x){ return x.toUpperCase(); }) + (e.electric ? ", no gears" : "") + (sel === factoryEngine(S.bodyIdx) ? ". This car's own engine." : "."); B.appendChild(p); B.appendChild(mk("p", "w-text dim", BOX.brings(sel))); }
+  else if (k === "gearbox"){ p.textContent = BOXES.name(S.bodyIdx, eng().id, sel) + ". " + (sel === "auto" ? "It shifts by itself: pick D and drive." : "You shift: clutch in, pick a gear, ease it out."); B.appendChild(p); B.appendChild(mk("p", "w-text dim", BOX.story() + " One you buy stays with this car.")); }
+  else { var a = now().s, b = sel === cur ? a : after(k, sel), n = 0, F1 = function(v){ return v.toFixed(1) + " s"; }; n += bar(B, "Rating", a.pts, b.pts, 100, 1000, function(v){ return (v >= 850 ? "X" : v >= 730 ? "S" : v >= 610 ? "A" : v >= 490 ? "B" : v >= 370 ? "C" : "D") + Math.round(v); });
+    [["Power", "hp", 0, 1200, function(v){ return Math.round(v) + " hp"; }, 0, 2], ["0 to 60", "t60", 1.5, 14, F1, 1, .05], ["Grip", "lat", .6, 2, function(v){ return v.toFixed(2) + " g"; }, 0, .006], ["Stopping", "stop", 60, 200, function(v){ return Math.round(v) + " ft"; }, 1, .8], ["Top speed", "top", 60, 260, function(v){ return Math.round(v) + " mph"; }, 0, .7]].filter(function(q){ return Math.abs(a[q[1]] - b[q[1]]) > q[6]; }).slice(0, 3).forEach(function(q){ n += bar(B, q[0], a[q[1]], b[q[1]], q[2], q[3], q[4], q[5]); });
+    p.textContent = k === "tire" ? T.TIRES[sel].note + " Buy a set once, then swap whenever you like." : (sel === cur ? "This is what is in the car now. " : "") + P.note; if (!one || k === "tire") B.appendChild(p); }
+  var c = price(k, sel), lab = W.labour(k);
+  if (c){
+    if (has(k, sel)) B.appendChild(mk("p", "w-text dim", "Yours is worn out. This is a brand new one."));
+    go("hot", "Buy", "Goes on your shelf", c, function(){ if (buy(k, sel)) tell("Bought. It's on your shelf, ready to go in."); });
+    go("", "Buy and fit", fmtMoney(lab) + " labour", c + lab, function(){ if (S.money < c + lab){ snd("no"); return tell("You need " + fmtMoney(c + lab - S.money) + " more."); } var key = k, n = sel; if (buy(key, n)){ shut(); W.fitNow(key, n); } });
+  } else if (sel !== cur || waitsNew(k, sel)) go("hot", "Fit it in the garage", "It's on your shelf", 0, function(){ var n = sel; hit("sh_fit"); close(); W.open("fit", k, n); }); else go("", "It's in your car", "", 0, function(){ part = sel = null; render(); });
+}
+function detailExtra(B){
+  if (part === "junk"){ var j = junkFix(); B.appendChild(mk("p", "w-text", j ? "Someone took a used part off a wreck. It fits your car: " + j[0] + "." : "Nothing on your car is worn, so there is nothing to buy here.")); B.appendChild(mk("p", "w-text dim", "About 6 in 10 are good. A good one goes straight in and takes away most of the wear. A bad one is money gone.")); if (j) go("hot", "Buy the used part", "No returns", 180, function(){ if (S.money < 180){ snd("no"); return tell("You need " + fmtMoney(180 - S.money) + " more."); } var t = buyJunk(); if (t){ if (/^Good/.test(t)) paid(); else snd("metal_drop"); tell(t); } }); return; }
+  var x = extra(part), free = x.can(); B.appendChild(mk("p", "w-text", x.desc)); if (!free) B.appendChild(mk("p", "w-text dim", x.id === "ext" ? "Your extinguisher is full." : "You have this already. It's in your car."));
+  else go("hot", "Buy", "Goes in your car", x.price, function(){ if (S.money < x.price){ snd("no"); return tell("You need " + fmtMoney(x.price - S.money) + " more."); } if (!spendMoney(x.price, x.name)) return; x.buy(); paid(); renderShop(); if (window.__saveGame) __saveGame(); tell("Bought. It's in your car."); });
+}
+
+/* ---------- see it work: the part running in your own car ---------- */
+function tvFor(){
+  var b = $("sTv"), able = part && !isExtra(part), key = able ? part + sel + W.inCar(part) : ""; UI.classList.toggle("tv", !!able); if (!able){ see = false; } UI.classList.toggle("see", see); $("sSee").textContent = see ? "Show the part" : "See it work"; if (tv && tv.key === key && tv.cv.isConnected) return; b.innerHTML = ""; tv = null; if (!able) return;
+  var k = part, kind = k === "gearbox" ? "gate" : k === "engine" || cat.id === "power" || cat.id === "boost" ? "engine" : cat.id === "brakes" ? "brake" : cat.id === "drive" ? "drive" : "chassis", cv = mk("canvas"); if (kind === "gate"){ cv.width = 98; cv.height = 60; cv.style.imageRendering = "pixelated"; }
+  var t = k === "engine" || k === "gearbox" ? T.now() : T.withPart(k, sel); b.appendChild(cv); tv = { key:key, cv:cv, kind:kind, t:t, E:k === "engine" ? ENGINES.find(function(e){ return e.id === sel; }) : kind === "engine" ? T.engine(t) : null, mark:typeof sel === "number" ? k : "", demo:true, fill:true };
+}
+$("sSee").addEventListener("click", function(){ see = !see; hit("sh_light", .7); tvFor(); });
+var odd = 0;
+function drawTv(){ if (!see || !tv || !tv.cv.clientWidth) return; odd ^= 1; if (tv.kind === "gate") BOX.gate(tv.cv, sel); else if (tv.kind === "engine") drawEngineBay(tv); else if (odd) (tv.kind === "brake" ? drawBrakeView : tv.kind === "drive" ? drawDriveView : drawChassisView)(tv); }
+
+/* ---------- pictures ---------- */
+/* the wall is 2400 x 940 dots for 11.2 m; SX: a point behind, at the front of the shelves, in dots */
+var IW = 2400, IH = 940, PM = IW / 11.2, SX = function(x, z){ return IW / 2 + x * 11 / (11 + z) * PM; }, SY = function(y, z){ return (3.52 - 1.75 + (1.75 - y) * 11 / (11 + z)) * PM; }, BW = 1.36, Z = 2.08, X0 = -9 * BW / 2, bays = CATS.map(function(_, i){ return [SX(X0 + i * BW, Z), SX(X0 + (i + 1) * BW, Z), SY(2.92, Z), SY(0, Z)]; });
+var K = null, kc = null, dots = 1, fine = 1, slow = .016, eased = 0, dust = [], ringPic = {}, glowT = 0, pose = { x:0, y:0, s:1 };
+function sprite(k, n){ return k === "junk" ? PART_ART.sprite("nav", 5) : PART_ART.sprite(k, n); }
+function add(c, fn){ c.save(); c.globalCompositeOperation = "lighter"; fn(); c.restore(); }
+function star(c, a, b, z){ c.beginPath(); c.moveTo(a, b - z); c.lineTo(a + z * .18, b); c.lineTo(a, b + z); c.lineTo(a - z * .18, b); c.moveTo(a - z, b); c.lineTo(a, b + z * .18); c.lineTo(a + z, b); c.lineTo(a, b - z * .18); c.fill(); }
+function motes(c, w, h, t, n){ add(c, function(){ for (var i = 0; i < n; i++){ var p = (pxHash(i) + t * (.004 + pxHash(i + 40) * .012)) % 1, v = (pxHash(i + 9) + t * .013 * (1 + pxHash(i + 3))) % 1; c.fillStyle = "rgba(255,238,200," + (.36 * Math.sin(v * Math.PI)).toFixed(2) + ")"; c.fillRect(p * w + Math.sin(t * .5 + i) * 6, h * v, 1.2, 1.2); } }); }
+function tint(n, col){ var q = ringPic[col]; if (q) return q; var im = RM.img(n); if (!im) return null; q = ringPic[col] = mk("canvas"); q.width = im.naturalWidth; q.height = im.naturalHeight; var c = q.getContext("2d"); c.drawImage(im, 0, 0); c.globalCompositeOperation = "multiply"; c.fillStyle = col; c.fillRect(0, 0, q.width, q.height); return q; }
+function wall(c, w, h, t, dt){                                 /* the whole store */
+  var im = RM.img("store"), led = RM.img("store_led"), up = h > w * .62, s = up ? Math.max(h / IH, w / IW) : w / IW, ox = up ? -(IW * s - w) * (.5 + .5 * Math.sin(t * .09)) : 0, oy = up ? h - IH * s : Math.min(0, Math.max(h - IH * s, -14 * h / 302)); if (!up && h > IH * s) oy = h - IH * s; c.fillStyle = "#07080b"; c.fillRect(0, 0, w, h); if (!im) return;
+  if (zoom){ zoom.t += dt / .52; var e = Math.min(1, zoom.t); e = e * e * (3 - 2 * e); var b = bays[zoom.i], cx = (b[0] + b[1]) / 2 * s + ox, cy = (b[2] * .4 + b[3] * .6) * s + oy, z = 1 + e * (up ? 1.1 : 2.1); c.translate(w / 2 * e + cx * (1 - e), h / 2 * e + cy * (1 - e)); c.scale(z, z); c.translate(-cx, -cy); }
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(im, ox, oy, IW * s, IH * s);
+  var night = /night|storm/.test(RM.sky()), X = function(v){ return v * s + ox; }, Y = function(v){ return v * s + oy; }; if (night){ c.fillStyle = "rgba(4,7,20,.42)"; c.fillRect(-w, -h, w * 3, h * 3); }
+  if (led) add(c, function(){ c.globalAlpha = (night ? .85 : .16) * (.94 + .06 * Math.sin(t * 1.7)); c.drawImage(led, ox, oy, IW * s, IH * s);
+    /* a light goes along the departments, and stays on the one you picked */
+    var i = zoom ? zoom.i : Math.floor(t / 1.7) % 9, k = zoom ? 1 : Math.sin((t / 1.7 % 1) * Math.PI), b = bays[i], q = led.naturalWidth / IW; c.globalAlpha = .62 * k; c.drawImage(led, b[0] * q, b[2] * q, (b[1] - b[0]) * q, (b[3] - b[2]) * q, X(b[0]), Y(b[2]), (b[1] - b[0]) * s, (b[3] - b[2]) * s);
+    /* one lamp is tired */
+    if (t % 8.3 < .5 && pxHash(Math.floor(t * 22)) > .5){ c.globalAlpha = .5; var L = X(SX(-2.6, 1.1)), g = c.createRadialGradient(L, Y(20), 2, L, Y(20), 220 * s); g.addColorStop(0, "rgba(255,250,235,.8)"); g.addColorStop(1, "rgba(255,250,235,0)"); c.fillStyle = g; c.fillRect(L - 300 * s, 0, 600 * s, 300 * s); }
+    c.globalAlpha = k; c.fillStyle = "#fff"; [[.28, .30, 9], [.74, .52, 7], [.30, .78, 8]].forEach(function(m){ star(c, X(b[0] + (b[1] - b[0]) * m[0]), Y(b[2] + (b[3] - b[2]) * m[1]), m[2] * k * s * 2.2); }); });
+  /* the one who works here, with a reflection on the floor */
+  var fx = clerk.x || SX(0, -.9), foot = Y(SY(0, -.9)), size = 1.80 * 11 / 10.1 * PM * s / 92; clerk.to = zoom ? (bays[zoom.i][0] + bays[zoom.i][1]) / 2 + (zoom.i && (zoom.i > 7 || fx < (bays[zoom.i][0] + bays[zoom.i][1]) / 2) ? -210 : 210) : IW * (.5 + .36 * Math.sin(Math.floor(t / 6.5) * 2.7)); if (up) clerk.to = (w * (.5 + .22 * Math.sin(Math.floor(t / 6.5) * 2.7)) - ox) / s; if (!clerk.x) fx = clerk.to; var d = clerk.to - fx, walk = Math.abs(d) > 6; clerk.x = fx + clamp(d, -dt * 330 * (zoom ? 2 : 1), dt * 330 * (zoom ? 2 : 1));
+  c.save(); c.beginPath(); c.rect(X(clerk.x) - 60 * size, foot - 110 * size, 120 * size, 130 * size); c.clip(); W.mechanic(c, X(clerk.x), foot, size, t, walk ? Math.sign(d) : Math.sin(Math.floor(t / 6.5) * 5) > 0 ? 1 : -1, walk); c.restore();
+  motes(c, w, h, t, 34);
+  if (zoom){ c.setTransform(1, 0, 0, 1, 0, 0); var f = clamp((zoom.t - .72) / .28, 0, 1); if (f){ c.fillStyle = "rgba(10,12,16," + f + ")"; c.fillRect(0, 0, c.canvas.width, c.canvas.height); } if (zoom.t >= 1){ var q = zoom.c; [].forEach.call($("sBays").children, function(b){ b.classList.remove("on"); }); zoom = null; enter(q); } }
+  if (!up) place(s, ox, oy);
+}
+var placed = "";
+function place(s, ox, oy){ var k = [s, ox, oy].join(); if (k === placed) return; placed = k; [].forEach.call($("sBays").children, function(b, i){ var q = bays[i], T0 = 50; b.style.left = q[0] * s + ox + "px"; b.style.width = (q[1] - q[0]) * s + "px"; b.style.top = Math.max(T0, q[2] * s + oy) + "px"; b.style.height = q[3] * s + oy - Math.max(T0, q[2] * s + oy) + 8 + "px"; }); }
+function rack(c, w, h, t){                                     /* the shelf of one department: a tile of 1.5 x 1.3 m, over and over */
+  var im = RM.img("shelf"), B = $("sBody"), z = sizes(), rh = z.rh, tw = rh * 1.5 / 1.3, ox = -B.scrollLeft % tw - tw, y0 = 50 + (z.up ? -(B.scrollTop % rh) : 0), x, y, n = 0; c.fillStyle = "#101318"; c.fillRect(0, 0, w, h); if (!im) return; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; for (y = y0 - rh; y < h; y += rh) for (x = ox; x < w; x += tw) c.drawImage(im, x, y, tw + .5, rh + .5);
+  /* the lamps come on one after another, then breathe */
+  var on = (t - came) * 7; for (x = ox, n = 0; x < w; x += tw, n++){ var a = clamp(on - n, 0, 1); if (a < 1){ c.fillStyle = "rgba(6,8,12," + .82 * (1 - a) + ")"; c.fillRect(x, 0, tw + .5, h); } }
+  add(c, function(){ for (y = y0; y < h; y += rh){ var g = c.createLinearGradient(0, y, 0, y + rh * .8); g.addColorStop(0, "rgba(255,205,130," + (.20 + .03 * Math.sin(t * 1.4)) + ")"); g.addColorStop(1, "rgba(255,180,100,0)"); c.fillStyle = g; c.fillRect(0, y, w, rh * .8); var sw = (t * .22 % 1.6 - .3) * w; g = c.createLinearGradient(sw - 90, 0, sw + 90, 0); g.addColorStop(0, "rgba(255,240,210,0)"); g.addColorStop(.5, "rgba(255,240,210,.13)"); g.addColorStop(1, "rgba(255,240,210,0)"); c.fillStyle = g; c.fillRect(sw - 90, y, 180, rh * .78); } });
+  var v = c.createLinearGradient(0, 0, 0, 56); v.addColorStop(0, "rgba(6,8,12,.95)"); v.addColorStop(1, "rgba(6,8,12,0)"); c.fillStyle = v; c.fillRect(0, 0, w, 56); motes(c, w, h, t, 26);
+  if (!z.up && B.scrollWidth > B.clientWidth + 8){ var m = B.scrollWidth - B.clientWidth, p = B.scrollLeft / m; [[0, p > .01], [1, p < .99]].forEach(function(q){ if (!q[1]) return; var X = q[0] ? w - 16 - Math.sin(t * 4) * 3 : 16 + Math.sin(t * 4) * 3, d = q[0] ? 1 : -1, G = c.createLinearGradient(q[0] ? w : 0, 0, q[0] ? w - 60 : 60, 0); G.addColorStop(0, "rgba(6,8,12,.75)"); G.addColorStop(1, "rgba(6,8,12,0)"); c.fillStyle = G; c.fillRect(q[0] ? w - 60 : 0, 50, 60, h); c.strokeStyle = "#ffd21f"; c.lineWidth = 4; c.lineCap = c.lineJoin = "round"; c.beginPath(); c.moveTo(X - 6 * d, h * .5 - 11); c.lineTo(X + 5 * d, h * .5); c.lineTo(X - 6 * d, h * .5 + 11); c.stroke(); }); }
+}
+function podium(c, w, h, t, dt){                               /* one part on the lit stand */
+  var im = RM.img("stand"), s = Math.max(w / 1380, h / 920), ox = (w - 1380 * s) / 2, oy = h - 920 * s + Math.min(0, 0), P = 300 * s, base_ = oy + (2.62 - 1.35 + (1.35 - .235) * 6.5 / 6.82) * P, cx = w / 2, i; c.fillStyle = "#0a0c10"; c.fillRect(0, 0, w, h); if (!im) return; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(im, ox, oy, 1380 * s, 920 * s);
+  var k = part, junk = isExtra(k), own = !junk && (has(k, sel) || !price(k, sel)), col = sold || own ? "#58ff9a" : "#ffc437", rg = tint("stand_ring", col); sold = Math.max(0, sold - dt / 1.75); if (swap) { swap.t += dt / .5; if (swap.t >= 1) swap = null; }
+  if (rg) add(c, function(){ c.globalAlpha = sold ? .75 + .25 * Math.sin(t * 22) : .62 + .10 * Math.sin(t * 2.2); c.drawImage(rg, ox, oy, 1380 * s, 920 * s); });
+  add(c, function(){ var g = c.createLinearGradient(0, 0, 0, base_); g.addColorStop(0, "rgba(255,248,230,.20)"); g.addColorStop(1, "rgba(255,248,230,.02)"); c.fillStyle = g; c.beginPath(); c.moveTo(cx - w * .10, 0); c.lineTo(cx + w * .10, 0); c.lineTo(cx + P * 1.1, base_); c.lineTo(cx - P * 1.1, base_); c.fill();
+    /* light runs round the edge of the stand */ for (i = 0; i < 2; i++){ var a = t * 1.3 + i * Math.PI, x = cx + Math.cos(a) * 1.16 * P * .953, y = base_ + P * .10 + Math.sin(a) * P * .175; if (Math.sin(a) < -.1) continue; g = c.createRadialGradient(x, y, .5, x, y, 26 * s * 2); g.addColorStop(0, "rgba(255,255,255,.75)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(x - 60 * s, y - 60 * s, 120 * s, 120 * s); } });
+  var top = 54, H = Math.max(24, Math.min(base_ - top - 4, P * 1.78)), WW = Math.max(24, Math.min(w * .84, P * 2.5)), put = function(im2, x, y, z, al, rot){ if (!im2) return; var iw = im2.naturalWidth || im2.width, ih = im2.naturalHeight || im2.height, q = Math.min(WW / iw, H / ih) * z, bw = iw * q, bh = ih * q; c.save(); c.globalAlpha = al; c.fillStyle = "rgba(0,0,0,.55)"; c.beginPath(); c.ellipse(x, base_ + 2, bw * .42, P * .07, 0, 0, TAU); c.fill(); c.save(); c.beginPath(); c.ellipse(cx, base_ + 1, P * 1.02, P * .165, 0, 0, TAU); c.clip(); c.globalAlpha = al * .20; c.translate(x, base_ + 3); c.scale(1, -.55); c.drawImage(im2, -bw / 2, -bh - y * .4, bw, bh); c.restore(); c.translate(x, base_ + y); c.rotate(rot || 0); c.drawImage(im2, -bw / 2, -bh, bw, bh); c.restore(); return [x - bw / 2, base_ + y - bh, bw, bh]; };
+  var u = sold ? 1 - sold : 0, spr = sprite(k, sel), box = PART_ART.sprite("pack", 0), inBox = boxed === k + ":" + sel, r;
+  if (swap){ var e = Math.min(1, swap.t); if (swap.from) put(swap.from, cx - (w * .9) * e * e, 0, 1 - e * .3, 1 - e); var f = clamp((e - .12) / .55, 0, 1), y1 = -(1 - f * f) * h * .7; if (f >= 1){ y1 = -Math.abs(Math.sin((e - .67) / .33 * Math.PI)) * 9; if (!swap.hit){ swap.hit = 1; puff(cx, base_, P, 16); } } r = put(spr, cx, y1, 1, Math.min(1, f * 3)); }
+  else if (inBox && (sold || boxed)){ var dn = clamp((u ? u : 1) / .30, 0, 1), sq = u ? clamp((u - .30) / .12, 0, 1) : 1; if (dn < 1) put(spr, cx, 0, 1 - dn * .35, 1); if (box){ var by = -(1 - dn * dn) * h * .8; r = put(box, cx, by, .92 * (sq < 1 ? 1 + .06 * Math.sin(sq * Math.PI) : 1), 1); } if (dn >= 1 && !boxHit){ boxHit = 1; puff(cx, base_, P, 26); } var st = u ? clamp((u - .72) / .10, 0, 1) : 1; if (st > 0 && r){ var Zs = 1 + (1 - st) * 2.2; c.save(); c.translate(cx, r[1] + r[3] * .46); c.rotate(-.20); c.scale(Zs, Zs); c.globalAlpha = st; c.font = "800 " + P * .40 + "px 'Barlow Race','Barlow Game',sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = P * .028; c.strokeStyle = "#d3190f"; var tw = c.measureText("SOLD").width * .62; c.beginPath(); c.roundRect(-tw, -P * .24, tw * 2, P * .45, P * .05); c.fillStyle = "rgba(255,246,232,.82)"; c.fill(); c.stroke(); c.fillStyle = "#d3190f"; c.fillText("SOLD", 0, 0); c.restore(); } }
+  else { r = put(spr, cx, 0, 1 + Math.sin(t * 1.1) * .006, 1, Math.sin(t * .8) * .008); }
+  /* the light slides over the metal, a few sparks of it */
+  if (r && !swap && !inBox){ var im3 = spr, v = (t * .30) % 1.7; if (v < 1.2 && im3) add(c, function(){ var x = r[0] - r[2] * .3 + v * r[2] * 1.4; c.beginPath(); c.moveTo(x, r[1]); c.lineTo(x + r[2] * .16, r[1]); c.lineTo(x - r[2] * .04, r[1] + r[3]); c.lineTo(x - r[2] * .20, r[1] + r[3]); c.clip(); c.globalAlpha = .5; c.drawImage(im3, r[0], r[1], r[2], r[3]); }); add(c, function(){ for (i = 0; i < 4; i++){ var q = (t * .45 + i * .29) % 1, n = Math.floor(t * .45 + i * .29) + i * 7; c.fillStyle = "rgba(255,255,255," + Math.sin(q * Math.PI) + ")"; star(c, r[0] + r[2] * (.15 + .7 * pxHash(n)), r[1] + r[3] * (.12 + .55 * pxHash(n * 3 + 1)), 8 * Math.sin(q * Math.PI)); } }); }
+  dust = dust.filter(function(q){ q.l -= dt * 1.5; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .96; if (q.l <= 0) return false; c.fillStyle = "rgba(214,208,196," + q.l * .32 + ")"; c.beginPath(); c.arc(q.x, q.y, q.r * (1.8 - q.l), 0, TAU); c.fill(); return true; });
+  var tg = c.createLinearGradient(0, 0, 0, 54); tg.addColorStop(0, "rgba(6,8,12,.85)"); tg.addColorStop(1, "rgba(6,8,12,0)"); c.fillStyle = tg; c.fillRect(0, 0, w, 54); motes(c, w, h, t, 26);
+}
+var boxHit = 0;
+function puff(x, y, P, n){ for (var i = 0; i < n; i++){ var a = Math.random() * TAU; dust.push({ x:x + Math.cos(a) * P * .7, y:y + Math.sin(a) * P * .08, vx:Math.cos(a) * 90, vy:-12 - Math.random() * 22, r:5 + Math.random() * 9, l:1 }); } }
+function frame(t, dt){
+  var cv = $("sCanvas"), w = cv.clientWidth, h = cv.clientHeight; if (!w) return; if (dt > 0){ slow = lerp(slow, dt, .05); eased += dt; if (slow > .034 && fine > .7 && eased > 1.5){ eased = 0; fine *= .82; } }
+  dots = Math.min(2, window.devicePixelRatio || 1) * fine; var DW = Math.round(w * dots), DH = Math.round(h * dots); if (cv.width !== DW || cv.height !== DH){ cv.width = DW; cv.height = DH; } var c = cv.getContext("2d"); c.setTransform(DW / w, 0, 0, DH / h, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+  if (part) podium(c, w, h, t, dt); else if (cat) rack(c, w, h, t); else wall(c, w, h, t, dt); if (window.SHOP_SND) SHOP_SND.loops({ room:1, neon:part ? .5 : .25 });
+}
+var raf = 0, last = 0, lastSize = "";
+function loop(now){ raf = isOpen() ? requestAnimationFrame(loop) : 0; if (!raf) return; now = (now || performance.now()) / 1000; var dt = Math.min(.06, Math.max(0, now - last)); last = now; frame(now, dt); drawTv(); W.drawPics(now); }
+
+/* ---------- open and leave: open(), open("engine"), open("brakes"), open("pads", 2), open("engine", "v8") ---------- */
+function open(k, n){ if (WORKSHOP.run) return; closeDrawer(); cat = k ? catOf(k) || null : null; part = sel = null; sold = 0; boxed = ""; note = ""; zoom = null; swap = null; came = performance.now() / 1000; CATS.forEach(function(c){ c.sx = c.sy = 0; });
+  if (cat && (cat.id !== k || n !== undefined) && sells(cat).indexOf(flat(cat) ? n : k) >= 0){ part = k; sel = n !== undefined ? n : Math.min(T.PARTS[k].stages.length, (T.now().own[k] || 0) + 1); swap = { from:null, t:0 }; }
+  ["store", "store_led", "shelf", "stand", "stand_ring"].forEach(RM.img); U.open("uiStore"); render(); snd("door", { gain:.4 }); hit("sh_door", .9); if (!raf){ last = performance.now() / 1000; loop(); } }
+function shut(){ cat = part = null; tv = null; see = false; zoom = null; $("sTv").innerHTML = ""; UI.classList.remove("see"); U.close("uiStore"); }
+function close(quiet){ if (!isOpen()) return; shut(); if (quiet === true) return; if (window.__saveGame) __saveGame(); U.sync(); }
+$("sClose").addEventListener("click", function(){ boxed = ""; if (part){ part = sel = null; see = false; came = performance.now() / 1000 - 9; render(); } else if (cat){ cat = null; placed = ""; render(); } else close(); snd("ok", { gain:.3 }); });
+return { open:open, close:close, show:show, buy:buy, price:price, cats:CATS, frame:frame, get at(){ return [cat && cat.id, part, sel]; } };
+})();
+</script>

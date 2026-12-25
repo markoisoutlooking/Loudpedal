@@ -1,0 +1,141 @@
+<script>
+/* =====================================================================
+   CAR CHECK, the pictures. Everything is drawn dot by dot from what the
+   car's record says, nothing is a stored image:
+     CHECK_ART.hood    under the hood: this engine, its battery, tanks, belt
+     CHECK_ART.dip volt coolant filter fuses belt strip   one thing up close
+     CHECK_ART.wheels tire      the car from the side, one tire up close
+     CHECK_ART.under            on the lift, with cardboard on the floor
+     CHECK_ART.scan             the scanner and its live graph
+     CHECK_ART.inside           heater, vents and windshield
+     CHECK_ART.book             the service book with its stamps
+   Each takes (c, W, H, t, R, o) and returns the places you can tap:
+   [{ id, x, y, w, h }]. Scenes are laid out on 300 x 208 and centered.
+   ===================================================================== */
+window.CHECK_ART = (function(){
+"use strict";
+var X = REAL, OUT = "#090b10";
+/* what is left of the tread, in millimetres. New is 8; the shop calls a tire bald when it has 1.6 left, so both say the same */
+function depth(R, i){ return 8 * (1 - clamp((R.tread[i] || 0) * .3 + (S.tireWear || 0), 0, .97)); }
+var F3 = { "0":"75557","1":"26227","2":"71747","3":"71717","4":"55711","5":"74717","6":"74757","7":"71122","8":"75757","9":"75717",A:"75755",B:"65656",C:"74447",D:"65556",E:"74647",F:"74644",G:"74557",H:"55755",I:"72227",J:"11157",K:"55655",L:"44447",M:"57755",N:"65555",O:"75557",P:"75744",Q:"75571",R:"75665",S:"74717",T:"72222",U:"55557",V:"55552",W:"55775",X:"55255",Y:"55222",Z:"71247","-":"00700",".":"00002","%":"51245",":":"02020","/":"11244","+":"02720" };
+/* the words the pictures are made of: solid things with a dark edge, light from the upper left and a shadow under them.
+   Everything is in units of the 300 x 208 layout; 97r9 gives the canvas about three dots a unit */
+var TAU = Math.PI * 2, MIXED = {};
+function kit(c, ox, oy){
+  var K = { c:c }, X0 = function(x){ return x + ox; }, Y0 = function(y){ return y + oy; };
+  K.mix = function(a, b, t){ var k = a + b + (t * 100 | 0), o = MIXED[k]; if (o) return o; o = "#"; for (var i = 1; i < 7; i += 2) o += ("0" + Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16)).slice(-2); return MIXED[k] = o; };
+  var hi = K.hi = function(f, t){ return K.mix(f, "#ffffff", t); }, lo = K.lo = function(f, t){ return K.mix(f, "#05070c", t); }, hex = function(f){ return f[0] === "#" && f.length === 7; };
+  var lin = function(x0, y0, x1, y1, st){ var g = c.createLinearGradient(X0(x0), Y0(y0), X0(x1), Y0(y1)); st.forEach(function(q){ g.addColorStop(q[0], q[1]); }); return g; };
+  var rr = function(x, y, w, h, r){ c.beginPath(); c.roundRect(X0(x), Y0(y), Math.max(.3, w), Math.max(.3, h), Math.max(0, Math.min(r, w / 2, h / 2))); };
+  K.r = function(x, y, w, h, f){ c.fillStyle = f; c.fillRect(X0(x), Y0(y), Math.max(.6, w), Math.max(.6, h)); };
+  K.grad = function(x, y, w, h, st, side, r){ rr(x, y, w, h, r || 0); c.fillStyle = side ? lin(x, y, x + w, y, st) : lin(x, y, x, y + h, st); c.fill(); };
+  /* a block. o.t and o.b: how thick its lit top and its shaded foot are */
+  K.box = function(x, y, w, h, f, o){ o = o || {}; var r = o.r === undefined ? Math.min(3.2, Math.min(w, h) * .18) : o.r; if (!o.flat){ rr(x + 1.2, y + 2.4, w, h, r); c.fillStyle = "rgba(2,4,8,.34)"; c.fill(); } rr(x, y, w, h, r); c.fillStyle = OUT; c.fill(); rr(x + .8, y + .8, w - 1.6, h - 1.6, r - .6); if (!hex(f)) c.fillStyle = f; else c.fillStyle = lin(x, y, x + Math.min(w, h) * .25, y + h, [[0, hi(f, .26)], [.18, hi(f, .10)], [.6, f], [1, lo(f, .40)]]); c.fill(); c.lineWidth = .7; c.strokeStyle = "rgba(255,255,255,.30)"; c.beginPath(); c.moveTo(X0(x + r + .6), Y0(y + 1.3)); c.lineTo(X0(x + w - r - .6), Y0(y + 1.3)); c.stroke(); c.strokeStyle = "rgba(255,255,255,.12)"; c.beginPath(); c.moveTo(X0(x + 1.3), Y0(y + r + .6)); c.lineTo(X0(x + 1.3), Y0(y + h - r - .6)); c.stroke(); if (h > 9){ rr(x + .8, y + h - .8 - (o.b || 2), w - 1.6, o.b || 2, 1); c.fillStyle = "rgba(0,0,0,.22)"; c.fill(); } };
+  var METAL = function(f){ return [[0, lo(f, .55)], [.10, lo(f, .12)], [.26, hi(f, .55)], [.36, hi(f, .20)], [.62, f], [.86, lo(f, .46)], [.95, lo(f, .28)], [1, lo(f, .5)]]; };
+  /* standing and lying round things */
+  K.can = function(x, y, w, h, f){ rr(x, y, w, h, 1.6); c.fillStyle = OUT; c.fill(); rr(x + .8, y + .8, w - 1.6, h - 1.6, 1.1); c.fillStyle = lin(x, y, x + w, y, METAL(f)); c.fill(); };
+  K.pipe = function(x, y, w, h, f){ rr(x, y, w, h, Math.min(2, h / 3)); c.fillStyle = OUT; c.fill(); rr(x + .6, y + .8, w - 1.2, h - 1.6, Math.min(1.4, h / 3)); c.fillStyle = lin(x, y, x, y + h, METAL(f)); c.fill(); };
+  K.disc = function(x, y, r, f){ c.fillStyle = f; c.beginPath(); c.arc(X0(x) + .5, Y0(y) + .5, r + .4, 0, TAU); c.fill(); };
+  K.ball = function(x, y, r, f){ K.disc(x, y, r, OUT); var g = c.createRadialGradient(X0(x) + .5 - r * .35, Y0(y) + .5 - r * .42, r * .05, X0(x) + .5, Y0(y) + .5, r); g.addColorStop(0, hi(f, .78)); g.addColorStop(.22, hi(f, .30)); g.addColorStop(.62, f); g.addColorStop(1, lo(f, .55)); c.fillStyle = g; c.beginPath(); c.arc(X0(x) + .5, Y0(y) + .5, Math.max(.4, r - .5), 0, TAU); c.fill(); };
+  /* a turned metal face: brushed in circles, with a glint that stands still while it turns */
+  K.face = function(x, y, r, f, a){ K.disc(x, y, r, OUT); var g; try{ g = c.createConicGradient(-.7, X0(x) + .5, Y0(y) + .5); [[0, .5], [.08, .12], [.25, -.2], [.42, .05], [.5, .42], [.58, .08], [.75, -.25], [.92, .06], [1, .5]].forEach(function(q){ g.addColorStop(q[0], q[1] > 0 ? hi(f, q[1]) : lo(f, -q[1])); }); }catch(e){ g = f; } c.fillStyle = g; c.beginPath(); c.arc(X0(x) + .5, Y0(y) + .5, r - .6, 0, TAU); c.fill(); if (a !== undefined) for (var i = 0; i < 5; i++){ var b = a + i * TAU / 5; K.disc(x + Math.cos(b) * r * .62, y + Math.sin(b) * r * .62, r * .13, "#1a1e25"); } };
+  K.ln = function(x0, y0, x1, y1, f, w){ c.strokeStyle = f; c.lineWidth = w || 1; c.lineCap = "round"; c.beginPath(); c.moveTo(X0(x0) + .5, Y0(y0) + .5); c.lineTo(X0(x1) + .5, Y0(y1) + .5); c.stroke(); };
+  K.hose = function(p, f, w){ c.lineCap = "round"; [[w + 1.8, OUT, 0], [w, lo(f, .42), 0], [w * .72, f, -w * .10], [w * .26, hi(f, .42), -w * .22]].forEach(function(q){ c.lineWidth = q[0]; c.strokeStyle = q[1]; c.beginPath(); c.moveTo(X0(p[0]), Y0(p[1]) + q[2]); c.bezierCurveTo(X0(p[2]), Y0(p[3]) + q[2], X0(p[4]), Y0(p[5]) + q[2], X0(p[6]), Y0(p[7]) + q[2]); c.stroke(); }); };
+  K.font = function(k, w){ return (w || 700) + " " + (k * 6.9) + "px 'Barlow Game','Arial Narrow',sans-serif"; };
+  K.tx = function(s, x, y, f, k){ k = k || 1; s = String(s); c.font = K.font(k); c.fillStyle = f; c.textAlign = "left"; c.textBaseline = "alphabetic"; c.fillText(s, X0(x), Y0(y) + k * 5.1, s.length * 4.4 * k); return x + s.length * 4 * k; };
+  K.mid = function(s, x, y, f, k){ k = k || 1; s = String(s); c.font = K.font(k); c.fillStyle = f; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.fillText(s, X0(x), Y0(y) + k * 5.1, s.length * 4.6 * k); c.textAlign = "left"; };
+  K.bolt = function(x, y){ K.disc(x + 1, y + 1, 1.9, OUT); K.disc(x + 1, y + 1, 1.3, "#aab3bf"); K.disc(x + .7, y + .7, .5, "#f0f4f8"); };
+  K.glow = function(x, y, r, rgb, a){ c.save(); c.globalCompositeOperation = "lighter"; var g = c.createRadialGradient(X0(x), Y0(y), 0, X0(x), Y0(y), r); g.addColorStop(0, "rgba(" + rgb + "," + a + ")"); g.addColorStop(1, "rgba(" + rgb + ",0)"); c.fillStyle = g; c.fillRect(X0(x) - r, Y0(y) - r, r * 2, r * 2); c.restore(); };
+  /* something wet in a see-through thing: a surface that moves, light through it, bubbles on their way up */
+  K.liquid = function(x, y, w, h, lv, col, t, calm){ var top = y + h * (1 - clamp(lv, 0, 1)), i, a = calm === undefined ? .8 : calm; c.save(); rr(x, y, w, h, 2); c.clip(); c.beginPath(); c.moveTo(X0(x), Y0(y + h)); for (i = 0; i <= 14; i++) c.lineTo(X0(x + w * i / 14), Y0(top + Math.sin(t * 2.6 + i * .9) * a)); c.lineTo(X0(x + w), Y0(y + h)); c.closePath(); c.fillStyle = lin(x, top, x + w * .3, y + h, [[0, hi(col, .28)], [.35, col], [1, lo(col, .38)]]); c.fill(); c.lineWidth = .9; c.strokeStyle = hi(col, .65); c.beginPath(); for (i = 0; i <= 14; i++) c[i ? "lineTo" : "moveTo"](X0(x + w * i / 14), Y0(top + Math.sin(t * 2.6 + i * .9) * a)); c.stroke(); for (i = 0; i < 7; i++){ var u = (t * .22 + pxHash(i * 3.3)) % 1, by = y + h - u * h * lv; c.strokeStyle = "rgba(255,255,255," + (.35 * (1 - u)).toFixed(2) + ")"; c.lineWidth = .4; c.beginPath(); c.arc(X0(x + w * (.12 + .76 * pxHash(i))), Y0(by), .7 + pxHash(i * 7) * 1.1, 0, TAU); c.stroke(); } c.restore(); };
+  /* the shine on glass or clear plastic */
+  K.shine = function(x, y, w, h){ K.grad(x + w * .06, y + h * .06, w * .12, h * .84, [[0, "rgba(255,255,255,.55)"], [1, "rgba(255,255,255,.08)"]], false, w * .05); K.grad(x + w * .86, y + h * .10, w * .05, h * .7, [[0, "rgba(255,255,255,.28)"], [1, "rgba(255,255,255,.04)"]], false, w * .02); };
+  K.dim = function(a){ c.fillStyle = "rgba(4,6,10," + a + ")"; c.fillRect(-9, -9, 9999, 9999); };
+  /* a work lamp somebody holds: dark around, a warm pool where it points */
+  K.lamp = function(W, H, x, y, r, dark){ var g = c.createRadialGradient(X0(x), Y0(y), r * .15, X0(x), Y0(y), r); g.addColorStop(0, "rgba(4,6,12,0)"); g.addColorStop(.55, "rgba(4,6,12," + dark * .45 + ")"); g.addColorStop(1, "rgba(4,6,12," + dark + ")"); c.fillStyle = g; c.fillRect(0, 0, W, H); K.glow(x, y, r * .8, "255,226,160", .13); };
+  /* a hand in a work glove. a is where the fingers point, held things go under it */
+  K.hand = function(x, y, a, s){ c.save(); c.translate(X0(x), Y0(y)); c.rotate(a); c.scale(s, s); var sh = function(q, f){ c.beginPath(); c.roundRect.apply(c, q); c.lineWidth = 1.6; c.strokeStyle = OUT; c.stroke(); c.fillStyle = f; c.fill(); }, g = c.createLinearGradient(0, -10, 0, 12); g.addColorStop(0, "#4a515d"); g.addColorStop(.5, "#2d323b"); g.addColorStop(1, "#171a20"); var o = c.createLinearGradient(0, -10, 0, 12); o.addColorStop(0, "#ff9a4a"); o.addColorStop(1, "#b04a10"); sh([-46, -8, 26, 17, 4], o); c.fillStyle = "#e9edf2"; c.fillRect(-36, -7.4, 3, 15.8); sh([-24, -7, 8, 15, 2], "#e8b21c"); sh([-18, -9, 20, 18, 6], g); [-8, -3.4, 1.2, 5.6].forEach(function(z, i){ sh([-2, z, 13 - Math.abs(i - 1.2) * 1.6, 4.4, 2.2], g); c.fillStyle = "rgba(255,255,255,.20)"; c.fillRect(0, z + .7, 8, .8); }); c.save(); c.translate(-8, -8); c.rotate(-.55); sh([-3, -4, 14, 5.4, 2.7], g); c.restore(); c.restore(); };
+  return K;
+}
+var place = function(W, H){ return [(W - 300) / 2, (H - 208) / 2]; };
+/* what is behind it all: your garage when the car is home, else the road where you stopped. Painted once per visit */
+var BACK = { key:"" };
+function backdrop(W, H, gy, soft){
+  var home = X.home(), sky = window.SHOP_ROOM && SHOP_ROOM.sky ? SHOP_ROOM.sky() : "day", key = [home, sky, Math.round(W), Math.round(H), gy, soft, window.GARAGE2 && GARAGE2.ready(), Math.round((S.distance || 0) / 5)].join(), q, g; if (BACK[soft] && BACK[soft].key === key) return BACK[soft].cv;
+  q = document.createElement("canvas"); var f = Math.min(1.5, 440 / W), w = q.width = Math.ceil(W * f), h = q.height = Math.ceil(H * f); g = q.getContext("2d"); g.fillStyle = "#1a1d24"; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = false;
+  try{
+    if (home && window.GARAGE_ROOM){ var rh = Math.round(h), r = GARAGE_ROOM.draw(w, rh, Math.round(gy * f), /night|storm/.test(sky)); g.drawImage(r, Math.round((w - r.width) / 2), 0); if (r.width < w) g.drawImage(r, 0, 0, 4, rh, 0, 0, Math.ceil((w - r.width) / 2), rh); }
+    else { var V = PWS.PW.V, s = PX.cv, lh = Math.max(30, Math.round(V.Y0 - V.topOff)), top = gy * f - 12, k = top / lh, lw = Math.min(s.width, w / k), lx = clamp((V.playerX || 0) - lw / 2, 0, s.width - lw); g.drawImage(s, lx, 0, lw, lh, 0, 0, w, top); var gr = g.createLinearGradient(0, top, 0, h); gr.addColorStop(0, "#4b515b"); gr.addColorStop(1, "#2a2e36"); g.fillStyle = gr; g.fillRect(0, top, w, h); for (var i = 0; i < 900; i++){ g.fillStyle = i % 2 ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.18)"; g.fillRect(pxHash(i * 1.3) * w, top + pxHash(i * 2.9) * (h - top), 2, 1); } }
+  }catch(e){}
+  if (soft){ var a = document.createElement("canvas"), n = soft * f; a.width = Math.ceil(w / n); a.height = Math.ceil(h / n); var ag = a.getContext("2d"); ag.imageSmoothingEnabled = true; ag.imageSmoothingQuality = "high"; ag.drawImage(q, 0, 0, a.width, a.height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(a, 0, 0, w, h); g.globalAlpha = .5; g.drawImage(a, -n, -n * .5, w + n * 2, h + n); g.globalAlpha = 1; }
+  BACK[soft] = { key:key, cv:q }; return q;
+}
+function room(K, W, H, warm, gy, soft){ var c = K.c, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = !!soft; c.drawImage(backdrop(W, H, gy === undefined ? place(W, H)[1] + 150 : gy, soft || 0), 0, 0, W, H); c.imageSmoothingEnabled = sm; }
+/* taps: a slow pulse on what needs a look */
+function mark(K, x, y, t, col){ var p = (t * .9) % 1; K.c.lineWidth = 1.2; K.disc(x, y, 6 + p * 7, "rgba(255,255,255," + (.20 * (1 - p)).toFixed(2) + ")"); K.ball(x, y, 6.4, col); K.grad(x - .4, y - 3.4, 1.9, 4.6, [[0, "#14171c"], [1, "#14171c"]], false, .9); K.disc(x, y + 2.6, .7, "#14171c"); }
+
+/* ================= under the hood ================= */
+/* your own engine, the same one as in the shop, running when it runs */
+var mot = null, motView = null;
+function engine(k){
+  if (!mot){ mot = document.createElement("canvas"); mot.style.cssText = "position:absolute;left:-4000px;top:0;visibility:hidden"; document.getElementById("kStage").appendChild(mot); motView = { cv:mot, bare:true, fill:true }; } var w = Math.round(166 * k) + "px", h = Math.round(122 * k) + "px"; if (mot.style.width !== w) mot.style.width = w; if (mot.style.height !== h) mot.style.height = h;
+  var idle = X.R && X.R.idling && !S.engineOn, on = S.engineOn, rpm = S.rpm, th = S.throttle; if (idle){ S.engineOn = true; S.rpm = eng().idle * (1 + .03 * Math.sin(performance.now() / 130)); S.throttle = 0; } try{ drawEngineBay(motView); } finally { if (idle){ S.engineOn = on; S.rpm = rpm; S.throttle = th; } } return mot;
+}
+var look = { x:150, y:100 };
+/* the close-ups are pictures now (97r8c); these stand in until the pictures are there */
+function hood(){ return []; } function dip(){ return []; } function volt(){ return []; } function coolant(){ return []; } function filter(){ return []; } function fuses(){ return []; } function belt(){ return []; } function strip(){ return []; }
+var oilCol = function(K, R){ var a = clamp(R.oilAge, 0, 1.3) / 1.3, f = K.mix(K.mix("#e0a63a", "#7a4a16", clamp(a * 1.7, 0, 1)), "#171009", clamp(a * 1.7 - .7, 0, 1)); return R.water > .3 ? K.mix(f, "#cdbb98", clamp((R.water - .3) * 1.4, 0, .8)) : f; };
+/* - */
+/* ================= the car from the side ================= */
+var sheet = document.createElement("canvas"), kept = "", keptAt = null;
+/* o.flat: the wheel that stands on its rim. The sheet has as many dots as the car has in your garage, not more */
+function car(c, W, H, L, gy, o){
+  var b = BODIES[S.bodyIdx], q = LOOKS.opts(S.look, S.bodyIdx), F = clamp(c.getTransform().a || 1, 1, 2), fl = S.flatTire && S.blownWheel ? { at:S.blownWheel, wear:S.rimWear || 0 } : null, fit = pxSolidFit(b.style, q, L * F, gy * F * .9, L * F * 1.2, 0), id = [S.bodyIdx, W, H, F, L, gy, Math.round(S.damage), JSON.stringify(carHurt()), S.dirtLevel, fl && fl.at, JSON.stringify(S.look)].join(); if (id !== kept){
+    /* on a sheet of its own, so its shine and shadows don't touch the wall. Drawn once, then only copied */
+    sheet.width = Math.ceil(W * F); sheet.height = Math.ceil(H * F); var g = sheet.getContext("2d"); g.imageSmoothingEnabled = false; var at = pxCar(g, Math.round(W * F / 2 + fit.off), Math.round(gy * F), Math.round(fit.L), b.style, S.look.paint, Object.assign(q, { wheelRot:0, time:0, bounce:0, lights:!!(o && o.lights), night:false, yaw:0, lenM:b.len, seed:7, dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:fl }, carHurt())) || {}; kept = id; keptAt = { wxF:at.wxF / F, wxR:at.wxR / F, L:fit.L / F, x:(W * F / 2 + fit.off) / F, roof:at.roofY / F };
+  }
+  c.drawImage(sheet, 0, 0, sheet.width / F, sheet.height / F); return keptAt;
+}
+/* somebody helps: the driver of the start screen, or a mechanic. P gives the hands, k 0..1 how far down on one knee */
+function helper(c, x, y, s, who, face, P, k, held){
+  if (!window.SHOP_ROOM || !SHOP_ROOM.rig || SHOP_ROOM.atlas && !SHOP_ROOM.atlas()) { if (!SHOP_ROOM || !SHOP_ROOM.rig) return; } var T = performance.now() / 1000, Q = SHOP_ROOM.rig([-.2 - k * .8, 50 - 23 * k], P.lean || 0, Math.sin(T * 1.9) * .35); Q.near = P.near; Q.far = P.far; Q.fN = [-2.8 + 17.8 * k, 4, 0]; Q.fF = [5.4 - 26.4 * k, 4 + 2 * k, 1.15 * k]; Q.tip = (P.lean || 0) * .5 + (P.look || 0); Q.fistN = !!held; Q.who = who; c.fillStyle = "rgba(4,6,10,.4)"; c.beginPath(); c.ellipse(x, y, s * 22, s * 3.4, 0, 0, TAU); c.fill(); try{ SHOP_ROOM.body(c, x, y, s, face, Q, held); }catch(e){}
+}
+function wheels(c, W, H, t, R, o){
+  var q = place(W, H), K = kit(c, q[0], q[1]), L = Math.min(W * .84, 268), gy = q[1] + 152, HOT = [], T = X.byName.tires, i; room(K, W, H, true, q[1] + 128); K.dim(.16); c.fillStyle = "rgba(0,0,0,.42)"; c.beginPath(); c.ellipse(W / 2, gy + 1, L * .52, 7, 0, 0, TAU); c.fill(); var a = car(c, W, H, L, gy, o), f = a.wxF || W / 2 + L * .32, r = a.wxR || W / 2 - L * .30;
+  /* he kneels at the tire that is worst, with the gauge on its valve */
+  var bad = 0; for (i = 1; i < 4; i++) if (R.nail[i] > R.nail[bad] || R.nail[i] === R.nail[bad] && R.psi[i] < R.psi[bad]) bad = i; var wx = bad < 2 ? f : r, side = bad < 2 ? -1 : 1; helper(c, wx + side * 25, gy + 9, 1.02 * L / 268, "driver", -side, { near:[25, 21 + Math.sin(t * 1.4) * 1.5], far:[19, 27], lean:.2, look:.14 + Math.sin(t * .7) * .07 }, 1, function(g){ c.fillStyle = OUT; c.beginPath(); c.arc(g[0] + 3, -g[1] - 5, 5.4, 0, TAU); c.fill(); c.fillStyle = "#f2f0e8"; c.beginPath(); c.arc(g[0] + 3, -g[1] - 5, 4.2, 0, TAU); c.fill(); c.strokeStyle = "#c2271d"; c.lineWidth = 1.1; c.beginPath(); c.moveTo(g[0] + 3, -g[1] - 5); var z = -1 + Math.sin(t * 2.1) * .25; c.lineTo(g[0] + 3 + Math.sin(z) * 3.4, -g[1] - 5 - Math.cos(z) * 3.4); c.stroke(); });
+  /* the four pressures under their wheels: the far side stands a step behind. The bar is what is left of the tread */
+  [[f, 0], [f, 1], [r, 2], [r, 3]].forEach(function(p){ i = p[1]; var far = i % 2, x = p[0] - q[0] + (far ? 20 : -20), y = 167, psi = Math.round(T.hot(R, i)), off = (R.psi[i] - T.want()) / T.want(), left = clamp(depth(R, i) / 8, .03, 1), col = R.nail[i] || off < -.2 || left < .22 ? "#ff5a4a" : Math.abs(off) > .1 || left < .4 ? "#ffc82e" : "#43e07b"; K.box(x - 18, y, 36, 27, o.pick === i ? "#3a3212" : "#171b22", { r:4 }); K.mid(psi, x, y + 4, col, 2); K.grad(x - 13, y + 19.5, 26, 3, [[0, "#07090c"], [1, "#07090c"]], false, 1.5); K.grad(x - 13, y + 19.5, 26 * left, 3, [[0, K.hi(col, .3)], [1, col]], false, 1.5); HOT.push({ id:"t" + i, x:x - 19 + q[0], y:y - 34 + q[1], w:38, h:64 }); if (R.nail[i]) mark(K, x + 17, y, t, "#ff5a4a"); }); return HOT;
+}
+/* one tire cut open, a dial and a gauge in the groove. o.i which, o.air pumping */
+function tire(){ return []; }
+/* ================= on the lift ================= */
+function under(c, W, H, t, R, o){
+  var q = place(W, H), K = kit(c, q[0], q[1]), L = Math.round(Math.min(W * .74, 236)), x0 = (W - L) / 2 - q[0], gy = 96, LK = X.service.LEAKS(R), HOT = [], i; room(K, W, H, true, q[1] + 150); K.dim(.30); [30, 262].forEach(function(p){ K.box(p - 7, 172, 28, 9, "#7a1711"); K.box(p, -10, 14, 188, "#d0332a", { r:2 }); K.grad(p + 5, -8, 4, 184, [[0, "#5a100c"], [1, "#3a0a08"]]); for (i = 0; i < 9; i++) K.box(p + 5, -2 + i * 20, 4, 9, "#1b1f26", { flat:1, r:1 }); });
+  K.pipe(36, gy + 2, 90, 7, "#59626e"); K.pipe(174, gy + 2, 90, 7, "#59626e"); var a = car(c, W, H, L, q[1] + gy, o); K.grad(x0 + 10, gy - 14, L - 20, 10, [[0, "#1b1f26"], [1, "#07090c"]], false, 3); if ((S.dirtLevel || 0) > .1) for (i = 0; i < 170 * S.dirtLevel; i++) K.disc(x0 + 12 + pxHash(i * 1.9) * (L - 24), gy - 13 + pxHash(i * 4.7) * 10, .5 + pxHash(i * 6) * 1.5, ["rgba(96,72,44,.85)", "rgba(70,52,32,.9)", "rgba(122,94,60,.8)"][i % 3]);
+  /* what hangs underneath, from the back to the front */
+  var P = function(f){ return x0 + L * f; }; K.pipe(P(.04), gy - 9, L * .60, 6, K.mix("#8b95a3", "#8a4a22", clamp(R.under * 1.2, 0, .9))); K.can(P(.12), gy - 13, L * .12, 11, K.mix("#7d8794", "#8a4a22", clamp(R.under * 1.3, 0, .9))); if (!eng().electric){ K.box(P(.50), gy - 14, L * .15, 13, "#7d8794"); K.box(P(.68), gy - 16, L * .13, 14, "#59626e"); K.bolt(P(.73), gy - 4); } else { K.box(P(.26), gy - 13, L * .48, 11, "#aab3bf"); K.r(P(.28), gy - 9, L * .44, 2, "#f07a1a"); }
+  if (R.under > .2) for (i = 0; i < 60 * R.under; i++) K.r(P(.08 + .84 * pxHash(i * 1.7)), gy - 11 + pxHash(i * 4.1) * 6, 2, 1, ["#8a4a22", "#b3622c", "#5e3216"][i % 3]); if (R.salt > .1) for (i = 0; i < 70 * R.salt; i++) K.r(P(.05 + .9 * pxHash(i * 2.9)), gy - 13 + pxHash(i * 6.3) * 9, 1, 1, "#e6ecf2");
+  /* cardboard on the floor: what came down during the night */
+  K.box(52, 176, 196, 22, "#b98f5a", { r:1.5 }); for (i = 0; i < 30; i++) K.r(54 + i * 6.5, 178, .8, 17, i % 2 ? "rgba(90,60,30,.22)" : "rgba(255,226,180,.16)");
+  /* the mechanic walks up and down under it with his torch, and looks up */
+  var wk = Math.sin(t * .32), mx = 150 + wk * 66, dir = Math.cos(t * .32) > 0 ? 1 : -1; helper(c, mx + q[0], q[1] + 187, .86, "crew", dir, { near:[13, 80 + Math.sin(t * 1.7)], far:[-1 + Math.sin(t * 3) * 3, 47.8], look:-.34 }, 0, function(g){ c.save(); c.translate(g[0], -g[1]); c.rotate(-1.15); c.fillStyle = OUT; c.fillRect(-3, -2.6, 15, 5.4); c.fillStyle = "#e8b21c"; c.fillRect(-2, -1.8, 9, 3.8); c.fillStyle = "#fff6d0"; c.fillRect(8, -2, 3, 4.2); c.restore(); });
+  var tx9 = mx + dir * 26, cg = c.createLinearGradient(0, q[1] + 118, 0, q[1] + gy - 14); cg.addColorStop(0, "rgba(255,236,180,.34)"); cg.addColorStop(1, "rgba(255,236,180,.05)"); c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = cg; c.beginPath(); c.moveTo(q[0] + mx + dir * 15, q[1] + 113); c.lineTo(q[0] + tx9 - 30, q[1] + gy - 12); c.lineTo(q[0] + tx9 + 34, q[1] + gy - 12); c.closePath(); c.fill(); c.restore(); K.glow(tx9, gy - 8, 40, "255,226,160", .5); LK.forEach(function(l){ var x = 56 + 188 * clamp((l.at - .05) / .92, 0, 1), s = 3 + Math.round(l.n * 8), d = (t * .45 + l.at) % 1; for (i = -s; i <= s; i++){ } c.fillStyle = l.col; c.beginPath(); c.ellipse(x + q[0], 188 + q[1], s, s * .42, 0, 0, TAU); c.fill(); var sp = clamp((d - .92) / .08, 0, 1); c.strokeStyle = "rgba(255,255,255," + (.6 * (1 - sp) * (sp > 0 ? 1 : 0)).toFixed(2) + ")"; c.lineWidth = .8; c.beginPath(); c.ellipse(x + q[0], 188 + q[1], s * (.3 + sp), s * .42 * (.3 + sp), 0, 0, TAU); c.stroke(); K.disc(x - s * .35, 186.4, s * .16, "rgba(255,255,255,.55)"); K.ball(P(l.at), gy - 4 + d * d * 91, 1.9, l.col); HOT.push({ id:"l_" + l.id, x:x - 14 + q[0], y:170 + q[1], w:28, h:34 }); });
+  if (R.shocks > .5) [P(.2), P(.8)].forEach(function(x){ K.can(x, gy - 24, 7, 20, "#59626e"); K.r(x + 1, gy - 14, 5, 9, "#2a1a0c"); }); return HOT;
+}
+
+/* ================= the scanner ================= */
+function scan(){ return []; } function inside(){ return []; } function book(){ return []; }
+/* ================= the pictures on the tabs ================= */
+function icon(cv, k){
+  var c = cv.getContext("2d"), K = kit(c, 0, 0), i, a, F = 3; c.setTransform(F, 0, 0, F, 0, 0); c.clearRect(0, 0, 30, 24);
+  if (k === "hood"){ K.box(6, 9, 18, 12, "#59626e", { r:2 }); K.box(7, 4, 16, 6, "#d0332a", { r:2 }); [9, 13.5, 18].forEach(function(x){ K.disc(x, 6.4, 1, "#f4f2ec"); }); K.can(8, 11, 4, 8, "#aab3bf"); K.can(13, 11, 4, 8, "#aab3bf"); K.can(18, 11, 4, 8, "#aab3bf"); K.face(4.6, 16, 4, "#c9d1db"); K.hose([24, 8, 28, 7, 28, 14, 25, 17], "#2b303a", 2.4); }
+  else if (k === "wheels"){ K.disc(14.5, 11.5, 11, OUT); K.disc(14.5, 11.5, 10.4, "#2b303a"); K.disc(14.5, 11.5, 7.6, OUT); K.face(14.5, 11.5, 7.4, "#aab3bf"); for (i = 0; i < 5; i++){ a = i * TAU / 5 - 1.57; K.ln(14.5, 11.5, 14.5 + Math.cos(a) * 6.4, 11.5 + Math.sin(a) * 6.4, "#f0f4f8", 1.8); } K.ball(14.5, 11.5, 2, "#d0332a"); }
+  else if (k === "under"){ K.box(4, 4, 3, 19, "#d0332a", { r:1, flat:1 }); K.box(23, 4, 3, 19, "#d0332a", { r:1, flat:1 }); K.box(7, 6, 16, 5.6, "#3f8fd8", { r:2.2, flat:1 }); K.box(10.5, 2, 9, 5, "#9cc9dd", { r:2, flat:1 }); [10.5, 19].forEach(function(x){ K.disc(x, 11.6, 2.4, OUT); K.disc(x, 11.6, 1.1, "#c9d1db"); }); K.pipe(5, 14, 20, 2.6, "#8b95a3"); K.ball(15, 19, 2, "#ffb02e"); }
+  else if (k === "scan"){ K.box(4, 2, 22, 19, "#d8641f", { r:4 }); K.box(7, 4.6, 16, 10.4, "#0d2420", { r:1.4, flat:1 }); [[8, 11, 11, 11], [11, 11, 12.6, 6.4], [12.6, 6.4, 14.6, 13], [14.6, 13, 16, 9.4], [16, 9.4, 21.4, 9.4]].forEach(function(l){ K.ln(l[0], l[1], l[2], l[3], "#5ff0b8", 1.2); }); [9, 14.5, 20].forEach(function(x, n){ K.ball(x, 17.4, 1.6, ["#ffd21f", "#c9d1db", "#43e07b"][n]); }); }
+  else if (k === "inside"){ K.disc(14.5, 11.5, 11, OUT); K.disc(14.5, 11.5, 10.4, "#454d59"); K.disc(14.5, 11.5, 7.8, OUT); c.clearRect(0, 0, 0, 0); c.save(); c.globalCompositeOperation = "destination-out"; c.beginPath(); c.arc(15, 12, 7.5, 0, TAU); c.fill(); c.restore(); c.save(); c.beginPath(); c.arc(15, 12, 9.4, 0, TAU); c.clip(); K.box(4, 9.4, 22, 5, "#59626e", { r:2, flat:1 }); K.box(12.6, 13, 5, 10, "#59626e", { r:2, flat:1 }); c.restore(); K.ball(14.5, 11.5, 3.6, "#d0332a"); }
+  else { K.box(3, 3, 24, 18, "#1f5fa8", { r:2 }); K.grad(5, 4.4, 10, 14, [[0, "#ffffff"], [1, "#d8d0ba"]], true, 1); K.grad(15, 4.4, 10, 14, [[0, "#cfc6ae"], [1, "#fbf7ec"]], true, 1); for (i = 0; i < 4; i++){ K.r(6.4, 7 + i * 2.8, 6.8, .9, "#8a8272"); if (i < 2) K.r(16.8, 7 + i * 2.8, 6.8, .9, "#8a8272"); } K.disc(20, 14, 2.7, "#c2271d"); K.disc(20, 14, 1.6, "#fbf7ec"); }
+}
+return { kit:kit, icon:icon, depth:depth, hood:hood, dip:dip, volt:volt, coolant:coolant, filter:filter, fuses:fuses, belt:belt, strip:strip, wheels:wheels, tire:tire, under:under, scan:scan, inside:inside, book:book, mark:mark, room:room, engine:engine, backdrop:backdrop, oilCol:oilCol };
+})();
+</script>

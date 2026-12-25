@@ -1,0 +1,21 @@
+<script>
+/* REPAIR CLOSE-UPS OF YOUR OWN CAR. The wing round the wheel is a picture of the car as it is now: paint, stripes, stickers, dirt, dents. The turbo goes on the engine you have. And the hands have arms: the mechanic's when they do it, yours in your own jacket when you do. */
+window.OWN_CAR = (function(){
+"use strict";
+var W = { key:"" }, L = 980;
+function shot(){
+  var b = BODIES[S.bodyIdx], o = LOOKS.opts(S.look, S.bodyIdx), key = [S.bodyIdx, JSON.stringify(S.look), Math.round((S.damage || 0) / 5), Math.round((S.dirtLevel || 0) * 6)].join(); if (W.key === key && W.n > 14) return W; if (W.key !== key) W = { key:key, n:0, cv:document.createElement("canvas") };
+  var cv = W.cv, w = 460, h = 230; if (!cv.width || W.n === 0){ cv.width = w; cv.height = h; } var c = cv.getContext("2d"), box = W.box || (W.box = pxSolidBox(b.style, o, 0)), probe = W.r, x = probe ? w / 2 - probe.wx : 0, y = probe ? 142 - probe.wy : h;
+  c.clearRect(0, 0, w, h); c.imageSmoothingEnabled = false; var r = pxCar(c, Math.round(x), Math.round(y), L, b.style, S.look.paint, Object.assign(o, { yaw:0, wheelRot:.6, time:0, bounce:0, seed:7, lights:false, dirt:S.dirtLevel || 0, damage:S.damage || 0, lenM:b.len })); W.n++;
+  if (!W.r && r && r.wxF){ W.r = { wx:r.wxF, wy:-L * .066 }; W.n = 0; } W.ok = !!W.r && W.n > 0; return W; }
+/* K's space: the wheel is at 0,12 and the arch 108 wide */
+function wing(K){
+  var q; try{ q = shot(); }catch(e){ return false; } if (!q || !q.ok) return false; var c = K.c, k = 108 / (L * .066 * 1.13); c.save(); c.beginPath(); c.rect(-232, -146, 464, 191); c.arc(0, 12, 108, 0, 7, true); c.clip("evenodd"); c.fillStyle = "#14161b"; c.fillRect(-232, -146, 464, 191); c.imageSmoothingEnabled = true; c.drawImage(q.cv, -230 * k, 12 - 142 * k, 460 * k, 230 * k);
+  var g = c.createLinearGradient(0, -146, 0, 44); g.addColorStop(0, "rgba(255,255,255,.10)"); g.addColorStop(.3, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,.28)"); c.fillStyle = g; c.fillRect(-232, -146, 464, 191); c.restore(); c.save(); c.lineWidth = 2.4; c.strokeStyle = "#0b0d11"; c.strokeRect(-232, -146, 464, 191); c.restore(); return true; }
+/* the sleeve runs along x, the hand is at 0 */
+function arm(K){ var c = K.c, mine = !!(window.WORKSHOP && WORKSHOP.run && WORKSHOP.run.self), a = mine ? ["#5a83b8", "#33557f", "#1a2c46"] : ["#3f444e", "#23262d", "#101216"], n, M = c.getTransform(), q = Math.atan2(M.b, M.a), to = Math.max(.62, Math.min(1.45, q)); c.save(); c.translate(11, 0); c.rotate(Math.max(-1.3, Math.min(1.3, to - q))); c.translate(-11, 0);      /* the forearm always comes from below */ c.beginPath(); c.moveTo(12, -11); c.bezierCurveTo(50, -13, 90, -17, 230, -22); c.lineTo(230, 27); c.bezierCurveTo(100, 23, 50, 15, 12, 13); c.closePath(); K.fill(K.lin(0, -18, 0, 24, a), 1); c.clip();
+  if (!mine){ c.fillStyle = "#e8b62c"; c.beginPath(); c.moveTo(60, -20); c.lineTo(70, -20); c.lineTo(66, 24); c.lineTo(56, 24); c.fill(); c.beginPath(); c.moveTo(74, -20); c.lineTo(78, -20); c.lineTo(74, 24); c.lineTo(70, 24); c.fill(); } else { c.strokeStyle = "rgba(235,215,170,.6)"; c.lineWidth = .9; c.setLineDash([3, 2.4]); c.beginPath(); c.moveTo(20, 7); c.lineTo(230, 15); c.stroke(); c.setLineDash([]); }
+  c.strokeStyle = "rgba(0,0,0,.32)"; c.lineWidth = 1.6; for (n = 0; n < 7; n++){ c.beginPath(); c.moveTo(26 + n * 26, -14 + n % 2 * 5); c.quadraticCurveTo(33 + n * 26, 0, 28 + n * 26 + n % 3 * 4, 10 + n % 2 * 4); c.stroke(); } c.restore(); }
+function engine(K, t){ if (!window.PART_ART) return false; var c = K.c, id = eng().id; c.save(); try{ c.translate(-14, 0); c.scale(2.35, 2.35); PART_ART.item(K, "engine", id, 0); }catch(e){ c.restore(); return false; } c.restore(); return true; }
+return { wing:wing, arm:arm, engine:engine, shot:shot }; })();
+</script>
