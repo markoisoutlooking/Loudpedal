@@ -83,7 +83,7 @@ function pxLightWorld(c, q){
   const { E, V, VW, VH, now, cond, horizon, roadY0, lanePx, ppm, top, bot } = q, n = PXL.n, z = E.z, roadH = bot - top, cars = pxlCars(q), wet = cond === "rain" || cond === "storm";
   if (S.mode === "dyno" || S.mode === "mechanic") return;
   const lite = (PX.coarse || 0) > 1, glow = V.glow || [], tunnel = S.mode === "tunnel";
-  if (tunnel){ const P = E.tw[4] / 4; for (let i = Math.floor(V.off / P) - 1; i * P < V.off + VW + P; i++){ const w = (i + .46) * P; if (pxlInTunnel(w / ppm)) PXL.pts.push({ x:w - V.off, r:P * .56, k:.62, c:[255,222,158] }); } }
+  if (tunnel){ const P = 5 * ppm; for (let i = Math.floor(V.off / P) - 1; i * P < V.off + VW + P; i++){ const w = (i + .46) * P; if (pxlInTunnel(w / ppm)) PXL.pts.push({ x:w - V.off, r:P * .56, k:.62, c:[255,222,158] }); } }
   if (PXL.off){ pxlShadows(c, cond, q); return; }
 
   /* --- gather what shines --- */

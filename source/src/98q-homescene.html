@@ -80,7 +80,7 @@ function wall(g, w, h, u, E){
 function draw(c, E, V, P){
   var VW = E.VW, top = E.top, up = V.VH > V.VW, u = top / 170 * (up ? .62 : 1), lift = Math.round(top - 170 * u), now = still ? 0 : V.now, lit = E.G.lit > .35, id = [Math.round(top), up, E.cond, S.season].join(), y0 = Math.round(SHORE * u) + lift, i, x, y;
   P.sky(c, E, V);
-  var w = Math.round(LONG * u), city = layer("city", id, w, Math.round((SHORE + 3) * u), function(g){ shore(g, w, u, E); }), off = (V.scroll - (from0 === null ? from0 = V.scroll : from0)) * .035 + 560 * u - VW * (up ? .5 : .60), each = function(f){ for (var i = Math.floor(off / w); i * w - off < VW; i++) f(Math.round(i * w - off)); };
+  var w = Math.round(LONG * u), city = layer("city", id, w, Math.round((SHORE + 3) * u), function(g){ shore(g, w, u, E); }), off = (V.dist - (from0 === null ? from0 = V.dist : from0)) * V.ppm * .035 + 560 * u - VW * (up ? .5 : .60), each = function(f){ for (var i = Math.floor(off / w); i * w - off < VW; i++) f(Math.round(i * w - off)); };
   each(function(X){ c.drawImage(city, X, lift); });
   /* the bay: its color, the shore upside down in it, broken up by waves that never stand still */
   var T = E.T[2], h = top - y0, sea = layer("sea", id, 1, h, function(g){ for (var y = 0; y < h; y++){ g.fillStyle = E.T[y / h < .3 ? 1 : 2].c("#4f7f92", .16 - y / h * .30); g.fillRect(0, y, 1, 1); } }); c.drawImage(sea, 0, y0, VW, h);

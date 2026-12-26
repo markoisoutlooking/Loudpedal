@@ -81,20 +81,24 @@ requestAnimationFrame(frame);
 
 /* ---- cars about to appear: a marker in each lane at the right edge of the road (called from 62).
    near: 0 far away, 1 about to appear. In your lane it turns amber, orange, then red, and the lane lights up ---- */
-/* the lower lanes run behind the brake and gas pedals: there the marker sits just left of them */
-var ped = { at:-9, x:1, y:1 };
+/* the markers stay above the pedals, and left of the Pull over or action button while one is up */
+var ped = { at:-9, x:1, y:1, bx:1, by:0 };
 function pedals(){
-  var t = performance.now(); if (t - ped.at < 400) return ped; ped.at = t; var rot = document.body.classList.contains("rot"), w = rot ? innerHeight : innerWidth, h = rot ? innerWidth : innerHeight; ped.x = ped.y = 1;
-  ["pedalBrake","pedalGas"].forEach(function(i){ var e = $(i), b = e && e.getBoundingClientRect(); if (!b || !b.width) return; ped.x = Math.min(ped.x, (rot ? b.top : b.left) / w); ped.y = Math.min(ped.y, (rot ? innerWidth - b.right : b.top) / h); }); return ped;
+  var t = performance.now(); if (t - ped.at < 400) return ped; ped.at = t; var rot = document.body.classList.contains("rot"), w = rot ? innerHeight : innerWidth, h = rot ? innerWidth : innerHeight; ped.x = ped.y = ped.bx = 1; ped.by = 0;
+  ["pedalBrake","pedalGas"].forEach(function(i){ var e = $(i), b = e && e.getBoundingClientRect(); if (!b || !b.width) return; ped.x = Math.min(ped.x, (rot ? b.top : b.left) / w); ped.y = Math.min(ped.y, (rot ? innerWidth - b.right : b.top) / h); });
+  if (!rot) ["rcBtn","contextBtn"].forEach(function(i){ var e = $(i), b = e && /\b(on|show)\b/.test(e.className) && e.getBoundingClientRect(); if (!b || !b.width || b.right < w - 60) return; ped.bx = Math.min(ped.bx, b.left / w); ped.by = Math.max(ped.by, b.bottom / h); }); return ped;
 }
 window.pxLaneArt = function(c, by, lanes, FULL, yAt, lanePx){
   var now = performance.now() / 1000, pd = pedals(), VH = FULL * road.clientHeight / road.clientWidth; c.save(); c.imageSmoothingEnabled = false; c.textBaseline = "middle";
-  by.forEach(function(h, li){
-    var y = yAt(li) - 1, low = y + 11 > pd.y * VH && pd.x > .5, VW = low ? Math.round(pd.x * FULL) - 4 : FULL, mine = Math.abs(lanes[li] - S.lat) < .42, near = clamp((6.5 - h.ttc) / 5, 0, 1), hot = mine && near > .72, flash = hot && now * 5 % 1 > .6;
+  /* from the lowest lane up: clear of the dash and never on top of each other. The three nearest, or the road drowns in signs */
+  var rows = Array.from(by, function(q){ var h = q[1], near = clamp((6.5 - h.ttc) / 5, 0, 1); return { li:q[0], h:h, near:near, hh:Math.round(16 + 6 * near), y:yAt(q[0]) - 1 }; }).sort(function(a, b){ return a.h.gap - b.h.gap; }).slice(0, 3).sort(function(a, b){ return b.y - a.y; }), top = pd.x > .5 ? pd.y * VH : VH;
+  rows.forEach(function(r){ r.at = r.y; r.y = Math.round(Math.min(r.y, top - 2 - r.hh / 2)); top = r.y - r.hh / 2; });
+  rows.forEach(function(r){
+    var h = r.h, li = r.li, y = r.y, near = r.near, hh = r.hh, low = y - hh / 2 < pd.by * VH, VW = low ? Math.round(pd.bx * FULL) - 6 : FULL, mine = Math.abs(lanes[li] - S.lat) < .42, hot = mine && near > .72, flash = hot && now * 5 % 1 > .6;
     var txt = String(Math.round(S.units === "mph" ? h.gap * 3.28 : h.gap)), icon = /person/i.test(h.label) ? "person" : /pothole/i.test(h.label) ? "hole" : /car\b|truck|police|rival|racer/i.test(h.label) ? "car" : "bang", col = hot ? RED : mine ? (near > .4 ? "#ff8a1f" : AMB) : "#2b303a", ink = hot || !mine ? "#ffffff" : "#15130a", i, j;
-    if (mine){ var len = 40 + 120 * near; for (i = 0; i < 12; i++){ c.globalAlpha = (hot ? .5 : .32) * near * (1 - i / 12); c.fillStyle = col; c.fillRect(VW - len * (i + 1) / 12, y - lanePx * .42, len / 12, lanePx * .84); } }
+    if (mine){ var len = 40 + 120 * near; for (i = 0; i < 12; i++){ c.globalAlpha = (hot ? .5 : .32) * near * (1 - i / 12); c.fillStyle = col; c.fillRect(VW - len * (i + 1) / 12, r.at - lanePx * .42, len / 12, lanePx * .84); } }
     c.globalAlpha = mine ? 1 : .6 + .35 * near;
-    var n = Math.round(13 + 5 * near), hh = Math.round(16 + 6 * near), cnt = mine ? 1 + Math.round(2 * near) : 1; c.font = "800 " + (11 + 4 * near) + "px 'Barlow Game', sans-serif"; var w = n + Math.ceil(c.measureText(txt).width) + 14, x = VW - w;
+    var n = Math.round(13 + 5 * near), cnt = mine ? 1 + Math.round(2 * near) : 1; c.font = "800 " + (11 + 4 * near) + "px 'Barlow Game', sans-serif"; var w = n + Math.ceil(c.measureText(txt).width) + 14, x = VW - w;
     var tile = function(x, w, q){ c.fillStyle = q; for (var j = 0; j < hh; j++) c.fillRect(Math.round(x + (hh - j) * .16), Math.round(y - hh / 2) + j, w, 1); };
     tile(x - 3, low ? w + 1 : 60, flash ? "#ffffff" : "#15171d"); tile(x - 1, low ? w - 3 : 60, col); c.drawImage(pic(icon, n * 2, ink), x + 5, Math.round(y - n / 2), n, n); c.fillStyle = ink; c.fillText(txt, x + n + 8, y + 1);
     for (i = 0; i < cnt; i++){ var lit = !mine || Math.floor(now * (5 + 6 * near)) % (cnt + 1) !== cnt - 1 - i, k = Math.round(hh * .36), cx = x - 8 - i * 8; c.fillStyle = !mine ? "#c3c7d0" : lit ? col : "#15171dcc"; for (j = -k; j <= k; j++) c.fillRect(cx - (k - Math.abs(j)) * .6 + 2, Math.round(y) + j, 5, 1); }

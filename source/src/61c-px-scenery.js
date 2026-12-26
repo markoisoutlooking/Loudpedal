@@ -9,6 +9,9 @@ const PWS = (() => {
    6..7 foreground between the road and the bottom of the screen.
    ================================================================ */
 const PW_F = [0.10, 0.20, 0.36, 0.58, 1, 0.045, 1.35, 1.8];
+/* The land is laid out in metres, never in pixels, so the same place shows the same trees and houses in every camera and view.
+   PW_TM: metres a ground tile is long, PW_SM: metres from one thing to the next, both in the layer's own metres */
+const PW_TM = [83.5, 43.6, 25.3, 16.35, 20, 0, 6.18, 5.06], PW_SM = [14.25, 10.45, 9.03, 9.03, 0, 0, 1.66, 1.75];
 const PW_HZ = [0.50, 0.36, 0.24, 0.15, 0.06, 0.62, 0, 0];
 const PW_DK = [1, 1, 1, 1, 1, 1, 0.86, 0.70];      /* foreground sinks into shade */
 const PW = { envs:[], frame:0, left:0, fade:0, prev:null, fadeCv:null, defs:0, V:{} };
@@ -190,11 +193,11 @@ function pwRock(hex, h0, h1){ return (E, L, v, seed) => {
 }; }
 /* houses: long side to the road, tiled roof with light from the left */
 function pwHouse(walls, roofs, sty){ return (E, L, v, seed) => {
-  const s = E.s[L], T = E.T[L], r = pwRng(seed), fl = sty === "chalet" || r() < 0.55 ? 2 : 1, w = (fl === 1 ? 7.5 + r() * 2.5 : 8 + r() * 3.5) * s, wh = (fl === 2 ? 5 : 2.9) * s, rh = (2.2 + r()) * s;
+  const s = E.s[L], T = E.T[L], r = pwRng(seed), dab = pwRng(seed + 1), fl = sty === "chalet" || r() < 0.55 ? 2 : 1, w = (fl === 1 ? 7.5 + r() * 2.5 : 8 + r() * 3.5) * s, wh = (fl === 2 ? 5 : 2.9) * s, rh = (2.2 + r()) * s;
   const wall = walls[r() * walls.length | 0], roof = roofs[r() * roofs.length | 0], ov = Math.max(1, s * (sty === "chalet" ? 0.9 : 0.4)), o = pwS(w + ov * 2 + 6, wh + rh + s * 1.6 + 4, w / 2 + ov + 3, wh + rh + s * 1.6 + 1);
   R(o, -w / 2 - 1, 0, w + 4, 2, T.gc("#3c4a34", -0.25)); R(o, -w / 2, -wh, w, wh, T.c(wall)); R(o, w * 0.32, -wh, w * 0.18, wh, T.c(wall, -0.13));
   if (sty === "chalet"){ R(o, -w / 2, -wh, w, wh * 0.55, T.c("#7a5236")); for (let y = 0; y < wh * 0.55; y += 3) R(o, -w / 2, -wh + y, w, 1, T.c("#7a5236", -0.2)); }
-  else if (s > 6) for (let i = 0; i < w * wh / 90; i++) R(o, (r() - 0.5) * (w - 4), -r() * wh, 3, 1, T.c(wall, r() < 0.5 ? -0.08 : 0.10));
+  else if (s > 6) for (let i = 0; i < w * wh / 90; i++) R(o, (dab() - 0.5) * (w - 4), -dab() * wh, 3, 1, T.c(wall, dab() < 0.5 ? -0.08 : 0.10));
   R(o, -w / 2, -wh, w, Math.max(1, s * 0.25), T.c(wall, -0.3)); if (s > 5) R(o, -w / 2, -s * 0.35, w, s * 0.35, T.c(wall, -0.22));
   for (const cx of [-0.32, 0.30]) if (r() < 0.8){ const cw = Math.max(1, s * 0.75); R(o, w * cx, -wh - rh - s * 0.9, cw, rh * 0.8, T.c("#8d5a48")); R(o, w * cx + cw * 0.6, -wh - rh - s * 0.9, cw * 0.4, rh * 0.8, T.c("#8d5a48", -0.25)); R(o, w * cx - 1, -wh - rh - s * 0.9, cw + 2, 1, T.c("#b08a78")); }
   for (let y = 0; y < rh; y++){ const t = y / rh, x0 = -w / 2 - ov + (1 - t) * rh * 0.32, ww = w + ov * 2 - (1 - t) * rh * 0.64;
@@ -398,6 +401,8 @@ const PW_WALLS = [["#a4483a","#e4cda4"],["#8d5a3c","#d9bd92"],["#d3b684","#f6e8c
 const PW_SHOPS = [["CAFE","#8a3f2c"],["BOOKS","#2f5a8a"],["NOODLE","#b03428"],["BAKERY","#c07a2c"],["FLOWERS","#3f8a5c"],["RECORDS","#6a4496"],["DINER","#a8324a"],["PIZZA","#2f7a48"],["TOYS","#2f8aa0"],["BARBER","#2c5f78"],["ARCADE","#5a3a9a"],["HOTEL","#7a2f3c"],["GARAGE","#4a525c"],["TACOS","#c85a24"]];
 /* one building front: x = left edge, ground at 0. sc = pixels per old z */
 function pwFront(o, E, T, r, x, w, fl, kind, z, shop){
+  /* one number from the lot, then a stream for each part: a bigger wall takes more bricks, and that must not change the roof or the shop */
+  const s0 = r() * 1e6 | 0, dab = pwRng(s0 + 1); r = pwRng(s0);
   x = Math.round(x); w = Math.round(w); const [c0, tr] = PW_WALLS[r() * PW_WALLS.length | 0], gh = Math.round(46 * z), fh = Math.round((kind === 1 ? 24 : 28) * z), h = gh + fl * fh + Math.round(7 * z), W = T.c(c0), D1 = T.c(c0, -0.14), D2 = T.c(c0, -0.30), D3 = T.c(c0, -0.48), H1 = T.c(c0, 0.16), t0 = T.c(tr), t1 = T.c(tr, -0.24), t2 = T.c(tr, -0.44), ink = T.c("#14161e"), small = z < 0.55, night = E.G.lit > 0.35;
   const glass = [T.c("#2c4358", night ? -0.35 : 0), T.c("#45708e", night ? -0.45 : 0), T.c("#8fc0d4", night ? -0.5 : 0)];
   R(o, x, -h, w, h, W);
@@ -408,7 +413,7 @@ function pwFront(o, E, T, r, x, w, fl, kind, z, shop){
     R(o, x, -h, 3, h, H1); R(o, x + w - 4, -h, 4, h, D2);
   } else {
     if (!small) for (let y = 3, j = 0; y < h - gh; y += 3, j++){ R(o, x, -h + y, w, 1, D1); for (let q = (j & 1) * 4 + 2; q < w; q += 8) R(o, x + q, -h + y + 1, 1, 2, D1); }   /* brick courses */
-    if (!small) for (let i = 0; i < w * (h - gh) / 170; i++) R(o, x + r() * (w - 6), -h + (r() * (h - gh) / 3 | 0) * 3 + 1, 5 + r() * 3, 2, r() < 0.5 ? D2 : H1);
+    if (!small) for (let i = 0; i < w * (h - gh) / 170; i++) R(o, x + dab() * (w - 6), -h + (dab() * (h - gh) / 3 | 0) * 3 + 1, 5 + dab() * 3, 2, dab() < 0.5 ? D2 : H1);
     pwDither(o, x + w - Math.round(w * 0.16), -h, Math.round(w * 0.16), h - gh, D2, 1); R(o, x, -h, 1, h, H1); R(o, x + w - 2, -h, 2, h, D3);
     if (!small) for (let y = 0; y < h - gh; y += 8){ R(o, x, -h + y, y % 16 ? 4 : 6, 6, t0); R(o, x, -h + y + 5, y % 16 ? 4 : 6, 1, t2); R(o, x + w - (y % 16 ? 4 : 6), -h + y, y % 16 ? 4 : 6, 6, t1); }
     const n = Math.max(1, Math.round(w / ((kind === 2 ? 27 : 22) * z))), ww = Math.max(3, Math.round((kind === 2 ? 15 : 10) * z)), wh = Math.max(4, Math.round(17 * z)), esc = !small && kind === 0 && w > 60 * z && r() < 0.45 ? (r() * Math.max(1, n - 1) | 0) : -9;
@@ -419,20 +424,20 @@ function pwFront(o, E, T, r, x, w, fl, kind, z, shop){
       else { R(o, wx, y, ww, Math.max(1, wh * 0.3), glass[0]); if (!small) for (let q = 0; q < wh * 0.55; q++) R(o, wx + 1 + q * 0.5, y + wh * 0.8 - q, 2, 1, glass[2]); if (cu < 0.35){ R(o, wx, y, Math.max(1, ww * 0.25), wh, T.c("#d8d2c0", -0.1)); R(o, wx + ww * 0.78, y, ww * 0.24, wh, T.c("#d8d2c0", -0.22)); } else if (cu < 0.5) R(o, wx, y, ww, wh * 0.45, T.c("#cfc3a0", -0.08)); }
       R(o, wx, y + (wh >> 1), ww, 1, t0); if (ww > 7) R(o, wx + (ww >> 1), y, 1, wh, t0);
       if (!small){ R(o, wx - 3, y - 5, ww + 6, 3, t0); R(o, wx - 3, y - 2, ww + 6, 1, t2); R(o, wx + (ww >> 1) - 1, y - 6, 3, 4, t0); R(o, wx - 3, y + wh + 1, ww + 6, 2, t0); R(o, wx - 3, y + wh + 3, ww + 6, 1, D3);
-        const e = r(); if (e < 0.10){ R(o, wx - 1, y + wh - 6, ww + 2, 7, ink); R(o, wx, y + wh - 5, ww, 5, T.c("#b8bec0")); for (let q = 1; q < ww; q += 2) R(o, wx + q, y + wh - 4, 1, 3, T.c("#6a7278")); } else if (e < 0.24){ R(o, wx - 2, y + wh - 1, ww + 4, 3, T.c("#8a4a30")); for (let q = -2; q < ww + 2; q += 2) R(o, wx + q, y + wh - 3 - (r() * 2 | 0), 2, 3, T.c(["#e0485a","#f0b838","#5fa04a","#4f8a40"][r() * 4 | 0])); } } }
+        const e = r(); if (e < 0.10){ R(o, wx - 1, y + wh - 6, ww + 2, 7, ink); R(o, wx, y + wh - 5, ww, 5, T.c("#b8bec0")); for (let q = 1; q < ww; q += 2) R(o, wx + q, y + wh - 4, 1, 3, T.c("#6a7278")); } else if (e < 0.24){ R(o, wx - 2, y + wh - 1, ww + 4, 3, T.c("#8a4a30")); for (let q = -2; q < ww + 2; q += 2) R(o, wx + q, y + wh - 3 - (dab() * 2 | 0), 2, 3, T.c(["#e0485a","#f0b838","#5fa04a","#4f8a40"][dab() * 4 | 0])); } } }
     if (esc >= 0){ const ex = Math.round(x + (esc + 0.5) * w / n - ww), ew = Math.round(w / n + ww * 2), ir = T.c("#23262e"), il = T.c("#4a505c"); for (let f = 0; f < fl; f++){ const y = -gh - f * fh - Math.round(3 * z); R(o, ex, y, ew, 2, ir); R(o, ex, y - 9 * z, ew, 1, ir); R(o, ex, y - 9 * z - 1, ew, 1, il); for (let q = 0; q <= ew; q += 4) R(o, ex + q, y - 9 * z, 1, 9 * z, ir); if (f < fl - 1) for (let q = 0; q < fh; q++) R(o, f % 2 ? ex + ew - 5 - q * (ew - 10) / fh : ex + 5 + q * (ew - 10) / fh, y - q, 3, 1, q % 3 ? ir : il); } }
   }
   /* cornice with brackets, its shadow, and what stands on the roof */
   const ch = Math.max(2, Math.round(6 * z)); R(o, x - 2, -h - ch, w + 4, ch, t0); R(o, x - 2, -h - ch, w + 4, 1, T.c(tr, 0.3)); R(o, x - 2, -h - 1, w + 4, 1, t2); if (!small){ for (let q = 2; q < w - 4; q += Math.round(8 * z)) R(o, x + q, -h, 3, 4, t1), R(o, x + q, -h + 4, 3, 1, D3); pwDither(o, x, -h + 1, w, 5, D3, 0); }
   if (E.snow) R(o, x - 2, -h - ch - 2, w + 4, 3, T.c("#f4f8fc"));
-  const rf = r(), ry = -h - ch, q = Math.round(x + w * (0.15 + r() * 0.4));
+  r = pwRng(s0 + 2); const rf = r(), ry = -h - ch, q = Math.round(x + w * (0.15 + r() * 0.4));
   if (rf < 0.28){ const b = Math.round(20 * z), bh = Math.round(17 * z); for (const k of [0.1, 0.5, 0.85]) R(o, q + b * k, ry - 8 * z, 2, 8 * z, ink); R(o, q, ry - 8 * z - bh, b, bh, T.c("#8a5a38")); R(o, q, ry - 8 * z - bh, b * 0.25, bh, T.c("#b07a4c")); R(o, q + b * 0.7, ry - 8 * z - bh, b * 0.3, bh, T.c("#5f3c28")); for (const k of [0.25, 0.65]) R(o, q, ry - 8 * z - bh * k, b, 1, ink); for (let i = 0; i < 7 * z; i++) R(o, q - 1 + i * b * 0.075, ry - 8 * z - bh - i, b + 2 - i * b * 0.15, 1, T.c("#4a4448", i < 2 ? 0.2 : 0)); }
   else if (rf < 0.5){ R(o, q, ry - 9 * z, 20 * z, 9 * z, T.c("#9aa4aa")); R(o, q, ry - 9 * z, 20 * z, 1, T.c("#d4dce0")); for (let i = 1; i < 6; i++) R(o, q + i * 3 * z, ry - 7 * z, 1, 5 * z, T.c("#4a525a")); R(o, q + 28 * z, ry - 14 * z, 5 * z, 14 * z, T.c("#8a4a3a")); R(o, q + 27 * z, ry - 15 * z, 7 * z, 2 * z, t0); }
   else if (rf < 0.66){ R(o, q, ry - 24 * z, 1, 24 * z, T.c("#4a525a")); for (let i = 0; i < 4; i++) R(o, q - 4 * z + i, ry - (22 - i * 4) * z, 9 * z - i * 2, 1, T.c("#4a525a")); pxDisc(o.g, Math.round(o.ax + q + 14 * z), Math.round(o.ay + ry - 5 * z), Math.max(2, Math.round(4 * z)), T.c("#c8d0d4")); }
   else if (rf < 0.76 && !small && w > 70 * z){ const ad = PW_ADS[r() * 8 | 0], bw = ad[0].length * 4 + 10; for (const k of [0.15, 0.8]) R(o, q + bw * k, ry - 8 * z, 2, 8 * z, ink); R(o, q, ry - 25 * z, bw, 18 * z, ink); R(o, q + 1, ry - 25 * z + 1, bw - 2, 18 * z - 2, night ? T.e(ad[1]) : T.c(ad[1], 0.05)); pwText(o, ad[0], q + 5, ry - 25 * z + 5, night ? T.e("#fff4d0") : T.c("#fff4e0"), 1); R(o, q + 5, ry - 13 * z, bw * 0.5, 2, night ? T.e("#ffd070") : T.c("#f0c060")); if (night) (o.glow || (o.glow = [])).push({ k:"sign", x:q + bw / 2, y:ry - 16 * z, r:bw * 0.7, col:ad[1] }); }
   if (!shop) return h;
   /* ---- the shop at street level ---- */
-  const s = shop, sc = T.c(s[1]), sd = T.c(s[1], -0.35), sl = T.c(s[1], 0.22), lit = r() < E.G.lit * 1.6, bh = Math.max(13, Math.round(12 * z)), gy = -gh + bh + 5, ph = Math.round(6 * z), dw = Math.round(15 * z), dl = r() < 0.5, dx = dl ? x + 5 : x + w - dw - 6, wx0 = dl ? dx + dw + 4 : x + 5, wx1 = dl ? x + w - 6 : dx - 4;
+  r = pwRng(s0 + 3); const s = shop, sc = T.c(s[1]), sd = T.c(s[1], -0.35), sl = T.c(s[1], 0.22), lit = r() < E.G.lit * 1.6, bh = Math.max(13, Math.round(12 * z)), gy = -gh + bh + 5, ph = Math.round(6 * z), dw = Math.round(15 * z), dl = r() < 0.5, dx = dl ? x + 5 : x + w - dw - 6, wx0 = dl ? dx + dw + 4 : x + 5, wx1 = dl ? x + w - 6 : dx - 4;
   R(o, x, -gh, w, gh, sd); R(o, x, -gh, 3, gh, sl); R(o, x + w - 3, -gh, 3, gh, ink); R(o, x, -gh - 3, w, 3, t0); R(o, x, -gh - 1, w, 1, t2);
   R(o, x + 3, -gh + 1, w - 6, bh, ink); R(o, x + 4, -gh + 2, w - 8, bh - 2, sc); R(o, x + 4, -gh + 2, w - 8, 1, sl); const k = w > s[0].length * 8 + 14 && z > 0.8 ? 2 : 1, tw = s[0].length * 4 * k - k, ty = -gh + 1 + Math.round((bh - 5 * k) / 2); pwText(o, s[0], x + (w - tw) / 2 + 1, ty + 1, ink, k); pwText(o, s[0], x + (w - tw) / 2, ty, lit ? T.e("#fff2c4") : T.c("#fbf1d8"), k);
   R(o, wx0 - 1, gy - 1, wx1 - wx0 + 2, -gy - ph + 2, ink); R(o, wx0, gy, wx1 - wx0, -gy - ph, lit ? T.e("#ffd890", 0.96) : glass[1]); R(o, wx0, gy, wx1 - wx0, 4 * z, lit ? T.e("#c88a4a", 0.8) : glass[0]);
@@ -440,7 +445,7 @@ function pwFront(o, E, T, r, x, w, fl, kind, z, shop){
   for (let q0 = wx0 + 3; q0 < wx1 - 6 * z; q0 += 8 * z){ const g0 = r(), hh = (4 + r() * 8) * z, col = ["#d8483c","#f0b030","#3f9a6a","#4a7ac0","#e8e0c8","#a85aa0"][r() * 6 | 0]; R(o, q0, -ph - hh, 6 * z, hh, lit ? T.e(col, 0.95) : T.c(col, -0.38)); R(o, q0, -ph - hh, 6 * z, 1, lit ? T.e("#fff0c0", 0.7) : T.c(col, -0.1)); if (g0 < 0.3) R(o, q0 + 1, -ph - hh - 3, 3, 3, lit ? T.e("#5a3a34") : T.c("#26303a")); }
   for (let q0 = wx0 + 22 * z; q0 < wx1 - 8; q0 += 24 * z) R(o, q0, gy, 2, -gy - ph, sd); R(o, wx0 - 2, -ph, wx1 - wx0 + 4, 2, sl);
   R(o, dx - 1, gy - 1, dw + 2, -gy + 1, ink); R(o, dx, gy, dw, -gy, sc); R(o, dx + 3, gy + 3, dw - 6, -gy - 11 * z, lit ? T.e("#ffe2a4", 0.9) : glass[1]); if (!lit) R(o, dx + 4, gy + 4, 2, -gy - 14 * z, glass[2]); R(o, dx + dw - 5, -11 * z, 2, 3, T.c("#f0c860")); R(o, dx - 2, -2, dw + 4, 2, t1);
-  if (r() < 0.62){ const ah = Math.round(8 * z), sw = Math.max(3, Math.round(6 * z)); for (let q0 = 0, i = 0; q0 < w - 4; q0 += sw, i++){ const ww = Math.min(sw, w - 4 - q0), cc = i % 2 ? T.c("#f6efe0") : sc, cd = i % 2 ? T.c("#c4baa8") : sd; R(o, x + 2 + q0, gy - 3, ww, ah, cc); R(o, x + 2 + q0, gy - 3 + ah - 3, ww, 2, cd); R(o, x + 2 + q0 + 1, gy - 3 + ah, Math.max(1, ww - 2), 2, cd); } R(o, x + 2, gy - 4, w - 4, 1, ink); pwDither(o, x + 4, gy - 3 + ah + 2, w - 8, 4, ink, 0); }
+  r = pwRng(s0 + 4); if (r() < 0.62){ const ah = Math.round(8 * z), sw = Math.max(3, Math.round(6 * z)); for (let q0 = 0, i = 0; q0 < w - 4; q0 += sw, i++){ const ww = Math.min(sw, w - 4 - q0), cc = i % 2 ? T.c("#f6efe0") : sc, cd = i % 2 ? T.c("#c4baa8") : sd; R(o, x + 2 + q0, gy - 3, ww, ah, cc); R(o, x + 2 + q0, gy - 3 + ah - 3, ww, 2, cd); R(o, x + 2 + q0 + 1, gy - 3 + ah, Math.max(1, ww - 2), 2, cd); } R(o, x + 2, gy - 4, w - 4, 1, ink); pwDither(o, x + 4, gy - 3 + ah + 2, w - 8, 4, ink, 0); }
   if (lit) (o.glow || (o.glow = [])).push({ k:"shop", x, y:gy / 2, w, col:"#ffc878" });
   if (r() < 0.5){ const bx = dl ? x + w - 4 : x - 5; R(o, bx, -gh - 14 * z, 10 * z, 1, ink); R(o, bx, -gh - 12 * z, 9 * z, 11 * z, ink); R(o, bx + 1, -gh - 12 * z + 1, 9 * z - 2, 11 * z - 2, sc); R(o, bx + 3, -gh - 9 * z, 3 * z, 5 * z, lit ? T.e("#fff2c4") : T.c("#fbf1d8")); }
   return h;
@@ -941,7 +946,7 @@ function pwEnv(cond, V, mode){
   E.bh = [E.by[1] - E.by[0] + 8, E.by[2] - E.by[1] + 9, E.by[3] - E.by[2] + 12, E.by[4] - E.by[3] + 6 + ex, 0, 0, E.by[7] - E.by[6] + 10 + ex, V.VH - E.by[7] + 8 + ex];
   E.s = F.map((f, i) => i < 4 ? V.ppm * f * 0.95 : i === 4 ? 14.5 * z * 1.06 : i === 5 ? 1.5 * z : (i === 6 ? 17 : 23) * z);
   const GF = th.fl && E.night ? Object.assign({}, G, { m:[.62,.66,.76], sat:.88 }) : null;   /* floodlit venues */
-  E.T = PW_HZ.map((h, i) => pwTone(GF && i > 1 && i !== 5 ? { G:GF, snow:E.snow, sn } : E, h, PW_DK[i] * (GF && i > 5 ? 0.8 : 1))); E.tw = [440, 460, 480, 500, Math.round(20 * V.ppm), 0, 440, 480]; E.farH = Math.round(V.H0); E.lotW = Math.ceil(11 * V.ppm); E.lotsOn = th.b.some(b => b.lots); E.every = m => Math.round(m * V.ppm);
+  E.T = PW_HZ.map((h, i) => pwTone(GF && i > 1 && i !== 5 ? { G:GF, snow:E.snow, sn } : E, h, PW_DK[i] * (GF && i > 5 ? 0.8 : 1))); E.tw = PW_TM.map((m, i) => Math.ceil(m * F[i] * V.ppm)); E.far = F[5] * V.VW / PX_VIEWS.wide.metres; E.farH = Math.round(V.H0); E.lotW = Math.ceil(11 * V.ppm); E.lotsOn = th.b.some(b => b.lots); E.every = m => Math.round(m * V.ppm);
   PW.envs.push(E); if (PW.envs.length > 3){ let o = 0; for (let i = 1; i < PW.envs.length - 1; i++) if (PW.envs[i].seen < PW.envs[o].seen) o = i; PW.envs.splice(o, 1); }
   return E;
 }
@@ -972,7 +977,7 @@ const PW_SET = { city:[], taxi:[], delivery:[], drawbridge:["gap","btower"], tra
 const PW_RV = 4;                             /* road tile variants per biome */
 /* queue everything the biome ahead will need, painted a little per frame */
 function pwAhead(E, b){
-  if (E.qb === b.id) return; const q = E.q; q.length = 0; const f0 = Math.floor(PW.V.scroll * PW_F[5] / PW_FARW);
+  if (E.qb === b.id) return; const q = E.q; q.length = 0; const f0 = Math.floor(PW.V.dist * E.far / PW_FARW);
   if (E.qb < 0){ q.push([3, 0, 1]); q.push([3, 0, 2]); for (let i = 0; i < 4; i++) q.push([3, 0, 10 + i]); for (let i = 0; i < 3; i++) q.push([4, 0, f0 + i]); }
   if (E.qb < 0) for (const k of PW_SET[S.mode] || []) for (let v = 0; v < PW_EX[k].n; v++) q.push([0, 4, PW_EX[k], v]);
   E.qb = b.id;
@@ -990,7 +995,7 @@ function pwDrain(E, ms){
     const j = E.q.shift(), k = j[0] === 1 ? pwRK(j[2], j[3] === 9 ? 0 : j[3], j[3] === 9 ? 1 : 0) : j[0] === 2 ? pwGK(j[1], j[2], j[3]) : 0;
     if (j[0] === 0) pwGet(E, j[2], j[1], j[3]);
     else if (j[0] === 3) pwTile(E, j[2], () => j[2] === 1 ? pwSky(E) : j[2] === 2 ? pwSun(E) : pwCloud(E, j[2] - 10));
-    else if (j[0] === 4){ const fm = PW_FARW / (PW_F[5] * E.ppm); if (!E.tl.has(3e7 + j[2])) E.job = { key:3e7 + j[2], it:pwFarTile(E, j[2], pwBiome(E, j[2] * fm), pwBiome(E, (j[2] + 1) * fm)), now:0 }; }
+    else if (j[0] === 4){ const fm = PW_FARW / E.far; if (!E.tl.has(3e7 + j[2])) E.job = { key:3e7 + j[2], it:pwFarTile(E, j[2], pwBiome(E, j[2] * fm), pwBiome(E, (j[2] + 1) * fm)), now:0 }; }
     else if (!E.tl.has(k)) E.job = { key:k, it:j[0] === 1 ? pwRoadTile(E, j[2], j[3] === 9 ? 0 : j[3], j[3] === 9 ? 1 : 0) : pwGroundTile(E, j[1], j[2], j[3]), now:0 };
   }
   PW.left = keep;
@@ -1001,9 +1006,9 @@ function pwSkyLayer(c, E, V){
   const sky = pwTile(E, 1, () => pwSky(E)); if (sky) c.drawImage(sky.cv, -4, -4); else { c.fillStyle = PX_PAL[E.cond].sky[1]; c.fillRect(-4, -4, E.VW + 8, E.H0 + 30); }
   const cond = E.cond, over = cond === "rain" || cond === "storm" || cond === "fog", now = V.now;
   if (!over){ const s = pwTile(E, 2, () => pwSun(E)); if (s){ const low = cond === "sunset"; let y = low ? E.H0 - 26 * E.z : E.H0 * 0.36; if (V.cycle && !E.night) y = E.H0 - 18 - Math.sin(Math.min(1, V.sunT / 0.52) * Math.PI) * E.H0 * 0.6; pwPut(c, s, Math.round(E.VW * (low ? 0.60 : 0.725)), Math.round(y)); } }
-  const n = cond === "fog" ? 0 : over ? 7 : cond === "night" ? 5 : 7, span = E.VW + 320, off = V.scroll * 0.012 + now * (cond === "storm" ? 9 : 2.4);
+  const n = cond === "fog" ? 0 : over ? 7 : cond === "night" ? 5 : 7, span = E.VW + 320, off = V.far * 0.012 + now * (cond === "storm" ? 9 : 2.4);
   for (let i = 0; i < n; i++){ const o = pwTile(E, 10 + i % 4, () => pwCloud(E, i % 4)); if (!o) continue; let x = (pwH(i, 41) * 0.6 + i / n) * span - off * (0.7 + pwH(i, 3) * 0.6); x = ((x % span) + span) % span - 160; pwPut(c, o, Math.round(x), Math.round(E.H0 * (over ? 0.10 + (i % 3) * 0.13 : 0.18 + pwH(i, 8) * 0.42) + o.h * 0.4)); }
-  if (cond === "day" || cond === "sunset" || cond === "desert"){ c.fillStyle = cond === "sunset" ? "#4a2f45" : "#5d7a8c"; for (let i = 0; i < 6; i++){ const sp = E.VW + 200, x = ((pwH(i, 5) * 120 + now * 9 - V.scroll * 0.02 + 300) % sp + sp) % sp - 60 + (i % 3) * 13, y = E.H0 * 0.34 + Math.abs(i - 3) * 5 + Math.sin(now * 1.1 + i) * 2, f = Math.sin(now * 7 + i * 1.9) > 0 ? -2 : 1; c.fillRect(x | 0, y | 0, 2, 1); c.fillRect((x | 0) - 3, (y | 0) + f, 3, 1); c.fillRect((x | 0) + 2, (y | 0) + f, 3, 1); } }
+  if (cond === "day" || cond === "sunset" || cond === "desert"){ c.fillStyle = cond === "sunset" ? "#4a2f45" : "#5d7a8c"; for (let i = 0; i < 6; i++){ const sp = E.VW + 200, x = ((pwH(i, 5) * 120 + now * 9 - V.far * 0.02 + 300) % sp + sp) % sp - 60 + (i % 3) * 13, y = E.H0 * 0.34 + Math.abs(i - 3) * 5 + Math.sin(now * 1.1 + i) * 2, f = Math.sin(now * 7 + i * 1.9) > 0 ? -2 : 1; c.fillRect(x | 0, y | 0, 2, 1); c.fillRect((x | 0) - 3, (y | 0) + f, 3, 1); c.fillRect((x | 0) + 2, (y | 0) + f, 3, 1); } }
 }
 const PW_OPEN = new Set(["beach","headland","marina","harbour","hwRiver","lake"]);   /* open water */
 function pwMoonPath(c, E, V, L, y0){          /* the moon's broken reflection */
@@ -1013,17 +1018,17 @@ function pwMoonPath(c, E, V, L, y0){          /* the moon's broken reflection */
 function pwBands(c, E, V, L0, L1){
   const ppm = E.ppm, pX = V.playerX, sd = pwSunDir(E, V);
   for (let L = L0; L <= L1; L++){
-    const f = PW_F[L], W = E.tw[L], off = Math.round(V.scroll * f - pX), y0 = E.by[L], amp = E.amp[L], fm = 1 / (f * ppm), fg = L > 5, slope = V.hilly && fg ? (L === 6 ? 0.9 : 0.6) : 0;
+    const f = PW_F[L], W = PW_TM[L] * f * ppm, tw = E.tw[L], off = Math.round(V.scroll * f - pX), y0 = E.by[L], amp = E.amp[L], fm = 1 / (f * ppm), fg = L > 5, slope = V.hilly && fg ? (L === 6 ? 0.9 : 0.6) : 0;
     for (let i = Math.floor(off / W); i * W - off < E.VW + 4; i++){
-      const b = pwBiome(E, (i + 0.5) * W * fm), sp = fg ? b.fg[L - 6] : b.g[L], v = pwH(i, L) * 3 | 0, x = i * W - off, o = pwAny(E, pwGK(L, sp, v), pwGK(L, sp, 0), 1, 3) || pwTile(E, pwGK(L, sp, v), () => pwGroundTile(E, L, sp, v));
-      if (!o){ c.fillStyle = E.T[L].gc(sp.c || sp.cs[0]); c.fillRect(x, y0, W, E.bh[L]); }
+      const b = pwBiome(E, (i + 0.5) * W * fm), sp = fg ? b.fg[L - 6] : b.g[L], v = pwH(i, L) * 3 | 0, x = Math.round(i * W) - off, o = pwAny(E, pwGK(L, sp, v), pwGK(L, sp, 0), 1, 3) || pwTile(E, pwGK(L, sp, v), () => pwGroundTile(E, L, sp, v));
+      if (!o){ c.fillStyle = E.T[L].gc(sp.c || sp.cs[0]); c.fillRect(x, y0, tw, E.bh[L]); }
       else if (!slope) c.drawImage(o.cv, x - o.ax, y0 - (sp.flat ? 0 : amp)); else pwSlices(c, o, x - o.ax, y0 - (sp.flat ? 0 : amp), V, slope);
       if (sp.k === "water" && E.cond !== "fog"){ c.fillStyle = E.T[L].e(E.night ? "#b8c8ee" : E.cond === "sunset" ? "#ffe0a0" : "#ffffff", 0.5); for (let q = 0; q < 7; q++){ const ph = V.now * 0.7 + pwH(i * 9 + q, 6) * 9, on = Math.sin(ph); if (on > 0.2) c.fillRect((x + pwH(i * 7 + q, Math.floor(ph / 6.283)) * W) | 0, (y0 + 3 + pwH(q, 4) * (E.bh[L] - 14)) | 0, 3 + on * L * 2 | 0, 1); } }
     }
     if (E.cond === "night" && !fg) pwMoonPath(c, E, V, L, y0);
     if (fg){ pwFore(c, E, V, L, off, slope); continue; }
     /* two rows of things, back then front, plus one landmark per stretch */
-    const sl = Math.round((L === 0 ? 15 : L === 1 ? 11 : 9.5) * E.s[L]), bh = E.by[L + 1] - y0;
+    const sl = PW_SM[L] * f * ppm, bh = E.by[L + 1] - y0;
     for (let row = 0; row < 2; row++){
       const seed = L * 8 + row, first = Math.floor((off - 90) / sl), last = Math.ceil((off + E.VW + 120) / sl);
       for (let k = first; k <= last; k++){
@@ -1046,7 +1051,7 @@ function pwLandmark(c, E, V, q, step, off, k, y){
   for (let j = 0; j < n; j++){ const m = pwLmAt(E, q, step, j, n), x = Math.round(m * k) - off; if (x < -340 || x > E.VW + 340) continue; const b = pwBiome(E, m); if (!b.lm) continue; const d = b.lm[pwH(q * 7 + j, 77) * b.lm.length | 0], o = pwGet(E, d, 3, pwH(q, 78 + j) * d.n | 0); if (o){ pwPut(c, o, x, Math.round(y)); if (d.anim) d.anim(c, E, 3, x, Math.round(y), q, V.now); } }
 }
 function pwFore(c, E, V, L, off, slope){       /* low plants and props in front of the road */
-  const sl = Math.round((L === 6 ? 74 : 104) * E.z), f = PW_F[L], fm = 1 / (f * E.ppm), first = Math.floor((off - 60) / sl), last = Math.ceil((off + E.VW + 60) / sl), h = (L === 6 ? E.by[7] : E.VH) - E.by[L];
+  const f = PW_F[L], fm = 1 / (f * E.ppm), sl = PW_SM[L] * f * E.ppm, first = Math.floor((off - 60) / sl), last = Math.ceil((off + E.VW + 60) / sl), h = (L === 6 ? E.by[7] : E.VH) - E.by[L];
   for (let k = first; k <= last; k++){ if (pwH(k, L * 9) > 0.62) continue; const X = (k + pwH(k, L * 9 + 1) * 0.8) * sl, b = pwBiome(E, X * fm), set = b.fo[L - 6]; if (!set.length) continue; const d = set[pwH(k, L * 9 + 2) * set.length | 0], o = pwGet(E, d, L, pwH(k, L * 9 + 3) * d.n | 0); if (!o) continue; const x = Math.round(X) - off, dy = slope ? (V.ground(V.dist + (x - V.playerX) / E.ppm) - E.Y0) * slope : 0, y = E.by[L] + h * (L === 6 ? 0.55 + pwH(k, 5) * 0.4 : 0.5 + pwH(k, 5) * 0.5) + dy;
     if (y - o.ay < E.bot + dy + 3) continue; pwPut(c, o, x, Math.round(y)); }
 }
@@ -1055,10 +1060,10 @@ function pwSlices(c, o, x, y, V, k){           /* follow the hill in whole-pixel
   for (let q = a; ; q += st){ const p = Math.min(q, end), d = p >= end ? null : Math.round((V.ground(V.dist + (p + st / 2 - V.playerX) / V.ppm) - V.Y0) * k); if (dy === null) dy = d; if (d !== dy || p >= end){ if (p > from) c.drawImage(o.cv, from - x, 0, p - from, o.h, from, y + dy, p - from, o.h); from = p; dy = d; } if (p >= end) break; }
 }
 function pwRoad(c, E, V){
-  const W = E.tw[4], off = V.off, fm = 1 / E.ppm;
+  const W = 20 * E.ppm, off = V.off, fm = 1 / E.ppm;
   for (let i = Math.floor(off / W); i * W - off < E.VW + 4; i++){
-    const b = pwBiome(E, (i + 0.5) * W * fm), pb = pwBiome(E, (i - 0.5) * W * fm), lead = pb !== b ? 1 : 0, v = lead ? 0 : pwH(i, 66) * PW_RV | 0, x = i * W - off, o = pwAny(E, pwRK(b, v, lead), pwRK(b, 0, lead ? 1 : 0), 2, lead ? 1 : PW_RV) || (lead && pwAny(E, 0, pwRK(b, 0, 0), 2, PW_RV)) || pwTile(E, pwRK(b, v, lead), () => pwRoadTile(E, b, v, lead));
-    if (!o){ c.fillStyle = E.T[4].c(b.road.c); c.fillRect(x, E.top, W, E.roadH); c.fillStyle = E.T[4].gc(b.near.c); c.fillRect(x, E.bot, W, E.nearH); continue; }
+    const b = pwBiome(E, (i + 0.5) * W * fm), pb = pwBiome(E, (i - 0.5) * W * fm), lead = pb !== b ? 1 : 0, v = lead ? 0 : pwH(i, 66) * PW_RV | 0, x = Math.round(i * W) - off, o = pwAny(E, pwRK(b, v, lead), pwRK(b, 0, lead ? 1 : 0), 2, lead ? 1 : PW_RV) || (lead && pwAny(E, 0, pwRK(b, 0, 0), 2, PW_RV)) || pwTile(E, pwRK(b, v, lead), () => pwRoadTile(E, b, v, lead));
+    if (!o){ c.fillStyle = E.T[4].c(b.road.c); c.fillRect(x, E.top, E.tw[4], E.roadH); c.fillStyle = E.T[4].gc(b.near.c); c.fillRect(x, E.bot, E.tw[4], E.nearH); continue; }
     if (V.hilly) pwSlices(c, o, x - o.ax, E.top - o.ay, V, 1); else c.drawImage(o.cv, x - o.ax, E.top - o.ay);
   }
 }
@@ -1066,7 +1071,7 @@ function pwScene(c, E, V){
   const near = pwBiome(E, V.dist); PW_GROUND = E.snow ? "#dfe7ef" : pwGndHex(near.fg[1].c || near.fg[1].cs[0], E.sn);
   pwSkyLayer(c, E, V);
   /* distant range */
-  { const f = PW_F[5], off = Math.round(V.scroll * f), W = PW_FARW, fm = 1 / (f * E.ppm); for (let i = Math.floor(off / W); i * W - off < E.VW + 4; i++){ const o = pwTile(E, 3e7 + i, () => pwFarTile(E, i, pwBiome(E, i * W * fm), pwBiome(E, (i + 1) * W * fm))); if (o) pwPut(c, o, i * W - off, Math.round(E.H0) + 3); }
+  { const off = Math.round(V.dist * E.far), W = PW_FARW, fm = 1 / E.far; for (let i = Math.floor(off / W); i * W - off < E.VW + 4; i++){ const o = pwTile(E, 3e7 + i, () => pwFarTile(E, i, pwBiome(E, i * W * fm), pwBiome(E, (i + 1) * W * fm))); if (o) pwPut(c, o, i * W - off, Math.round(E.H0) + 3); }
     if (PW.left > 1){ const i = Math.floor((off + E.VW) / W) + 1; if ((off + E.VW) % W > W * 0.7) pwTile(E, 3e7 + i, () => pwFarTile(E, i, pwBiome(E, i * W * fm), pwBiome(E, (i + 1) * W * fm))); } }
   pwBands(c, E, V, 0, 3);
   pwRoad(c, E, V); pwBands(c, E, V, 6, 7);
@@ -1085,7 +1090,7 @@ function pwSide(c, E, V){
   for (let k = Math.floor(m0 / sm); k <= m1 / sm; k++){ const m = (k + 0.2 + pwH(k, 91) * 0.6) * sm, b = pwBiome(E, m); if (!b.side.length || pwH(k, 92) > (b.lots ? 0.85 : 0.5) || V.clear && V.clear(m)) continue; const d = b.side[pwH(k, 93) * b.side.length | 0], o = pwGet(E, d, 4, pwH(k, 94) * d.n | 0), X = Math.round(m * ppm); if (o){ const y = y0 + gy(X) - Math.round(pwH(k, 95) * 3); pwCast(c, o, X - off, y, sd, roadW); pwPut(c, o, X - off, y); if (d.anim) d.anim(c, E, 4, X - off, y, k, V.now); } }
   if (window.PLACE_ROAD) PLACE_ROAD.scene(c, E, V, off);                 /* the garage, the shops: 99v1. People walk past in front of them */
   if (window.LIFE && LIFE.flow) LIFE.flow(c, E, V, y0, gy, off);
-  for (let r = 0; r < 2; r++) for (let bi = 0; bi < E.th.b.length; bi++){ const bb = E.th.b[bi], g = bb.reg && bb.reg[r]; if (!g || E.th.b.indexOf(bb) !== bi) continue; const st = E.every(g[0]); for (let k = Math.floor(m0 * ppm / st) - 1; k * st < off + E.VW + 140; k++){ const X = k * st, m = X / ppm; if (pwBiome(E, m) !== bb || V.clear && V.clear(m)) continue; const o = pwGet(E, g[1], 4, g[1].n > 1 ? (k % g[1].n + g[1].n) % g[1].n : 0); if (o){ pwCast(c, o, X - off, y0 + gy(X) + g[2], sd && g[1] !== PD.pole && sd, roadW); pwPut(c, o, X - off, y0 + gy(X) + g[2]); } } }
+  for (let r = 0; r < 2; r++) for (let bi = 0; bi < E.th.b.length; bi++){ const bb = E.th.b[bi], g = bb.reg && bb.reg[r]; if (!g || E.th.b.indexOf(bb) !== bi) continue; for (let k = Math.floor(m0 / g[0]) - 1; k * g[0] < m1; k++){ const m = k * g[0], X = Math.round(m * ppm); if (pwBiome(E, m) !== bb || V.clear && V.clear(m)) continue; const o = pwGet(E, g[1], 4, g[1].n > 1 ? (k % g[1].n + g[1].n) % g[1].n : 0); if (o){ pwCast(c, o, X - off, y0 + gy(X) + g[2], sd && g[1] !== PD.pole && sd, roadW); pwPut(c, o, X - off, y0 + gy(X) + g[2]); } } }
 }
 return { hd:m => !!PT[PW_MODE[m] || "drive"].hd, trim:pwTrim, PW, X:PW_EX, P:PD, F:PW_F, env:pwEnv, sun:pwSunDir, scene:pwScene, sky:pwSkyLayer, road:pwRoad, get:pwGet, put:pwPut, tile:pwTile, biome:pwBiome, at:(mode, m) => pwBiome({ th:PT[PW_MODE[mode] || "drive"] }, (Math.floor(m / 20) + 0.5) * 20), ahead:pwAhead, drain:pwDrain, car:pwCarSprite, H:pwH, text:pwText, gradeDay:PW_GRADE.day, kit:{ pool:pwPool, front:pwFront, tree:pwTree, lit:PW_LIT, tone:pwTone, ink:pwInk, D, G$, PB, P:PD, G:PG, RD, ST:PW_ST, S:pwS, R, flush:pwFlush, rng:pwRng } };
 })();

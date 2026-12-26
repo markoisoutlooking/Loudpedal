@@ -1,5 +1,5 @@
 # Loud Pedal: guide for AI agents and people
-Loud Pedal is a realistic 2D pixel driving game that runs in a phone's browser, held sideways. It is plain HTML and JavaScript with no framework. Read this page before you change anything. It works for any coding agent: ChatGPT, Codex, Gemini, Cursor, Copilot, Claude or others.
+Loud Pedal is a realistic 2D pixel driving game that runs in a phone's browser, held sideways. It is plain HTML and JavaScript with no framework. Read this page before you change anything, then `MISTAKES.md` (faults the owner already pointed out) and `LOOK.md` (sizes, colors and shapes). It works for any coding agent: ChatGPT, Codex, Gemini, Cursor, Copilot, Claude or others.
 
 `main` holds the newest game, the build of December 26, 2026. Start from it. The pull requests numbered 2 to 6 were made for an older layout, so don't build on them.
 
@@ -123,7 +123,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - The car leaves every place straight in its lane, also when the player steers during the drive out
 - Nothing covers the near lane any more, in any mode. The near side of the road only holds things under 0.9 m, far enough out that their top stays below the wheels in that lane. Anything taller goes on the far side, behind the cars, and so do road works (`SET` and `nearAt` in `99c-stuff.html`)
 - A turbo is only blamed on the player after they turn the key
-- The camera stays close. At high speed it pulls back one small step and the car keeps 88% of its size (`PXZ` in `62-px-frame.js`). The owner tried a wide view and doesn't want it, so don't bring it back. What is further ahead shows as signs at the edge. A radius on the road must never go below zero
+- The camera stays close and keeps one distance at every speed. The owner tried a wide view and a small step back and wants neither, so don't add a speed zoom. The land is laid out in metres (`PW_TM`, `PW_SM` in `61c-px-scenery.js`), so a place looks the same in every camera and view: keep it that way. What is further ahead shows as signs at the edge. A radius on the road must never go below zero
 - Crash damage shows at the hit, on your car and on everyone else's, and a bent car drives worse until it is mended (`99a1-dents.html`, `61o`, `50a`, `39`). No tire smoke in a crash
 - The dyno reads the same power as every other screen for a healthy car (`fair()` in `96g-dyno.html`)
 - The Pause menu has six buttons and More (`99z-select.html`). One banner at a time over the road, danger first, and other messages wait their turn (`98y-one-at-a-time.html`)
