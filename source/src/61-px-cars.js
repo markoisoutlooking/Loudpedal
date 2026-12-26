@@ -418,7 +418,7 @@ function pxWheelSprite(r, kind, rimCol, caliper, frame, smear, front, size, brk)
   /* rim finishes: chrome mirrors sky and ground, black chrome is the same in the dark, two-tone has a machined face, neo turns through the colors */
   const RF = brk.f || "", TL = RF === "two" || RF === "lip" ? ["#ffffff","#e3e9f0","#b9c3cf","#8e99a7"].map(pxRGB) : null, neo = RF === "neo" ? (x, y, f) => pxHsl(Math.atan2(y, x) * 57.3 * 2 + Math.hypot(x, y) / r * 160, .72, [.86, .72, .56, .42, .30][f]) : null;
   if (RF === "chrome" || RF === "black"){ const n = pxRGB(rim), m = Math.max(n[0], n[1], n[2], 1); T = (RF === "chrome" ? [[255,255,255],[206,222,238],[126,148,174],[232,226,214],[44,48,58]] : [[214,224,236],[96,108,124],[42,48,58],[74,80,92],[14,16,21]]).map(q => q.map((v, i) => Math.round(v * (.55 + .45 * n[i] / m)))); }
-  const disc = brk.t === "carbon" ? [[58, 57, 60], [40, 39, 43]] : [[78, 85, 97], [52, 58, 69]], dR = rr * (.66 + .032 * brk.d), cW = .40 + .085 * brk.c, cIn = dR - rr * (.20 + .030 * brk.c), cOut = Math.min(rr * .90, dR + rr * .05), sgn = front ? -1 : 1, hot = v.hot = new Uint8Array(W * W), cal = caliper ? pxRGB(caliper) : null;
+  const disc = brk.t === "carbon" ? [[58, 57, 60], [40, 39, 43]] : [[78, 85, 97], [52, 58, 69]], dR = rr * (.66 + .032 * brk.d), cMid = dR - rr * .02, cTh = rr * (.10 + .012 * brk.c), cLen = cMid * (.30 + .045 * brk.c), cIn = cMid - cTh, cOut = Math.min(rr * .90, cMid + cTh), cA0 = -.42, cRad = Math.max(1, cTh * .62), cW = cLen / cMid, sgn = front ? -1 : 1, hot = v.hot = new Uint8Array(W * W), cal = caliper ? pxRGB(caliper) : null;
   const lipW = Math.max(1, r * (K.dish ? .17 : .10)), hub = rr * .20, arc = PX_SMEAR[smear] * step, fine = r > 18, taps = smear ? fine ? 5 : 7 : 1, sub = fine ? [-.25, .25] : [-1/3, 0, 1/3], ss = sub.length * sub.length;
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   for (let y = 0; y < W; y++) for (let x = 0; x < W; x++){
@@ -441,15 +441,29 @@ function pxWheelSprite(r, kind, rimCol, caliper, frame, smear, front, size, brk)
     metal *= 9 / ss;
     let col;
     if (d >= rr){                                                                 /* tyre */
-      col = d > r - 1 ? (dy < -r * .3 ? [16, 18, 23] : dy > r * .55 ? [24, 27, 33] : [34, 38, 46]) : dy < -r * .45 ? [22, 25, 31] : [40, 45, 54];
-      if (d < rr + .7) col = [17, 19, 24];
+      const tireW = Math.max(1, r - rr), tt = clamp((d - rr) / tireW, 0, 1), tn = clamp((dx * -.44 + dy * -.80) / Math.max(1, d) * .62 + .48, 0, 1), rimShade = clamp((dx * -.5 + dy * -.86) / Math.max(1, d), -1, 1);
+      col = mix([14, 16, 21], [46, 51, 61], tn);
+      /* a round sidewall: the bulge catches light at the top left and falls into shadow at the bottom right */
+      if (tt > .14 && tt < .88 && !K.knob){ const bulge = Math.sin(clamp((tt - .14) / .74, 0, 1) * Math.PI) * .9;
+        if (rimShade > 0) col = mix(col, [74, 81, 95], bulge * rimShade * .42); else col = mix(col, [8, 10, 14], bulge * -rimShade * .34); }
+      if (fine){
+        if (tt < .10) col = [12, 14, 18];
+        else if (tt > .78 && tt < .94){
+          /* fine shoulder ribs, not a scalloped edge */
+          const rib = Math.sin((Math.atan2(dy, dx) - (smear ? 0 : rot * .22)) * K.n * 7);
+          if (rib > .62) col = col.map(z => Math.min(255, z + (rimShade > 0 ? 6 : 2))); else if (rib < -.62) col = col.map(z => z - 5);
+        } else if (tt > .955) col = dy < -r * .15 ? [21, 24, 30] : [10, 12, 16];
+        else if (Math.abs(tt - .46) < .04 && tn > .40) col = col.map(z => Math.min(255, z + 7));
+        else if (Math.abs(tt - .30) < .035 && tn < .32) col = col.map(z => z - 4);
+        if (dy < -r * .45 && tt < .94) col = col.map(z => z * .88);
+        if (K.knob && tt > .86){ const ang = (Math.atan2(dy, dx) - rot) * 24 * K.n / Math.PI; if (Math.floor(ang) & 1) col = [13, 15, 20]; }
+      }
+      if (d < rr + .7) col = [15, 17, 22];
       if (K.wall && d > rr + .3 && d < rr + Math.max(1.6, r * .17)) col = dy < -r * .4 ? [186, 184, 176] : [236, 232, 220];
       if (brk.y && !K.wall && !K.knob && r > 6){ const e = (d - rr) / (r - rr), inkT = dy < -r * .4 ? .74 : 1, Y = brk.y, line = Y === "letters" ? 0 : Math.abs(d - (rr + (r - rr) * .36)) < Math.max(.7, (r - rr) * .085);
         if (line) col = (Y === "red" ? [226, 48, 40] : Y === "yellow" ? [255, 205, 48] : [238, 236, 228]).map(z => z * inkT);
         else if (Y === "letters" && e > .22 && e < .76){ if (smear || r < 26){ const q = ((Math.atan2(dy, dx) - rot) / step % 1 + 1) % 1; if (smear || q < .62) col = [196, 196, 190].map(z => z * inkT * (smear ? .62 : 1)); }
           else { const cell = (r - rr) * .54 / 5, long = step * r * .84 > cell * 44, W0 = long ? PX_TYRE : step * r * .84 > cell * 18 ? PX_TYRE.slice(0, 4) : [PX_TYRE[0], PX_TYRE[5]], wd = W0.length * 4 - 1, a = ((Math.atan2(dy, dx) - rot + Math.PI / 2) / step % 1 + 1) % 1 - .5, X = Math.floor(a * step * (rr + (r - rr) * .5) / cell + wd / 2), Yc = Math.floor((r - (r - rr) * .24 - d) / cell); if (X >= 0 && X < wd && Yc >= 0 && Yc < 5 && X % 4 < 3 && W0[X >> 2][Yc * 3 + X % 4] === "1") col = [240, 238, 230].map(z => z * inkT); } } }
-      if (fine){ const q = d / r; if (q > .965) col = K.knob || Math.floor((Math.atan2(dy, dx) - (smear ? 0 : rot)) * 24 * K.n / Math.PI / 5) & 1 && !smear ? [22, 25, 31] : [44, 49, 58]; else if (q > .925 && q < .945) col = [20, 23, 29];
-        else if (Math.abs(d - (rr + r) * .5) < r * .012 && !K.wall) col = [62, 69, 81]; if (dy < -r * .35) col = col.map(z => z * .72); }
     } else if (d > rr - lipW){                                                    /* machined lip: bright low where it faces the sky */
       const a = (dx * -.45 + dy * .9) / rr, ti = a > .45 ? 0 : a > -.35 ? 1 : a > -.75 ? 2 : 3; col = neo ? neo(dx, dy, ti) : (TL || T)[ti];
       if (fine && d < rr - lipW + 1.1) col = [30, 34, 42];
@@ -457,7 +471,9 @@ function pxWheelSprite(r, kind, rimCol, caliper, frame, smear, front, size, brk)
     } else if (fine && d < hub) col = d < hub * .34 ? [190, 40, 34] : d < hub * .72 ? T[dy < 0 ? 2 : 3] : d < hub * .84 ? [34, 39, 48] : T[dy > 0 ? 1 : 2];
     else if (d < hub) col = d < hub * .5 || rr < 6 ? T[3] : T[1];
     else {
-      const isDisc = d < dR && d > rr * .30, ca = Math.atan2(dy, dx * sgn), isCal = cal && d > cIn && d < cOut && Math.abs(ca) < cW;
+      const isDisc = d < dR && d > rr * .30, ca = Math.atan2(dy, dx * sgn);
+      let calDist = 9, ax = 0, ay = 0; if (cal && d > cIn - 1 && d < cOut + 1 && Math.abs(ca - cA0) < cW + 2 / Math.max(1, d)){ ax = (ca - cA0) * cMid; ay = d - cMid; const qx = Math.abs(ax) - (cLen - cRad), qy = Math.abs(ay) - (cTh - cRad); calDist = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - cRad; }
+      const isCal = calDist < 0;
       let back = isDisc ? disc[(dx + dy < 0) ? 1 : 0] : [24, 28, 35];
       if (isDisc && fine){
         if (d > dR - 1.4) back = brk.t === "carbon" ? [84, 82, 84] : [108, 116, 128];                      /* bright edge of the disc */
@@ -466,19 +482,38 @@ function pxWheelSprite(r, kind, rimCol, caliper, frame, smear, front, size, brk)
         else if (brk.t === "slot"){ const ta = (Math.atan2(dy, dx) + d / rr * 1.3) * 5 / Math.PI, q = Math.abs(ta - Math.round(ta)); if (q * d * .63 < .7) back = [34, 39, 48]; }
       }
       if (isCal){
-        back = dy < 0 ? cal : cal.map(z => z * .82);
-        if (brk.s === "carbon") back = (x + y) % 4 < 2 ? [38, 41, 48] : [58, 62, 71];
-        else if (brk.s === "chrome") back = dy < -rr * .1 ? [226, 231, 238] : dy < rr * .12 ? [168, 176, 188] : [112, 120, 134];
-        if (r > 10){
-          const mid = (cIn + cOut) / 2, edge = Math.abs(ca) > cW - 1.3 / d || d > cOut - 1 || d < cIn + 1;
-          if (brk.s === "two" && d < mid) back = [28, 31, 38];
-          if (brk.s === "stripe" && Math.abs(d - mid) < Math.max(.6, r * .022) && Math.abs(ca) < cW * .72) back = [244, 242, 236];
-          if (edge) back = back.map(z => z * .55);
-          else if (fine){ const n = 2 + (brk.c >> 1), q = (ca / cW + 1) / 2 * n, f = q - Math.floor(q) - .5;                 /* one pot per pair of pistons */
-            if (Math.hypot(f * 2 * cW / n * d, d - mid) < rr * .055 && brk.s !== "stripe") back = back.map(z => z * .68); }
+        const out = ay / cTh, u = ax / cLen, top = clamp(-dy / rr, -1, 1);
+        if (brk.s === "carbon") back = (x + y) % 4 < 2 ? [34, 37, 44] : [66, 71, 82];
+        else if (brk.s === "chrome") back = top > .25 ? [242, 247, 253] : top > -.15 ? [198, 207, 220] : top > -.55 ? [142, 152, 168] : [94, 103, 118];
+        else if (brk.s === "two" && out < -.12) back = [30, 33, 40];
+        else back = cal.slice();
+        /* rounded caliper body: lit from above, bevel on the outer edge, shadowed inside */
+        const light = clamp(.82 + top * .26 + out * .10 - Math.abs(u) * .03, .56, 1.16);
+        back = back.map(z => Math.round(clamp(z * light, 0, 255)));
+        const edge = Math.max(1, r * .026), depth = -calDist;
+        if (depth < edge) back = back.map(z => Math.round(z * (top > .12 && out > .1 ? .68 : .40)));
+        else {
+          if (depth < edge * 2.2 && top > .05 && out > -.25){ const k = 1 - (depth - edge) / (edge * 1.2); back = back.map(z => Math.round(z + (255 - z) * .34 * k)); }
+          if (out > .62 && top > -.15) back = back.map(z => Math.round(z + (255 - z) * .16));
+          if (out < -.45) back = back.map(z => Math.round(z * .76));
+          if (brk.s === "stripe" && Math.abs(out) < .17 && Math.abs(u) < .76) back = top > .15 ? [250, 248, 242] : [206, 202, 194];
+          else if (fine && r > 10 && brk.s !== "carbon"){
+            const nP = 2 + (brk.c >> 1), pr = cTh * .40;
+            for (let k = 0; k < nP; k++){
+              const cx = ((k + .5) / nP * 2 - 1) * cLen * .74, pd = Math.hypot(ax - cx, ay - 2);
+              if (pd < pr){
+                if (pd > pr * .72) back = back.map(z => Math.round(z * .62));
+                else if ((ax - cx) + (ay - 2) < -pr * .12) back = back.map(z => Math.round(z + (255 - z) * .22));
+                else back = back.map(z => Math.round(z * .74));
+              }
+            }
+          }
         }
-      } else if (isDisc) hot[y * W + x] = Math.round(255 * clamp(1 - metal / 9 * .88, .12, 1) * (d > dR - 1.4 ? .75 : 1));
-      if (K.holes || K.wall){ back = [26, 29, 36]; hot[y * W + x] >>= 1; }
+      } else if (isDisc){
+        if (cal && calDist > 0 && calDist < 2.4){ const sh = 1 - .42 * (1 - calDist / 2.4); back = back.map(z => Math.round(z * sh)); }
+        hot[y * W + x] = Math.round(255 * clamp(1 - metal / 9 * .88, .12, 1) * (d > dR - 1.4 ? .75 : 1));
+      }
+      if ((K.holes || K.wall) && !isCal){ back = [26, 29, 36]; hot[y * W + x] >>= 1; }
       let lit = K.dish ? T[dy > 0 ? 1 : 2] : dy < -rr * .35 ? T[3] : dy < rr * .25 ? T[2] : T[1];   /* concave face: darker at the top */
       if (neo) lit = neo(dx, dy, dy < -rr * .35 ? 3 : dy < rr * .25 ? 2 : 1);
       if (fine && !smear && !K.holes){ const a = Math.atan2(dy, dx) - rot + (K.bend || 0) * d / rr, g = ((a / step) % 1 + 1) % 1 - .5, w = Math.abs(g) * 2, wd = K.duty * (.72 + .3 * (1 - d / rr) * (rr / Math.max(d, rr * .3)));

@@ -119,6 +119,11 @@ var RUN = { e:null, t0:0, base:0, dmg:0, top:0, over:false, last:null };
 function setCond(c){ var s = $("condSelect"); if (s && s.value !== c){ s.value = c; s.dispatchEvent(new Event("change", { bubbles:true })); } S.cond = c; }
 function start(e){
   RUN.back = RUN.back || { mode:$("modeSelect").value, cond:$("condSelect").value };
+  U.close("uiCareer"); U.close("uiCareerEnd"); U.close("uiHome");
+  if (window.OUT && OUT.play){ if (RUN.car) stop(); OUT.play("garage", function(){ begin(e); }); return; }
+  begin(e);
+}
+function begin(e){
   S.career_run = e.id; RUN.e = e; RUN.over = false; RUN.top = 0; RUN.last = null;
   RUN.car = true; CARS.lend();      /* your own car waits outside the event */
   setCond(e.cond); $("modeSelect").value = e.mode; setMode(e.mode);
