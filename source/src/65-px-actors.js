@@ -190,7 +190,7 @@
     if (rateHit(spd < 2 ? 15 + 34 * th * rv : (4 + 24 * th * rv) * clamp(1.3 - spd / 60, .35, 1))) puff(12 + 62 * th * rv, spd < 2 ? .9 : .45, "rgba(" + rich + "," + (rich + 4) + "," + (rich + 12) + ",", 2 + (th * rv > .5 ? 1 : 0)); }
   if (onDyno && !DYP.ready && S.dynoV > 12 && S.dynoTq > 0 && S.throttle > 0.5 && rateHit(6 + Math.min(26, S.dynoTq / 25))) for (const [i, x] of [hero.wxR, hero.wxF || hero.wxR].entries()) if (S.drivetrain === "awd" || (S.drivetrain === "fwd") === (i === 1)) spawn(x - 4, heroGY - 2, -26 - Math.random() * 22, -10 - Math.random() * 12, 0.8, "rgba(215,220,228,", 3);   /* tyres get hot on the rollers */
   if ((S.soot || 0) > .12 && rateHit(46 * S.soot)) fume(30 + 14 * S.soot, .75 + .5 * S.soot, S.soot > .7 ? "rgba(30,31,34," : "rgba(58,60,66,", 3 + Math.round(2 * S.soot));      /* a diesel with your foot down: more fuel than air for a moment (45c) */
-  if (window.REAL) REAL.start.pipe(c, hero, { spawn, puff, fume, rate:rateHit });      /* breath and water of a cold engine, 97r1 */
+  if (window.REAL && REAL.start) REAL.start.pipe(c, hero, { spawn, puff, fume, rate:rateHit });      /* breath and water of a cold engine, 97r1 */
   /* Smoke shows what is wrong with the engine and stops when that is fixed. Body damage makes none.
      thin white: cold. thick white: coolant leak or head gasket. blue: worn or broken pistons, or low oil. black: fouled plugs, a misfire or a blown engine. gray: worn or damaged. */
   const gas = S.throttle || 0, smokes = S.engineOn && !eng().electric;

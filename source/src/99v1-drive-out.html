@@ -16,7 +16,8 @@ body.note-on #navBox, body.note-on .stage .objective{ opacity:0 !important; } bo
    ring road (36d, art in 61s). Modes with a line of their own (speed
    test, drag strip, races) show the same drive out first; then you are at
    the line. Slow down beside a place and you can drive in the same way.
-     OUT.play(place, mode)   the car comes out. Called by AWAY.back (99v0)
+     OUT.play(place)         the car comes out. Called by AWAY.back (99v0)
+     OUT.first(run)          the same, then run() sets up what you picked (career, crews)
      OUT.enter(place)        the car goes in, then the place opens
      OUT.skip()              a tap goes straight to the road
      WORK.snap() / WORK.note()  what the car was like before, and what changed
@@ -126,14 +127,17 @@ function hideNote(){ clearTimeout(noteT); body.classList.remove("note-on"); if (
 function hold(){ S.latVel = 0; S.yaw = 0; S.yawVel = 0; S.slideA = 0; S.startGrace = .6; S.traffic = (S.traffic || []).filter(function(t){ var r = t.dist - S.distance; return r > 46 || r < -110; }); }
 /* place: an id of the ring. mode: the mode to go on with when the road here is only the way there */
 O.can = function(m){ return !NOT[m || S.mode] && !S.career_run && !S.replayActive && !(window.CREWS && CREWS.run) && !(window.MY_SHOP && MY_SHOP.on) && !(window.STRIP && STRIP.on); };
-O.play = function(place, then){
-  dom(); hideNote(); if (!RING.by[place] || RING.by[place].art === undefined) place = "garage"; O.last0 = place; var trip = !!(window.LP_ROADS && LP_ROADS.on), via = trip || GAS.MODES.indexOf(S.mode) < 0;
-  st = { t:0, ph:"door", via:via ? { m:S.mode, trip:trip, pass:!!(window.PASS && PASS.on) } : null, e:0, dir:1, go:0 }; O.busy = true; O.place = place; O.door = 0; O.inside = true; O.n++; PLACE_ROAD.open[place] = 0;
+/* a career event or a crew race picked on the start screen: your car drives out first, then the run is set up in the dark of the fade */
+O.first = function(run){ if (!body.classList.contains("ui-home") || !O.can()) return run(); O.then = run; try{ __ui.start(); } finally { O.then = null; } };
+O.play = function(place){
+  var then = O.then; O.then = null;
+  dom(); hideNote(); if (!RING.by[place] || RING.by[place].art === undefined) place = "garage"; O.last0 = place; var trip = !!(window.LP_ROADS && LP_ROADS.on), via = trip || GAS.MODES.indexOf(S.mode) < 0 || !!then;
+  st = { t:0, ph:"door", via:via ? { m:S.mode, trip:trip, pass:!!(window.PASS && PASS.on), then:then } : null, e:0, dir:1, go:0 }; O.busy = true; O.place = place; O.door = 0; O.inside = true; O.n++; PLACE_ROAD.open[place] = 0;
   if (trip) LP_ROADS.on = false; if (via) S.mode = "drive"; RING.from(place); own = true; try{ resetMode(false); } finally { own = false; } S.objective = "";
   O.bay = S.distance + 3; S.speed = 0; S.wreck = null; S.airborne = false; S.airY = 0; S.lat = PLACE_ROAD.lat; S.pull = { ph:"place", step:step, dark:true, big:{ kind:"out", yaw:.98, dir:1.5 } }; S.signal = 0; if (S.auto) S.autoSel = 0; else { S.gear = 0; S.pendingGear = null; } refreshGearUI(); TAKE.letGo(); hold();
   body.classList.add("out-on"); dark.className = "on"; void dark.offsetWidth; dark.className = "fade"; skipB.classList.toggle("on", seen++ < 4); if (window.ORDER) ORDER.clear();
   setTimeout(function(){ if (O.busy) sayNote(); }, 650); if (window.PLACE_SND) setTimeout(function(){ if (st && st.dir > 0) PLACE_SND("door_up", .55); }, 180);
-  setTimeout(function(){ if (O.busy && st && !S.engineOn && !(S.cranking > 0)) start(); }, 420); O.then = then;
+  setTimeout(function(){ if (O.busy && st && !S.engineOn && !(S.cranking > 0)) start(); }, 420);
 };
 function start(){ if (eng().electric || S.engBlown || S.fuel <= 0 || S.engineOn || S.cranking > 0) return; if (window.__engine && __engine.byHand && __engine.byHand()) return; try{ initAudio(); toggleEngine(); }catch(e){} }
 var runs = function(){ return (S.engineOn || eng().electric) && !(S.cranking > 0) && !S.engBlown && !(eng().electric && S.fuel <= 0); };
@@ -151,16 +155,17 @@ function step(dt){
   P.big = y > .02 ? { kind:"out", yaw:y * .645, dir:y, rot:S.distance / .33 } : null; zoom(1 + .6 * (1 - ease((e - .30) / .70))); if (e >= 1) end(!!st.push);
 }
 function end(stay){
-  var q = st, far = farLane(); st = null; O.busy = false; O.inside = false; O.door = 1; S.pull = null; zoom(1); body.classList.remove("out-on"); skipB.classList.remove("on"); skipB.textContent = "Tap to skip"; S.signal = 0; S.yaw = 0; S.airborne = false; hold(); var id = O.place; setTimeout(function(){ if (O.place === id && !O.busy){ O.place = ""; } }, 4000);
+  var q = st, far = farLane(); st = null; O.busy = false; O.inside = false; O.door = 1; S.pull = null; zoom(1); if (!q || !q.via) body.classList.remove("out-on"); skipB.classList.remove("on"); skipB.textContent = "Tap to skip"; S.signal = 0; S.yaw = 0; S.airborne = false; hold(); var id = O.place; setTimeout(function(){ if (O.place === id && !O.busy){ O.place = ""; } }, 4000);
   S.steer = 0; S.lat = far; S.speed = stay ? 0 : Math.max(S.speed, 5.6); S.startGrace = 1; S.prevSpeedExt = S.speed; S._accelSm = 0;
-  if (q && q.via){ dark.className = "fade on"; setPausedSoft(); setTimeout(function(){ if (q.via.trip){ LP_ROADS.on = true; S.mode = "highway"; } else S.mode = q.via.m; S.speed = 0; O.keep = true; try{ hideNoteSoon(); if (q.via.pass) PASS.start(); else resetMode(false); } finally { O.keep = false; } if (typeof updateObjective === "function") updateObjective(true); if (S.auto && S.engineOn) requestGear(1); S.speed = 0; S.topSpeed = 0; dark.className = "fade"; S.uiPaused = false; if (q.via.trip || !LINE[q.via.m]) return; __ui.start(true); }, 430); }
+  if (q && q.via){ dark.className = "fade on"; S.pull = { ph:"place", step:function(dt){ hold(); S.speed = stay ? 0 : Math.min(12, S.speed + 5 * dt); } };      /* nothing pops up on the way */
+    setTimeout(function(){ var v = q.via; O.keep = true; try{ hideNoteSoon(); if (v.then) v.then(); else if (v.pass) PASS.start(); else { if (v.trip){ LP_ROADS.on = true; S.mode = "highway"; } else S.mode = v.m; resetMode(false); } } finally { O.keep = false; } if (!v.then || STARTS.now) S.speed = 0; S.topSpeed = 0; dark.className = "fade";
+      if (v.trip || stay || v.then && !STARTS.now){ S.pull = null; body.classList.remove("out-on"); if (S.auto && S.engineOn) requestGear(1); updateObjective(true); } else STARTS.arrive(); }, 430); }
   else { if (!stay){ if (S.auto) requestGear(1); else if (S.fuel > 0) inFirst(); } if (typeof updateObjective === "function") updateObjective(true); if (window.__saveGame) __saveGame(); if (stay && window.AWAY && AWAY.stand) AWAY.stand(); }
 }
-var LINE = { topspeed:1, drag:1, runway:1, pinkslip:1, airace:1, championship:1, tandem:1, touge:1, autocross:1, rally:1, drift:1, hill:1, parking:1, stunt:1, monster:1 };
-function setPausedSoft(){ S.uiPaused = true; } function hideNoteSoon(){ clearTimeout(noteT); noteT = setTimeout(hideNote, 3600); }
+function hideNoteSoon(){ clearTimeout(noteT); noteT = setTimeout(hideNote, 3600); }
 O.skip = function(){ if (!st || st.dir < 0) return; if (!runs() && !(S.cranking > 0) && !st.via && !S.engBlown && S.fuel > 0){ return; } S.distance += st.ph === "roll" ? 0 : 6; if (S.cranking > 0 && !st.skipped){ st.skipped = 1; } end(!runs() && !(S.cranking > 0)); };
 /* ---------- in: the same way back, seen from the road ---------- */
-O.near = function(){ if (!RING.on() || S.pull || S.help || S.chase || S.wreck || S.career_run || S.workCar || !(S.speed < 17 && S.speed > -3)) return null; var q = null; RING.P.forEach(function(p){ if (p.art === undefined || !RING.here(p) || S.mode === "taxi" && S.taxiState === "dropoff") return; var g = RING.at(p, S.distance - 9) - S.distance; if (g > -8 && g < 52) q = p; }); if (q && O.left === q.id && Math.abs(S.distance - (O.leftAt || 0)) < 70) return null; return q; };
+O.near = function(){ if (!RING.on() || S.pull || S.help || S.chase || S.wreck || S.career_run || S.workCar || window.CREWS && CREWS.run || !(S.speed < 17 && S.speed > -3)) return null; var q = null; RING.P.forEach(function(p){ if (p.art === undefined || !RING.here(p) || S.mode === "taxi" && S.taxiState === "dropoff") return; var g = RING.at(p, S.distance - 9) - S.distance; if (g > -8 && g < 52) q = p; }); if (q && O.left === q.id && Math.abs(S.distance - (O.leftAt || 0)) < 70) return null; return q; };
 O.enter = function(id){ var q = RING.by[id]; dom(); var at = RING.at(q, S.distance - 9); O.busy = true; O.place = id; O.inside = false; O.door = 1; st = { t:0, dir:-1, d0:S.distance, l0:S.lat, to:at - 1.2, v:Math.max(4, Math.abs(S.speed)), id:id }; O.bay = at; S.pull = { ph:"place", step:step, big:null }; S.signal = -1; if (S.auto) S.autoSel = 0; else { S.gear = 0; S.pendingGear = null; } refreshGearUI(); TAKE.letGo(); PLACE_ROAD.open[id] = 1; if (id === "garage" && window.PLACE_SND) PLACE_SND("door_up", .5); };
 function stepIn(dt){
   var q = st, gap = q.to - S.distance, all = Math.max(4, q.to - q.d0), far = farLane(); 

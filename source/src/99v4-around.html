@@ -1,0 +1,116 @@
+<script>
+/* =====================================================================
+   THE CARS AROUND YOU, one list for every screen that shows them.
+   The rear camera, the guide strip, the map and the cars that turn at a
+   junction used to pick one of 15 stand-in pictures ("a sort of truck").
+   Now they all take the car itself: the same shape (C3), paint, dirt,
+   load, damage and lamps as on the road, painted by the same painter
+   (P3 in 61d), only seen from another side.
+     AROUND.list()              every car near you: { o, k, gap, lat, len, style, color, look, ... }
+     AROUND.view(c, e, turn, x, y, ppm, o)   car e from any side. turn 0 = its side, PI/2 = its nose, -PI/2 = its tail
+     AROUND.top(c, e, x, y, L)  car e from above, nose to the right, L long
+     AROUND.lanes(c, box, X, d, big)  the cars on a strip of road
+   A picture that is not painted yet is never replaced by another car:
+   the same car in another size or a few degrees off stands in.
+   ===================================================================== */
+window.AROUND = (function(){
+"use strict";
+var AB = Math.abs, MX = Math.max, MN = Math.min, FL = Math.floor, RD = Math.round, PI = Math.PI, LANE = 4.17, API = {}, CARS_ = new Map(), JOBS = [], JOB = null, px = 0, last = 0;
+var hexy = function(c, d){ return /^#[0-9a-f]{6}$/i.test(c || "") ? c : d; };
+/* ---------- the list ---------- */
+/* one car, told the way the road tells it (65, 61k, 61l). Change one there: change it here */
+function tell(o, k){
+  var e = { o:o, k:k, dist:o.dist, lat:o.lat || 0, len:o.len || 4.6, speed:o.speed || 0, face:0, style:"sedan", color:"#94a3b8", look:{ hurt:o._hurt } }, u, bent = function(n){ return window.DENT ? DENT.by(o, n) : o._hurt; };
+  if (k === "car"){ e.style = o.style || "sedan"; e.color = hexy(o.color, "#94a3b8"); e.look = { finish:o.finish, dirt:o.dirt, spoiler:o.spoiler, roofCargo:o.roofCargo, hurt:o._burnt ? [3, 0, 0, 0, 1, 3] : o._hurt }; e.face = (o.yaw || 0) * 1.1; e.brake = !!o.brakeLight; e.sig = o.signal || 0; e.haz = !!o.hazard; }
+  else if (k === "cop"){ u = COP_UNITS[o.unit] || COP_UNITS.patrol; e.style = u.style; e.color = u.color; e.len = COP_LEN; e.face = Math.sin(o.yaw || 0); u = RD((100 - o.hp / (o.hpMax || 100) * 100) / 8) * 8; e.look = { damage:u, hurt:o._burnt ? [4, 1, 0, 0, 1, 3] : bent(u) }; e.brake = o.brake; e.flash = !o.wreck; e.off = !!o.wreck; }
+  else if (k === "mover"){ u = o.kind === "ambulance"; e.style = u ? "van" : o.style || "sedan"; e.color = u ? "#f6f7f8" : "#22252c"; e.len = o.len || 4.7; e.face = Math.sin(o.yaw || 0); if (!u) e.look = { damage:(3 - o.hits) * 32, hurt:bent((3 - o.hits) * 32) }; e.flash = u; e.cross = u; e.brake = e.haz = e.off = !!o.wreck; }
+  else if (k === "foe"){ e.style = o.style || o.body || "jdm"; e.color = hexy(o.color, "#e5e7eb"); e.face = S.mode === "tandem" ? Math.sin(o.dist * .03) * .55 : o.yaw || 0; }
+  else if (k === "help"){ e.style = "pickup"; e.color = o.kind === "tow" ? "#f2f3f5" : "#ffb81f"; e.len = o.len || 5.5; e.flash = 1; e.amber = 1; e.brake = !!o.brake; }
+  else if (k === "wreck"){ u = o.kind === "block" || o.kind === "copside"; e.style = u ? "police" : o.style || "sedan"; e.color = u ? "#20242c" : hexy(o.color, "#94a3b8"); e.len = u ? 4.9 : 4.7; e.face = o.yaw || 0; e.flash = u && (o.kind === "block" || S.chase); e.haz = !u; }
+  else if (k === "cross"){ e.style = o.style || o.kind; e.color = o.col; e.look = o.look || {}; e.face = ((o.path || o.hit && o.yaw ? o.yaw : o.down ? 180 : 0) - 90) * PI / 180; e.brake = o.brake || o.hit; e.haz = o.hit; e.sig = o.sig || 0; }
+  else if (k === "parked"){ e.style = o.style; e.color = o.color; e.off = 1; }
+  e.gap = e.dist - S.distance; return e; }
+/* how far behind and ahead anybody asks for */
+API.tell = tell;
+API.list = function(back, front){
+  var A = [], i, L, o, d = S.distance || 0, add = function(o, k){ if (!o || typeof o.dist !== "number") return; var g = o.dist - d; if (g > -(back || 130) && g < (front || 260)) A.push(tell(o, k)); }; if (!S.traffic) return A;
+  for (i = 0; i < S.traffic.length; i++) add(S.traffic[i], "car"); L = S.cops || []; for (i = 0; i < L.length; i++) add(L[i], "cop"); L = S.movers || []; for (i = 0; i < L.length; i++) add(L[i], "mover"); L = S.opponents || []; for (i = 0; i < L.length; i++) add(L[i], "foe"); add(S.rival, "foe"); add(S.leaver, "help"); if (S.help && S.help.veh !== S.leaver) add(S.help.veh, "help");
+  L = S.things || []; for (i = 0; i < L.length; i++) if (!L[i].gone && /^(block|copside|broken)$/.test(L[i].kind)) add(L[i], "wreck");
+  if (window.CROSS) for (i in CROSS.J) CROSS.J[i].A.forEach(function(c){ if (c.dist && (c.path || c.hit || c.d < 6.5 && c.d > -5.5)) add(c, "cross"); });
+  if (S.mode === "city" || S.mode === "taxi" || S.mode === "delivery" || window.LP_ROADS && LP_ROADS.on){ var n = FL((d - (back || 130)) / 41), m = FL((d + (front || 260)) / 41); for (i = n; i <= m; i++){ o = parkedSlot(i); if (o && typeof cityLightDist === "function" && !(S.mode === "drive")) { if (window.DENT && DENT.park[i]) o._hurt = DENT.park[i].hurt; add(o, "parked"); } } }
+  return A; };
+/* the same for one car somebody already holds */
+API.of = function(o){ return API.list().filter(function(e){ return e.o === o; })[0]; };
+/* ---------- the pictures ---------- */
+var STEP = [28, 40, 56, 80, 112, 160, 224, 320, 480], TURN = .15;
+function setOf(e){ var a = pxSolidAsk(e.style, e.color, 100, e.look), k = a.id + "|" + a.o.dirt + "|" + a.o.damage, s = CARS_.get(k); if (!s) CARS_.set(k, s = { k:k, a:a, pic:new Map() }); s.t = last; return s; }
+var opt = function(s, turn, tilt){ return Object.assign({}, s.a.o, { turn:turn, tilt:tilt, level:0, near:0, pers:0 }); };
+function keep(s, id, r, L, turn, tilt){ r.L = L; r.turn = turn; r.tilt = tilt; if (!s.pic.has(id)) px += r.cv.width * r.cv.height; s.pic.set(id, r); if (px > 3e6){ var A = Array.from(CARS_.values()).sort(function(p, q){ return p.t - q.t; }); while (px > 2e6 && A.length > 1){ var z = A.shift(); if (z === s) continue; z.pic.forEach(function(q){ px -= q.cv.width * q.cv.height; }); CARS_.delete(z.k); } } return r; }
+/* the picture for this size and angle; until it is painted, the nearest one of the same car */
+function pic(e, L, turn, tilt){
+  var s = setOf(e), i = 0; while (i < STEP.length - 1 && STEP[i] < L * .94) i++; L = STEP[i]; turn = RD(turn / TURN) * TURN; var id = L + "|" + turn.toFixed(2) + "|" + tilt, r = s.pic.get(id); if (r) return r;
+  var b = null, low = 9; s.pic.forEach(function(q){ if (AB(q.tilt - tilt) > .1) return; var n = AB(Math.log(q.L / L)) * .5 + AB(q.turn - turn) * 1.4; if (n < low){ low = n; b = q; } });
+  if (!b || low > 1.1){ var small = MN(L, 56), sid = small + "|" + turn.toFixed(2) + "|" + tilt; b = s.pic.get(sid) || keep(s, sid, P3.render(s.a.s, s.a.color, small, opt(s, turn, tilt)), small, turn, tilt); if (small === L) return b; }
+  if (!(JOB && JOB.s === s && JOB.id === id) && !JOBS.some(function(q){ return q.s === s && q.id === id; })){ JOBS.push({ s:s, id:id, L:L, turn:turn, tilt:tilt }); if (JOBS.length > 10) JOBS.shift(); }
+  return b; }
+/* a few milliseconds of painting, at most once a frame */
+function work(){ var t = performance.now(); if (t - last < 8) return; last = t; var end = t + 3.5; while (performance.now() < end){ if (!JOB){ JOB = JOBS.pop(); if (!JOB) return; if (JOB.s.pic.has(JOB.id)){ JOB = null; continue; } JOB.g = P3.slices(JOB.s.a.s, JOB.s.a.color, JOB.L, opt(JOB.s, JOB.turn, JOB.tilt)); } var r = JOB.g.next(); if (r.done){ keep(JOB.s, JOB.id, r.value, JOB.L, JOB.turn, JOB.tilt); JOB = null; } } }
+/* ---------- a car from any side ---------- */
+API.view = function(c, e, turn, x, y, ppm, o){
+  o = o || {}; work(); while (turn > PI) turn -= 2 * PI; while (turn < -PI) turn += 2 * PI; var r = pic(e, ppm * e.len, turn, o.tilt || .10), s3 = setOf(e).a.s, z = ppm * e.len / r.L, t = r.turn, ca = Math.cos(t), sa = Math.sin(t), k = r.k, m = r.at(500, 0, 0), now = S.time || 0, hw = P3.T(s3, "hw", 500) + (s3.wz || 0);
+  var base = 0; [[20, hw], [20, -hw], [980, hw], [980, -hw]].forEach(function(q){ base = MX(base, r.at(q[0], 0, q[1])[1]); });
+  c.save(); c.translate(x, y); if (o.flip) c.scale(-1, 1); c.scale(z, z); c.translate(-m[0], -base); c.imageSmoothingEnabled = z < .97;
+  var at = r.at, wide = AB(sa) * hw * 2 + AB(ca) * 1000; c.fillStyle = "rgba(5,7,11,.42)"; c.beginPath(); c.ellipse(m[0], base - 1, wide * .50 * k, MX(1.5, .05 * r.L), 0, 0, 7); c.fill();
+  c.drawImage(r.cv, 0, 0);
+  if (AB(ca) > .12) s3.ax.forEach(function(ax, i){ var R = p3R(s3, ax), zz = (ca >= 0 ? 1 : -1) * (P3.T(s3, "hw", ax) - 8 + (s3.wz || 0)), p = at(ax, R, zz), a = at(ax - R, R, zz), b = at(ax + R, R, zz), d = at(ax, 0, zz), u = at(ax, R * 2, zz), q = 2 * R * k, wr = MX(2, RD(R * k)); c.save(); c.translate(p[0], p[1]); c.transform((b[0] - a[0]) / q, (b[1] - a[1]) / q, (d[0] - u[0]) / q, (d[1] - u[1]) / q, 0, 0); pxDrawWheel(c, 0, 0, wr, e.dist / MX(.2, R * e.len / 1000), s3.wheel, s3.rimCol || (s3.wheel === "chrome" ? "#ccd4de" : "#c3ccd6"), s3.caliper || "#b3231b", 0, 0, 1, i); c.restore(); });
+  /* lamps: the ones on the side you see */
+  var glow = function(p, rgb, R, a){ R = MX(1.5 / z, R * k); var q = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], R); q.addColorStop(0, "rgba(" + rgb + "," + a + ")"); q.addColorStop(a > .8 ? .7 : .35, "rgba(" + rgb + "," + (a > .8 ? a : a * .5) + ")"); q.addColorStop(1, "rgba(" + rgb + ",0)"); c.fillStyle = q; c.fillRect(p[0] - R, p[1] - R, R * 2, R * 2); }, B = s3.beam, tY = (s3.tail.y0 + s3.tail.y1) / 2, hT = P3.T(s3, "hw", 14), HU = setOf(e).a.o.hurt, dead = P3D.dark(HU), lit = o.lights && !e.off, blink = FL(now * 3) % 2 === 0;
+  if (sa > .15 && lit) [1, -1].forEach(function(d, i){ if (dead[i]) return; var p = at(B[0], B[1], B[2] * d); glow(p, "255,243,205", o.night ? 100 : 52, .5); glow(p, "255,250,232", 18, .95); });
+  if (sa < -.15 && (lit || e.brake)) [1, -1].forEach(function(d){ var p = at(4, tY, hT * .74 * d); glow(p, "255,48,36", e.brake ? 60 : 32, .26); glow(p, "255,74,58", e.brake ? 18 : 11, .9); });
+  if (blink && (e.haz || e.sig)) [1, -1].forEach(function(d){ if (!e.haz && d !== e.sig) return; var p = sa > 0 ? at(998, B[1] - 12, P3.T(s3, "hw", 992) * .88 * d) : at(2, tY, hT * .88 * d); glow(p, "255,160,30", 40, .3); glow(p, "255,190,60", 14, 1); });
+  if (e.flash || s3.police && e.style === "police"){ var top = s3.police ? s3.police[1] + 10 : P3.surf(s3, 430) + 14, w = MX(2, 62 * k), h = MX(1.5, 24 * k), f = FL(now * 4) % 2; [1, -1].forEach(function(d, i){ var p = at(411, top, 52 * d), on = e.flash && !e.off && f === i, C = e.amber ? ["#ffb52e", "#7a4a0c", "255,176,46"] : i ? ["#3b82f6", "#173a7a", "60,120,255"] : ["#ff3b30", "#7a1414", "255,60,50"]; c.fillStyle = on ? C[0] : C[1]; c.fillRect(p[0] - w / 2, p[1] - h / 2, w, h); if (on) glow(p, C[2], 90, .24); }); }
+  c.restore(); return true; };
+/* ---------- a car from above ---------- */
+API.top = function(c, e, x, y, L, dpr){ work(); var r = pic(e, MX(28, L * (dpr || 2)), 0, 1.5), a = r.at(0, 60, 0), b = r.at(1000, 60, 0), z = L / (b[0] - a[0]); c.save(); c.translate(x, y); if (e.face) c.rotate(e.face); c.imageSmoothingEnabled = true; c.drawImage(r.cv, -(a[0] + b[0]) / 2 * z, -r.cv.height / 2 * z, r.cv.width * z, r.cv.height * z);
+  var now = S.time || 0, w = MX(.9, L * .10); if (e.brake){ c.fillStyle = "#ff3b2e"; c.fillRect(-L / 2 - .3, -L * .19, w * .8, w); c.fillRect(-L / 2 - .3, L * .19 - w, w * .8, w); } if ((e.haz || e.sig) && FL(now * 3) % 2 === 0){ c.fillStyle = "#ffb52e"; [-1, 1].forEach(function(d){ if (e.haz || d === e.sig){ c.fillRect(L / 2 - w, d * L * .19 - w / 2, w, w); c.fillRect(-L / 2, d * L * .19 - w / 2, w, w); } }); }
+  if (e.flash){ var f = FL(now * 4) % 2; c.fillStyle = e.amber ? "#ffb52e" : f ? "#ff3b30" : "#3b82f6"; c.fillRect(-L * .08, f ? -w * 1.2 : 0, w * 1.4, w * 1.2); } c.restore(); };
+/* your own car, as it is right now */
+API.me = function(){ var b = BODIES[S.bodyIdx] || {}, q = LOOKS.opts(S.look, S.bodyIdx), h = P3D.real(S.bodyIdx); return { o:S, k:"you", dist:S.distance, lat:S.lat || 0, len:b.len || 4.6, face:0, style:b.style || "sedan", color:S.look.paint, look:Object.assign(q, { dirt:h.dirt, damage:h.damage, hurt:h.hurt }), brake:S.brake > .1, sig:S.signal || 0, haz:!!S.hazard }; };
+/* ---------- the cars on a strip of road, far ones first ----------
+   box = { y, h } of the tarmac, X(gap) = where, size(gap) = how long a car of 4.6 m is there */
+API.lanes = function(c, box, X, size, x0, x1, dpr){ var ed = tarmacEdge(), Y = function(l){ return box.y + (MX(-ed, MN(ed, l)) + ed) / (2 * ed) * box.h; }; API.list(150, 260).sort(function(a, b){ return AB(b.gap) - AB(a.gap); }).forEach(function(e){ if (e.k === "parked" || AB(e.lat) > ed + .1) return; var L = size(e.gap) * MX(.8, MN(1.9, e.len / 4.6)), x = X(e.gap); if (x < x0 - L || x > x1 + L) return; API.top(c, e, x, Y(e.lat), L, dpr); }); return Y; };
+/* =====================================================================
+   THE REAR CAMERA. A lens 1 m above the road at your rear bumper, turned
+   back. Like a real one it shows a mirrored picture: what is on the right
+   of your car is on the right of the screen. Every car is as far away, as
+   wide and in the lane where it really is.
+   ===================================================================== */
+var CITY = /street|office|parkway|hwCity|suburb|harbour|quay|marina|hamlet/, SAND = /mesa|dunes|canyon|saltpan|beach/, rain = [];
+function land(){ var E = window.CROSS && CROSS.E, b = null; try{ b = E && PWS.biome(E, S.distance - 25); }catch(q){} var n = b && b.name || ""; return S.cond === "snow" ? "snow" : CITY.test(n) || /city|taxi|delivery|ambulance|rushhour/.test(S.mode) ? "city" : SAND.test(n) || /desert|topspeed/.test(S.mode) ? "sand" : "green"; }
+API.rear = function(){
+  var cv = document.getElementById("backupCanvas"); if (!cv || typeof P3 === "undefined") return false; work(); var g = cv.getContext("2d"), W = cv.width, HH = cv.height, P = PX_PAL[S.cond] || PX_PAL.day, nt = S.cond === "night", wet = S.cond === "rain" || S.cond === "storm", fog = S.cond === "fog", hz = RD(HH * .32), F = W * .74, CAM = 1.0, i, q, y, me = (BODIES[S.bodyIdx] || {}).len / 2 || 2.3, hw = ((BODIES[S.bodyIdx] || {}).w || 1) * .205 * LANE, ed = tarmacEdge(), H = PWS.H, LD = land(), H0 = S.lat || 0;
+  var k = nt ? .30 : S.cond === "sunset" ? .80 : wet || fog ? .78 : 1, col = function(a, m){ m = (m || 1) * k; return "rgb(" + a.map(function(v){ return RD(MN(255, v * m)); }).join() + ")"; }, gx = function(l, z){ return W / 2 + (l - H0) * LANE * F / z; }, gy = function(z){ return hz + CAM * F / z; };
+  g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; P.sky.forEach(function(c, n){ g.fillStyle = c; g.fillRect(0, n * hz / P.sky.length, W, hz / P.sky.length + 1); });
+  /* what stands on the horizon is the land you drive through */
+  for (i = 0; i < 30; i++){ var bw = W / 30, u = i + 7; if (LD === "city"){ q = 12 + H(u, 5) * 34; g.fillStyle = col([96 + H(u, 6) * 50, 104 + H(u, 7) * 40, 116]); g.fillRect(i * bw, hz - q, bw + 1, q); for (y = 0; y < 6; y++) if (H(u * 7 + y, 9) < .55){ g.fillStyle = nt ? "#ffd890" : "rgba(220,236,244,.45)"; g.fillRect(i * bw + 3 + (y % 2) * bw * .5, hz - q + 5 + (y >> 1) * 9, 3, 4); } } else { q = 9 + (Math.sin(i * .55 + 1) + Math.sin(i * .23)) * 7 + H(u, 3) * 3; g.fillStyle = col(LD === "sand" ? [176, 138, 104] : LD === "snow" ? [196, 206, 218] : [104, 128, 116]); g.fillRect(i * bw, hz - MX(4, q + 9), bw + 1, MX(4, q + 9)); if (LD === "green" || LD === "snow"){ q = 5 + H(u, 8) * 13; g.fillStyle = col(LD === "snow" ? [150, 168, 160] : [66, 98, 60]); g.fillRect(i * bw + 2, hz - q, bw * .8, q); g.fillRect(i * bw + 4, hz - q - 3, bw * .45, 4); } } }
+  if (fog){ g.fillStyle = "rgba(196,204,210,.72)"; g.fillRect(0, hz * .5, W, hz * .5); }
+  /* the ground, row by row: every row is a real distance */
+  var LN = lanesForMode(), GR = { city:[[122, 121, 113], [114, 113, 105]], sand:[[196, 164, 118], [186, 154, 110]], snow:[[226, 232, 238], [214, 222, 230]], green:[[104, 134, 70], [94, 124, 64]] }[LD], roadc = S.cond === "snow" ? [150, 156, 164] : wet ? [58, 62, 70] : [74, 77, 84];
+  for (y = hz; y < HH; y += 2){ var z = CAM * F / (y - hz + 1), d = S.distance - me - z, a = gx(-ed, z), b = gx(ed, z), f = MN(1, z / (fog ? 26 : 260)); g.fillStyle = col(GR[FL(d / 5) & 1]); g.fillRect(0, y, W, 2); g.fillStyle = col(roadc, FL(d / 3) & 1 ? 1 : .965); g.fillRect(a, y, b - a, 2); var ln = MX(1, .13 * F / z); g.fillStyle = col([232, 230, 218]); g.fillRect(a + ln, y, ln, 2); g.fillRect(b - 2 * ln, y, ln, 2); if (((d % 9) + 9) % 9 < 3.6) for (i = 0; i < LN.length - 1; i++) g.fillRect(gx((LN[i] + LN[i + 1]) / 2, z) - ln / 2, y, ln, 2); if (nt && z < 7){ g.fillStyle = "rgba(255,238,214," + (.20 * (1 - z / 7)).toFixed(3) + ")"; q = MN(W * .5, 1.7 * F / z); g.fillRect(W / 2 - q, y, q * 2, 2); } if (f > .12 && fog){ g.fillStyle = "rgba(196,204,210," + (f * .85).toFixed(3) + ")"; g.fillRect(0, y, W, 2); } }
+  /* everything with wheels behind you, the farthest first */
+  var A = API.list(150, 4), near = 999; A.forEach(function(e){ var ch = AB(Math.cos(e.face)), hl = e.len / 2 * ch + .9 * (1 - ch); e.z = -e.gap - me; e.hl = hl; }); A.sort(function(p, q){ return q.z - p.z; });
+  A.forEach(function(e){ var zf = e.z - e.hl; if (e.z < .4) return; var side = (e.lat - H0) * LANE; if (AB(side) < hw + .95 && zf > -1 && zf < near) near = MX(0, zf); var z = MX(.9, zf), x = W / 2 + side * F / z, ppm = F / z; if (x < -W * .6 || x > W * 1.6 || ppm > W) return;
+    /* bearing: a car in the next lane shows its flank as it comes up beside you */
+    var beta = Math.atan2(-side, e.z + .6); g.save(); if (fog) g.globalAlpha = MX(.12, 1 - z / 34); API.view(g, e, PI / 2 + e.face - beta, x, gy(z), ppm, { flip:true, lights:nt || wet || fog || S.cond === "sunset", night:nt, tilt:.10 }); g.restore(); });
+  /* people and cones behind you */
+  (S.things || []).forEach(function(o){ if (o.gone || o.hit || !/^(cone|barrier|crate|tyre)$/.test(o.kind)) return; var z = S.distance - o.dist - me, x, m; if (z < .8 || z > 60) return; m = F / z; x = gx(o.lat, z); y = gy(z); if (AB((o.lat - H0) * LANE) < hw + .4) near = MN(near, z); if (o.kind === "cone"){ g.fillStyle = "#22252b"; g.fillRect(x - .22 * m, y - .05 * m, .44 * m, .05 * m); for (i = 0; i < 6; i++){ g.fillStyle = i === 2 || i === 3 ? "#f4f2ec" : "#f2691f"; q = .17 - i * .024; g.fillRect(x - q * m, y - (.05 + (i + 1) * .10) * m, q * 2 * m, .101 * m); } } else { g.fillStyle = o.kind === "crate" ? "#a4713d" : o.kind === "tyre" ? "#1b1e24" : "#e9e6dc"; g.fillRect(x - .5 * m, y - .8 * m, m, .8 * m); if (o.kind === "barrier"){ g.fillStyle = "#e2382c"; for (i = 0; i < 4; i++) g.fillRect(x - .5 * m + i * .25 * m, y - .8 * m, .125 * m, .32 * m); } } });
+  (S.peds || []).forEach(function(p){ var z = S.distance - p.dist - me; if (z < .8 || z > 60) return; var m = F / z, u = m * 1.72 / 26, x = gx(p.lat, z), w = p.state === "cross", s = w ? Math.sin((S.time || 0) * 8 + (p.phase || 0)) : 0, Y = gy(z); if (AB((p.lat - H0) * LANE) < hw + .5) near = MN(near, z); var R = function(dx, up, w, h, c){ g.fillStyle = c; g.fillRect(x + dx * u, Y - up * u, MX(1, w * u), MX(1, h * u)); }; if (window.FOLK) FOLK.mini(R, p.look || (p.look = FOLK.of(FL((p.phase || 0) * 7919))), s, (p.to || 0) < p.lat, { wet:wet, cold:S.cond === "snow" }); });
+  /* the guide lines: as wide as your car, at 2, 3.5 and 6 metres */
+  [["#35d07f", 3.5, 6], ["#ffb02e", 2, 3.5], ["#ff453a", 1.6, 2]].forEach(function(c){ for (var s = -1; s < 2; s += 2){ g.strokeStyle = c[0]; g.lineWidth = 4; g.beginPath(); var p = function(z, o){ return [W / 2 + s * (hw + .12 - (o || 0)) * F / z, gy(z)]; }, a = p(c[1]), b = p(c[2]), e = p(c[2], .42); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(e[0], e[1]); g.stroke(); } });
+  if (wet){ for (i = 0; i < 9; i++){ q = (S.time * .05 + H(i, 41)) % 1; x = H(i, 42) * W; y = (H(i, 43) + q * .4) % 1 * HH; g.fillStyle = "rgba(210,226,240,.20)"; g.beginPath(); g.ellipse(x, y, 5 + H(i, 44) * 6, 6 + H(i, 45) * 8, 0, 0, 7); g.fill(); g.fillStyle = "rgba(255,255,255,.28)"; g.fillRect(x - 3, y - 5, 3, 3); } }
+  g.fillStyle = "rgba(0,0,0,.13)"; for (y = 0; y < HH; y += 4) g.fillRect(0, y, W, 1); var x; if (near < 14 && Math.random() < .3 && !S.uiPaused) beep(near < 3 ? 1560 : 1040, .06, .04);
+  var metric = S.units === "kmh", say = near > 150 ? "Clear behind" : (metric ? RD(near) + " m" : RD(near * 3.28084) + " ft") + " behind"; g.font = "700 20px 'Barlow Game',sans-serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; q = g.measureText(say).width + 22; g.fillStyle = near < 2 ? "rgba(190,30,22,.92)" : "rgba(10,12,16,.74)"; g.fillRect(W / 2 - q / 2, HH - 34, q, 27); g.fillStyle = "#fff"; g.fillText(say, W / 2, HH - 14); API.near = near; return true; };
+if (window.SCENES) SCENES.rear = API.rear;
+API.stat = function(){ return { cars:CARS_.size, px:px, jobs:JOBS.length }; };
+return API; })();
+</script>

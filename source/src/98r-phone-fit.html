@@ -3,7 +3,7 @@
    body.short = 360 dots high or less (a common Android phone is 302 with its bars). The rules here only make things fit;
    the script below puts an arrow where a list goes on under its edge. */
 /* the start screen shows nothing of the last place */
-body.ui-home :is(#treeLights,#contextBtn,#backupView,#stripHud,#passHud,#bizHud){ display:none !important; }
+body.ui-home :is(#contextBtn,#backupView,#stripHud,#passHud,#bizHud){ display:none !important; }
 #homeCar .arrow::after, #homeCar #uiBodyPrev::after{ left:0; top:0; right:0; bottom:0; margin:auto; width:17px; height:25px; border:0; transform:none; } #homeCar #uiBodyPrev::after{ transform:scaleX(-1); }
 .fit-more{ position:fixed; z-index:75; height:34px; pointer-events:none; display:none; background:linear-gradient(rgba(12,14,19,0),rgba(12,14,19,.92) 72%); } body.rot .fit-more{ position:absolute; } .fit-more.on{ display:block; } .fit-more.paper{ background:linear-gradient(rgba(243,239,226,0),rgba(243,239,226,.96) 72%); }
 .fit-more::after{ content:""; position:absolute; left:50%; bottom:3px; width:26px; height:13px; margin-left:-13px; background:linear-gradient(#ffe978,#ffb400); clip-path:polygon(0 0,50% 54%,100% 0,100% 46%,50% 100%,0 46%); animation:fit-bob 1.1s cubic-bezier(.45,0,.55,1) infinite alternate; } .fit-more.paper::after{ background:#23211c; }
@@ -40,7 +40,6 @@ body.short #stripHud{ left:calc(10px + env(safe-area-inset-left, 0px)); transfor
 body.short #passHud{ left:calc(8px + env(safe-area-inset-left, 0px)); top:calc(56px + env(safe-area-inset-top, 0px)); width:204px; padding:4px 8px 6px; } body.short #passHud canvas{ height:30px; } body.short #passHud .l{ font-size:12.5px; line-height:1; margin:2px 0 1px; } body.short #passHud .l b{ font-size:13.5px; line-height:1; } body.short #passHud .b{ height:6px; } body.short #passHud .g{ margin-top:5px; gap:5px; } body.short #passHud button{ min-height:38px; font-size:14px; padding:1px 4px; }
 
 /* car meet, warnings, dyno: over the scenery, not over your car */
-body.short #meetBar{ left:calc(10px + env(safe-area-inset-left, 0px)); bottom:auto; top:calc(58px + env(safe-area-inset-top, 0px)); transform:none; width:236px; } body.short #meetBar div{ font-size:13px; line-height:1.1; }
 #warnX .tx{ white-space:nowrap; } #warnX span{ overflow:visible; } body.short #warnX{ height:62px; transform:translateX(-50%) skewX(-8deg) scale(.56); transform-origin:50% 0; top:calc(var(--rl-h,84px) + 1px); } body.short #warnX b{ font-size:26px; } body.short #warnX span{ font-size:19px; line-height:1; }
 body.short #dyP.room #dyW{ order:-1; align-self:flex-end; margin:46px 0 auto; max-width:262px; font-size:13px; line-height:1.2; }
 </style>

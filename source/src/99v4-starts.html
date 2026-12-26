@@ -1,0 +1,59 @@
+<style>body.start-on #navBox{ display:none !important; } body.start-on .stage .objective.objective{ display:block !important; } body.start-on .stage .stage-msg{ opacity:0 !important; } body.out-on #voice{ opacity:0 !important; }</style>
+<script>
+/* =====================================================================
+   STARTS: how a run begins, in place of the 3, 2, 1 that lay over the dials.
+     lights  a board of red lamps beside the grid; they go out and you go
+     flag    a starter at the edge of the road; the flag drops and you go
+     wave    a starter who waves you off whenever you like: your clock runs
+             from the moment you move (salt flat, cones)
+   Everything else has no start, because nobody would count there. The drag
+   strip has its tree (97k1), a crew race its own flag (98w2).
+   While you wait the car stands and the engine is yours to rev; the others
+   and every clock wait too. A new run (resetMode) puts the starter back.
+     STARTS.now            what is going on, null once you may drive
+     STARTS.arrive()       called by 99v1: the car rolls up to its line first
+   ===================================================================== */
+window.STARTS = (function(){
+"use strict";
+var KIND = { airace:"lights", championship:"lights", rally:"lights", touge:"flag", tandem:"flag", runway:"flag", topspeed:"wave", autocross:"wave" }, LAMPS = 5, STEP = .42, ROLL = 16;
+var H = null, D = null, A = { get now(){ return H; } };      /* D: the starter stays there while you leave */
+var runs = function(){ return (S.engineOn || eng().electric) && !(S.cranking > 0); }, dead = function(){ return S.engBlown || S.fuel <= 0; };
+var snd = function(n, g){ if (window.sfx && !document.body.classList.contains("ui-home")) sfx(n, { gain:g }); };
+var reset0 = resetMode; resetMode = function(){
+  var r = reset0.apply(this, arguments), k = KIND[S.mode]; H = D = null;
+  if (k && !(window.CREWS && CREWS.run) && !S.replayActive) H = D = { kind:k, mode:S.mode, t:0, lit:0, at:S.distance, wait:.5 + Math.random() * .9, go:0 };
+  return r; };
+A.arrive = function(){
+  var to = S.distance, x = -ROLL; S.distance = to + x; if (H) H.t = -9;
+  S.pull = { ph:"place", step:function(dt){ var v = Math.sqrt(Math.max(.2, -2 * 3.1 * x)); x = Math.min(0, x + v * dt); S.distance = to + x; S.speed = v; S.brake = v > 1 ? .3 : 0; S.lat = 0;
+    if (x > -.03){ S.distance = to; S.speed = S.brake = 0; S.topSpeed = 0; S.pull = null; document.body.classList.remove("out-on"); if (H) H.t = 0; if (runs()){ if (S.auto) requestGear(1); } updateObjective(true); } } }; };
+function go(){ H.go = S.time; H = null; S.runStart = null; S.topSpeed = 0; if (window.sfx) snd("whoosh", .5); updateObjective(true); }
+var step0 = physics; physics = function(dt){
+  var h = H; if (!h || S.mode !== h.mode) return step0(dt); var there = !S.pull;
+  if (there && h.kind === "wave" && S.throttle > .06 && runs()){ go(); return step0(dt); }
+  var O = S.opponents.map(function(o){ return [o, o.dist, o.speed, o.lat]; }), was = [S.planeDist, S.planeAlt, S.tandemScore, S.score]; if (there) S.speed = 0;
+  step0(dt); if (H !== h) return;      /* something started another run */
+  S.planeDist = was[0]; S.planeAlt = was[1]; S.tandemScore = was[2]; S.score = was[3]; O.forEach(function(q){ q[0].dist = q[1]; q[0].speed = q[2]; q[0].lat = q[3]; }); if (!there) return; S.speed = 0; S.distance = h.at;
+  if (window.__career && __career.RUN) __career.RUN.t0 = S.time;
+  if (dead()){ go(); return; } if (!runs()) return;      /* they wait until your engine runs */
+  if (!h.gear){ h.gear = 1; if (S.auto && S.autoSel === 0) requestGear(1); }
+  h.t += dt; if (h.kind === "wave") return; if (h.kind === "flag"){ if (h.t > 1.5 + h.wait) go(); return; }
+  var n = Math.min(LAMPS, Math.floor(h.t / STEP)); if (n > h.lit){ h.lit = n; snd("relay_click", .8); } if (h.t > LAMPS * STEP + h.wait){ h.lit = 0; go(); } };
+var line0 = updateObjective; updateObjective = function(force){ line0(force); if (!H || S.pull || S.mode !== H.mode) return; var ob = document.getElementById("objectiveBar"), t = H.kind === "wave" ? "The course is yours. Go when you're ready" : !runs() ? "Start the engine" : H.kind === "flag" ? "Go when the flag drops" : "Go when the red lights go out"; if (S.objective === t && !force) return; clearTimeout(S._objTimer); S.objective = t; ob.textContent = t; ob.classList.remove("msg-hide"); };
+/* while you wait the line says what to wait for; the guide comes back when you go */
+setInterval(function(){ document.body.classList.toggle("start-on", !!H && !S.pull && S.mode === H.mode && !document.body.classList.contains("ui-home")); }, 200);
+/* ---------- the pictures ---------- */
+function board(c, e, x, y, p, h){
+  var w = 2.5 * p, H2 = .92 * p, top = y - 2.15 * p, r = .17 * p, box = function(X, Y, W, Q, col){ c.fillStyle = col; c.fillRect(X, Y, W, Q); };
+  c.fillStyle = "rgba(6,8,12,.35)"; c.beginPath(); c.ellipse(x, y, w * .5, .12 * p, 0, 0, 7); c.fill();
+  [-.36, .36].forEach(function(q){ box(x + q * w - .05 * p, top + H2, .1 * p, y - top - H2, e.night ? "#3a424e" : "#6d7682"); box(x + q * w - .2 * p, y - .08 * p, .4 * p, .1 * p, "#2b3038"); });
+  box(x - w / 2 - .05 * p, top - .05 * p, w + .1 * p, H2 + .1 * p, e.night ? "#565f6c" : "#aab2bc"); box(x - w / 2, top, w, H2, "#14171d"); box(x - w / 2, top, w, .05 * p, "#343b46");
+  for (var i = 0; i < LAMPS; i++) for (var j = 0; j < 2; j++){ var X = x + (i - 2) * w * .19, Y = top + H2 * (.29 + j * .43), on = i < h.lit; c.fillStyle = "#06080b"; c.beginPath(); c.arc(X, Y, r * 1.22, 0, 7); c.fill(); c.fillStyle = on ? "#ff3b2c" : "#3b1512"; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fill(); box(X - r * .55, Y - r * .6, r * .5, r * .35, on ? "#ffd9d0" : "rgba(255,255,255,.14)"); if (on && window.STRIP) STRIP.glow(c, X, Y, r * 3.6, "rgba(255,60,40,1)", .5); } }
+LIFE.on(function(layer, c, e){
+  if (layer !== "back" || !D || S.mode !== D.mode) return; var p = e.ppm, x = e.onX(D.at + 10.2), y = e.yOf(D.at + 10.2, -1.16); if (x < -90 || x > e.VW + 90) return;
+  if (D.kind === "lights"){ board(c, e, x, y, p, D); return; }
+  var k = /touge|tandem/.test(D.mode) ? "start_night" : "start_ring", f = D.go ? Math.min(11, 6 + Math.floor((S.time - D.go) * 14)) : Math.floor(LIFE.t * 6) % 6;
+  LIFE.want(k); LIFE.draw(c, k, f, x, y, p, { night:e.night, s:64 / 150 }); });
+return A;
+})();
+</script>

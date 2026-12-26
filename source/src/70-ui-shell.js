@@ -3,7 +3,7 @@
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
 var overlays = ["uiAuction","uiHome","uiModes","uiLearn","uiSettings","uiPause","uiResults","uiDebug","uiCareer","uiCareerEnd","uiMyGarage","uiGarage","uiWorkshop","uiStore","uiYard","uiDealer","uiBank","uiGas","uiBiz","uiCrews","uiCheck","uiRoad","uiLeave","uiEngRoom","uiEngIn","uiEngFail","uiEngInfo","uiCut","uiUpClose","uiMap"];      /* a drive waits while one of these is open */
-var driving = false, counting = false, coachOn = false;
+var driving = false, coachOn = false;
 document.body.classList.add("ui-home");
 try{ S.uiPaused = true; }catch(e){}
 
@@ -12,7 +12,7 @@ function anyOverlay(){ return !!(window.LPK && LPK.waiting) || overlays.some(fun
 function open(id){ $(id).classList.add("open"); setPaused(true); syncLabels(); }
 function close(id){
   $(id).classList.remove("open");
-  if (!anyOverlay() && driving && !counting) setPaused(false);
+  if (!anyOverlay() && driving) setPaused(false);
   if (id === "uiHome") document.body.classList.remove("ui-home");
 }
 function closeAll(){ overlays.forEach(function(id){ if ($(id)) $(id).classList.remove("open"); }); }
@@ -24,26 +24,14 @@ function goHome(){
   if (typeof applyOrient === "function") applyOrient(false);
   setPaused(true); syncHome();
 }
-function startDriving(withCountdown){
+function startDriving(){
   closeAll(); document.body.classList.remove("ui-home"); driving = true;
   if (typeof applyOrient === "function") applyOrient(false);
   try{
     initAudio();
     if (!S.engineOn && !S.cranking && !eng().electric && !(window.__engine && __engine.byHand())) proxy("startBtn");
   }catch(e){}
-  if (withCountdown) countdown(); else setPaused(false);
-}
-function countdown(){
-  if (counting) return; counting = true; setPaused(true);
-  var box = $("uiCountdown"), num = $("uiCountdownNum"), n = 3;
-  box.classList.add("open"); num.textContent = n;
-  var iv = setInterval(function(){
-    n--;
-    if (n > 0){ num.textContent = n; return; }
-    if (n === 0){ num.textContent = "GO"; return; }
-    clearInterval(iv); box.classList.remove("open"); counting = false;
-    if (driving && !anyOverlay()) setPaused(false);
-  }, 550);
+  setPaused(false);
 }
 function proxy(id){ var el = $(id); if (el) el.click(); }
 
@@ -248,8 +236,8 @@ function syncLabels(){
 }
 
 /* ---------- wiring ---------- */
-$("uiDrive").addEventListener("click", function(){ window.__ui.start(false); });
-$("uiModesDrive").addEventListener("click", function(){ window.__ui.start(false); });
+$("uiDrive").addEventListener("click", function(){ window.__ui.start(); });
+$("uiModesDrive").addEventListener("click", function(){ window.__ui.start(); });
 $("uiMoreModesBtn").addEventListener("click", function(){ open("uiModes"); });
 $("uiLearnBtn").addEventListener("click", function(){ open("uiLearn"); });
 $("uiGarageBtn").addEventListener("click", function(){ openDrawer("garage"); });
@@ -266,7 +254,7 @@ $("uiMenuBtn").addEventListener("click", function(){ open("uiPause"); });
 $("uiCameraBtn").addEventListener("click", function(){ proxy("cameraBtn"); syncLabels(); });
 $("uiSoundBtn").addEventListener("click", function(){ proxy("soundBtn"); syncLabels(); });
 $("uiResumeBtn").addEventListener("click", function(){
-  $("uiPause").classList.remove("open"); window.__ui.start(true);
+  $("uiPause").classList.remove("open"); window.__ui.start();
 });
 $("uiPauseModes").addEventListener("click", function(){
   $("uiPause").classList.remove("open"); open("uiModes"); });
@@ -275,8 +263,8 @@ $("uiPauseSettings").addEventListener("click", function(){
   $("uiPause").classList.remove("open"); open("uiSettings"); });
 $("uiPauseRestart").addEventListener("click", function(){
   $("uiPause").classList.remove("open");
-  if (RING.on() && window.OUT && OUT.can()){ window.__ui.start(false); OUT.play(OUT.last0 || "garage"); return; }      /* a new drive: out of the garage or the shop again, no countdown in the middle of the road */
-  proxy("resetBtn"); window.__ui.start(true); });
+  if (RING.on() && window.OUT && OUT.can()){ window.__ui.start(); OUT.play(OUT.last0 || "garage"); return; }      /* a new drive: out of the garage or the shop again */
+  proxy("resetBtn"); window.__ui.start(); });
 $("uiPauseHome").addEventListener("click", function(){ window.__ui.home(); });
 $("uiPauseLearn").addEventListener("click", function(){
   $("uiPause").classList.remove("open"); open("uiLearn"); });
@@ -289,7 +277,7 @@ $("uiPauseReplay").addEventListener("click", function(){
   closeAll(); driving = true; document.body.classList.remove("ui-home"); setPaused(false); });
 $("uiPauseResults").addEventListener("click", showResults);
 $("uiResAgain").addEventListener("click", function(){
-  $("uiResults").classList.remove("open"); window.__ui.start(true); });
+  $("uiResults").classList.remove("open"); window.__ui.start(); });
 $("uiResHome").addEventListener("click", function(){ window.__ui.home(); });
 function showResults(){
   try{
@@ -376,7 +364,7 @@ $("uiPracticeBtn") && $("uiPracticeBtn").addEventListener("click", function(){
   proxy("modeManual");
   setMode("parking"); proxy("resetBtn");
   coachStep = 0; coachOn = true;
-  window.__ui.start(false);
+  window.__ui.start();
   $("uiCoach").classList.add("open"); coachShow();
 });
 $("uiCoachSkip").addEventListener("click", function(){
@@ -389,7 +377,7 @@ $("uiCoachEnd").addEventListener("click", coachEnd);
 setInterval(function(){
   var drawerOpen = $("drawer") && $("drawer").classList.contains("open");
   if (drawerOpen) setPaused(true);
-  else if (driving && !anyOverlay() && !counting && !document.body.classList.contains("layout-edit")) setPaused(false);
+  else if (driving && !anyOverlay() && !document.body.classList.contains("layout-edit")) setPaused(false);
   try{
     if (coachOn && coachStep < COACH.length && COACH[coachStep].done()){
       coachStep++; coachShow();

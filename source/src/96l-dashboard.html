@@ -25,8 +25,8 @@ body.cd-on #cdash :is(#uiSoundBtn,#uiCameraBtn,#uiMenuBtn,#startBtn){ display:bl
 #cdash .pedal::before,#cdash .pedal::after,#cdash #pedalClutch::before,#cdash #pedalClutch::after{ display:none !important; }
 /* things that used to sit at the bottom centre move above the dashboard */
 body.cd-on{ --cd-side:max(200px, calc(var(--lw)*.5 - 180px)); }
-body.cd-on .tree{ bottom:auto !important; top:calc(88px + var(--st)) !important; left:calc(50% + 70px) !important; scale:.8; transform-origin:50% 0; }
-body.cd-on #meetBar{ bottom:auto !important; top:calc(90px + var(--st)) !important; }
+
+body.cd-on #meetBar{ bottom:auto !important; top:calc(8px + var(--st)) !important; left:auto !important; right:calc(10px + var(--sr)) !important; transform:none !important; width:var(--cd-side) !important; box-sizing:border-box; }
 /* the car drives right under the dials now, so words go to the empty sky on the right */
 body.cd-on .stage .objective,body.cd-on.rot .stage .objective{ top:calc(8px + var(--st)) !important; left:auto !important; right:calc(10px + var(--sr)) !important; transform:none !important; max-width:var(--cd-side) !important; white-space:normal; font-size:13px !important; padding:5px 10px !important; text-align:left; }
 body.cd-on .stage .stage-msg,body.cd-on.rot .stage .stage-msg{ top:calc(52px + var(--st)) !important; left:auto !important; right:calc(10px + var(--sr)) !important; transform:none !important; max-width:var(--cd-side) !important; font-size:14px !important; line-height:1.2; text-align:left; }

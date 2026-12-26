@@ -4,6 +4,8 @@ body.msg-busy #phoneX.on{ translate:calc(100% + 24px) 0 !important; opacity:0 !i
 /* one banner over the road at a time: what is about to hit you, then a message, then the Pull over sign, then the small notes on the left. The rest waits and comes back (busy() below) */
 #rcBtn,#realChip{ transition:opacity .16s, margin-top .2s; } body.one-warn #stageMsg:not(.msg-first){ opacity:0 !important; } body.one-warn #rcBtn,body.one-msg #rcBtn{ opacity:0 !important; pointer-events:none; }
 body.one-warn #realChip,body.one-msg #realChip,body.one-rc #realChip{ opacity:0 !important; } body.one-warn #phoneX.on{ translate:calc(100% + 24px) 0 !important; opacity:0 !important; }
+/* the rear camera has the left side to itself: what else hangs there waits until you stop backing up */
+body:has(#backupView.show) :is(#leftHud,#rideBox,#rescueBox,#passHud){ visibility:hidden !important; }
 /* a full screen page covers the start screen: nothing of it may shine through while the page fades in */
 body:has(#uiMyGarage.open,#uiGarage.open,#uiWorkshop.open,#uiStore.open,#uiDealer.open,#uiCheck.open,#uiUpClose.open,#uiYard.open,#uiAuction.open,#uiGas.open,#uiSettings.open,#uiCareer.open,#uiModes.open) #uiHome.open{ visibility:hidden; }
 </style>

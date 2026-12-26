@@ -27,7 +27,7 @@ A.leave = function(where){
 function back(){
   if (!A.on) return; var where = PLACE_OF[A.last] || PLACE_OF[A.where] || "garage"; if (window.REAL && A.parked) REAL.standing(); A.on = false; A.n++; if (window.ORDER) ORDER.clear(); S.carGone = false; if (window.REAL && A.parked) REAL.unpark(); A.parked = false; A.last = "";
   S.speed = 0; S.latVel = 0; S.yaw = 0; ["uiPause", "uiModes"].forEach(function(i){ var e = document.getElementById(i); if (e) e.classList.remove("open"); });
-  if (window.OUT && OUT.can()){ OUT.play(where); if (S.uiPaused && !LEAVE.elsewhere()) s0(false); return; }      /* the car drives out of the place, with no countdown and no old spot: 99v1 */
+  if (window.OUT && OUT.can()){ OUT.play(where); if (S.uiPaused && !LEAVE.elsewhere()) s0(false); return; }      /* the car drives out of the place: 99v1 */
   if (!free()){ go(); return; }
   /* in the lane, clear of the traffic, until the engine runs */
   S.lat = farLane(); S.startGrace = 1; S.traffic = (S.traffic || []).filter(function(t){ var r = t.dist - S.distance; return r > 45 || r < -120; });

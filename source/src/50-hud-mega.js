@@ -78,16 +78,6 @@ function refreshHUD(light){
 
   /* achievements: session milestones, announced once each */
   if (typeof checkAchievements === "function") checkAchievements();
-  /* drag tree lamps */
-  if (S.mode === "drag" || S.mode === "pinkslip"){
-    const lamps = $("treeLights").querySelectorAll("i");
-    lamps.forEach(l => l.className = "");
-    if (S.dragState === "lights"){
-      const n = clamp(Math.floor(S.dragTimer/0.55)+1, 1, 3);
-      for (let i=0;i<n;i++) lamps[i].className = "amber";
-    } else if (S.dragState === "green" || S.dragState === "done") lamps[3].className = "green";
-    else if (S.dragState === "foul") lamps[3].className = "red";
-  }
 }
 
 /* ================================================================
