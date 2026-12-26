@@ -50,7 +50,7 @@ function popSound(p){
    moment. Gentle cruising stays still, to save battery and keep the hits
    special. Browsers keep only ten steps of a pattern, so batches stay short. */
 const HAPTIC_LEVEL = { off:0, light:0.6, strong:1 };
-S.vibration = "off";                /* merk: no haptics. Off until someone turns it on in Settings */
+S.vibration = "off";                /* the owner: no haptics. Off until someone turns it on in Settings */
 const HAPTIC = { busy:0, power:0, frameAt:0, buzzing:false, n:0, blocked:false, shown:"" };
 /* idle: kick at tickover. pull: kick at full load. rough: difference between
    one kick and the next (uneven firing). No row, no engine kick (electric). */

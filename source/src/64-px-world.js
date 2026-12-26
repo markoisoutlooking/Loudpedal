@@ -15,6 +15,7 @@
   V.hilly = ["hill","mountain","touge","offroad","rally"].includes(S.mode);
   V.grid = ["city","taxi","delivery"].includes(S.mode); V.gridOff = V.grid ? 157.5 : 0;
   V.clear = V.grid ? (m => { const r = ((m - 150) % 180 + 180) % 180; return r < 9.5 || r > 169; }) : null;
+  if (RING.on()){ const k0 = V.clear; V.clear = m => !!RING.near(m, 4.6) || !!(k0 && k0(m)); }                /* nothing stands on the drive of a place */
   W3.PW.frame++;
   if (cond === "desert" && (S.cond === "sunset" || S.cond === "cycle" && (PX.sunT || 0) >= 0.38)) cond = "sunset";   /* deserts get dusk too */
   const E = W3.env(cond, V, S.mode);
@@ -100,12 +101,12 @@
   /* ---- fast-road structures ---- */
   const fast = ["highway","weave","rushhour"].includes(M);
   if (fast){
-    every(420, 205, 300, (x, k) => put(WX_over(), x, wRoadTop, k & 1));
-    every(300, 90, 200, (x, k) => put(WP.gantry, x, sideY, ((k % 4) + 4) % 4));
+    every(420, 205, 300, (x, k, m) => { if (!RING.near(m, 26)) put(WX_over(), x, wRoadTop, k & 1); });
+    if (!RING.on()) every(300, 90, 200, (x, k, m) => { if (!RING.near(m, 24)) put(WP.gantry, x, sideY, ((k % 4) + 4) % 4); });
   }
   function WX_over(){ return WP.over; }
-  if (fast || M === "drive" || M === "coast" || M === "police") every(260, 160, 80, (x, k) => { if (window.SCENES && fast && k >= 0 && (k * 260 + 390) % 650 === 0) return; put(WP.board, x, sideY, ((k * 3 % 8) + 8) % 8); });
-  if (M === "highway" || M === "weave") every(650, 420, 240, x => {        /* exit: gore + sign */
+  if (fast || M === "drive" || M === "coast" || M === "police") every(260, 160, 80, (x, k, m) => { if (RING.near(m, 24)) return; if (window.SCENES && fast && k >= 0 && (k * 260 + 390) % 650 === 0) return; put(WP.board, x, sideY, ((k * 3 % 8) + 8) % 8); });
+  if (M === "highway" || M === "weave") every(650, 420, 240, (x, k, m) => { if (RING.near(m, 34)) return;       /* exit: gore + sign */
     put(WX.exit, x - 90, sideY); if (window.SCENES){ SCENES.gore(c, E, x); return; } const col = wT.c("#4c4f55"), ln = wT.c("#e6e8e6");
     for (let i = 0; i < 26; i++){ const h = Math.min(26, i * 2) * wz; box(x + i * 7, wRoadBot - 5 + i * 0.9 * wz, 8, h, col); if (i > 2 && i % 4 < 2) box(x + i * 7, wRoadBot - 5 + i * 0.9 * wz + 2, 3, h * 0.6, ln); }
   });
@@ -115,7 +116,7 @@
     for (let i = 0; i < 3; i++){ const bx = x0 + 196 + i * 30, by = wRoadBot + 4; put(WX.barrel, bx, by); if (Math.floor(now * 2 + i) % 2 === 0){ box(bx - 2, by - 21 * wz, 4, 3, "#ffb52e"); if (E.G.lit > 0.35){ c.globalAlpha = 0.25; pxDisc(c, bx, Math.round(by - 20 * wz), 8, "#ffb52e"); c.globalAlpha = 1; } } }
   });
   if (GAS.MODES.includes(M) && S.fuelStationAt){ const at = S.fuelStationAt, x = atX(at);          /* gas station: rules in 58, forecourt in 61l */
-    for (const q of [[500, 0], [200, 1]]){ const sx = atX(at - q[0]); if (onScr(sx, 60)) put(WP.gasSign, sx, sideY + dyAt(at - q[0]), q[1]); }
+    if (!RING.on()) for (const q of [[500, 0], [200, 1]]){ const sx = atX(at - q[0]); if (onScr(sx, 60)) put(WP.gasSign, sx, sideY + dyAt(at - q[0]), q[1]); }
     if (onScr(x, 330)){ const dy = dyAt(at); rsForecourt(c, x, wRoadTop + dy, Math.max(E.verge, 14 * wz), ppm, wT, box); put(WP.gas, x, wRoadTop - Math.max(6, (E.rail || 0) + 2) + dy, 0); } }
   if (["freeroam","coast"].includes(M) && !S.barnFound && S.barnAt){ const x = atX(S.barnAt); if (onScr(x, 160)) put(WP.barn, x, wRoadTop - Math.max(8, (E.rail || 0) + 4) + dyAt(S.barnAt), 0); }      /* the barn find */
   if (["city","highway","rushhour"].includes(M) && S.cameraAt){ const x = atX(S.cameraAt); if (onScr(x, 60)) put(WP.cam, x, sideY); }

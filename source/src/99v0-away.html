@@ -1,0 +1,59 @@
+<script>
+/* =====================================================================
+   AWAY: you take the car with you.
+   Going to the garage, a shop, the dealer or home ends the drive: the car
+   leaves that spot, the engine is switched off and keeps the heat it has
+   (97r0 lets it go at its own pace). When you are done the car stands at
+   the side of a fresh road, starts, as warm or cold as it is by then, and
+   pulls out.
+     AWAY.leave(where)   the car is gone from the road
+     AWAY.on             true while it is at a place
+   Called from LEAVE (97t2), the tow truck (58) and the start screen.
+   ===================================================================== */
+window.AWAY = (function(){
+"use strict";
+var U = window.__ui, body = document.body, A = { on:false, where:"", n:0 }, wait = null;
+/* which building the car comes out of again: the last place that was open, else where you said you were going */
+var PLACE_OF = { garage:"garage", home:"garage", check:"garage", shop:"shop", store:"store", dealer:"dealer", auction:"auction", crews:"crews", mine:"mine" }, SEEN = { uiMyGarage:"garage", uiGarage:"garage", uiCheck:"garage", uiWorkshop:"shop", uiStore:"store", uiDealer:"dealer", uiAuction:"auction", uiCrews:"crews", uiBiz:"mine", uiYard:"shop" };
+var home = function(){ return body.classList.contains("ui-home"); };
+var free = function(){ return GAS.MODES.indexOf(S.mode) >= 0 && !S.career_run && !S.chase && !S.workCar && !(window.LP_ROADS && LP_ROADS.on && LP_ROADS.first) && !(window.CREWS && CREWS.run) && !(window.MY_SHOP && MY_SHOP.on); };
+function off(){ S.engineOn = false; S.cranking = 0; S.rpm = 0; S.boost = 0; S.load = 0; S.throttle = 0; S.brake = 0; S.stalled = false; S.hazard = false; S.signal = 0; if (S.auto) S.autoSel = 0; S.gear = 0; S.pendingGear = null; refreshGearUI(); refreshStartUI(); }
+A.leave = function(where){
+  A.where = where; if (A.on) return; if (S.mode === "dyno" || S.replayActive) return;
+  if (window.REAL) REAL.park(); if (window.WORK && !A.on) WORK.snap(); A.parked = true; A.last = ""; A.on = true; A.at = Date.now(); S.carGone = true; wait = null; S.pull = null; S.help = null; S.wreck = null;
+  if (window.__career && __career.quit) __career.quit();
+  off(); TAKE.letGo(); resetMode(false); S.exhaustHeat = 0; if (window.__saveGame) __saveGame();
+};
+function back(){
+  if (!A.on) return; var where = PLACE_OF[A.last] || PLACE_OF[A.where] || "garage"; if (window.REAL && A.parked) REAL.standing(); A.on = false; A.n++; if (window.ORDER) ORDER.clear(); S.carGone = false; if (window.REAL && A.parked) REAL.unpark(); A.parked = false; A.last = "";
+  S.speed = 0; S.latVel = 0; S.yaw = 0; ["uiPause", "uiModes"].forEach(function(i){ var e = document.getElementById(i); if (e) e.classList.remove("open"); });
+  if (window.OUT && OUT.can()){ OUT.play(where); if (S.uiPaused && !LEAVE.elsewhere()) s0(false); return; }      /* the car drives out of the place, with no countdown and no old spot: 99v1 */
+  if (!free()){ go(); return; }
+  /* at the side of the road, clear of the traffic, until the engine runs */
+  S.lat = farLane() - .5; S.startGrace = 1; S.traffic = (S.traffic || []).filter(function(t){ var r = t.dist - S.distance; return r > 45 || r < -120; });
+  wait = { t:0, lat:S.lat }; go();
+}
+function go(){ if (eng().electric || S.engineOn || S.cranking > 0 || S.engBlown || S.fuel <= 0 || window.__engine && __engine.byHand()) return; try{ initAudio(); toggleEngine(); }catch(e){} }
+/* the engine runs: look, signal, pull out */
+var step0 = physicsCore; physicsCore = function(dt){
+  if (wait){
+    if (S.pull || S.help || S.chase || Math.abs(S.speed) > 2.5 || S.wreck) wait = null;
+    else { wait.t += dt; S.lat = wait.lat; S.latVel = 0; S.yaw = 0; if ((S.engineOn || eng().electric) && !(S.cranking > 0) && !S.engBlown){ wait.r = (wait.r || 0) + dt; S.signal = 1; if (wait.r > .7 && (S.auto || Math.abs(S.speed) > .7)){ wait = null; if (S.auto) S.autoSel = 1; S.pull = { ph:"out", l0:S.lat, lat:farLane(), t:0 }; } } }
+  }
+  return step0(dt);
+};
+/* done at the place: every way out of it ends here */
+var check = function(){ if (A.on && !home() && !(window.OUT && OUT.busy) && !LEAVE.elsewhere() && !LEAVE.isOpen() && !(window.LPK && LPK.waiting)) back(); };
+var c0 = U.close; U.close = function(){ var r = c0.apply(this, arguments); if (A.on) setTimeout(check, 0); return r; };
+setInterval(check, 150);
+/* whatever way you got into a place, the car is there with you: the job board, a deep button, two windows in a row */
+var PLACES = "#uiMyGarage.open,#uiGarage.open,#uiWorkshop.open,#uiStore.open,#uiDealer.open,#uiCheck.open,#uiUpClose.open,#uiYard.open,#uiAuction.open";
+setInterval(function(){ if (!A.on && !home() && !S.workCar && !/^(dyno|mechanic)$/.test(S.mode) && !S.replayActive && !body.classList.contains("biz-fix") && document.querySelector(PLACES)) A.leave("shop"); }, 200);
+var h0 = U.home; U.home = function(){ if (!home()) A.leave("home"); return h0.apply(this, arguments); };
+var s0 = U.start; U.start = function(count){ var was = home(); if (was && !A.on && !S.carGone){ A.on = true; A.where = "home"; A.last = ""; } var out = A.on && window.OUT && OUT.can(), r = s0.call(this, out ? false : count); back(); return r; };
+setInterval(function(){ if (!A.on) return; var l = document.querySelectorAll('[id^="ui"].open'), i; for (i = 0; i < l.length; i++) if (SEEN[l[i].id]) A.last = SEEN[l[i].id]; }, 200);
+if (window.WORK) WORK.snap(); else setTimeout(function(){ if (window.WORK && !A.parked) WORK.snap(); }, 0);
+A.back = back; A.state = function(){ return wait; };
+return A;
+})();
+</script>

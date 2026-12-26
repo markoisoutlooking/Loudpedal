@@ -177,7 +177,8 @@ $("uiDrive").addEventListener("click", function(){ if (RUN.e){ stop(); } }, true
 /* leaving an event through the pause menu ends it */
 ["uiPauseHome"].forEach(function(id){ if ($(id)) $(id).addEventListener("click", function(){ if (RUN.e){ stop(); if (RUN.back){ setCond(RUN.back.cond); $("modeSelect").value = RUN.back.mode; setMode(RUN.back.mode); RUN.back = null; } } }); });
 if ($("uiPauseRestart")) $("uiPauseRestart").addEventListener("click", function(ev){ if (RUN.e){ ev.stopImmediatePropagation(); var e = RUN.e; $("uiPause").classList.remove("open"); start(e); } }, true);
-window.__career = { CH:CH, ALL:ALL, start:start, RUN:RUN, tick:careerTick, grade:grade };
+function quit(){ if (!RUN.e && !RUN.car) return; stop(); if (RUN.back){ var b = RUN.back; RUN.back = null; setCond(b.cond); $("modeSelect").value = b.mode; setMode(b.mode); } }
+window.__career = { quit:quit, CH:CH, ALL:ALL, start:start, RUN:RUN, tick:careerTick, grade:grade };
 /* ---------- horn, next to the indicators ---------- */
 var hn = document.createElement("button"); hn.className = "sig-btn"; hn.id = "hudHorn"; hn.setAttribute("aria-label", "Horn"); hn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4h4l9 4V6L7 10z"/><path d="M19.5 9.5v5"/></svg>'; $("signalPad").appendChild(hn);
 /* ---------- headlights: a tap flips them; matching the dark again goes back to automatic ---------- */

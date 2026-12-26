@@ -29,6 +29,6 @@ setInterval(function(){
   /* the mirror and the heart monitor sit under whatever the left side shows */
   var m = $("rideBox"), k = $("rescueBox"), on = m && m.classList.contains("on") ? m : k && k.classList.contains("on") ? k : null, hud = $("leftHud"); if (on && hud){ var low = 0; [].forEach.call(hud.children, function(c){ var q = box(c); if (q && q.height > 4) low = Math.max(low, q.bottom); }); on.style.top = low && !rot ? Math.round(low + 5) + "px" : ""; }
 }, 110);
-window.ORDER = { get waiting(){ return Q.length; } };
+window.ORDER = { clear:function(){ Q.length = 0; clearTimeout(tm); free = 0; el.classList.add("msg-hide"); }, get waiting(){ return Q.length; } };
 })();
 </script>

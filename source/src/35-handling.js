@@ -151,7 +151,7 @@ function physics(dt){
 
   if (S.wreck) SMASH.core(dt); else physicsCore(dt);
   /* staged: an automatic is held on the line until you press the gas */
-  if (S.auto && S.throttle < 0.10 && Math.abs(S.distance) < 3 &&
+  if (S.auto && S.throttle < 0.10 && Math.abs(S.distance - (S.d0 || 0)) < 3 &&
       ((S.mode === "drag" || S.mode === "pinkslip") && (S.dragState === "staging" || S.dragState === "lights" || S.dragState === "green") ||
        S.mode === "runway")){ S.speed = 0; }
 
@@ -323,7 +323,7 @@ function physics(dt){
     S.driftChain += pts; S.driftScore += pts; S.score += pts;
     S.comboUntil = S.time + 2.2;
     S.tireTemp = Math.min(150, S.tireTemp + dt*14);
-    S.tireWear = Math.min(1, S.tireWear + dt*0.004);
+    S.tireWear = Math.min(1, S.tireWear + dt*0.004*(S.mod.wear || 1));
     if (typeof addSkidMark === "function") addSkidMark();
     if (Math.random() < 0.6) smoke.push({ x: roadW/2 + (Math.random()-0.5)*roadW*0.42,
       y: roadH*0.94, r: 13+Math.random()*22, life: 1, vx:(Math.random()-0.5)*44 });
@@ -358,7 +358,7 @@ function physics(dt){
   const airNow = typeof engineAmbient === "function" ? engineAmbient() : 20, work = clamp(Math.hypot(S._accelSm || 0, S.latAccel || 0) / 9.81, 0, 1.3) * clamp(speedAbs / 12, 0, 1);
   const tireTarget = airNow + 6 + (speedAbs*0.55 + work*42) * (wetRoad() || S.cond === "snow" ? 0.55 : 1) + S.slip*55;
   S.tireTemp += (clamp(tireTarget, -5, 132) - S.tireTemp) * (1 - Math.exp(-dt/(tireTarget > S.tireTemp ? 9 : 16)));
-  if (S.slip > 0.5 && speedAbs > 3) S.tireWear = Math.min(1, S.tireWear + dt*0.0035);
+  if (S.slip > 0.5 && speedAbs > 3) S.tireWear = Math.min(1, S.tireWear + dt*0.0035*(S.mod.wear || 1));
 
   /* anti-lag: keep boost, bang + flame on lift-off */
   if (SND.antilag && S.driveMode === "track" && E.turbo && S.engineOn && S.rpm > E.redline*0.45){
@@ -681,7 +681,7 @@ function physics(dt){
   /* delivery */
   if (S.mode === "delivery" && S.deliveryLeft > 0){
     S.deliveryTime += dt;
-    S.deliveryLeft = Math.max(0, 900 - S.distance);
+    S.deliveryLeft = Math.max(0, 900 - (S.distance - (S.d0 || 0)));
     if (S.deliveryLeft <= 0){
       const pkg = Math.max(0, 100 - (S.damage - S.deliveryDamage0) * 2);
       const pts = Math.round(pkg * 6 + Math.max(0, 240 - S.deliveryTime * 2));

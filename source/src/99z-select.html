@@ -1,0 +1,80 @@
+<style>
+/* =====================================================================
+   ONE SELECTION LOOK FOR THE WHOLE GAME (Dec 26)
+   What you picked used to show as dark olive with a yellow edge, or as a
+   solid yellow block. Then as a blue plate with a bright blue outline.
+   Now nothing has an outline: what you picked is a lighter plate with
+   white words, and a color or a picture carries a check mark. Yellow
+   stays for what you buy and for money. Written by tools/mksel.py from every rule that
+   marked a pick: 57 of them.
+   ===================================================================== */
+:root{ --sel-bg:#545d6c; --sel-edge:#545d6c; --sel-ink:#ffffff; --sel-lip:#262b34;
+  --sel-fill:linear-gradient(180deg,#626c7c 0%,#4b5463 100%); }
+:root .ui-btn[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); color:var(--sel-ink); }
+:root #uiPaintDots button[aria-pressed="true"]{ border-color:var(--sel-edge); box-shadow:none; }
+:root #uiHome .engine-btn[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); box-shadow:none; }
+:root .ui-mode-card[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); box-shadow:none; }
+:root .ui-chips button[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); }
+:root .drawer .tabs button[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); color:var(--sel-ink); }
+:root .ui-btn[aria-pressed="true"],:root .btn-row button[aria-pressed="true"],:root .drawer .tabs button[aria-pressed="true"],:root .ui-chips button[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); border-bottom-color:var(--sel-edge); color:var(--sel-ink); }
+:root #uiHome .hrow .engine-btn[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); box-shadow:none; }
+:root #homePaint #uiPaintDots button[aria-pressed="true"]{ border-color:var(--sel-edge); box-shadow:none; }
+:root #gRail button[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); color:var(--sel-ink); }
+:root #gTabs button[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); color:var(--sel-ink); }
+:root #gTools button[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); color:var(--sel-ink); }
+:root .g-card[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); box-shadow:none; }
+:root .g-card[aria-pressed="true"]::before{ background-color:var(--sel-bg); }
+:root .g-dots button[aria-pressed="true"]{ border-color:var(--sel-edge); box-shadow:none; }
+:root .g-chips button[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); box-shadow:none; }
+:root #gTabs button[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); color:var(--sel-ink); }
+:root .g-chips button[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); background:var(--sel-fill); }
+:root .g-card[aria-pressed="true"]{ border-color:var(--sel-edge); }
+:root .pf-sw button[aria-pressed="true"]{ border-color:var(--sel-edge); outline-color:var(--sel-edge); }
+:root .pf-pre button.on{ background:var(--sel-fill); border-color:var(--sel-edge); }
+:root .bk-go button.on{ background:var(--sel-fill); border-color:var(--sel-edge); }
+:root .bk-abs button[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); color:var(--sel-ink); }
+:root #dyB button[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); }
+:root .d-b[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); color:var(--sel-ink); }
+:root #dStage .d-b[aria-pressed="true"]{ --bg:var(--sel-bg); }
+:root #dBrands .d-b[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); }
+:root .d-car[aria-selected="true"]{ background:var(--sel-fill); }
+:root #dPaint button[aria-pressed="true"]{ border-color:var(--sel-edge); box-shadow:none; }
+:root #dLot .d-car[aria-selected="true"]{ border-color:var(--sel-edge); }
+:root .w-pics button[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); }
+:root .w-pics button[aria-pressed="true"] small{ color:var(--sel-ink); }
+:root #uiWorkshop .w-tag[aria-pressed="true"]{ --bg:var(--sel-bg); color:var(--sel-ink); }
+:root #uiWorkshop .w-bench button[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); }
+:root #uiStore .s-bay.on::before{ box-shadow:none; }
+:root #uiStore #sStg button[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); }
+:root #sStg button[aria-pressed="true"] small{ color:var(--sel-ink); }
+:root #yTabs button[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); color:var(--sel-ink); }
+:root #uiYard .y-tag[aria-pressed="true"]{ --bg:var(--sel-bg); color:var(--sel-ink); }
+:root #uiCut button[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); color:var(--sel-ink); }
+:root #uiBiz button[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); color:var(--sel-ink); }
+:root #passHud button[aria-pressed="true"]{ background:var(--sel-fill); color:var(--sel-ink); }
+:root #uiAuction button[aria-pressed="true"]{ background:var(--sel-fill); border-bottom-color:var(--sel-edge); color:var(--sel-ink); }
+:root .k-tab[aria-pressed="true"]{ --bg:var(--sel-bg) !important; --edge:var(--sel-edge) !important; color:var(--sel-ink) !important; }
+:root .k-job[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); }
+:root .k-grid button[aria-pressed="true"]{ --bg:var(--sel-bg) !important; --edge:var(--sel-edge) !important; color:var(--sel-ink) !important; }
+:root .ui-btn[aria-pressed="true"],:root .ui-chips button[aria-pressed="true"],:root .drawer .tabs button[aria-pressed="true"]{ color:var(--sel-ink) !important; }
+:root #uiEngRoom #eTray button[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); }
+:root #uiEngRoom .e-tabs button[aria-pressed="true"],:root #uiEngRoom .e-opts button[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); color:var(--sel-ink); }
+:root .xPanel button[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); color:var(--sel-ink); }
+:root .mb[aria-pressed="true"]{ --bg:var(--sel-bg); --edge:var(--sel-edge); color:var(--sel-ink); }
+:root .wc[aria-pressed="true"]{ background:var(--sel-fill); border-color:var(--sel-edge); color:var(--sel-ink); }
+:root .mrow .ct button[aria-pressed="true"]{ background:var(--sel-fill) !important; border-bottom-color:var(--sel-edge) !important; color:var(--sel-ink) !important; }
+:root #pauseG .sm .mb[aria-pressed="true"]{ color:var(--sel-ink); }
+:root .gstrip button[aria-pressed="true"]{ color:var(--sel-ink) !important; }
+:root .gstrip button[aria-pressed="true"]::before{ background:var(--sel-fill) !important; border-color:var(--sel-edge) !important; }
+:root #hcLine button[aria-pressed="true"]::before{ background:var(--sel-fill); border-color:var(--sel-edge); }
+/* a picked color or picture: a white check on it, nothing around it */
+:root :is(.g-dots,#uiPaintDots,#dPaint,.pf-sw) button[aria-pressed="true"]{ position:relative; border-color:transparent !important; outline:none !important; box-shadow:none !important; }
+:root :is(.g-dots,#uiPaintDots,#dPaint,.pf-sw) button[aria-pressed="true"]::after{ content:""; position:absolute; inset:0; margin:auto; width:26px; height:26px; border:0; border-radius:50%; transform:none; pointer-events:none; animation:none;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.500 12.500l4.300 4.300 8.700-9.300' fill='none' stroke='%2312151b' stroke-width='3.400'/%3E%3C/svg%3E") center/20px no-repeat; box-shadow:0 1px 3px rgba(0,0,0,.45); }
+:root .g-dots button.none[aria-pressed="true"]{ background:var(--sel-fill) !important; color:var(--sel-ink); } :root .g-dots button.none[aria-pressed="true"]::after{ content:none !important; }
+@keyframes g-ring{ from{ box-shadow:0 0 0 0 rgba(255,255,255,.55); } to{ box-shadow:0 0 0 14px rgba(255,255,255,0); } }
+:root :is([aria-pressed="true"],[aria-selected="true"]):focus{ outline:none; }
+:root :is([aria-pressed="true"],[aria-selected="true"]):focus-visible{ outline:2px solid #fff; outline-offset:-3px; }
+/* words that ran into each other on a phone with large text */
+#mgCount span,#wTop span{ display:block; margin-top:4px; } .d-i{ white-space:nowrap; } #uiStore.part #sFoot .w-go{ padding:3px 9px; gap:6px; } #uiStore.part #sFoot .w-go>div{ white-space:nowrap; } @media (max-width:900px) and (orientation:landscape){ #uiStore.part #sFoot .w-go{ font-size:16.5px; } #uiStore.part #sFoot .w-go small{ font-size:12px; } }
+</style>

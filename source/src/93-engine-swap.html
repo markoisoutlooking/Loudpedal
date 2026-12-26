@@ -4,13 +4,21 @@
 "use strict";
 var inCar = false, boxId = function(){ return eng().id + "/" + __box.fitted(); }, note = function(){ return CARS.fitted(eng().id, boxId()); };
 var equip = window.equipBody;
-window.equipBody = function(i, quiet){ inCar = true; try{ equip(i, quiet); } finally{ inCar = false; } note(); };
+window.equipBody = function(i, quiet){ inCar = window.__inCar = true; try{ equip(i, quiet); } finally{ inCar = window.__inCar = false; } note();
+  if (document.body.classList.contains("ui-home") || window.AWAY && AWAY.on){ S.engineOn = false; S.cranking = 0; S.rpm = 0; if (window.REAL && REAL.R) REAL.warmFrom(); refreshStartUI(); } };      /* a parked car: nobody started it, and it is as warm as it was left */
 var select = selectEngine;
 selectEngine = function(i){
   if (inCar) return select(i);
-  note(); select(i);
-  if (note()) Object.assign(S, { temp:Math.min(S.temp, 74), oilTemp:60, clutchTemp:40, chargeTemp:32, valveFloat:0, limp:false, celReason:"", engineFire:false });      /* the heat went out with the old engine */
+  note(); var was = eng().id, shelf = !!CARS.shelf("eng", ENGINES[i].id); window.__inCar = shelf; try{ select(i); } finally{ window.__inCar = false; } if (shelf) say(eng().name + " is back in the car.", true);
+  if (note()) cold(was, shelf);
 };
+/* the heat went out with the old engine. The one that goes in was never started: cold, off, clean oil. The first start is a cold one */
+function cold(was, shelf){
+  if (window.REAL) REAL.engineIn(eng().id, was, shelf); var t = window.REAL && REAL.R ? REAL.R.tBlock : 20;
+  Object.assign(S, { engineOn:false, cranking:0, stalled:false, rpm:0, throttle:0, load:0, temp:t, oilTemp:t, clutchTemp:Math.min(S.clutchTemp || 20, 24), chargeTemp:Math.min(t, 32), exhaustHeat:0, revHeat:0, boost:0, unburntFuel:0, valveFloat:0, limp:false, celReason:"", engineFire:false, alarmOn:false, coolantLow:!!(shelf && S.coolantLow) }); refreshStartUI();
+}
+/* the same engine bought once more: the old one goes out all the same */
+var renew = CARS.renew; CARS.renew = function(k, id){ var here = k === "eng" && id === eng().id; renew(k, id); if (here) cold("", false); };
 var swap = __box.swap;
 __box.swap = function(k){ note(); var ok = swap(k); if (ok) note(); return ok; };
 })();

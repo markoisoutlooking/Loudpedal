@@ -45,20 +45,20 @@ function think(c, P){
   if (off && n > 1 && cur !== 0 && cur !== n - 1){ k = c.lat < 0 || side < 0 ? 0 : n - 1; if (AB(k - cur) > 1) k = cur + Math.sign(k - cur); if (!room(c, LANES[k], .6)) k = cur + (k > cur ? -1 : 1); if (LANES[k] !== undefined && room(c, LANES[k], .6)) go(c, k, "yield", .35); return; }
   if (off || S.mode === "rushhour" && !dull && c.bore < 5) { if (S.mode !== "rushhour" || off) return; }
   var want = c._want || c.cruise, slow = a && ov(a.b) < want - 2 && a.g < 10 + v * 2.4 || dull && a.g < 30 + v * 3.5; c.bore = slow ? (c.bore || 0) + .083 : MX(0, (c.bore || 0) - .05);
-  var horned = t - horn < .5 && S.distance < c.dist && c.dist - S.distance < 30 && AB(S.lat - c.lat) < .4; if (horned && !(t - (c.hornAt || -99) < 7)){ c.hornAt = t; c.horn = c.pers === "aggressive" ? "brake" : R() < .5 ? "move" : "hurry"; ev("horn", c); }
+  var horned = t - horn < .5 && S.distance < c.dist && c.dist - S.distance < 30 && AB(S.lat - c.lat) < .4; if (horned && !(t - (c.hornAt || -99) < 7)){ c.hornAt = t; c.horn = c.pers === "aggressive" && !P.calm ? "brake" : R() < .5 ? "move" : "hurry"; ev("horn", c); }
   var move = c.horn === "move" && t - c.hornAt < 4 && t - c.hornAt > .5;
-  if (move || slow && !cool && c.bore > (dull ? .15 : c.pers === "aggressive" ? .5 : 1.4)){
+  if (move || slow && !cool && c.bore > (dull ? .15 : (c.pers === "aggressive" ? .5 : 1.4) * (P.wait || 1))){
     var now0 = a ? MN(want, ov(a.b) + a.g * .12) : want, best = -1, bs = move ? -9 : now0 + (dull ? .6 : 1.6);
     for (var s = -1; s < 2; s += 2){ k = cur + s; if (k < 0 || k >= n || !room(c, LANES[k], c.bore > 6 ? .55 : 1)) continue; q = ahead(c, LANES[k], vis + 20); var sc = (q ? MN(want, ov(q.b) + q.g * .12) : want) + (s < 0 ? .4 : 0); if (sc > bs){ bs = sc; best = k; } }
     if (best >= 0){ c.horn = ""; go(c, best, dull ? "around" : "pass", dull ? .7 : MX(.9, P.signal * .8)); c.bore = 0; return; } }
   /* back to the right when there is nothing to pass */
-  if (!cool && c.changeTimer <= 0){ c.changeTimer = (7 + R() * 9) / P.change; k = cur + 1; if (k < n && R() < .55 && room(c, LANES[k], 1.6) && !(q = ahead(c, LANES[k], vis + 30))) go(c, k, "right", MX(1.2, P.signal)); }
+  if (!cool && c.changeTimer <= 0){ c.changeTimer = (7 + R() * 9) / P.change; k = cur + 1; if (k < n && R() < (P.calm ? .25 : .55) && room(c, LANES[k], 1.6) && !(q = ahead(c, LANES[k], vis + 30))) go(c, k, "right", MX(1.2, P.signal)); }
 }
 API.step = function(dt, me){
   var T = S.traffic, i, c, want = trafficWanted(), front = 0; LANES = lanesForMode(); EDGE = typeof tarmacEdge === "function" ? tarmacEdge() : 1.16; tick++; var thinkNow = tick % 10 === 0 || !OBS.length;
   var city = S.mode === "city" || S.mode === "taxi" || S.mode === "delivery", wet = S.cond === "rain" || S.cond === "storm", ice = S.cond === "snow", mu = ice ? .42 : wet ? .74 : 1, hurt = S.time - crash < 9;
   for (i = 0; i < T.length; i++) if (T[i].dist > S.distance - 32) front++;
-  S.trafficTimer -= dt; if (front < want && S.trafficTimer <= 0){ spawnTraffic(); S.trafficTimer = S.mode === "rushhour" ? .55 : 1.15; }
+  S.trafficTimer -= dt; if (front < want && S.trafficTimer <= 0){ spawnTraffic(); S.trafficTimer = (S.mode === "rushhour" ? .55 : 1.15) * (want > 10 ? .4 : 1); }
   /* life behind you too: when you are slow, cars come up from behind */
   spawnBack -= dt; if (spawnBack <= 0){ spawnBack = 2.5 + R() * 3; if (want > 2 && me < 11 && T.length < want + 4 && S.distance > 130 && !S.help && !S.pull){ var n0 = T.length; spawnTraffic(-92 - R() * 14); if (T.length > n0){ c = T[T.length - 1]; if (!room2(c)) T.pop(); else c.speed = MN(c.cruise, 13); } } }
   if (thinkNow) look();
@@ -66,11 +66,11 @@ API.step = function(dt, me){
     c = T[i]; var P = TRAFFIC_PERS[c.pers] || TRAFFIC_PERS.normal; c.wheelSpin += c.speed * dt / .33; c.honkCooldown -= dt; c.hitCooldown = 1; c.changeTimer -= dt; c.changeCooldown = MX(0, (c.changeCooldown || 0) - dt); c._loc = city; if (!c._sb) SOLID.bodies(); var rel = c.dist - S.distance;
     if (thinkNow && c._sb && rel < 330) think(c, P);
     /* the speed it would like */
-    var d = c.cruise, v = c.speed; if (S.mode === "rushhour") d *= .55 + .45 * Math.sin(S.time * .35 + c.phase + c.dist * .012); if (S.mode === "mountain" || S.mode === "touge") d = MN(d, 13 - AB(curveAt(c.dist)) * 2.2); if (wet) d *= .88; if (ice) d *= .72; else if (seasonNow() === "winter") d *= .92; if (S.cond === "fog") d *= .90;
+    var d = c.cruise, v = c.speed; if (S.mode === "rushhour") d *= 1 - .45 * (P.calm ? .45 : 1) * (1 - Math.sin(S.time * .35 + c.phase + c.dist * .012)); if (S.mode === "mountain" || S.mode === "touge") d = MN(d, 13 - AB(curveAt(c.dist)) * 2.2); if (wet) d *= .88; if (ice) d *= .72; else if (seasonNow() === "winter") d *= .92; if (S.cond === "fog") d *= .90;
     if (c.yieldT > S.time) d = MN(d, 5.5); if (c.parkT) d = AB(c.lat) > EDGE - .32 || S.time - c.parkT > 7 ? 0 : MN(d, 5.5); if (c.horn === "hurry" && S.time - c.hornAt < 5 && S.time - c.hornAt > .5) d *= 1.25; if (hurt && AB(c.dist - crashAt) < 45 && S.speed < 6 && c.dist < S.distance + 6) d = MN(d, 7);
     if (c.taxiStop > 0) d = 0; c._want = d;
     /* what is in front: gap from bumper to bumper, now */
-    var truck = c.style === "truck" || c.style === "bus", am = (truck ? 1.2 : 2.6) * P.accel, bm = (truck ? 3.0 : 3.8), s0 = 1.9 + P.gap * .7, Th = (truck ? 1.5 : .95) * P.gap + (wet ? .25 : 0) + (ice ? .8 : 0), acc, L = c._lead, gap = 1e9, lv = 0;
+    var truck = c.style === "truck" || c.style === "bus", am = (truck ? 1.2 : 2.6) * P.accel, bm = (truck ? 3.0 : 3.8) * (P.soft || 1), s0 = 1.9 + P.gap * .7, Th = (truck ? 1.5 : .95) * P.gap + (wet ? .25 : 0) + (ice ? .8 : 0), acc, L = c._lead, gap = 1e9, lv = 0;
     if (L && L.o){ gap = od(L) - c.dist - c._sb.hl - L.hl; lv = MX(0, ov(L)); if (gap < -L.hl * 2 - 4 || L.o === c) gap = 1e9; if (L.k === "ped") gap -= 2.5; }
     if (city){ var nl = nextCityLight(c.dist), sg = nl.dist - 12 - c.dist - c._sb.hl; if (nl.dist > c.dist && sg > -2 && (nl.state === 0 || nl.state === 1 && sg > v * v / 9) && sg < gap){ gap = sg + s0 - .5; lv = 0; } c.atRed = sg < 30 && nl.state === 0; }
     acc = am * (1 - Math.pow(v / MX(d, .8), 4)); if (d < .5) acc = -MN(3.2, v * 2 + .4); acc = MX(acc, -3.4);

@@ -3,9 +3,9 @@
    few milliseconds per frame while the last one stays up, so driving is smooth. */
 const P3_VIEW = { turn:.56, tilt:.12, size:150, ms:5 }, P3_PIC = new Map(), P3_HOLD = new WeakMap(), P3_JOBS = new Map(); let P3_NOW = null;
 function pxSolidAsk(style, color, L, o){
-  const s = C3[style] || C3.sedan, kit = Object.assign({}, o.kit); if (o.spoiler !== false) kit.stock = 1; if (o.roofCargo && !kit.roof) kit.roof = "rack";
+  const s = C3[style] || C3.sedan, kit = Object.assign({}, o.kit); if (o.spoiler !== false) kit.stock = 1; if (o.roofCargo && !kit.roof) kit.roof = "rack"; if (o.flat) kit.flat = o.flat.at === "fr" ? "fr" : o.flat.at === "f" ? "f" : "r";
   const q = Math.round((o.yaw || 0) / .08) * .08, turn = clamp((s.turn || P3_VIEW.turn) + (s.pro && q < 0 ? q * 1.25 : q), -.5, s.pro ? .92 : 1.15), dirt = Math.min(6, Math.round((o.dirt || 0) * 6)) / 6, hurt = P3D.of(o, style, color), dmg = P3D.code(hurt);
-  const kitKey = pxKitKey(kit) + (kit.stock || ""), id = [style, color, kitKey, o.finish || "", o.tint === undefined ? "" : o.tint, o.tintCol || "", o.lampCol || "", [o.tailCol || "", o.tailFx || "", o.cabCol || ""].join(), o.px || 1].join("|");
+  const kitKey = pxKitKey(kit) + (kit.stock || "") + (kit.flat ? "~" + kit.flat : ""), id = [style, color, kitKey, o.finish || "", o.tint === undefined ? "" : o.tint, o.tintCol || "", o.lampCol || "", [o.tailCol || "", o.tailFx || "", o.cabCol || ""].join(), o.px || 1].join("|");
   return { s, id, key:id + "|" + L + "|" + turn.toFixed(2) + "|" + dirt + "|" + dmg, color, L, o:{ turn, tilt:s.tilt || P3_VIEW.tilt, level:1, pers:s.pers !== undefined ? s.pers : s.pro ? .30 : 0, near:P3.T(s, "hw", 500), kit, kitKey, finish:o.finish, tint:o.tint, tintCol:o.tintCol, lampCol:o.lampCol, tailCol:o.tailCol, tailFx:o.tailFx, cabCol:o.cabCol, dirt, damage:dmg, hurt } };
 }
 function pxSolidKeep(a, r){ r.L = a.L; r.id = a.id; r.turn = a.o.turn; r.dirt = a.o.dirt; r.dmg = a.o.damage; P3_PIC.set(a.key, r); if (P3_PIC.size > P3_VIEW.size) P3_PIC.delete(P3_PIC.keys().next().value); return r; }
@@ -46,6 +46,18 @@ function pxWheelDepth(c, r, rr){
 }
 /* the headlight switch: "auto" turns them on when it is dark, "on" and "off" are the player's own choice */
 function headlightsOn(dark){ return S.headlights === "on" || S.headlights !== "off" && !!dark; }
+/* the ground under a car. at(x, y, z) = a place on it in this picture, u = one dot. Dark below the floor of the car, darkest where the tires press on the road, soft past the edge.
+   Without the dark under the floor you see bright road there, and the car looks like it floats */
+function pxPlant(c, s, at, u, a){
+  a = a === undefined ? 1 : a; if (a < .04) return; const hw = P3.T(s, "hw", 500) + (s.wz || 0), A = s.ax, wr = s.r, up = Math.max(0, (s.sill || 60) - 120), k = 1 / (1 + up / 90), ink = q => "rgba(5,7,11," + (q * a).toFixed(3) + ")", W = (q, t) => { const p = [], n = 12; for (let i = 0; i < n; i++){ const g = i / n * Math.PI * 2, X = Math.cos(g), Z = Math.sin(g), e = 1 / Math.pow(Math.pow(Math.abs(X), 3.2) + Math.pow(Math.abs(Z), 3.2), 1 / 3.2); p.push(at(500 + X * e * (485 + q), 0, Z * e * (hw + t))); } return p; };
+  pxPoly(c, W(16, 74), () => ink(.12)); pxPoly(c, W(4, 44), () => ink(.17)); pxPoly(c, W(-16, 14), () => ink(.32)); pxPoly(c, W(-52, -14), () => ink(.40));
+  /* the dark you look into, between the road and the floor, from bumper to bumper */
+  const y = Math.min(s.sill || 60, 130) + 14; pxPoly(c, [at(60, y * .62, 0), at(60, y, 0), at(945, y, 0), at(945, y * .62, 0), at(A[1] + wr * .6, 0, 0), at(A[0] - wr * .6, 0, 0)], () => ink(.60 * k));
+  pxPoly(c, [at(500, 0, -hw * .82), at(500, y, -hw * .82), at(500, y, hw * .82), at(500, 0, hw * .82)], () => ink(.45 * k));
+  for (let i = 0; i < 4; i++){ const X = A[i & 1], Z = (i > 1 ? 1 : -1) * (hw - 34), p = []; for (let j = 0; j < 10; j++){ const g = j * .6283; p.push(at(X + Math.cos(g) * wr * .74, 0, Z + Math.sin(g) * 66)); } pxPoly(c, p, () => ink(.55)); }
+}
+/* where a tire presses on the road: drawn over the foot of the tire, so there is no light under it */
+function pxTread(c, x, y, r, a){ const h = Math.max(1, Math.round(r * .07)); c.fillStyle = "rgba(4,5,8," + (.62 * a).toFixed(3) + ")"; c.fillRect(Math.round(x - r * .62), Math.round(y) - h, Math.round(r * 1.24), h); c.fillStyle = "rgba(4,5,8," + (.46 * a).toFixed(3) + ")"; c.fillRect(Math.round(x - r * .86), Math.round(y), Math.round(r * 1.72), h); c.fillStyle = "rgba(4,5,8," + (.20 * a).toFixed(3) + ")"; c.fillRect(Math.round(x - r * 1.05), Math.round(y) + h, Math.round(r * 2.1), h); }
 function pxCarSolid(c, x, gy, L0, style, color, o){
   o = o || {}; L0 = Math.max(16, Math.round(L0 / 2) * 2); const U = o.px || 1, a = pxSolidAsk(style, color, L0, o), live = U > 1 || o.live, r = pxSolidPic(a, live && (typeof o.spin === "object" && o.spin || true)), s = a.s, L = r.L, fit = live ? L0 * (o.grow || 1) / L : 1, k = L / 1000, dirt = a.o.dirt, art = CAR_ART[style] || {}; x += (L0 - L) / 2;
   const wk = o.wheelKind && !art.lifted && !art.cage && !art.box ? o.wheelKind : s.wheel, rim = o.rim || !o.wheelKind && s.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), rimK = PX_RIMS[wk] || PX_RIMS.five, roll = .33 / Math.max(.2, s.r * (o.lenM || s.len) / 1000), cal = o.caliper || s.caliper || "#b3231b";
@@ -53,16 +65,16 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   const px = Math.round(x + L * m0 - mid), py = Math.round(gy - (r.wheels[0][1] + wr * (r.wheels[0][2] || 1) + r.wheels[1][1] + wr * (r.wheels[1][2] || 1)) / 2), bob = Math.round((o.bounce || 0) - clamp(o.stance || 0, -1, 1) * L * .012), at = (X, Y, Z) => { const p = r.at(X, Y, Z); return [px + p[0], py + p[1]]; }, HU = a.o.hurt, atB = HU ? (X, Y, Z) => at(...P3D.bend(s, HU, X, Y, Z, "body")) : at;      /* atB: the same place on a bent car */
   const slope = o.slopePitch || 0, pitch = Math.round(clamp(o.pitch || 0, -.035, .055) * L / 2) * 2 / L, cx = x + L / 2, hw = P3.T(s, "hw", 500) + (s.wz || 0);
   c.save(); if (fit !== 1){ c.translate(cx, gy); c.scale(fit, fit); c.translate(-cx, -gy); c.imageSmoothingEnabled = true; } if (slope){ c.translate(cx, gy); c.transform(1, slope, 0, 1, 0, 0); c.translate(-cx, -gy); }
-  const foot = g => [at(20 - g, 0, hw + g), at(985 + g, 0, hw + g), at(985 + g, 0, -hw - g), at(20 - g, 0, -hw - g)]; pxPoly(c, foot(14), () => "rgba(6,8,12,.24)"); pxPoly(c, foot(-14), () => "rgba(6,8,12,.42)");
+  pxPlant(c, s, at, U, o.ground === undefined ? 1 : o.ground);
   if (o.wet){ c.save(); c.globalAlpha = .14; c.fillStyle = color; for (let i = 0; i < 4; i++) c.fillRect(Math.round(x + L * (.06 + i * .03)), Math.round(gy + (3 + i * 2) * U), Math.round(L * (.86 - i * .1)), U); c.restore(); }
-  const sag = o.flat ? smSag(r, px, wr, wk, o) : null;      /* a burst tire: that corner stands on its rim (61o) */
+  const sag = o.flat && !o.off ? smSag(r, px, wr, wk, o) : null;      /* a burst tire: that corner stands on its rim (61o) */
   c.save(); if (sag) c.transform(1, sag.m, 0, 1, 0, -sag.m * sag.x);
   c.translate(cx, gy + bob); if (pitch) c.transform(1, -pitch, 0, 1, 0, 0); c.translate(-cx, -gy);
   /* exhaust: flames start at the pipe ends and go behind the car when its tail points away */
   const tips = p3Tips(s, a.o.kit).map(q => { const p = at(...q.p), e = at(q.p[0] + q.d[0] * 100, q.p[1] + q.d[1] * 100, q.p[2] + q.d[2] * 100), dx = e[0] - p[0], dy = e[1] - p[1], n = Math.hypot(dx, dy) || 1; return { p, u:[dx / n, dy / n], far:clamp(n / (100 * k), .7, 1), at:q.d[0] < -.9 ? a.o.turn > 0 ? 0 : 1 : q.d[1] < .5 ? 2 : 1, off:q.p[2] < 0 && q.d[1] < .5 }; });
-  const fire = when => { if (o.flame) tips.forEach((q, i) => { if (q.at !== when || q.off) return; EXF.tongue(c, q.p[0], q.p[1], q.u[0], q.u[1], L, U, { far:q.far, i, night:o.night }); }); };
+  const fire = when => { if (o.flame && !o.plume) tips.forEach((q, i) => { if (q.at !== when || q.off) return; EXF.tongue(c, q.p[0], q.p[1], q.u[0], q.u[1], L, U, { far:q.far, i, night:o.night }); }); };
   fire(0); c.drawImage(r.cv, px, py); fire(1);
-  const glow = (p, col, R) => { for (const m of [1, .62, .3]) pxDisc(c, Math.round(p[0]), Math.round(p[1]), Math.max(1, Math.round(R * k * m)), col); }, B = s.beam, tY = (s.tail.y0 + s.tail.y1) / 2, hT = P3.T(s, "hw", 14), front = a.o.turn > -.1;
+  const glow = (p, col, R) => { let ms = [1, .62, .3]; if (R * k > 14){ ms = [1, .9, .8, .7, .6, .5, .4, .3, .2]; col = col.replace(/,\s*([\d.]+)\)$/, (q, v) => "," + (v * .36).toFixed(3) + ")"); } for (const m of ms) pxDisc(c, Math.round(p[0]), Math.round(p[1]), Math.max(1, Math.round(R * k * m)), col); }, B = s.beam, tY = (s.tail.y0 + s.tail.y1) / 2, hT = P3.T(s, "hw", 14), front = a.o.turn > -.1;
   const blink = Math.floor((o.time || 0) * (o.hyper ? 6 : 3)) % 2 === 0, sig = (o.hazard || o.signal) && blink, lc = o.lampCol ? pxRGB(o.lampCol).join() : "255,243,205", tc = o.tailCol ? pxRGB(o.tailCol).join() : "255,48,36", dead = P3D.dark(HU), deadT = HU ? [HU[2] > 2, HU[2] > 3] : [0, 0];
   /* every lamp has a place on the car. Right is the side nearest the player; a lamp shows only when its end of the car faces us */
   const hF = P3.T(s, "hw", 944), HL = [B, [B[0], B[1], -B[2]]].map(q => atB(...q)), ind = { right:[atB(944, B[1], hF), atB(16, tY, hT)], left:[atB(1002, B[1] - 12, -P3.T(s, "hw", 1000) * .86), atB(2, tY, -hT)] }, rev = atB(2, tY - 16, hT * .8), stop = [atB(6, tY, hT), atB(2, tY, -hT * .9)], back = a.o.turn < .10;
@@ -81,7 +93,7 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   /* o.bare leaves the wheels to the caller (the Looks screen takes them off and puts them on); out.wheels says how to draw each one */
   if (!o.bare) r.wheels.forEach((w, i) => { const heat = o.brakeHeat ? o.brakeHeat[i] : 0, sp = i ? spF : spR, st = i ? 1 - Math.abs(clamp(o.steer || 0, -1, 1)) * .10 : 1; c.save(); c.translate(px + Math.round(w[0]), py + Math.round(w[1])); c.transform(Math.max(.2, r.sq * st), r.slope * r.sq, 0, 1, 0, 0);
     const off = sag && sag.i === i; if (off) PX_BARE = 1;
-    pxDrawWheel(c, 0, 0, Math.max(2, Math.round(wr * (w[2] || 1))), sp.rot, wk, rim, cal, sp.smear, heat, 1, i, o.rimSize, o.brk); if (s.pro && wr > 7) pxWheelDepth(c, Math.max(2, Math.round(wr * (w[2] || 1))), (PX_RIMS[wk] || PX_RIMS.five).rr * (o.rimSize || 1)); PX_BARE = 0; if (off) smRags(c, wr, sag.rr, sp.rot, o.flat.wear, o.speed, U);
+    pxDrawWheel(c, 0, 0, Math.max(2, Math.round(wr * (w[2] || 1))), sp.rot, wk, rim, cal, sp.smear, heat, 1, i, o.rimSize, o.brk); if (s.pro && wr > 7) pxWheelDepth(c, Math.max(2, Math.round(wr * (w[2] || 1))), (PX_RIMS[wk] || PX_RIMS.five).rr * (o.rimSize || 1)); PX_BARE = 0; if (off) smRags(c, wr, sag.rr, sp.rot, o.flat.wear, o.speed, U); else pxTread(c, 0, wr * (w[2] || 1), wr, o.ground === undefined ? 1 : o.ground);
     if (dirt > .1){ c.globalAlpha = dirt * .55; pxDisc(c, 0, 0, Math.round(wr * (off ? sag.rr : .96)), "#5f4a31"); }
     if (heat > .02){ c.globalAlpha = 1; const h = Math.min(1, heat), dk = o.night ? 1 : .55; [[1.30, .05], [1.14, .06], [.98, .07], [.80, .08], [.62, .09]].forEach(q => pxDisc(c, 0, 0, Math.round(wr * q[0]), "rgba(255," + Math.round(60 + 90 * h) + ",24," + (q[1] * dk * Math.min(1, h * 2.2)).toFixed(3) + ")")); }
     c.restore(); });

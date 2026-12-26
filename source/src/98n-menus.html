@@ -55,7 +55,7 @@
 .washrow{ display:flex; gap:6px; margin:4px 0 0 !important; } .washrow button{ min-height:46px; flex:1; font-size:17px; }
 .gstrip{ display:flex; flex:1; min-width:0; gap:3px; } .gstrip button{ position:relative; isolation:isolate; flex:1 1 auto; min-width:0; height:50px; border:0; background:none; padding:0 5px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; color:var(--dim); font-family:var(--head); font-weight:800; font-size:15px; line-height:1; white-space:nowrap; }
 .gstrip button::before{ content:""; position:absolute; inset:0; z-index:-1; transform:skewX(-8deg); background:#0c0e13; border-bottom:3px solid var(--line); border-radius:var(--radius); } .gstrip em{ position:absolute; right:1px; top:-2px; min-width:17px; height:17px; border-radius:9px; background:var(--danger); color:#fff; font:800 13px/17px var(--head); text-align:center; } .gstrip .pi{ width:32px; height:32px; margin:-3px 0; } .gstrip button[aria-pressed="true"]{ color:var(--accent) !important; } .gstrip button[aria-pressed="true"]::before{ background:#33290c !important; border-color:var(--accent) !important; } #gClose,#wClose{ padding:0 13px !important; height:50px !important; }
-@media (max-width:820px) and (orientation:landscape){ .mt{ font-size:16.5px; } .mt .pi{ width:40px; height:40px; } #mPlace b{ font-size:16.5px; } .mhd h2{ font-size:24px; } .mtabs .pi{ display:none; } .mtabs .mb{ font-size:18px; padding:0 11px; } .gstrip button{ font-size:13.5px; padding:0 3px; } .mrow .ct input[type=range]{ width:130px; } }
+@media (max-width:820px) and (orientation:landscape){ .mt{ font-size:16.5px; } .mt .pi{ width:40px; height:40px; } .mt.has .pi{ width:28px; height:28px; margin-top:-6px; } #mPlace b{ font-size:16.5px; } .mhd h2{ font-size:24px; } .mtabs .pi{ display:none; } .mtabs .mb{ font-size:18px; padding:0 11px; } .gstrip button{ font-size:13.5px; padding:0 3px; } .mrow .ct input[type=range]{ width:130px; } }
 @media (orientation:portrait){
   body:not(.rot) #mHome{ right:calc(14px + var(--sr)); width:auto; bottom:calc(96px + var(--bo)); grid-template-columns:repeat(4,minmax(0,1fr)); row-gap:30px; } body:not(.rot) #mPlace{ grid-column:1/5; } body:not(.rot) .mt{ font-size:18px; }
   body:not(.rot) #uiDrive{ left:20px !important; right:20px !important; width:auto !important; bottom:calc(14px + var(--bo)) !important; } body:not(.rot) #homeCar{ bottom:calc(306px + var(--bo)) !important; } body:not(.rot) #mSet{ right:auto; left:calc(16px + var(--sl)); top:calc(56px + var(--st)); }
@@ -144,6 +144,7 @@ var ST = page("uiSettings", "Settings", "settings", [["drive","Driving","driving
 row(sb.drive, "Realistic driving", "Real dials, a gear lever, and an engine that can stall.", $("rlOn"));
 row(sb.drive, "Handling", "Real slides easily. Casual helps you the most.", seg("assist"));
 row(sb.drive, "Drive mode", "Eco saves fuel. Track gives full power.", seg("drivemode"));
+if (window.ROADS_SET) ROADS_SET.rows(function(t, d, el){ row(sb.drive, t, d, el); });      /* how much traffic, and how it drives: 97s2 */
 row(sb.drive, "Ignition key", "Automatic: one tap. Manual: drag it to Start and hold.", seg("keyturn"));
 toggle(sb.drive, "ABS", "Keeps the wheels turning under hard braking.", function(){ return S.absOn; }, function(v){ S.absOn = v; }, carHasAids);
 toggle(sb.drive, "Traction control", "Cuts power when the tires spin.", function(){ return S.tractionOn; }, function(v){ S.tractionOn = v; }, carHasAids);
@@ -185,18 +186,19 @@ var tiny = function(name, icon, fn, id){ var b = btn("", name, icon, fn, id); sm
 tiny("Settings", "settings", function(){ settings(); }, "pSettings"); tiny("Photo", "photo", tapOn("uiPausePhoto"), "pPhoto"); var rp = tiny("Replay", "replay", tapOn("uiPauseReplay"), "pReplay"), sl = tiny("Slow motion", "slow", function(){ $("slowBtn").click(); pauseSync(); }, "pSlow"), ro = tiny("Radio", "radio", function(){ $("radioBtn").click(); pauseSync(); }, "pRadio"), so = tiny("Sound", "sound", function(){ $("soundBtn").click(); pauseSync(); }, "pSound");
 var word = function(b, t){ var s = b.lastChild; if (s.textContent !== t) s.textContent = t; };
 function pauseSync(){
-  var kmh = S.units === "kmh", v = tp.querySelectorAll(".st span"), d = Math.abs(S.distance || 0), out = [Math.round(Math.abs(S.topSpeed || 0) * (kmh ? 1.60934 : 1)) + (kmh ? " km/h" : " mph"), kmh ? (d / 1000).toFixed(1) + " km" : (d / 1609.34).toFixed(1) + " mi", fmtMoney(Math.max(0, (S.earned || 0) - (S.runEarnedFrom || 0)))];
+  var kmh = S.units === "kmh", v = tp.querySelectorAll(".st span"), d = Math.abs((S.distance || 0) - (S.d0 || 0)), out = [Math.round(Math.abs(S.topSpeed || 0) * (kmh ? 1.60934 : 1)) + (kmh ? " km/h" : " mph"), kmh ? (d / 1000).toFixed(1) + " km" : (d / 1609.34).toFixed(1) + " mi", fmtMoney(Math.max(0, (S.earned || 0) - (S.runEarnedFrom || 0)))];
   out.forEach(function(t, i){ if (v[i].dataset.t !== t){ v[i].dataset.t = t; v[i].textContent = t; } });
   word(rp, $("uiPauseReplay").textContent); press(sl, S.slowMo); press(ro, $("radioBtn").getAttribute("aria-pressed") === "true"); word(so, S.sound === false ? "Sound off" : "Sound on"); so.firstChild.style.setProperty("--i", "var(--i-" + (S.sound === false ? "mute" : "sound") + ")");
   var need = !!(window.ROADSIDE && ROADSIDE.needed && ROADSIDE.needed()); if (help.hidden === need || help.style.display === "") help.style.display = need ? "flex" : "none"; help.hidden = !need;
 }
 
 /* ---------- two places, each with its own strip and one button to the other: your garage (your cars, their looks and tune) and the shop (repairs, fitting, dyno) ---------- */
-var AT_HOME = [["cars","My cars","garage"],["check","Car check","check"],["look","Looks","paint"],["tune","Tune","tune"],["shop","Shop","sh_shop"]], AT_SHOP = [["biz","Customers","sh_jobs"],["repair","Repair","sh_repair"],["fit","Fit parts","sh_fit"],["dyno","Dyno","sh_dyno"],["cars","Garage","sh_garage"]];
+var AT_HOME = [["cars","My cars","garage"],["check","Car check","check"],["close","Up close","upclose"],["look","Looks","paint"],["tune","Tune","tune"],["shop","Shop","sh_shop"]], AT_SHOP = [["biz","Customers","sh_jobs"],["repair","Repair","sh_repair"],["fit","Fit parts","sh_fit"],["dyno","Dyno","sh_dyno"],["close","Up close","upclose"],["cars","Garage","sh_garage"]];
 function shut(){ if ($("uiMyGarage").classList.contains("open")) MY_GARAGE.close(); if ($("uiGarage").classList.contains("open")) GARAGE.close(); if ($("uiWorkshop").classList.contains("open")) WORKSHOP.close(); }
 function go(k){
   if (k === "cars"){ if ($("uiMyGarage").classList.contains("open")) return; shut(); MY_GARAGE.open(); }
   else if (k === "check"){ shut(); CAR_CHECK.open("hood", "", true); }      /* 97r9 */
+  else if (k === "close"){ if (window.UPCLOSE) UPCLOSE.open(); }      /* 99u5 */
   else if (k === "repair" || k === "shop"){ shut(); WORKSHOP.open(); }
   else if (k === "biz"){ shut(); MY_SHOP.open(); }
   else if (k === "fit"){ shut(); WORKSHOP.open("fit"); }

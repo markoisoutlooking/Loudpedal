@@ -872,7 +872,7 @@ function pxCar(c, x, gy, L, style, color, o){
   /* exhaust + earned flames */
   const exV = Math.max(M.sill + 12, 60) * k, exY = -Math.round(exV);
   if (!M.ev && !M.bus && !M.box){ c.fillStyle = "#8b95a2"; c.fillRect(Math.round(-L / 2 + 6 * k) - 1, exY, Math.max(3, Math.round(30 * k)), 2 * U); c.fillStyle = "#0e1116"; c.fillRect(Math.round(-L / 2 + 6 * k) - 1, exY, U, 2 * U); }
-  if (o.flame)EXF.tongue(c, -L / 2, exY + U, -1, 0, L, U, { night:o.night });
+  if (o.flame && !o.plume) EXF.tongue(c, -L / 2, exY + U, -1, 0, L, U, { night:o.night });
   c.restore();
   /* near-side wheels stay planted while the body moves above them */
   setT(0, 0); const st = clamp(o.steer || 0, -1, 1);

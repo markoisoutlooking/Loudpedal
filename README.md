@@ -20,8 +20,10 @@ Read [AGENTS.md](AGENTS.md) first, whether you're a person or an AI agent. It sp
 ## What's in it
 
 - **Driving**: manual clutch with bite point and stall, H-pattern and sequential shifting, rev-matching, launch control, drift, burnouts, handbrake
-- **Engines and gearboxes**: own sound for each engine, made in the game itself, with a start that differs by engine, pops and exhaust flames; engine fire that can blow up if not put out
-- **Traffic**: cars that brake, give way and can't be driven through, crossroads with cross traffic, people who react
+- **Engines and gearboxes**: own sound for each engine, made in the game itself, with a start that differs by engine, pops and exhaust flames; engine fire that can blow up if not put out; mufflers and tuning parts that change power, sound and flames
+- **Traffic**: cars that brake, give way and can't be driven through, crossroads with cross traffic, people who react, and settings for how much traffic there is and how it drives
+- **Finding your way**: one ring road with a fixed spot for every place, a guide sign and a full map; your car drives in and out of the places
+- **Up close**: walk around your car and look at it from near
 - **Places**: garage, dealer, used engines, car check, repair shop with a dyno, workshop, gas station with shop and car wash, auction, drag strip, rival crews, mountain pass, road trip
 - **Modes**: free drive, career, police chase, taxi, delivery, car meet and more
 - **Controls**: touch pedals and shifter, arrow steering, tilt, gamepad
@@ -30,6 +32,7 @@ Read [AGENTS.md](AGENTS.md) first, whether you're a person or an AI agent. It sp
 
 - `index.html`, `voice.js`, `packs/`, `img/`, `files.json`: the built game, ready to play.
 - `source/src/`: the game source as numbered files, joined in order.
+- `source/tools/`: scripts that made the maps and some of the sounds. Not needed to build.
 - `source/split/`: the build step that splits the game into `index.html` plus loadable packs (see `source/split/README.md`).
 - `legacy/`: the earlier one-file version (Dec 24), kept as it was.
 

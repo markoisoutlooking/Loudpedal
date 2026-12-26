@@ -56,7 +56,8 @@ function build(s, kit){
     for (const x of [...xs].sort((a, b) => a - b)){ const y1 = lerpT(g.roof, x), y0 = Math.min(y1, T(s,"sh",x) - 4), wz = y => cabW(s, x, y), e = Math.min(g.round || 9, (y1 - y0) * .3);
       const h = [[wz(y0), y0], [wz(y0 + (y1-y0)*.5), y0 + (y1-y0)*.5], [wz(y1 - e), y1 - e], [wz(y1 - e) - e*.55, y1 - e*.4], [wz(y1 - e) - e*1.8, y1], [g.w0*.36, y1 + 4], [0, y1 + 5]], o = []; for (const [z, y] of h) o.push([x, y, z]); for (let i = h.length - 2; i >= 0; i--) o.push([x, h[i][1], -h[i][0]]); C.push(o); }
     loft(M, C, "cab"); }
-  const tw = s.tw || 52, poke = p3Poke(s, kit); for (const a of s.ax) for (const sd of [1, -1]){ const o = T(s,"hw",a) - 9 + (s.wz || 0) + poke; cyl(M, a, p3R(s, a), sd > 0 ? o - tw : -o, sd > 0 ? o : -o + tw, p3R(s, a), "tyre"); }
+  const tw = s.tw || 52, poke = p3Poke(s, kit); for (const a of s.ax) for (const sd of [1, -1]){ const o = T(s,"hw",a) - 9 + (s.wz || 0) + poke; if (kit.flat && sd > 0 && kit.flat.indexOf(a === s.ax[1] ? "f" : "r") >= 0){ cyl(M, a, p3R(s, a), o - tw * .82, o - 7, p3R(s, a) * .56, "under"); continue; }      /* a burst tire is gone from this wheel: only the barrel of the rim is left */
+    cyl(M, a, p3R(s, a), sd > 0 ? o - tw : -o, sd > 0 ? o : -o + tw, p3R(s, a), "tyre"); }
   const uh = Math.max(20, T(s,"hw",500) - 72); box(M, 60, 940, sill - (s.under || 9), sill + 34, -uh, uh, "under");
   for (const b of s.bumpers) bumper(M, s, b);
   const A = { M, box:(...a) => box(M, ...a), prism:(...a) => prism(M, ...a), cyl:(...a) => cyl(M, ...a), rod:(...a) => rod(M, ...a), tube:(...a) => tube(M, ...a), arc:(...a) => arc(M, ...a), loft:(...a) => loft(M, ...a), surf:x => surf(s, x), hw:x => T(s,"hw",x), s };
@@ -154,7 +155,7 @@ function shader(s, color, o, px){   /* px = size of one screen pixel in car unit
     else { const cy = T(s,"crease",x), t = (sy-y) / (sy-s.sill); f = up > .12 ? 1.5+(.55-up)*2.4 : up > -.02 ? 2.7+t : 4.6+Math.min(1,-up*6)*.9; if (y < cy) f = Math.max(f, y > cy-px*1.1 ? 2.4 : 3.55+(cy-y)/(cy-s.sill)*1.7); f += N[0] > .3 ? .5 : 0; }
     return R ? tone(R, f) : look(f, x, y, z, N, 1); };
   const A = { colour:color, P, look, px, ln, paint, tone, hex, mix, CH, BLK, LAMP, inPoly, distPoly, lampAt, gl, o, s };
-  const dress = p3Tail(s, o), all = !dress ? skin : (part, p, N) => dress(skin(part, p, N), part, p); return !o.hurt ? all : P3D.dress(s, o.hurt, px, (part, p, N) => { pane = 0; return all(part, p, N); }, () => pane, o.kit);
+  o.isPane = () => pane; o.zero = () => { pane = 0; }; const dress = p3Tail(s, o), all = !dress ? skin : (part, p, N) => dress(skin(part, p, N), part, p); return !o.hurt ? all : P3D.dress(s, o.hurt, px, (part, p, N) => { pane = 0; return all(part, p, N); }, () => pane, o.kit);
   function skin(part, p, N){ const x = p[0], y = p[1], z = p[2], az = Math.abs(z), lit = 3 - N[1]*2.2 - N[0]*.8 + (N[2] < 0 ? .8 : 0);
     if (part === "body" || part === "front" || part === "rear"){
       if (s.skin){ const c = s.skin(x, y, z, N, A, part); if (c !== undefined) return c; }
@@ -205,5 +206,5 @@ function p3Tail(s, o){
     if (bar && body && p[0] < 64 && Math.abs(p[1] - mid) < 7 && (part === "rear" || Math.abs(p[2]) > 60)) return Math.abs(p[1] - mid) < 4.5 ? on : BLK[5];
     return c.length && same(c, REDS[0]) || same(c, REDS[2]) ? a : same(c, REDS[1]) ? b : c; };
 }
-return { render, slices, build, view, lerpT, T, surf, tone, ramp, hex, mix, nz, hs, CH, BLK, LAMP, inPoly, distPoly, lampAt, clampN, clear:() => { MESH.clear(); P3D.clear(); } };
+return { shader, mud, cabW, tools:(M, s) => ({ M, s, box:(...a) => box(M, ...a), prism:(...a) => prism(M, ...a), cyl:(...a) => cyl(M, ...a), rod:(...a) => rod(M, ...a), tube:(...a) => tube(M, ...a), arc:(...a) => arc(M, ...a), loft:(...a) => loft(M, ...a), quad:(...a) => quad(M, ...a) }), render, slices, build, view, lerpT, T, surf, tone, ramp, hex, mix, nz, hs, CH, BLK, LAMP, inPoly, distPoly, lampAt, clampN, clear:() => { MESH.clear(); P3D.clear(); } };
 })();

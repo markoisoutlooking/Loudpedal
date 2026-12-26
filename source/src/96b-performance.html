@@ -57,8 +57,9 @@ function colours(el, g){
   el.appendChild(box);
 }
 var ENDS = { boost:["Cooler, less power","More power and heat"], timing:["Safe and cool","More power, runs hot"], cam:["Pulls early, low revs","Pulls late, high revs"], rev:["Kinder to the engine","All the way up"], mix:["Lean, runs hot","Rich, pops more"], shot:["Mild and long","Strong and short"], launch:["Gentle start","Hard start"], final:["Longer, more top speed","Shorter, quicker"], spacing:["Close top gears lower","Top gears shorter"],
-  psi:["Launches better","Steers quicker"], stiff:["Soft, better on dirt","Stiff, quicker steering"], height:["Low, corners better","High, better on dirt"], bal:["Safe, runs wide","Tail comes round"], wing:["Less drag","More grip at speed"], bias:["Rear, turns in on the brakes","Front, stays straight"], lock:["Easy to turn","Holds slides, grips on launch"] };
-function show(k, v){ return k === "mix" ? (14.7 * 100 / v).toFixed(1) + " AFR" : (v > 0 && (k === "timing" || k === "bal") ? "+" : "") + v + K.SET[k].unit; }
+  psi:["Launches better","Steers quicker"], stiff:["Soft, better on dirt","Stiff, quicker steering"], height:["Low, corners better","High, better on dirt"], bal:["Safe, runs wide","Tail comes round"], wing:["Less drag","More grip at speed"], bias:["Rear, turns in on the brakes","Front, stays straight"], lock:["Easy to turn","Holds slides, grips on launch"],
+  camber:["Leaned in, more corner grip","Upright, brakes and launches better"], toe:["Toe out, turns in sharper","Toe in, calm and steady"], thr:["Soft, easy in the wet","Sharp, the instant you press"], tcs:["Tight, no wheelspin","Lets the tires slip more"] };
+function show(k, v){ if (k === "camber" || k === "toe") return (v > 0 ? "+" : "") + (v / 10).toFixed(1) + "°"; return k === "mix" ? (14.7 * 100 / v).toFixed(1) + " AFR" : (v > 0 && (k === "timing" || k === "bal") ? "+" : "") + v + K.SET[k].unit; }
 function sliders(el, g, keys, live){
   var t = K.now(), locked = [];
   keys.forEach(function(k){
@@ -90,7 +91,7 @@ GARAGE.addTab({ id:"pf-power", group:"tune", name:"Tune power", render:function(
   }
   var tm = setInterval(function(){ if (!x.canvas.isConnected) return clearInterval(tm); if (window.TUNE_STAGE && TUNE_STAGE.on()) draw(); }, 66);
   var go = mk("button", "pf-go", "Run it on the dyno"); go.id = "pfDyno"; go.style.width = "100%"; go.addEventListener("click", function(){ GARAGE.close(); driveNow("dyno"); }); el.appendChild(go);
-  draw(); sliders(el, g, ["boost","timing","mix","cam","rev","shot","launch"], draw); colours(el, g);
+  draw(); sliders(el, g, ["boost","timing","mix","cam","rev","shot","launch","thr","tcs"], draw); colours(el, g);
 } });
 GARAGE.addTab({ id:"pf-gears", group:"tune", name:"Tune gears", render:function(el, g){
   el.innerHTML = ""; top(el); view(el, "pf-gears"); var x = canvas(el, 118);
@@ -100,7 +101,7 @@ GARAGE.addTab({ id:"pf-gears", group:"tune", name:"Tune gears", render:function(
   }
   draw(); el.appendChild(mk("p", "pf-lock", "Speed in each gear at the red line. Yellow is where you use it.")); var n = window.carGears ? carGears() : 6; sliders(el, g, ["final"].concat(n > 1 ? ["spacing"] : [], ["g1","g2","g3","g4","g5","g6","g7","g8"].slice(0, n)), draw);
 } });
-GARAGE.addTab({ id:"pf-grip", group:"tune", name:"Tune handling", render:function(el, g){ el.innerHTML = ""; top(el); view(el, "pf-grip"); sliders(el, g, ["psi","stiff","height","bal","wing","bias","lock"]); } });
+GARAGE.addTab({ id:"pf-grip", group:"tune", name:"Tune handling", render:function(el, g){ el.innerHTML = ""; top(el); view(el, "pf-grip"); sliders(el, g, ["psi","camber","toe","stiff","height","bal","wing","bias","lock"]); } });
 GARAGE.addTab({ id:"pf-setups", group:"tune", name:"Quick setups", render:function(el, g){
   el.innerHTML = ""; top(el); view(el, "pf-setups"); var t = K.now(), same = function(p){ var a = p.set, b = t.set; return Object.keys(K.SET).every(function(k){ return (a[k] === undefined ? K.SET[k].def : a[k]) === (b[k] === undefined ? K.SET[k].def : b[k]); }); };
   el.appendChild(mk("p", "pf-lock", "One tap sets every slider for the job, as far as your parts allow.")); var grid = mk("div", "pf-pre"); grid.style.marginTop = "8px"; el.appendChild(grid);

@@ -1,0 +1,29 @@
+<script>
+/* =====================================================================
+   TRAFFIC, THE WAY YOU LIKE IT. Two choices in Settings, Driving:
+     how much     None, Light, Normal, Heavy
+     how it drives  Calm: they signal early, brake early and hold their
+                    lane. Normal. Wild: they cut in and brake late.
+   Modes that have no traffic stay empty whatever is picked, and the
+   police, your rivals and the cars of a job are not traffic.
+   Saved in carsim.traffic.v1.
+   ===================================================================== */
+window.ROADS_SET = (function(){
+"use strict";
+var KEY = "carsim.traffic.v1", N = { none:0, light:.5, normal:1, heavy:1.75 }, O = { much:"normal", mood:"normal" }, BASE = JSON.parse(JSON.stringify(TRAFFIC_PERS));
+try{ var d = JSON.parse(localStorage.getItem(KEY) || "{}"); if (N[d.much] !== undefined) O.much = d.much; if (/^(calm|normal|wild)$/.test(d.mood)) O.mood = d.mood; }catch(e){}
+/*            share of pushy drivers, gap, lane changes, time the signal is on first, how early they brake, patience, speed spread */
+var MOOD = { calm:{ w:.15, gap:1.25, change:.35, signal:1.45, soft:.55, wait:2.2, even:.45, calm:true }, normal:{ w:.65, gap:1.06, change:.75, signal:1.15, soft:.85, wait:1.2, even:.85 }, wild:{ w:2.6, gap:.82, change:1.7, signal:.62, soft:1.2, wait:.6, even:1.25 } };
+function mood(){ var m = MOOD[O.mood]; for (var k in BASE){ var b = BASE[k], p = TRAFFIC_PERS[k]; p.w = k === "aggressive" ? b.w * m.w : b.w; p.gap = b.gap * m.gap; p.change = b.change * m.change; p.signal = b.signal * m.signal; p.speed = 1 + (b.speed - 1) * m.even; p.soft = m.soft; p.wait = m.wait; p.calm = !!m.calm; p.accel = b.accel * (O.mood === "calm" ? Math.min(1, 1.1 / b.accel) : 1); } }
+mood();
+var w0 = trafficWanted; trafficWanted = function(){ var n = w0.apply(this, arguments), k = N[O.much]; if (S.career_run || window.CREWS && CREWS.run) return n;      /* an event is the same for everybody */
+  return n > 0 && k > 0 ? Math.max(1, Math.min(26, Math.round(n * k))) : n * (k ? 1 : 0); };
+function set(k, v){ if (O[k] === v) return; O[k] = v; try{ localStorage.setItem(KEY, JSON.stringify(O)); }catch(e){} mood(); paint();
+  /* the road changes at once, but never under your eyes: cars leave the list only when they are out of view */
+  var want = trafficWanted(); S.traffic = (S.traffic || []).filter(function(c){ var r = c.dist - S.distance; return r > -30 && r < 95 || want-- > 0; }); if (O.much === "none" && S.uiPaused) S.traffic = []; }
+var B = [];
+function seg(k, list){ var g = document.createElement("div"); g.className = "ui-row"; g.setAttribute("role", "group"); list.forEach(function(q){ var b = document.createElement("button"); b.type = "button"; b.className = "ui-btn"; b.textContent = q[1]; b.dataset["lp" + k] = q[0]; b.addEventListener("click", function(){ set(k, q[0]); if (window.sfx) try{ sfx("click", { gain:.3 }); }catch(e){} }); B.push([b, k, q[0]]); g.appendChild(b); }); return g; }
+function paint(){ B.forEach(function(q){ q[0].setAttribute("aria-pressed", String(O[q[1]] === q[2])); }); }
+return { get:O, set:set, rows:function(row){ row("Traffic", "How many cars are on the road.", seg("much", [["none", "None"], ["light", "Light"], ["normal", "Normal"], ["heavy", "Heavy"]])); row("Drivers", "Calm ones hold their lane. Wild ones cut in.", seg("mood", [["calm", "Calm"], ["normal", "Normal"], ["wild", "Wild"]])); paint(); } };
+})();
+</script>

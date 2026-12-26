@@ -128,22 +128,24 @@
     const st = S.uiPaused ? 0 : dt; S.railSparks = S.railSparks.filter(q => (q.t += st) < q.life);
     for (const q of S.railSparks){ const k = q.t / q.life, x = onX(q.at + q.vx * q.t), y = roadY0 + q.lat * lanePx - (q.side < 0 ? q.h + 2 : 1) - q.vy * q.t + 70 * q.t * q.t; c.fillStyle = k < 0.4 ? "#fff3c0" : k < 0.75 ? "#ffb52e" : "#e2641e"; c.fillRect(Math.round(x), Math.round(y), k < 0.5 ? 2 : 1, 1); }
   }
-  const heroX = playerX + (HF ? HF.hero.dx * VW : 0);
+  const heroX = S.carGone && !isHome && !onDyno ? -9e3 : playerX + (HF ? HF.hero.dx * VW : 0);      /* carGone: you took the car to a place, the road is empty there (99v0) */
   if (HF) HF.back({ c, VW, VH, ppm, fine, playerX, heroX, gy:heroGY, L:heroL, fit:homeFit, RW, fitScale, now, night, dist, spd:S.speed });
   if (window.STRIP && !isHome && !onDyno) STRIP.mid(c, rlEnv);
   const lift = S.help ? S.help.lift * 0.075 : window.STRIP ? STRIP.lift : 0, liftX = playerX - heroL * 0.3;      /* nose up behind the tow truck, turning about the rear wheels */
   if (lift){ c.save(); c.transform(1, -lift, 0, 1, 0, lift * liftX); }
   smFx.draw(c, rlEnv, false);
   if (!isHome && !onDyno) wetFx.draw(c, rlEnv, false);
-  const hero = S.wreck ? smWreck(c, playerX, heroGY, body.len * ppm, S.wreck, rlEnv) : pxCarFine(c, Math.round(heroX - heroL * (isHome ? (homeBox.l + homeBox.r) / 2 : 0.5)), heroGY, heroL,
+  if (window.PLACE_ROAD && !isHome && !onDyno) PLACE_ROAD.draw(c, rlEnv, false);
+  const heroBig = !S.wreck && !isHome && !onDyno && S.pull && S.pull.big;                 /* nose or tail towards you: driving out of a place, or in */
+  const hero = S.wreck || heroBig ? smWreck(c, heroX, heroGY, heroBig ? heroL : body.len * ppm, S.wreck || heroBig, rlEnv) : pxCarFine(c, Math.round(heroX - heroL * (isHome ? (homeBox.l + homeBox.r) / 2 : 0.5)), heroGY, heroL,
     body.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), {
-      spin: S, wheelRot: (onDyno ? S.dynoDist : dist) / 0.33, flat:S.flatTire && S.blownWheel ? { at:S.blownWheel, wear:S.rimWear || 0 } : null, wheelspin: onDyno || S.uiPaused || (S.throttle || 0) < 0.3 || (S.slip || 0) < 0.3 ? 0 : S.slip, drive: S.drivetrain,
+      spin: S, wheelRot: (onDyno ? S.dynoDist : dist) / 0.33, flat:S.flatTire ? { at:S.blownWheel || "f", wear:S.rimWear || 0 } : null, wheelspin: onDyno || S.uiPaused || (S.throttle || 0) < 0.3 || (S.slip || 0) < 0.3 ? 0 : S.slip, drive: S.drivetrain,
       locked: onDyno ? (S.drivetrain === "awd" ? "" : S.drivetrain === "fwd" ? "r" : "f") : Math.abs(S.speed) < 2 ? "" : S.handbrake ? "r" : !absNow() && (S.brake || 0) > 0.85 && (S.slip || 0) > 0.6 ? "f" : "", brake: (S.brake || 0) > 0.08,
       signal: S.signal || 0, hazard: !!S.hazard, hyper: !!(S.headlightOut || (S.damage || 0) > 55),
       reverse: effGear() < 0, time: blinkT, night,
       lights: beams,
       speed: onDyno ? S.dynoV : S.speed, seed: 7, wet: cond === "rain" || cond === "storm",
-      flame: (S.flameUntil || 0) > (S.time || 0) && !!BACKFIRE[eng().id],
+      plume: true, flame: (S.flameUntil || 0) > (S.time || 0) && !!BACKFIRE[eng().id],
       damage: S.damage || 0, dirt: S.dirtLevel || 0,
       pitch: accelPitch + (HF ? HF.hero.pitch : 0) + (window.BURN && !isHome ? BURN.kick() : 0), slopePitch: -slope * 0.5,
       bounce: heave + feel.y + (S.hop || 0) * ppm + (window.LIFE && !isHome ? LIFE.dip : 0) + (window.BURN && !isHome ? BURN.hop(ppm) : 0) - lowBounce + lean * 0.9 + (onDyno ? Math.sin(now * 43) * DYR.load * 0.5 : 0), yaw: S.airborne ? 0 : (S.yaw || 0) + (S.burnSwing || 0), steer: S.steer || 0, lenM: body.len, brakeHeat: [pxHeatOf(S.brakeTempR || 0), pxHeatOf(S.brakeTemp || 0)]
@@ -152,15 +154,17 @@
   if (window.LIFE && !isHome && !onDyno && !S.wreck) LIFE.road(c, rlEnv, "car", hero);
   if (window.BURN){ if (!isHome) BURN.hero(c, hero, heroL, now, onDyno ? 0 : S.speed, rlEnv, heroGY); if (onDyno) BURN.near(c, rlEnv, true); } else if (S.engineFire && !S.wreck && !isHome) PXFIRE.engine(c, hero, heroL, now, onDyno ? 0 : S.speed);      /* 61o2, 99h2 */
   if (S.mode === "fire" && S.incidentDist && S.spraying && S.sprayLeft > 0 && Math.abs(S.speed) < 1.2 && Math.abs(S.distance - S.incidentDist) < 40){ const fx = onX(S.incidentDist), fy = yOf(S.incidentDist, 0) - roadTopOff, hk = Math.min(ppm * 11 / 132, (yOf(S.incidentDist, 0) - roadTopOff) / 116); PXFIRE.jet(c, hero.tailX + (hero.noseX - hero.tailX) * (fx > heroX ? .60 : .22), hero.roofY - heroL * .035, fx, fy - 38 * hk, now, Math.max(1, Math.round(heroL / 190))); }
+  if (window.PLACE_ROAD && !isHome && !onDyno) PLACE_ROAD.draw(c, rlEnv, true);
   if (onDyno) dynoFront(c, dynoAt, hero);
   if (HF) HF.front(c);
   if (lift) c.restore();
   /* headlight beam: a soft dithered cone on the road ahead */
   const noLamp = P3D.mine(), lampsOn = 2 - noLamp[0] - noLamp[1];
-  if (beams && lampsOn && (night || cond === "fog" || cond === "storm")){
+  const beamYaw = S.wreck ? S.wreck.yaw || 0 : heroBig ? heroBig.dir : S.yaw || 0;
+  if (beams && lampsOn && !((S.wreck || heroBig) && ((S.wreck || heroBig).kind === "roll" || Math.cos(beamYaw) < .5)) && !(S.pull && S.pull.dark) && (night || cond === "fog" || cond === "storm")){
     const bw = Math.round(92 * zoom + 40), cone = pxBeam(bw, Math.round(26 * zoom + 12), cond === "fog");
     c.save(); c.translate(Math.round(hero.noseX), Math.round(heroGY - (heroGY - hero.beltY) * 0.72));
-    if (S.yaw) c.transform(Math.cos(S.yaw), Math.sin(S.yaw) * 0.17, 0, 1, 0, 0);
+    if (beamYaw) c.transform(Math.cos(beamYaw), Math.sin(beamYaw) * 0.17, 0, 1, 0, 0);
     c.globalAlpha = (cond === "fog" ? 0.8 : 0.30) * lampsOn / 2; c.drawImage(cone, 0, -Math.round(cone.height * 0.36)); c.restore();   /* only the haze in the air; the road is lit in 61j */
   }
   if (!isHome && !onDyno){ smFx.car(hero, rlEnv, heroGY, dt); smFx.draw(c, rlEnv, true); wetFx.step(hero, rlEnv, dt); }
@@ -176,15 +180,14 @@
     PX.parts.push({ x, y, vx, vy, life, max: life, col, size });
   };
   /* smoke leaves from a real pipe end, the way the pipe points */
-  const puff = (v, life, col, size) => { const e = hero.ex || []; if (!e.length) return; const [x, y, a, b] = e[Math.floor(Math.random() * e.length)], n = Math.hypot(a, b) || 1, q = v * (1 + Math.random() * .6);
-    spawn(x + a / n * 3, y + b / n * 3, a / n * q, b / n * q - 6, life, col, size); };
+  const puff = (v, life, col, size) => { const e = hero.ex || []; if (!e.length) return; const [x, y, a, b] = e[Math.floor(Math.random() * e.length)], n = Math.hypot(a, b) || 1; if (!window.__upOpen) PLUME.fume(v, life, col, size); };
   /* smoke from a fault: bigger, thicker, and it climbs so it shows above the road */
-  const fume = (v, life, col, size) => { const n = PX.parts.length; puff(v, life, col, size); const q = PX.parts[PX.parts.length - 1]; if (q && (PX.parts.length > n || n > 199)){ q.vy -= 10 + Math.random() * 16; q.grow = 15; q.thick = 0.8; } };
+  const fume = (v, life, col, size) => { if ((hero.ex || []).length && !window.__upOpen) PLUME.fume(v, life, col, size, true); };
   const spd = Math.abs(S.speed || 0);
   const rateHit = perSec => Math.random() < Math.min(1, perSec * dt);
-  if (S.engineOn && !onDyno && eng().id !== "ev" && spd < 2 && rateHit(16))
-    puff(13, 0.8, "rgba(200,208,218,", 2);
-  if (!onDyno && (S.flameUntil || 0) > (S.time || 0) - 0.25 && eng().id !== "ev" && rateHit(16)) puff(30, 0.45, "rgba(120,122,130,", 2);   /* smoke after a backfire */
+  /* what every running engine breathes out: a lazy breath at idle, a hard gray stream when you rev it, a thin haze behind you when you pull. Held up high it runs rich and the stream turns darker */
+  if (S.engineOn && !onDyno && !eng().electric){ const rv = clamp(S.rpm / eng().redline, 0, 1.05), th = S.throttle || 0, hd = EXF.st.hold || 0, rich = Math.round(196 - 82 * hd - 24 * th); 
+    if (rateHit(spd < 2 ? 15 + 34 * th * rv : (4 + 24 * th * rv) * clamp(1.3 - spd / 60, .35, 1))) puff(12 + 62 * th * rv, spd < 2 ? .9 : .45, "rgba(" + rich + "," + (rich + 4) + "," + (rich + 12) + ",", 2 + (th * rv > .5 ? 1 : 0)); }
   if (onDyno && !DYP.ready && S.dynoV > 12 && S.dynoTq > 0 && S.throttle > 0.5 && rateHit(6 + Math.min(26, S.dynoTq / 25))) for (const [i, x] of [hero.wxR, hero.wxF || hero.wxR].entries()) if (S.drivetrain === "awd" || (S.drivetrain === "fwd") === (i === 1)) spawn(x - 4, heroGY - 2, -26 - Math.random() * 22, -10 - Math.random() * 12, 0.8, "rgba(215,220,228,", 3);   /* tyres get hot on the rollers */
   if ((S.soot || 0) > .12 && rateHit(46 * S.soot)) fume(30 + 14 * S.soot, .75 + .5 * S.soot, S.soot > .7 ? "rgba(30,31,34," : "rgba(58,60,66,", 3 + Math.round(2 * S.soot));      /* a diesel with your foot down: more fuel than air for a moment (45c) */
   if (window.REAL) REAL.start.pipe(c, hero, { spawn, puff, fume, rate:rateHit });      /* breath and water of a cold engine, 97r1 */
@@ -225,6 +228,7 @@
     c.fillStyle = p.col + a.toFixed(2) + ")";
     c.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), Math.round(s), Math.round(s * 0.75));
   }
+  if (!onDyno && !window.__upOpen) PLUME.frame(c, hero, heroL, dt, { spd:S.speed || 0, ppm, dark:PXL.n || 0 });      /* fumes, smoke and fire from the pipe: one cloud, 61r */
   /* speed lines */
   if (spd > 34){
     c.fillStyle = "rgba(255,255,255,.30)";

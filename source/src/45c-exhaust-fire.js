@@ -12,9 +12,11 @@
    goes, as hard as it is big, and the next one needs a new amount. So one
    lift gives a single crack, the next a short run, the next nothing.
    A flame is only ever a pop that was big enough to come out of the tip.
+     EXF.st.hold              0..1, how long and how high the engine has been held up: bigger, longer flames
      EXF.step(dt, throttle)  every physics step      EXF.amount()  0..1.3, what this car lets out
      EXF.pop(g, why)         one pop, heard, felt and maybe seen, all in the same moment
-     EXF.tongue(...)         the picture of a flame, for every place that draws one
+     EXF.tongue(...)         fire at the pipe of another car. Your own car's fire and fumes are one cloud: 61r
+     EXF.muff(id)             how the muffler on the car breathes and burns (MUFF)      EXF.state()  the state of the car: how big fire can get
      EXF.log                 the last pops: { t, g, rpm, why, flame }
    ================================================================ */
 const EXF = window.EXF = (function(){
@@ -48,8 +50,27 @@ const EXF = window.EXF = (function(){
     rot4:  { own:1.05, map:1.45, ms:2.2, deep:0.15, run:1.45, fire:0.56, lick:1.35, big:0.24 }
   };
   /* these leave the factory with a sport mode that lets a little through: a few small ticks when you lift, never a flame */
+  /* every muffler breathes in its own way, and new ones have to as well. One row for each id of EXHAUST.LIST (52b). An id that has no row
+     gets one worked out from its own numbers (rowFor), so no two are ever the same.
+     fumes: fv how fast they leave, fs how thick a puff is, fl how long they hang, fd how dense, beat 0 a steady stream .. 1 lumps, tint
+     pops:  puff how much smoke, ms how long the crack is, deep darker or drier
+     fire:  size, ln long, fat, v fast, a how far it spreads, tear 0 whole .. 1 in shreds, soot, lean how blue, mix more of [lick, spear, ball, spit, knots] */
+  const MUFF = {
+    factory:  { fv:.80, fs:1.05, fl:1.10, fd:.75, beat:0,   tint:[186,190,198], puff:.45, ms:1.35, deep:.10, size:.50, ln:.70, fat:.9, v:.8,  a:1,   tear:0,   soot:.8,  lean:0,   mix:[2,0,1,0,0] },
+    quiet:    { fv:.50, fs:1.30, fl:1.35, fd:.50, beat:0,   tint:[206,210,216], puff:.30, ms:1.60, deep:.20, size:.40, ln:.60, fat:1,  v:.6,  a:1.2, tear:0,   soot:.6,  lean:0,   mix:[2,0,1,0,0] },
+    sport:    { fv:1.05,fs:.90,  fl:.90,  fd:.90, beat:.15, tint:[172,178,188], puff:.80, ms:1.10, deep:.06, size:.80, ln:.78, fat:.95,v:.95, a:1,   tear:.15, soot:.75, lean:.3,  mix:[1.5,0,0,4,0] },
+    titan:    { fv:1.45,fs:.66,  fl:.70,  fd:.65, beat:0,   tint:[170,186,210], puff:.70, ms:.72,  deep:-.2, size:.92, ln:1.35,fat:.66,v:1.3,  a:.5,  tear:.05, soot:.35, lean:2.2, mix:[.5,5,-2,0,1] },
+    straight: { fv:1.65,fs:1.00, fl:1.00, fd:1.10,beat:.55, tint:[150,152,158], puff:1.15,ms:1.00, deep:0,   size:1.10,ln:1.25,fat:1,  v:1.15, a:.9,  tear:.35, soot:1,   lean:.2,  mix:[4,0,0,0,2.5] },
+    none:     { fv:1.10,fs:1.55, fl:1.25, fd:1.40,beat:.90, tint:[116,114,116], puff:1.60,ms:1.25, deep:.15, size:1.25,ln:.80, fat:1.5,v:.85, a:1.9, tear:.60, soot:1.7, lean:0,   mix:[1,-3,5,1.5,0] }
+  }, BYTYPE = { stock:"quiet", sport:"factory", cat:"sport", titanium:"titan", straight:"straight", open:"none" }, made = {};
+  function rowFor(q){
+    let h = 7; for (const ch of q.id) h = (h*31 + ch.charCodeAt(0)) >>> 0; const n = i => ((h >>> i*5) & 31)/31, o = clamp(((q.db || 96) - 82)/37, 0, 1), light = clamp(-(q.kg || 0)/26, 0, 1), v = (a, b, i) => (a + (b - a)*o)*(.82 + .36*n(i));
+    return { fv:v(.5, 1.7, 0), fs:v(1.2, 1.1, 1)*(1 - .3*light), fl:v(1.3, .95, 2), fd:v(.5, 1.2, 3), beat:clamp(o*1.3*n(4), 0, .9), tint:[200 - 80*o, 204 - 80*o, 212 - 78*o + 20*light], puff:v(.3, 1.4, 5), ms:v(1.5, .95, 0), deep:.25*(n(1) - .5), size:v(.4, 1.2, 2), ln:v(.7, 1.15, 3), fat:v(1, 1.05, 4), v:v(.7, 1.1, 5), a:.6 + n(0), tear:.5*o*n(3), soot:.5 + n(2), lean:light*1.6*n(1), mix:[3*n(0), 4*n(2)*light, 3*n(3), 3*n(4), 2.5*n(5)*o] };
+  }
+  /* the muffler on your car now. id: another one, by its id in the exhaust list */
+  const muff = id => { const q = id === undefined ? S.pipeFit : window.EXHAUST && EXHAUST.fit(id); if (!q) return MUFF[id === undefined ? BYTYPE[type()] : id] || MUFF.factory; return MUFF[q.id] || made[q.id] || (made[q.id] = rowFor(q)); };
   const FACTORY = /^(rally|perfwagon|gt|supercar|vanta|hyperion|track|trackhyper|hatch_cup|muscle_mk2|jdm_neo|jdm_attack)/;
-  const LOW = 3000, log = [], st = { was:0, W:0, over:null, pocket:0, need:0.3, lag:0, at:-9, ext:0, boost:0, soot:0 }, R = Math.random;
+  const LOW = 3000, log = [], st = { was:0, W:0, over:null, pocket:0, need:0.3, lag:0, hold:0, at:-9, ext:0, boost:0, soot:0 }, R = Math.random;
   const type = () => S.exhaustType in PASS ? S.exhaustType : "sport", pass = () => PASS[type()], open = () => pass() >= 0.5;
   const row = () => { const E = eng(); return E.electric || E.diesel || S.backfireMode === "off" ? null : ENG[E.id] || null; };
   const map = () => clamp([0, 0.30, 0.85, 1][clamp(S.crackleMap | 0, 0, 3)] + (S.e85 ? 0.12 : 0) + ((S.tuneMix || 100) > 106 ? 0.15 : 0), 0, 1.1);
@@ -57,40 +78,51 @@ const EXF = window.EXF = (function(){
   const sporty = () => { const b = BODIES[S.bodyIdx] || {}; return FACTORY.test(b.style || "") || FACTORY.test(b.like || ""); };
   /* what this engine, tune and pipe let out */
   function amount(){ const q = row(); if (!q) return 0; const t = map(), a = pass()*(q.own + Math.max(0, q.map - q.own)*Math.min(1, t)); return !open() && sporty() ? Math.max(a, 0.15) : a; }
-  function heat(){ const h = clamp(((S.exhaustHeat || 0) - 0.52)/0.50, 0, 1), c = clamp((S.temp - 45)/38, 0, 1); return Math.pow(h, 1.2)*(0.10 + 0.90*c); }
-  const gearF = () => { const g = Math.abs(effGear()); return g === 0 ? 0.80 : clamp(1.16 - 0.055*(g - 1), 0.85, 1.16); };
+  function heat(){ const h = Math.max(clamp(((S.exhaustHeat || 0) - 0.52)/0.50, 0, 1), clamp(st.hold*1.15 - 0.1, 0, 1)), c = clamp((S.temp - 45)/38, 0, 1); return Math.pow(h, 1.2)*(0.10 + 0.90*c); }
+  const gearF = () => { const g = Math.abs(effGear()); return g === 0 ? 0.80 + 0.30*st.hold : clamp(1.16 - 0.055*(g - 1), 0.85, 1.16); };
   const fresh = () => { st.need = 0.16 + 0.95*Math.pow(R(), 1.7); };
 
+  /* the state of the car, right now. s: 0..1 how much there is to burn and how hot it all is. It sets how big the fire gets.
+     A cold, tired or nearly empty car manages a flicker; a hot, tuned one held at the red line throws the big ones.
+     wild: a sick engine misses strokes, so its fire is all sizes and sooty. smoke: what comes out with it when something is wrong */
+  function state(why){
+    const E = eng(), P = window.ENGINE_PARTS ? ENGINE_PARTS.state() : {}, sh = clamp((S.rpm/E.redline - 0.42)/0.55, 0, 1), b = E.turbo ? clamp((S.boost || 0)/E.turbo.maxBoost, 0, 1) : 0, foul = S.plugFoul || 0, rings = P.pistons || 0, valves = P.valves || 0, hurt = clamp(S.hurt || 0, 0, 1), cool = S.coolantLow ? 1 : P.gasket || 0;
+    let s = 0.28*heat() + 0.17*sh + 0.25*st.hold + 0.16*Math.min(1, map()) + 0.14*Math.max(b, st.W || 0) + (why === "antilag" ? 0.12 : 0);
+    s *= (1 - 0.38*rings)*(1 - 0.25*valves)*(1 - 0.35*cool)*(1 - 0.20*hurt)*(S.fuel !== undefined && S.fuel < 6 ? 0.65 : 1)*(S.temp < 60 ? 0.6 : 1);
+    return { s:clamp(s, 0, 1), wild:clamp(0.9*foul + 0.6*valves + 0.4*hurt + ((S.missUntil || 0) > (S.time || 0) ? 0.5 : 0), 0, 1), rich:clamp(foul + 0.4*st.hold, 0, 1), smoke:cool > 0.4 ? [232, 236, 242] : rings > 0.4 || (S.oilLevel ?? 1) < 0.35 ? [112, 134, 196] : foul > 0.5 ? [40, 38, 40] : null };
+  }
   function pop(g, why, force){
     const q = row(), E = eng(), now = S.time || 0; if (!q && !force) return 0; if (now - st.at < 0.03 + 0.03*R() && now >= st.at) return 0; st.at = now; const p = q || ENG.v8, sh = clamp(S.rpm/E.redline, 0.1, 1.1);
     g = clamp(g, 0.05, 1.5); if (!open() && !force) g = Math.min(g, 0.34);
     /* big ones, and only through an open pipe, reach the tip still burning */
-    const lag = why === "antilag", hard = why !== "limiter" || p.fire > 0.4;
-    const fl = force ? 1 : open() && hard && g > 0.50 && sh > 0.42 && R() < (lag ? Math.max(0.5, p.fire*1.6) : p.fire*(0.7 + 0.7*clamp((g - 0.5)/0.7, 0, 1))) ? 1 : 0;
+    const lag = why === "antilag", hard = why !== "limiter" || p.fire > 0.4 || st.hold > 0.5;
+    const fl = force ? 1 : open() && hard && g > 0.50 && sh > 0.42 && R() < (lag ? Math.max(0.5, p.fire*1.6) : Math.max(0.20, p.fire)*(0.88 + 0.24*clamp((g - 0.5)/0.7, 0, 1))) ? 1 : 0;
     /* the sound goes into the engine's own pipe; without the live engine a recorded crack stands in */
-    const ms = p.ms*(0.75 + 0.55*R())*(g > 1 ? 1.35 : 1);
-    if (typeof liveOn === "function" && liveOn() && LIVE.mode === 2) liveSend({ pop:clamp(0.25 + 1.65*g, 0.2, 2.6)*SND.crackle, bank:R() < 0.5 ? 1 : 0, ms, deep:p.deep });
+    const M = muff(), Z = state(why), deep = clamp(p.deep + M.deep, 0, 1), ms = p.ms*M.ms*(0.75 + 0.55*R())*(g > 1 ? 1.35 : 1);
+    if (typeof liveOn === "function" && liveOn() && LIVE.mode === 2) liveSend({ pop:clamp(0.25 + 1.65*g, 0.2, 2.6)*SND.crackle, bank:R() < 0.5 ? 1 : 0, ms, deep });
     else if (AC && A) popRaw(g > 0.9 && p.deep > 0.5 ? "pop3" : R() < 0.15 + p.deep*0.6 ? ["pop1","pop2","pop3"][Math.floor(R()*3)] : R() < 0.5 ? "crk1" : "crk2", clamp(0.14 + 0.62*g, 0.1, 1)*SND.crackle*camNow()[0], (0.82 + R()*0.36)*(1.12 - 0.30*p.deep), (R() - 0.5)*0.2);
     haptic("pop", clamp(g*(0.4 + 0.6*p.deep), 0.1, 1)); if (g > 0.85) S.shake = Math.max(S.shake || 0, 0.10 + 0.12*p.deep);
     if (fl){
-      const k = clamp((g - 0.3)*(0.55 + 0.55*sh)*p.lick, 0.3, 1.5), dur = 0.055 + 0.035*k + 0.02*R();
-      S.flameUntil = now + dur; S.flameShot = { at:now, dur, k, blue:clamp(1.15 - 0.55*p.lick - 0.25*R() + (lag ? 0.1 : 0), 0.05, 0.85), seed:Math.floor(R()*1e6) };
+      const luck = Math.exp((R() + R() + R() - 1.5)*(0.55 + 0.75*Z.wild)), k = clamp((0.13 + 1.62*Math.pow(Z.s, 1.55))*(0.62 + 0.42*g)*p.lick*M.size*luck*(why === "blown" ? 1.6 : 1), 0.10, 2.6), dur = 0.17 + 0.12*Math.min(1, k*2) + 0.07*k + 0.05*R();
+      const f = S.flameShot = look(E.id, type(), why, k, dur, M, Z); f.at = now; f.dur *= f.keep; S.flameUntil = now + f.dur;
       if (S.mode === "dyno" && typeof DYR !== "undefined") DYR.pops.push({ t:performance.now()/1000, g:clamp(k*0.8, 0.3, 1.1) });
     }
-    log.push({ t:now, g, rpm:S.rpm, why, flame:fl }); if (log.length > 400) log.shift(); return g;
+    PLUME.pop(g, fl ? S.flameShot : null, why, { puff:M.puff, fv:M.fv, fs:M.fs, c:Z.smoke || M.tint }); log.push({ t:now, g, rpm:S.rpm, why, flame:fl }); if (log.length > 400) log.shift(); return g;
   }
   let popRaw = (n, g, r, p) => playSampleOneShot(n, g, r, p);
 
   function step(dt, thr){
     const E = eng(), q = row(), rpm = S.rpm, sh = rpm/E.redline, was = st.was; st.was = thr;
-    soot(dt, thr, E); if (!q || !S.engineOn || S.cranking > 0){ st.W = 0; st.over = null; st.pocket = 0; return; }
+    soot(dt, thr, E); if (!q || !S.engineOn || S.cranking > 0){ st.W = 0; st.hold = 0; st.over = null; st.pocket = 0; return; }
+    /* holding it up high, in neutral, on the launch limiter or in gear: every second makes the pipe hotter and the fuel in it more. Let go after a long hold and the big ones come */
+    const high = thr > 0.3 ? clamp((sh - 0.55)/0.35, 0, 1)*clamp(thr*1.3, 0, 1) : 0; st.hold += (high - st.hold)*(1 - Math.exp(-dt/(high > st.hold ? 2.6 : 1.7)));
     /* fuel on the walls and in the pipe: what the last second of pulling left behind */
     const goal = thr > 0.5 ? thr*clamp((sh - 0.28)/0.42, 0, 1) : 0; st.W += (goal - st.W)*(1 - Math.exp(-dt/(goal > st.W ? 0.45 : thr < 0.12 ? 2.4 : 0.7)));
     const M = amount(), H = heat(), lag = lagOn(), J = gearF(); if (M < 0.012 && !lag){ st.over = null; return; }
     /* you lift */
     if (was > 0.5 && thr <= 0.5) st.fall = 0.25; if (st.fall > 0) st.fall -= dt;
     if (thr < 0.12 && st.fall > 0 && rpm > LOW && sh > 0.42){
-      st.fall = 0; const e = M*H*J*clamp(st.W*1.25, 0, 1)*(0.50 + 0.60*sh), r = R(), none = clamp(0.62 - 1.25*e, 0.07, 0.97), one = none + (1 - none)*(0.42 - 0.26*Math.min(1, e))*(1.5 - 0.5*q.run);
+      st.fall = 0; const e = M*H*J*clamp(st.W*1.25, 0, 1)*(0.50 + 0.60*sh)*(1 + 0.35*st.hold), r = R(), none = clamp(0.62 - 1.25*e, 0.07, 0.97), one = none + (1 - none)*(0.42 - 0.26*Math.min(1, e))*(1.5 - 0.5*q.run);
       st.pocket = 0; fresh(); st.over = r < none ? null : { e, from:rpm, wait:0.05 + R()*0.16, left:r < one ? 9 : 0.25 + R()*(0.35 + 1.15*Math.min(1.1, e))*q.run, n:r < one ? 1 : 99 };
     }
     const O = st.over;
@@ -122,18 +154,34 @@ const EXF = window.EXF = (function(){
     if (!E.diesel || !S.engineOn){ S.soot = 0; return; }
     const b = E.turbo ? clamp((S.boost || 0)/E.turbo.maxBoost, 0, 1) : 0.6, want = clamp((thr - 0.55)/0.45, 0, 1)*(0.30 + 1.10*(1 - b))*clamp((S.load || 0)*1.4, 0.45, 1)*(1 + 0.22*(S.crackleMap | 0)); S.soot = (S.soot || 0) + (clamp(want, 0, 1.4) - (S.soot || 0))*(1 - Math.exp(-dt/(want > (S.soot || 0) ? 0.14 : 0.55)));
   }
-  /* a short sharp tongue: blue where it leaves the pipe, white hot inside, orange at the end, gone in a blink.
-     x, y = the tip on the screen, ux, uy = where it points, L = length of the car, U = size of one dot */
-  function tongue(c, x, y, ux, uy, L, U, o){
-    const f = S.flameShot; if (!f) return; const a = clamp(((S.time || 0) - f.at)/f.dur, 0, 1), up = a < 0.25 ? 0.6 + 1.6*a : 1 - (a - 0.25)*0.95, n = Math.max(U*3, L*(0.055 + 0.085*f.k)*up*(o && o.far || 1)), wd = Math.max(U, L*0.0105*(0.7 + 0.5*f.k)), s = f.seed + (o && o.i || 0)*17, day = o && o.night ? 1 : 0.62; U = Math.max(1, U);
-    const was = c.globalAlpha; for (const [from, to, w, col, al] of [[0, 1, 1.25, "#e2571a", 0.75], [0.04, 0.80, 0.95, "#ff9a2e", 0.95], [0, 0.40, 1.05, "#4f8dff", 0.35 + 0.6*f.blue], [0.02, 0.46, 0.55, "#eaf3ff", 1]]){
-      c.fillStyle = col; c.globalAlpha = was*al*day*(1 - a*0.55);
-      for (let v = n*from; v < n*to; v += U){ const z = (v - n*from)/(n*(to - from)), h = Math.max(U, Math.round(wd*w*(0.55 + 1.5*z)*Math.sqrt(Math.max(0, 1 - z))*2)), wob = (pxHash(s + Math.floor(z*6)) - 0.5)*wd*1.5*z, X = x + ux*v - uy*wob, Y = y + uy*v + ux*wob; c.fillRect(Math.round(X - (Math.abs(uy) > 0.7 ? h/2 : 0)), Math.round(Y - (Math.abs(uy) > 0.7 ? 0 : h/2)), Math.abs(uy) > 0.7 ? h : Math.ceil(U), Math.abs(uy) > 0.7 ? Math.ceil(U) : h); } }
-    c.globalAlpha = was;
+  /* no two flames alike. Five shapes, and what comes out depends on the engine, on the pipe, and on what lit it:
+     lick  long, torn, waving (turbo engines)      spear  thin, fast and straight (V10, V12, high-revving engines)
+     ball  fat, rolling, sooty (old V8, V-twin)    spit   short sharp bursts one behind the other (rotary)
+     knots a hard jet with bright knots in it (anti-lag, big turbos) */
+  const KINDS = ["lick", "spear", "ball", "spit", "knots"], MIX = {
+    v8:[2,0,7,0.5,0], bbv8:[1.5,0,8,0.5,0], scv8:[3,0.5,5,0.5,1], ttv8:[4,0.5,3,0.5,2], fpv8:[2,6,0.5,1,0.5], vtwin:[1.5,0,7,1.5,0], i8:[2,0,7,0,0],
+    i4t:[5,1,0.7,1.6,2], i3t:[5,1,0.6,1.6,1], i5t:[4,1,1.2,1.6,3], i6t:[4.5,2,1,1,2.5], v6t:[4.5,1,1.6,1,2], flat4t:[4,0.5,2.6,1.6,2], w16:[3,1,3,0.5,3],
+    na4:[2,5,0.4,2,0], sb4:[1,6,0.3,2.6,0], i6:[3,4,0.8,0.8,0], v6:[3.5,2,1.6,0.8,0], flat6:[2,5.5,0.8,1,0.4], v10:[1.2,7,0.3,1.6,0.6], v12:[1.5,6.5,0.5,0.8,0.6], rotary:[2,1,0.8,6.5,1.4], rot4:[1.6,1.6,0.8,6,1.6] };
+  const from = (a, u) => { let s = 0; for (const v of a) s += v; u *= s; for (let i = 0; i < a.length; i++) if ((u -= a[i]) < 0) return i; return 0; };
+  function look(id, pipe, why, k, dur, M, Z){
+    M = M || muff(BYTYPE[pipe] === "factory" ? "" : BYTYPE[pipe]); Z = Z || { wild:0, rich:0 };
+    const m = (MIX[id] || MIX.i4t).slice(), old = /^(v8|bbv8|vtwin|i8|scv8)$/.test(id), rot = /^rot/.test(id), high = /^(v10|v12|fpv8|flat6|sb4|na4)$/.test(id), lean = (S.e85 ? 2.5 : 0) + M.lean;
+    if (why === "down"){ m[2] += 2.5; m[3] += 1.5; m[1] *= 0.5; } else if (why === "antilag"){ m[4] += 6; m[3] += 2; m[0] *= 0.6; } else if (why === "lift") m[0] += 1;
+    M.mix.forEach((v, i) => { m[i] = Math.max(0.1, m[i] + v); }); if (Z.wild > 0.3){ m[2] += 3*Z.wild; m[3] += 2*Z.wild; }
+    let kind = from(m, R()); if (kind === st.last && R() < 0.55) kind = from(m, R()); st.last = kind;
+    let pal = ["orange","gold","soot","blue","violet"][from([4, 2.5 + (rot ? 2 : 0), (old ? 4 : 0.3)*M.soot + (M.soot > 1.2 ? 2 : 0) + 6*Z.rich*Z.rich, 0.25 + lean*0.8 + (high ? 1.1 : 0), 0.6 + lean*0.6 + (high || rot ? 1 : 0)], R())]; if (kind === 2 && pal === "blue") pal = "orange";
+    return { k, dur, keep:[1, 0.75, 1.25, 0.95, 1.05][kind]*(0.85 + 0.35*R()), kind:KINDS[kind], pal, ln:M.ln*(0.68 + 0.72*Math.pow(R(), 1.3)), fat:M.fat*(0.78 + 0.55*R()), v:M.v, a:M.a, tear:clamp(M.tear + 0.5*Z.wild, 0, 0.85), dirt:M.soot*(1 + 0.8*Z.rich), smoke:Z.smoke || null, curl:R()*1.7 - 0.35, one:R(), blue:0.3 + 0.55*R(), seed:Math.floor(R()*1e6) };
   }
-  /* 0..1, how bright the flash is right now, for the light on the bumper and the road */
-  const glow = () => { const f = S.flameShot; if (!f || (S.flameUntil || 0) <= (S.time || 0)) return 0; return clamp(0.35 + 0.55*f.k, 0, 1)*(1 - 0.6*clamp(((S.time || 0) - f.at)/f.dur, 0, 1)); };
-  return { step, event, pop, button, amount, heat, open, map, tongue, glow, log, st, ENG, PASS, raw:f => { popRaw = f; } };
+  /* fire from a car that is not yours: a small cloud of its own (61r) */
+  const others = new Map();
+  function tongue(c, x, y, ux, uy, L, U, o){
+    const id = Math.round(L/3) + "|" + (o && o.i || 0), T = performance.now()/1000; let q = others.get(id); if (!q){ if (others.size > 8) others.clear(); others.set(id, q = { s:PLUME.stage(), at:0, was:T, pipe:["cat","titanium","straight","open","straight"][Math.floor(R()*5)] }); }
+    const dt = clamp(T - q.was, 0, 0.05); q.was = T; if (T - q.at > 0.30 + 0.25*R()){ q.at = T; q.s.pop(0.6 + 0.4*R(), look(["v8","i4t","v10","i5t"][Math.floor(R()*4)], q.pipe, "lift", 0.2 + 1.0*R()*R(), 0.3)); }
+    q.s.frame(c, { ex:[[x, y, ux, uy]] }, L, dt, { spd:0, ppm:0, dark:o && o.night ? 1 : 0 });
+  }
+  /* 0..1, how bright the fire is right now, for the light on the bumper and the road */
+  const glow = () => Math.max(PLUME.glow(), (S.flameUntil || 0) > (S.time || 0) ? 0.12 : 0);
+  return { step, event, pop, button, amount, heat, open, map, tongue, glow, log, st, ENG, PASS, MUFF, muff, state, look, KINDS, raw:f => { popRaw = f; } };
 })();
 /* the old doors lead here now */
 backfirePop = function(scale){ const down = S.lastShiftDir < 0 && S.time - (EXF.downAt || -9) > 0.05; if (scale === 0.9 && down && S.mode !== "meet"){ EXF.downAt = S.time; EXF.event("down"); } };

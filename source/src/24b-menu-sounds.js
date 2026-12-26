@@ -18,7 +18,7 @@ const UISND = { at:-9e9, name:"", tick:-9e9, x:null, strip:{}, loops:{} };
 /* name: [sound, how long it is made for in ms; { ms } stretches it to fit the picture] */
 const UI_SCENES = { start:["title_start", 1200], brand:["logo_in", 700], neon:["neon_on", 400], spray:["paint_sweep", 420], sold:["car_sold", 2500] };
 const UI_LOOPS = { table:["turntable", 0.10] };      /* name for uiLoop: [sound, level at 1] */
-S.uiSound = "garage";            /* merk picked garage. Others: smooth, race; plain is one quiet click for everything. Not a setting and not saved, so change it here */
+S.uiSound = "garage";            /* the owner picked garage. Others: smooth, race; plain is one quiet click for everything. Not a setting and not saved, so change it here */
 function uiSnd(name, o){
   o = o || {}; const now = performance.now(), dir = o.dir < 0 ? -1 : o.dir > 0 ? 1 : 0;
   if (!S.sound) return false;

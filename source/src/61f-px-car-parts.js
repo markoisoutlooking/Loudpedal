@@ -14,7 +14,7 @@ function p3Finish(fin, s, px){
   const sky = P3_FIN.sky || (P3_FIN.sky = P3_SKY.map(q => [q[0], hex(q[1])])), steps = (T, f) => { f = clampN(f, 0, 7); let i = 1; while (i < T.length - 1 && f > T[i][0]) i++; const a = T[i-1], b = T[i]; return mix(a[1], b[1], (f - a[0]) / (b[0] - a[0])); };
   /* light straight on the panel: from above, from the player's side, a little from the front */
   const lit = N => clampN(N[1]*.55 + N[2]*.40 + N[0]*.16, -.45, .95), soft = (N, y) => 3.25 - (lit(N) - .42)*4.6 + clampN((s.sill + 46 - y) / 90, 0, 1)*1.1;
-  const fine = clampN((9 - px) / 5, .15, 1), bump = (v, at, w) => Math.exp(-Math.pow((v - at) / w, 2)), grain = (x, y, z) => hs(Math.floor(x/px)*3.37 + Math.floor((y + z*.7)/px)*91.7);
+  const fine = s.calm ? .16 : clampN((9 - px) / 5, .15, 1), bump = (v, at, w) => Math.exp(-Math.pow((v - at) / w, 2)), grain = (x, y, z) => hs(Math.floor(x/px)*3.37 + Math.floor((y + z*.7)/px)*91.7);
   const metal = (b, c) => { const m = Math.max(b[0], b[1], b[2], 1), hi = Math.max(c[0], c[1], c[2]) / 255; return c.map((v, i) => v*(1 - (1 - (b[i] + 40)/(m + 40))*(1 - Math.pow(hi, 5)*.75)) * (.62 + .38*Math.min(1, m/215))); };
   const FIN = {
     /* deep clear coat: the reflection as sharp as it comes */

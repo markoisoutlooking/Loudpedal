@@ -39,7 +39,13 @@ var PARTS = {
   susp:  { name:"Suspension", cost:[700,1700,3800], stages:["Sport springs","Coilovers","Race suspension"], note:"Quicker steering, more corner grip and less body roll." },
   aero:  { name:"Downforce kit", cost:[900,2200,4600], stages:["Street kit","Sport kit","Race kit"], note:"More grip the faster you go. Costs some top speed." },
   weight:{ name:"Weight reduction", cost:[1000,1000,1000], stages:["Seats and trim out","Light panels and glass","Carbon everything"], note:"Each stage takes 4.5% off the weight. Helps everything." },
-  cage:  { name:"Roll cage and harness", cost:[1300], stages:["Welded cage"], note:"Less crash damage. Adds a little weight." }
+  cage:  { name:"Roll cage and harness", cost:[1300], stages:["Welded cage"], note:"Less crash damage. Adds a little weight." },
+  ign:   { name:"Plugs and coils", cost:[300,1100], hp:1, stages:["Iridium plugs","Race coil packs"], note:"A hotter, steadier spark. A little more power, and room for 1 to 2 more degrees of timing." },
+  fuel:  { name:"Fuel pump and injectors", cost:[650,1700], hp:1, stages:["High-flow pump","Big injectors and rail"], note:"More fuel when boost and revs are high: room for more boost and a richer mix, and the engine runs a little cooler. You hear the bigger pump prime when you start." },
+  mounts:{ name:"Engine mounts", cost:[400,1100], stages:["Poly mounts","Solid race mounts"], note:"The engine rocks less, so shifts land quicker and the tires hop less on launch. Harsher on rough roads and dirt." },
+  brace: { name:"Chassis bracing", cost:[500,2400], stages:["Strut tower bar","Seam welded chassis"], note:"A stiffer body: sharper turn-in, quicker response and less body roll." },
+  rims:  { name:"Light wheels", cost:[1200,3400], stages:["Flow formed wheels","Forged magnesium wheels"], note:"Less weight spinning at each corner, so the car speeds up and stops a little better and answers the wheel quicker. The wheel style you picked stays the same." },
+  drv:   { name:"Driveshaft and axles", cost:[700,1600], stages:["Carbon driveshaft","Race axles"], note:"Less spinning weight between the gearbox and the wheels, so the engine revs up quicker and the car pulls harder in low gears." }
 };
 var TIRES = {
   street: { name:"Street", cost:0, note:"Fine for everything, best at nothing." },
@@ -53,9 +59,9 @@ var TIRES = {
 var pm = function(d, list){ return function(f, k){ var v = list[Math.min(f[k] || 0, list.length - 1)]; return [d - v, d + v]; }; };
 var by = function(part, fn){ return function(f){ return fn(f, part); }; };
 var SET = {
-  boost:  { name:"Boost", part:"ecu", def:100, unit:"%", lim:function(f){ return [70, [100,112,125,140][f.ecu || 0] + 8 * (f.forged || 0)]; } },
-  timing: { name:"Ignition timing", part:"ecu", def:0, unit:"°", lim:function(f){ return [-4, [2,4,6,8][f.ecu || 0] + (f.forged || 0)]; } },
-  mix:    { name:"Fuel mix", part:"", def:100, unit:"%", lim:function(){ return [85, 115]; } },
+  boost:  { name:"Boost", part:"ecu", def:100, unit:"%", lim:function(f){ return [70, [100,112,125,140][f.ecu || 0] + 8 * (f.forged || 0) + [0,6,14][f.fuel || 0]]; } },
+  timing: { name:"Ignition timing", part:"ecu", def:0, unit:"°", lim:function(f){ return [-4, [2,4,6,8][f.ecu || 0] + (f.forged || 0) + (f.ign || 0)]; } },
+  mix:    { name:"Fuel mix", part:"", def:100, unit:"%", lim:function(f){ return [85, 115 + 4 * (f.fuel || 0)]; } },
   cam:    { name:"Cam timing", part:"cams", def:0, unit:"°", need:"cams", lim:function(){ return [-10, 10]; } },
   rev:    { name:"Rev limit", part:"", def:100, unit:"%", lim:function(){ return [80, 100]; } },
   shot:   { name:"Nitrous shot", part:"nos", def:50, unit:"", need:"nos", lim:function(){ return [0, 100]; } },
@@ -68,17 +74,22 @@ var SET = {
   bal:    { name:"Anti-roll balance", part:"susp", def:0, unit:"", lim:by("susp", pm(0, [0,20,35,50])) },
   wing:   { name:"Downforce", part:"aero", def:40, unit:"%", lim:function(f){ return [[20,10,0,0][f.aero || 0], [60,75,90,100][f.aero || 0]]; } },
   bias:   { name:"Brake balance", part:"cal", def:58, unit:"% front", lim:by("cal", pm(58, [0,4,8,12])) },
-  lock:   { name:"Diff lock", part:"diff", def:50, unit:"%", need:"diff", lim:by("diff", pm(50, [0,20,50])) }
+  lock:   { name:"Diff lock", part:"diff", def:50, unit:"%", need:"diff", lim:by("diff", pm(50, [0,20,50])) },
+  /* new on Dec 26: wheel alignment, throttle map and how much spin traction control allows */
+  camber: { name:"Camber", part:"susp", def:-10, unit:"°", lim:function(f){ var s = f.susp || 0; return [[-10,-18,-30,-40][s], [-10,-6,-4,0][s]]; } },
+  toe:    { name:"Toe", part:"susp", def:0, unit:"°", lim:by("susp", pm(0, [0,3,6,10])) },
+  thr:    { name:"Throttle response", part:"ecu", def:50, unit:"%", need:"ecu", lim:function(f){ return [[50,30,20,10][f.ecu || 0], [50,75,90,100][f.ecu || 0]]; } },
+  tcs:    { name:"Traction slip", part:"ecu", def:0, unit:"%", need:"ecu", lim:function(f){ return [0, [0,10,20,30][f.ecu || 0]]; } }
 };
 for (var gi = 1; gi <= 8; gi++) SET["g" + gi] = { name:"Gear " + gi, part:"box", def:100, unit:"%", lim:by("box", pm(100, [0,0,0,15])) };
 
 var PRESETS = [
   { id:"std", name:"Standard", note:"Every setting back to normal.", set:{} },
-  { id:"grip", name:"Corners", note:"Stiff, low, lots of downforce.", set:{ stiff:78, height:22, wing:85, psi:33, bal:8, lock:55, bias:57, final:104, boost:108 } },
-  { id:"drag", name:"Drag strip", note:"Hard launch, short gears, soft tires.", set:{ boost:140, timing:6, final:110, psi:27, stiff:35, wing:10, lock:90, launch:60, shot:85 } },
-  { id:"top", name:"Top speed", note:"Long gears, low and slippery.", set:{ boost:140, timing:5, final:88, wing:0, height:15, psi:35, shot:15 } },
-  { id:"drift", name:"Drift", note:"Loose tail, locked diff, easy slides.", set:{ bal:45, lock:100, bias:48, psi:36, stiff:70, wing:20, final:108, boost:115 } },
-  { id:"rally", name:"Dirt and snow", note:"Soft, tall, low tire pressure.", set:{ stiff:20, height:85, psi:26, bal:15, lock:65, wing:45, final:106 } }
+  { id:"grip", name:"Corners", note:"Stiff, low, lots of downforce, leaned-in wheels.", set:{ stiff:78, height:22, wing:85, psi:33, bal:8, lock:55, bias:57, final:104, boost:108, camber:-26, toe:-2, thr:70 } },
+  { id:"drag", name:"Drag strip", note:"Hard launch, short gears, soft tires, upright wheels.", set:{ boost:140, timing:6, final:110, psi:27, stiff:35, wing:10, lock:90, launch:60, shot:85, camber:-6, toe:1, thr:90, tcs:30 } },
+  { id:"top", name:"Top speed", note:"Long gears, low and slippery.", set:{ boost:140, timing:5, final:88, wing:0, height:15, psi:35, shot:15, camber:-8, toe:0 } },
+  { id:"drift", name:"Drift", note:"Loose tail, locked diff, lots of front camber.", set:{ bal:45, lock:100, bias:48, psi:36, stiff:70, wing:20, final:108, boost:115, camber:-34, toe:-4, thr:85, tcs:30 } },
+  { id:"rally", name:"Dirt and snow", note:"Soft, tall, low tire pressure, gentle throttle.", set:{ stiff:20, height:85, psi:26, bal:15, lock:65, wing:45, final:106, camber:-14, toe:1, thr:35, tcs:20 } }
 ];
 
 /* ---------- a car's record ---------- */
@@ -126,7 +137,7 @@ function useful(p){
   var E = eng();
   if (p === "turbo") return !!E.turbo && E.id !== "scv8";
   if (p === "kit") return !E.electric && !ENGINES[S.engIdx].turbo;
-  if (["e85","meth","air","exh","cams","forged"].indexOf(p) >= 0) return !E.electric;
+  if (["e85","meth","air","exh","cams","forged","ign","fuel"].indexOf(p) >= 0) return !E.electric;
   return true;
 }
 function usefulSet(k, t){
@@ -165,6 +176,16 @@ function fitTune(t){
   M.aero = L("aero", [1, 1.5, 2.1, 2.8]); M.aeroDrag = L("aero", [1, 1.8, 2.8, 4]); M.drag = 1 + h * 0.04 + psi * -0.002;
   M.road = 1 - h * 0.03; M.rough = 1 + h * 0.09 - st * 0.08 - psi * 0.006;
   M.nos = f.nos ? 1 + L("nos", [0, 0.20, 0.32, 0.48]) * (0.6 + 0.8 * shot) : 1; M.nosUse = 100 / (L("nos", [5, 5, 6, 7]) * (1.5 - shot));
+  /* Dec 26: plugs, fuel, mounts, bracing, light wheels, driveshaft; camber, toe, throttle map, traction slip */
+  if (!ev){ M.power *= L("ign", [1, 1.012, 1.025]) * L("fuel", [1, 1.008, 1.018]); M.heat = Math.max(0, M.heat - L("fuel", [0, 1.5, 3])); }
+  M.shift *= L("mounts", [1, 0.9, 0.8]); M.trac *= L("mounts", [1, 1.02, 1.04]); M.rough *= L("mounts", [1, 1.04, 1.10]) * L("rims", [1, 1.01, 1.02]);
+  M.turn *= L("brace", [1, 1.03, 1.06]); M.resp *= L("brace", [1, 1.05, 1.10]) * L("rims", [1, 1.03, 1.06]); M.roll *= L("brace", [1, 0.95, 0.88]);
+  M.inertia *= L("rims", [1, 0.95, 0.90]) * L("drv", [1, 0.96, 0.92]); M.brake *= L("rims", [1, 1.01, 1.02]);
+  var cam = V("camber") / 10, toe = V("toe") / 10, cg = function(c){ return 0.045 * (1 - Math.pow((c + 2.6) / 2.2, 2)); };     /* corner grip peaks near -2.6 degrees */
+  M.lat *= 1 + cg(cam) - cg(-1); M.brake *= 1 - Math.max(0, -cam - 1) * 0.012; M.trac *= 1 - Math.max(0, -cam - 1) * 0.010;
+  M.turn *= 1 - toe * 0.05; M.resp *= 1 - toe * 0.06; M.drag *= 1 + Math.abs(toe) * 0.01;
+  M.wear = 1 + Math.max(0, -cam - 1) * 0.22 + Math.abs(toe) * 0.45;
+  M.thr = 0.55 + V("thr") / 100 * 0.9; M.tcs = 1 + V("tcs") / 100;
 }
 function gifts(){ return { tireSet:S.tireSet, turboSize:S.turboSize, intercooler:S.intercooler, methKit:S.methKit, e85:S.e85, weightStage:S.weightStage, rollCage:S.rollCage }; }
 /* a part won at an auction, found in a barn or handed out by the debug menu
@@ -272,11 +293,11 @@ function stats(t){
         boost += (want - boost) * (1 - Math.exp(-dt / (want < boost ? 0.16 : E.id === "scv8" ? 0.07 : lerp(1.5, 0.42, clamp(flow, 0, 1)) * (sz === 2 ? 1.75 : sz === 0 ? 0.62 : 1))));
         ct = S.chargeTemp = clamp(ct + (boost * 46 - (ct - 30) * (S.intercooler ? 0.30 : 0.16)) * dt, 24, 150);
       }
-      F = Math.min(F, CHASSIS.driveCap(shift) * m * 9.81 * gripFactor() * S.mod.trac * (v > 1.5 ? 0.96 : 1)); shift += (clamp(F / m / 9.81 * lift, 0, .3) - shift) * (1 - Math.exp(-dt / .20));
+      { var cap = CHASSIS.driveCap(shift) * m * 9.81 * gripFactor() * S.mod.trac * CHASSIS.rolling(v); F = Math.min(F, cap * (tcNow() ? .96 : CHASSIS.spinPush(F / cap - 1, v))); } shift += (clamp(F / m / 9.81 * lift, 0, .3) - shift) * (1 - Math.exp(-dt / .20));
       if (wr > E.redline - (g === top ? 420 : -160)) F = 0;      /* the limiter bounces a little under the line in top gear */
       v = Math.max(0, Math.min(S.mod.vmax, v + (F - cd * v * v - (v > 0.05 ? roll : 0)) / (m + E.inertia * S.mod.inertia * R * R / WHEEL_R / WHEEL_R) * dt)); x += v * dt;
-      if (!t60 && v >= 26.82) t60 = n * dt;
-      if (!q && x >= 402.3) q = n * dt;
+      if (!t60 && v >= 26.82) t60 = n * dt + .32;                /* the clutch and the first turn of the wheels take a moment too */
+      if (!q && x >= 402.3) q = n * dt + .32;
     }
     S.chargeTemp = 40;
     for (var j = 10; j <= 40; j++){ var r3 = E.redline * j / 40; hp = Math.max(hp, pullAt(E, r3, boostAt(E, r3)) * r3 / 9549 * 1.341); }

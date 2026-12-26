@@ -111,7 +111,7 @@ function step(dt){
     if (S.hurt > .15 && S.throttle > .3) warn("hurt", 60, S.hurt > .55 ? "The engine is badly damaged. Get it repaired before it dies." : "The engine is damaged and runs rough. It stays like this until it's repaired.");
     if (S.hot > .22 && S.throttle > .3) warn("hot", 25, "The engine is hot and losing power. Ease off and let it cool.");
     if (S.missUntil > S.time + 1) S.missUntil = 0;
-    var bad = Math.max(S.hurt, S.pistonBroken ? .5 : 0), ill = bad > .1 ? bad * (.7 + 3.6 * S.throttle) : 0; if (S.hot > .4) ill += (S.hot - .4) * 3.5 * S.throttle;
+    var bad = Math.max(S.hurt * .6, S.pistonBroken ? .22 : 0), ill = bad > .1 ? bad * (.7 + 3.6 * S.throttle) : 0; if (S.hot > .4) ill += (S.hot - .4) * 3.5 * S.throttle;
     ill += 2.2 * clamp((CARS.now().wValve || 0) / 60 - .2, 0, 1) * clamp((n - .5) / .4, 0, 1) * S.throttle;      /* a bent valve misses at high revs */
     if (ill && S.time > (S.missUntil || 0) && hit(ill, dt)) misfire(clamp(Math.max(bad, S.hot) * (.6 + .5 * Math.random()), .1, 1));
     if (S.pistonBroken ? S.time - (S.pistonAt || 0) > 8 : S.oilLevel < .35) warn("blue", 90, S.pistonBroken ? "Blue smoke: oil is getting past the broken piston." : "Blue smoke: the engine is burning its last oil.");
@@ -247,7 +247,7 @@ window.__carSets = carSets;
 
 /* a car you leave cools down; one you have not driven yet is cold */
 function chill(first){
-  var i = S.bodyIdx, w = warm[i], air = ambient(), home = document.body.classList.contains("ui-home");
+  var i = S.bodyIdx, w = warm[i], air = ambient(), home = document.body.classList.contains("ui-home") || !!(window.AWAY && AWAY.on);
   var t = w ? air + (w.t - air) * Math.exp(-(performance.now() - w.at) / 240000) : air;
   if (S.mode === "dyno" || !street()) t = Math.max(t, 82);
   S.temp = t; S.oilTemp = Math.max(air, t - 8); S.revHeat = 0; goD = false;

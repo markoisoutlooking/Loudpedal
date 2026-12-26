@@ -966,7 +966,7 @@ function pwJob(E, end){ const j = E.job; while (performance.now() < end){ const 
 function pwAny(E, key, base, step, n){        /* the exact tile, or any sibling already painted */
   let o = E.tl.get(key); for (let i = 0; !o && !PW.sync && i < n; i++) o = E.tl.get(base + i * step); if (o) o.use = PW.frame; return o;
 }
-function pwBiome(E, m){ const n = E.th.b.length, s = Math.floor(m / E.th.len); if (n === 1 || s < 0) return E.th.b[0]; return E.th.b[(s + Math.floor(s / n)) % n]; }
+function pwBiome(E, m){ if (window.RING && RING.on()) m = RING.pos(m); /* the same land on every lap, as on the map */ const n = E.th.b.length, s = Math.floor(m / E.th.len); if (n === 1 || s < 0) return E.th.b[0]; return E.th.b[(s + Math.floor(s / n)) % n]; }
 const pwGK = (L, sp, v) => 1e6 * (L + 1) + sp.id * 16 + v, pwRK = (b, v, lead) => 2e7 + b.id * 32 + v * 2 + lead;
 const PW_SET = { city:[], taxi:[], delivery:[], drawbridge:["gap","btower"], train:["rails","xing"], tunnel:["tunnel","portal"], highway:["toll","exit","work","barrel"], weave:["exit","work","barrel"], drive:["work","barrel"], freeroam:["ramp"], stunt:["ramp"], airace:["finish"], championship:["finish"], drag:["finish","tree"], runway:["finish","plane"] };
 const PW_RV = 4;                             /* road tile variants per biome */
@@ -1083,6 +1083,7 @@ function pwSide(c, E, V){
       let q = pwH(i, 90) * b.lots.length | 0; if (q === (pwH(i - 1, 90) * b.lots.length | 0)) q = (q + 1) % b.lots.length; const o = pwGet(E, P.lot, 4, b.lots[q] + (pwH(i, 89) > 0.5 ? 12 : 0)); if (o){ pwCast(c, o, X - off, E.top - E.verge + 2, sd && [sd[0], sd[1] * 0.62, sd[2] * 0.8], roadW * 0.7); pwPut(c, o, X - off, E.top - E.verge + 2); } } }
   const m0 = (off - 120) / ppm, m1 = (off + E.VW + 220) / ppm, sm = 13;
   for (let k = Math.floor(m0 / sm); k <= m1 / sm; k++){ const m = (k + 0.2 + pwH(k, 91) * 0.6) * sm, b = pwBiome(E, m); if (!b.side.length || pwH(k, 92) > (b.lots ? 0.85 : 0.5) || V.clear && V.clear(m)) continue; const d = b.side[pwH(k, 93) * b.side.length | 0], o = pwGet(E, d, 4, pwH(k, 94) * d.n | 0), X = Math.round(m * ppm); if (o){ const y = y0 + gy(X) - Math.round(pwH(k, 95) * 3); pwCast(c, o, X - off, y, sd, roadW); pwPut(c, o, X - off, y); if (d.anim) d.anim(c, E, 4, X - off, y, k, V.now); } }
+  if (window.PLACE_ROAD) PLACE_ROAD.scene(c, E, V, off);                 /* the garage, the shops: 99v1. People walk past in front of them */
   if (window.LIFE && LIFE.flow) LIFE.flow(c, E, V, y0, gy, off);
   for (let r = 0; r < 2; r++) for (let bi = 0; bi < E.th.b.length; bi++){ const bb = E.th.b[bi], g = bb.reg && bb.reg[r]; if (!g || E.th.b.indexOf(bb) !== bi) continue; const st = E.every(g[0]); for (let k = Math.floor(m0 * ppm / st) - 1; k * st < off + E.VW + 140; k++){ const X = k * st, m = X / ppm; if (pwBiome(E, m) !== bb || V.clear && V.clear(m)) continue; const o = pwGet(E, g[1], 4, g[1].n > 1 ? (k % g[1].n + g[1].n) % g[1].n : 0); if (o){ pwCast(c, o, X - off, y0 + gy(X) + g[2], sd && g[1] !== PD.pole && sd, roadW); pwPut(c, o, X - off, y0 + gy(X) + g[2]); } } }
 }

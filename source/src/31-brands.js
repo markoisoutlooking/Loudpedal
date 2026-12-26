@@ -61,17 +61,13 @@ const BRANDS = {
   for (const b of BODIES){ const k = { "Track":[.10,-.04,.12], "Track special":[.04,.05,.15], "Special edition":[.10,-.02,.10], "Convertible":[.06,-.02,.02], "Luxury":[-.08,.06,-.12], "Luxury sedan":[-.06,.06,-.12], "Off-road":[-.03,.05,.06] }[b.kind]; if (k) ["bright","deep","rasp"].forEach((q, i) => { b.snd[q] = Math.round(clamp(b.snd[q] + k[i], .8, 1.25) * 100) / 100; }); }
 })();
 
-/* ---- brand logos: small drawings on a 24 by 24 grid, made for this game ---- */
-const BRAND_ART = {
-  brannock:'<path d="M7 2h10l5 10-5 10H7L2 12z" fill="#c3ccd6"/><path d="M8 4h8l4 8-4 8H8l-4-8z" fill="#1f2430"/><g fill="#d8a02a"><path d="M7 6l4-1 1 3-2 1 6 8-2 2-6-9-2 1z"/><path d="M17 6l-4-1-1 3 2 1-6 8 2 2 6-9 2 1z"/></g>',
-  stonebuck:'<path d="M2 21l6-8 3 3 3-5 8 10z" fill="#b5613a"/><path d="M12 14V9M12 10C8 10 6 8 5 3M7 7L3 7M12 10c4 0 6-2 7-7M17 7l4 0" fill="none" stroke="#efe6d2" stroke-width="2"/>',
-  kazeno:'<circle cx="12" cy="12" r="10" fill="#14181f" stroke="#ff7a1a" stroke-width="2"/><path d="M4 9h10c3 0 3-4 0-3M5 12.500h13M6 16h8c3 0 3 3 0 2.500" fill="none" stroke="#fff" stroke-width="1.800"/>',
-  velloro:'<path d="M2 3c5 1 8 6 10 19C10 14 6 10 2 9z" fill="#2f9e4f"/><path d="M22 3c-5 1-8 6-10 19 2-8 6-12 10-13z" fill="#f4f2ec"/><path d="M8 6l4 5 4-5-4-4z" fill="#e2382c"/>',
-  rennholt:'<rect x="2" y="2" width="20" height="20" fill="#e8edf3"/><rect x="4" y="4" width="16" height="16" fill="#1b3a8a"/><path d="M4 15L15 4h5v5L9 20H4z" fill="#e8edf3"/>',
-  tournelle:'<g transform="rotate(12 12 12)"><path d="M12 12V2l7 4z" fill="#e2382c"/><path d="M12 12h10l-4 7z" fill="#f4f2ec"/><path d="M12 12v10l-7-4z" fill="#e2382c"/><path d="M12 12H2l4-7z" fill="#f4f2ec"/></g><circle cx="12" cy="12" r="2.500" fill="#14181f"/>',
-  nordhem:'<path d="M12 6l4 5h-2l4 5h-4v5h-4v-5H6l4-5H8z" fill="#5fa36a"/><path d="M12 1l1 2 2 .300-1.500 1.400.300 2L12 5.700l-1.800 1 .300-2L9 3.300l2-.300z" fill="#ffd75e"/>',
-  ashcombe:'<ellipse cx="12" cy="12" rx="8.500" ry="10.500" fill="#1d3a2c" stroke="#c9a877" stroke-width="2"/><path d="M12 4c5 5 5 9 0 14-5-5-5-9 0-14z" fill="#c9a877"/><path d="M12 7v13M12 12l2.500-2M12 12L9.500 10M12 15l2.500-2M12 15l-2.500-2" stroke="#1d3a2c" fill="none"/>',
-  ohmara:'<path d="M9 20.500A9 9 0 1 1 15 20.500" fill="none" stroke="#8a5cff" stroke-width="3.200"/><path d="M12 8v8" stroke="#7fe7ff" stroke-width="3"/>',
-  haulworth:'<rect x="1" y="3" width="22" height="18" fill="#e0b020"/><path d="M4 5h5v5h6V5h5v14h-5v-5H9v5H4z" fill="#14181f"/><path d="M10 12h1.500M12.800 12h1.500" stroke="#e0b020" stroke-width="1.400"/>'
-};
-function brandLogo(id, px){ return BRAND_ART[id] ? '<svg class="brand-logo" viewBox="0 0 24 24" width="' + px + '" height="' + px + '" role="img" aria-label="' + BRANDS[id].name + '">' + BRAND_ART[id] + "</svg>" : ""; }
+/* ---- brand logos: metal and enamel emblems (pictures in 30z-brand-pics.js), each with its own outline ---- */
+const BRAND_ART = window.BRAND_PICS || {};
+function brandLogo(id, px){ return BRAND_ART[id] ? '<img class="brand-logo" src="' + BRAND_ART[id] + '" width="' + px + '" height="' + px + '" alt="' + BRANDS[id].name + '">' : ""; }
+/* the emblem at a size, sharp, with a soft shadow under it. The outline is its own, there is no coin behind it any more */
+const EMBLEMS = (() => { const art = {}, made = {}; let n = 0; for (const id in BRAND_ART){ const im = art[id] = new Image(); im.onload = () => { n++; }; im.src = BRAND_ART[id]; }
+  const ready = id => !!(art[id] && art[id].complete && art[id].naturalWidth);
+  function at(id, px, flat){ px = Math.max(12, Math.round(px)); const k = id + "|" + px + (flat ? "f" : ""); if (made[k]) return made[k]; if (!ready(id)) return null;
+    let src = art[id], w = src.naturalWidth; while (w / 2 > px * 1.05){ w = Math.round(w / 2); const q = document.createElement("canvas"); q.width = q.height = w; const g = q.getContext("2d"); g.imageSmoothingEnabled = true; g.drawImage(src, 0, 0, w, w); src = q; }
+    const cv = document.createElement("canvas"), c = cv.getContext("2d"), m = flat ? 0 : px * .04; cv.width = cv.height = px; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; if (!flat){ c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = px * .035; c.shadowOffsetY = px * .018; } c.drawImage(src, m, m, px - m * 2, px - m * 2); return made[k] = cv; }
+  return { at, ready, art, get loaded(){ return n; } }; })();

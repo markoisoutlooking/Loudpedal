@@ -1,0 +1,40 @@
+<script>
+/* ===== YOUR CAR UP CLOSE, part 4: putting it together =====
+   UPSCENE.ready(i) makes the car, what is in it and how its pieces swing; list(m, st) says where everything is this moment.
+   st: hood, trunk, d0 (front doors), d1 (rear doors) 0..1, steer, rpm, spd, shake, lift (car units), body (squat) */
+window.UPSCENE = (function(){
+"use strict";
+var U = UPC, T = P3.T, PI = Math.PI, FRONTH = /^(gt|roadster|classic|track|vintage)/;
+var KEYS = ["ecu","air","exh","cams","forged","ign","fuel","cool","kit","turbo","nos","meth","box","clutch","diff","mounts","drv","cal","disc","susp","brace","weight","aero","cage"];
+function fits(own){ var F = {}; KEYS.forEach(function(k){ var v = 0; if (own) try{ v = +WORKSHOP.inCar(k) || 0; }catch(e){} F[k] = v; }); return F; }
+function ready(i, o){
+  o = o || {}; var own = i === S.bodyIdx && !o.stock, look = o.look || (i === S.bodyIdx ? S.look : LOOKS.lookOf(i)), b = BODIES[i], C = UPCAR.make(i, look, o.more || P3D.real(i)), F = fits(own), e = own ? eng() : ENGINES.find(function(q){ return q.id === (o.engine || b.sig); }) || ENGINES[0]; C.eng = e; C.drive = b.drive; C.mine = own; C.pipe = own ? (EXHAUST.of(S.look, i) || "") : ""; F.old = b.year && b.year < 1990;
+  var R = UPIN.build(C, F, e.id), s = C.s, cut = C.cut, g = s.cab, m = { i:i, C:C, R:R, F:F, eng:e, own:own, len:b.len, W:s.W };
+  /* where each piece turns */
+  var hx = cut.hood + 5, H = {}, sy = function(x){ return P3.surf(s, x); }; if (cut.hood){ if (FRONTH.test(C.st) && !cut.mid) H.hood = { ax:"z", p:[968, sy(960) - 4, 0], a:-.92 }; else H.hood = { ax:"z", p:[hx, sy(hx + 6), 0], a:cut.mid ? .80 : 1.02 }; }
+  if (cut.trunk === "deck") H.trunk = { ax:"z", p:[cut.deck, sy(cut.deck - 6), 0], a:cut.mid ? -.88 : -Math.max(1.3, Math.min(2.05, 1.42 + Math.atan2(sy(cut.deck - 6) - sy(24), cut.deck - 30))) }; if (cut.trunk === "hatch") H.trunk = { ax:"z", p:[g.rs + 4, sy(g.rs + 4) - 3, 0], a:-1.36 }; if (cut.trunk === "gate") H.trunk = { ax:"z", p:[3, cut.yb - 20, 0], a:1.5 };
+  cut.D.forEach(function(D, di){ [1, -1].forEach(function(d){ var y = 180, x = cut.at(D[1], T(s, "sill" in s ? "sh" : "sh", 600)*.5 + 40), z = d*(T(s, "hw", x) - 4), id = (di ? 4 : 2) + (d < 0 ? 1 : 0); H["d" + id] = cut.lift && !di ? { ax:"z", p:[x, T(s, "sh", x) - 30, z], a:-1.12, out:d*26 } : /^van/.test(C.st) && di ? { slide:1, d:d, by:-(cut.at(D[1], 120) - cut.at(D[0], 120))*.92 } : { ax:"y", p:[x, 0, z], a:(di ? .98 : 1.08)*d }; }); });
+  /* a crushed roof pushes the seats down with it */
+  m.sq = 1; if (C.hurt && C.WP && g && R.cab){ var hi = 0, xm = (g.rs + g.ws)/2; C.M0.forEach(function(t, j){ if (t[6] === "cab") for (var q = 0; q < 3; q++) if (Math.abs(t[q][0] - xm) < 90 && C.WP.P[j*9 + q*3 + 1] > hi) hi = C.WP.P[j*9 + q*3 + 1]; }); if (hi) m.sq = Math.max(.42, Math.min(1, (hi - 10 - R.cab.floor)/(P3.surf(s, xm) - 10 - R.cab.floor))); if (m.sq > .97) m.sq = 1; }
+  m.H = H; m.rearDoors = cut.D.length > 1; m.doors = cut.D.length; m.hood = !!cut.hood; m.trunk = !!cut.trunk; m.mid = cut.mid; return m;
+}
+function swing(H, t){ if (!H || !t) return null; if (H.slide){ var a = Math.min(1, t*3), b = Math.max(0, (t - .2)/.8); return [1,0,0,H.by*b, 0,1,0,0, 0,0,1,H.d*30*a]; } var X = U.hinge(H.ax, H.p, H.a*t); if (H.out) X[11] += H.out*Math.min(1, t*2); return X; }
+var I0 = [1,0,0,0, 0,1,0,0, 0,0,1,0];
+function list(m, st){
+  var C = m.C, R = m.R, s = C.s, o = [], up = st.lift || 0, sq = st.squat || 0, bodyX = [1,0,0,0, 0,1,0,C.stance + up + (st.bounce || 0), 0,0,1,0], q; if (sq) bodyX = U.mul(bodyX, U.hinge("z", [s.ax[0], 100, 0], sq)); if (st.roll) bodyX = U.mul(bodyX, U.hinge("x", [0, s.sill, 0], st.roll));
+  var B = C.body, all = C.only.all, pull = [["hood", 1, st.hood], ["trunk", 6, st.trunk], ["d2", 2, st.d2], ["d3", 3, st.d3], ["d4", 4, st.d4], ["d5", 5, st.d5]], take = 1 | 128; take = 1; pull.forEach(function(p){ if (!(p[2] > 0) || !m.H[p[0]]) take |= 1 << p[1]; });
+  o.push({ o:B, x:bodyX, take:take }); var open = st.hood > 0 || st.trunk > 0 || st.d2 > 0 || st.d3 > 0;
+  pull.forEach(function(p){ if (p[2] > 0 && m.H[p[0]]) o.push({ o:B, x:U.mul(bodyX, swing(m.H[p[0]], p[2])), only:all, take:1 << p[1], id:p[1], down:p[1] > 1 && p[1] < 6 && p[2] > .3 });      /* an open door has its window down */ });
+  if (R.doors) for (q in R.doors) o.push({ o:R.doors[q], door:+q, x:st["d" + q] > 0 ? U.mul(bodyX, swing(m.H["d" + q], st["d" + q])) : bodyX }); (R.sills || []).forEach(function(t){ o.push({ o:t, x:bodyX }); });
+  C.wheels.forEach(function(w){ var X = UPCAR.wheelAt(w, st.steer || 0, 0); X[7] += st.lift ? up - Math.min(up, 26) : 0; o.push({ o:w.o, x:X, wheel:C.wheels.indexOf(w) }); });
+  if (R.cabin){ var cX = m.sq < 1 ? U.mul(bodyX, [1,0,0,0, 0,m.sq,0,R.cab.floor*(1 - m.sq), 0,0,1,0]) : bodyX; o.push({ o:R.cabin, x:cX, kind:"cabin" }, { o:R.gauge, x:cX, kind:"cabin" }); if (R.strip) o.push({ o:R.strip, x:bodyX }); var t = R.steer; o.push({ o:t.o, kind:"cabin", x:U.mul(cX, U.mul([1,0,0,t.p[0], 0,1,0,t.p[1], 0,0,1,t.p[2]], U.mul(U.hinge("z", [0,0,0], t.tilt), U.hinge("x", [0,0,0], (st.steer || 0)*-4.2)))) }); }
+  if (R.trunk && (st.trunk > 0 && !m.mid || st.hood > 0 && m.mid || C.cut.trunk === "hatch" || C.cut.trunk === "gate")) o.push({ o:R.trunk, x:bodyX, kind:"trunk" }); var ebay = m.mid ? st.trunk > 0 : st.hood > 0, E = null; if (R.engine){ var sh = st.shake || 0; E = U.mul(bodyX, U.mul(U.hinge(R.PM[0] ? "x" : "z", [R.eng.x, R.eng.y - 30, 0], sh*.012), [1,0,0,sh*.5, 0,1,0,(st.shakeY || 0)*.6, 0,0,1,0])); if (ebay || up){ o.push({ o:R.engine, x:U.mul(E, R.PM), lit:ebay ? 1 : .6, kind:"engine" }, { o:R.bay, x:bodyX, kind:"engine" }); } }
+  R.spins.forEach(function(p){ var w = p.w, k = w.k, bay = p.eng || k === "fan", a; if (bay && !(ebay || up && p.eng)) return; if (k === "belt"){ var u = ((st.turn*.082 + w.at*w.len) % w.len + w.len) % w.len, j = 0; while (j < w.path.length - 1 && w.S[j+1] < u) j++; var A = w.path[j], Bq = w.path[(j+1) % w.path.length], f = (u - w.S[j])/Math.max(1e-6, w.S[j+1] - w.S[j]), an = Math.atan2(Bq[1]-A[1], Bq[0]-A[0]); o.push({ o:p.o, x:U.mul(U.mul(E, R.PM), U.mul([1,0,0,w.p[0], 0,1,0,A[1] + (Bq[1]-A[1])*f, 0,0,1,A[0] + (Bq[0]-A[0])*f], U.hinge("x", [0,0,0], -an))) }); return; }
+    if (k === "needleR") a = -2.36 + 4.71*Math.min(1, (st.rpm || 0)/((m.eng.redline || 7000)*1.14)); else if (k === "needleS") a = -2.36; else if (k === "fan") a = st.fan || 0; else if (k === "shaft") a = st.shaft || 0; else if (k === "turbo") a = st.spool || 0; else a = (st.turn || 0)*(w.r || 1);
+    var X = U.mul([1,0,0,w.p[0], 0,1,0,w.p[1], 0,0,1,w.p[2]], U.hinge("x", [0,0,0], a)); o.push({ o:p.o, x:p.eng ? U.mul(U.mul(E, R.PM), X) : U.mul(bodyX, X) }); });
+  if (R.under && (up || st.low)) o.push({ o:R.under, x:bodyX, kind:"under" }); 
+  st.X = bodyX; return o;
+}
+return { ready:ready, list:list, swing:swing, fits:fits };
+})();
+</script>
