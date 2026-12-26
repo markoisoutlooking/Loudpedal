@@ -95,20 +95,19 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - The car leaves every place straight in its lane, also when the player steers during the drive out
 - Nothing covers the near lane any more, in any mode. The near side of the road only holds things under 0.9 m, far enough out that their top stays below the wheels in that lane. Anything taller goes on the far side, behind the cars, and so do road works (`SET` and `nearAt` in `99c-stuff.html`)
 - A turbo is only blamed on the player after they turn the key
+- The view pulls back with speed and shows at least 1.5 seconds of road up to 150 mph, with streaks on the road from about 55 mph. It has four fixed steps with whole pixels and glides between them (`PXZ` in `62-px-frame.js`). Sizes on the road must come from `ppm` and `lanePx`, which now change while you drive, and a radius must never go below zero
+- The dyno reads the same power as every other screen for a healthy car (`fair()` in `96g-dyno.html`)
 
 **Take these first, in this order**
-1. The feeling of speed, with a further view (areas 1 and 4)
-2. Messages that blame the player for things they didn't do (area 6)
+1. Messages that blame the player for things they didn't do (area 6)
 
 Before any new content, area 6 makes room.
 
 **All open items by area, most important first**
 
 Area 1, driving and physics
-1. Feeling of speed, 3: drive at 60 mph and then at 150, and the picture looks the same. The view should pull back, with blur, wind and shake that grow with speed.
-2. Seeing ahead, 3: you see about 21 m at any speed, which is 0.3 seconds at 150 mph. Show more road as speed goes up.
-3. Time the second half of the cars list, cars 33 to 64, stock and with all parts. Only the first 32 were timed after the last change.
-4. A turbo kit adds a lot of power, but the Classic's time to 60 mph hardly changes, because grip holds it back. That is true to life, so tell the player that it needs better tires.
+1. Time the second half of the cars list, cars 33 to 64, stock and with all parts. Only the first 32 were timed after the last change.
+2. A turbo kit adds a lot of power, but the Classic's time to 60 mph hardly changes, because grip holds it back. That is true to life, so tell the player that it needs better tires.
 
 Area 2, engine, gearbox and sound
 1. Hurt engine, 2: with one dead piston and 30% damage, 40 to 100 mph isn't reached in 40 seconds. One dead cylinder of eight should cost about a fifth of the power.

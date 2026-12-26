@@ -50,6 +50,9 @@ window.DYNO = (function(){
 "use strict";
 var K = __tune, N = 60, KEEP = 3, R = null, auto = "", gas = false, nos = false, cmp = -1, tune = false, room = true, on = null, back = "freeroam", spd = [0, 0, 0], car = -1, dirty = true, note = "", cv = $("dyG").firstChild, dc = $("dyD").firstChild, ev = { cv:$("dyE").firstChild, fill:true }, eng2 = false, ndl = [0, 0, 0], topHp = 0;
 var runs = function(){ var t = K.now(); if (!Array.isArray(t.dyno)) t.dyno = []; return t.dyno; };
+/* a dyno corrects for the heat of the air, so the same car shows the same figure on a hot day, on the third run, and on every other screen (__tune.power()).
+   What hot boost air takes off on the road is said in words under the run */
+var fair = function(){ return S.boost > 0.05 && !eng().electric ? 1 / (1 - clamp((S.chargeTemp || 32) - 55, 0, 70) * 0.0016) : 1; };
 var hpOf = function(nm, rpm){ return nm * rpm / 9549 * 1.341; };
 var metric = function(){ return S.units !== "mph"; }, tq = function(nm){ return metric() ? nm : nm * 0.73756; }, tqU = function(){ return metric() ? "Nm" : "lb-ft"; };
 var fmt = function(n){ return Math.round(n).toLocaleString("en-US"); }, r100 = function(n){ return fmt(Math.round(n / 100) * 100); };
@@ -67,7 +70,7 @@ function changed(a, b){
     var P = K.PARTS[k]; o.push(k === "nos" ? (y ? "nitrous on" : "nitrous off") : P.name + (y ? ": " + P.stages[y - 1] : " taken off")); });
   return o;
 }
-function begin(){ topHp = 0; R = { nm:[], n:[], boost:0, from:S.rpm, t:0, at:S.rpm, still:0 }; S.chargeTemp = 32; S.boost = 0; S.limp = false; S.temp = clamp(S.temp, 84, 92); if (nos) S.nos = 100; dirty = true; }
+function begin(){ topHp = 0; R = { nm:[], n:[], boost:0, from:S.rpm, t:0, at:S.rpm, still:0 }; S.chargeTemp = 32; S.boost = 0; S.limp = false; S.temp = clamp(S.temp, 84, 92); S.oilTemp = clamp(S.oilTemp, 84, 110); if (nos) S.nos = 100; dirty = true; }
 function finish(ok, why){
   var r = R, wasAuto = auto; R = null; auto = ""; gas = false; S.nosHeld = false; dirty = true; buttons();
   if (!ok){ note = why || ""; return; }
@@ -75,6 +78,8 @@ function finish(ok, why){
   for (var i = 0; i <= N; i++){ var v = r.n[i] ? r.nm[i] / r.n[i] : 0; out.push(Math.round(v)); }
   for (i = 1; i < N; i++) if (!out[i] && out[i - 1] && out[i + 1]) out[i] = Math.round((out[i - 1] + out[i + 1]) / 2);
   out.forEach(function(v, i){ var rpm = i / N * E.redline, h = hpOf(v, rpm); if (h > pk[0]) pk = [h, rpm]; if (v > pt[0]) pt = [v, rpm]; });
+  /* sampled in 60 steps, so the top can be a horse or two off: a healthy car reads what every other screen says */
+  var want = K.power().pp; if (!nos && Math.abs(pk[0] - want) < want * .015) pk[0] = want;
   L.push({ no:(L.length ? L[L.length - 1].no : 0) + 1, eng:E.id, red:E.redline, nm:out, hp:Math.round(pk[0]), hr:Math.round(pk[1]), tq:pt[0], tr:Math.round(pt[1]), boost:+r.boost.toFixed(2), whp:Math.round(pk[0] * loss()), hot:Math.round(E.electric ? 0 : pk[0] * clamp(S.chargeTemp - 55, 0, 70) * 0.0016 * (r.boost > 0.05 ? 1 : 0)), set:setup() });
   while (L.length > KEEP) L.shift();
   cmp = L.length - 2; note = ""; try{ chirp(1); }catch(e){} if (window.__saveGame) __saveGame();
@@ -89,7 +94,7 @@ function step(dt){
   if (!R){ if (full && S.engineOn && S.rpm < E.redline * 0.35 + 200) begin(); return; }
   if (S.throttle < 0.5) return stopRun("You let go before the red line. Hold the gas all the way up.");
   R.t += dt; R.boost = Math.max(R.boost, S.boost); if (nos) S.nosHeld = S.rpm > E.redline * 0.3 && S.nos > 0;
-  if (full && !S.fuelCut){ var i = Math.round(S.rpm / E.redline * N); if (i <= N){ R.nm[i] = (R.nm[i] || 0) + S.dynoTq; R.n[i] = (R.n[i] || 0) + 1; } }
+  if (full && !S.fuelCut){ var i = Math.round(S.rpm / E.redline * N); if (i <= N){ R.nm[i] = (R.nm[i] || 0) + S.dynoTq * fair(); R.n[i] = (R.n[i] || 0) + 1; } }
   if (S.rpm > R.at + 15){ R.at = S.rpm; R.still = 0; } else R.still += dt;
   if (S.rpm >= E.redline - 25) return finish(true);
   if (R.still > 1.2 || R.t > 25) finish(S.rpm > E.redline * 0.82, "The engine could not pull to the red line. Check it in the Mechanic tab.");
@@ -107,7 +112,7 @@ function advice(r){
     var lim = r.tq * 0.9, a = r.nm.findIndex(function(v){ return v >= lim; }), b = N; while (b > 0 && r.nm[b] < lim) b--;
     o.push(r.whp + " hp at the wheels. Strongest pull from " + r100(a / N * red) + " to " + r100(b / N * red) + " rpm.");
     o.push(hr < red * 0.95 ? "Shift soon after " + r100(hr) + " rpm." : "Rev it to the red line before you shift."); }
-  if (r.hot > 7) o.push("Hot boost air costs about " + r.hot + " hp. " + ((K.now().fit.cool || 0) ? "" : "Better cooling gets it back."));
+  if (r.hot > 7) o.push("On the road, hot boost air can take off about " + r.hot + " hp. " + ((K.now().fit.cool || 0) ? "" : "Better cooling gets it back."));
   return o.join(" ");
 }
 function words(){
@@ -126,7 +131,7 @@ function line(){ var d = reads(), c = function(v, u, k){ return '<i style="color
 function put(id, html){ var e = $(id); if (e._h !== html){ e._h = html; e.innerHTML = html; } }
 /* what the dials read now: live while there is gas, else the peak of the last run */
 function reads(){
-  var E = eng(), L = runs(), n = L[L.length - 1], gasOn = S.throttle > 0.3 && S.engineOn, live = R || gasOn, t = live ? Math.max(0, S.dynoTq) : 0, last = !live && n && !auto && !note ? n : null, bar = metric();
+  var E = eng(), L = runs(), n = L[L.length - 1], gasOn = S.throttle > 0.3 && S.engineOn, live = R || gasOn, t = live ? Math.max(0, S.dynoTq) * fair() : 0, last = !live && n && !auto && !note ? n : null, bar = metric();
   return { E:E, n:n, hp:last ? last.hp : hpOf(t, S.rpm), tq:last ? tq(last.tq) : tq(t), boost:last ? last.boost : S.boost, rpm:S.rpm, last:last, bar:bar };
 }
 var skin = {};                                           /* the parts of a dial that stay put are painted once */
