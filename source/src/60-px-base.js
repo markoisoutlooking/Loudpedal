@@ -7,7 +7,7 @@
    Original pixel art drawn in code — no borrowed sprites.
    ================================================================ */
 const PX = { cv: document.createElement("canvas"), parts: [], lastT: 0, shakeX: 0, shakeY: 0,
-             zoomSm: 1, viewKey: "", scrollPx: 0, lastDist: null };
+             scrollPx: 0 };
 function pxHash(n){ let x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 const PX_SHADE_CACHE = new Map();
 function pxShade(hex, f){

@@ -15686,7 +15686,7 @@ toggleEngine = function(){
   _rsToggle();
 };
 const PX = { cv: document.createElement("canvas"), parts: [], lastT: 0, shakeX: 0, shakeY: 0,
-             zoomSm: 1, viewKey: "", scrollPx: 0, lastDist: null };
+             scrollPx: 0 };
 function pxHash(n){ let x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 const PX_SHADE_CACHE = new Map();
 function pxShade(hex, f){
@@ -16765,6 +16765,7 @@ function pxElev(d){  /* hill / mountain elevation in metres */
 }
 const PWS = (() => {
 const PW_F = [0.10, 0.20, 0.36, 0.58, 1, 0.045, 1.35, 1.8];
+const PW_TM = [83.5, 43.6, 25.3, 16.35, 20, 0, 6.18, 5.06], PW_SM = [14.25, 10.45, 9.03, 9.03, 0, 0, 1.66, 1.75];
 const PW_HZ = [0.50, 0.36, 0.24, 0.15, 0.06, 0.62, 0, 0];
 const PW_DK = [1, 1, 1, 1, 1, 1, 0.86, 0.70];      /* foreground sinks into shade */
 const PW = { envs:[], frame:0, left:0, fade:0, prev:null, fadeCv:null, defs:0, V:{} };
@@ -16938,11 +16939,11 @@ function pwRock(hex, h0, h1){ return (E, L, v, seed) => {
   return pwFlush(o);
 }; }
 function pwHouse(walls, roofs, sty){ return (E, L, v, seed) => {
-  const s = E.s[L], T = E.T[L], r = pwRng(seed), fl = sty === "chalet" || r() < 0.55 ? 2 : 1, w = (fl === 1 ? 7.5 + r() * 2.5 : 8 + r() * 3.5) * s, wh = (fl === 2 ? 5 : 2.9) * s, rh = (2.2 + r()) * s;
+  const s = E.s[L], T = E.T[L], r = pwRng(seed), dab = pwRng(seed + 1), fl = sty === "chalet" || r() < 0.55 ? 2 : 1, w = (fl === 1 ? 7.5 + r() * 2.5 : 8 + r() * 3.5) * s, wh = (fl === 2 ? 5 : 2.9) * s, rh = (2.2 + r()) * s;
   const wall = walls[r() * walls.length | 0], roof = roofs[r() * roofs.length | 0], ov = Math.max(1, s * (sty === "chalet" ? 0.9 : 0.4)), o = pwS(w + ov * 2 + 6, wh + rh + s * 1.6 + 4, w / 2 + ov + 3, wh + rh + s * 1.6 + 1);
   R(o, -w / 2 - 1, 0, w + 4, 2, T.gc("#3c4a34", -0.25)); R(o, -w / 2, -wh, w, wh, T.c(wall)); R(o, w * 0.32, -wh, w * 0.18, wh, T.c(wall, -0.13));
   if (sty === "chalet"){ R(o, -w / 2, -wh, w, wh * 0.55, T.c("#7a5236")); for (let y = 0; y < wh * 0.55; y += 3) R(o, -w / 2, -wh + y, w, 1, T.c("#7a5236", -0.2)); }
-  else if (s > 6) for (let i = 0; i < w * wh / 90; i++) R(o, (r() - 0.5) * (w - 4), -r() * wh, 3, 1, T.c(wall, r() < 0.5 ? -0.08 : 0.10));
+  else if (s > 6) for (let i = 0; i < w * wh / 90; i++) R(o, (dab() - 0.5) * (w - 4), -dab() * wh, 3, 1, T.c(wall, dab() < 0.5 ? -0.08 : 0.10));
   R(o, -w / 2, -wh, w, Math.max(1, s * 0.25), T.c(wall, -0.3)); if (s > 5) R(o, -w / 2, -s * 0.35, w, s * 0.35, T.c(wall, -0.22));
   for (const cx of [-0.32, 0.30]) if (r() < 0.8){ const cw = Math.max(1, s * 0.75); R(o, w * cx, -wh - rh - s * 0.9, cw, rh * 0.8, T.c("#8d5a48")); R(o, w * cx + cw * 0.6, -wh - rh - s * 0.9, cw * 0.4, rh * 0.8, T.c("#8d5a48", -0.25)); R(o, w * cx - 1, -wh - rh - s * 0.9, cw + 2, 1, T.c("#b08a78")); }
   for (let y = 0; y < rh; y++){ const t = y / rh, x0 = -w / 2 - ov + (1 - t) * rh * 0.32, ww = w + ov * 2 - (1 - t) * rh * 0.64;
@@ -17135,6 +17136,7 @@ function pwDither(o, x, y, w, h, col, dir){    /* checkered fade: dir 1 = denser
 const PW_WALLS = [["#a4483a","#e4cda4"],["#8d5a3c","#d9bd92"],["#d3b684","#f6e8c4"],["#4f8d8a","#dcebdc"],["#66788c","#cfd8de"],["#c98a3e","#f8dda4"],["#bd6858","#f2d8c0"],["#7f8d56","#e6e2b8"],["#7a5a86","#dccbe0"]];
 const PW_SHOPS = [["CAFE","#8a3f2c"],["BOOKS","#2f5a8a"],["NOODLE","#b03428"],["BAKERY","#c07a2c"],["FLOWERS","#3f8a5c"],["RECORDS","#6a4496"],["DINER","#a8324a"],["PIZZA","#2f7a48"],["TOYS","#2f8aa0"],["BARBER","#2c5f78"],["ARCADE","#5a3a9a"],["HOTEL","#7a2f3c"],["GARAGE","#4a525c"],["TACOS","#c85a24"]];
 function pwFront(o, E, T, r, x, w, fl, kind, z, shop){
+  const s0 = r() * 1e6 | 0, dab = pwRng(s0 + 1); r = pwRng(s0);
   x = Math.round(x); w = Math.round(w); const [c0, tr] = PW_WALLS[r() * PW_WALLS.length | 0], gh = Math.round(46 * z), fh = Math.round((kind === 1 ? 24 : 28) * z), h = gh + fl * fh + Math.round(7 * z), W = T.c(c0), D1 = T.c(c0, -0.14), D2 = T.c(c0, -0.30), D3 = T.c(c0, -0.48), H1 = T.c(c0, 0.16), t0 = T.c(tr), t1 = T.c(tr, -0.24), t2 = T.c(tr, -0.44), ink = T.c("#14161e"), small = z < 0.55, night = E.G.lit > 0.35;
   const glass = [T.c("#2c4358", night ? -0.35 : 0), T.c("#45708e", night ? -0.45 : 0), T.c("#8fc0d4", night ? -0.5 : 0)];
   R(o, x, -h, w, h, W);
@@ -17145,7 +17147,7 @@ function pwFront(o, E, T, r, x, w, fl, kind, z, shop){
     R(o, x, -h, 3, h, H1); R(o, x + w - 4, -h, 4, h, D2);
   } else {
     if (!small) for (let y = 3, j = 0; y < h - gh; y += 3, j++){ R(o, x, -h + y, w, 1, D1); for (let q = (j & 1) * 4 + 2; q < w; q += 8) R(o, x + q, -h + y + 1, 1, 2, D1); }   /* brick courses */
-    if (!small) for (let i = 0; i < w * (h - gh) / 170; i++) R(o, x + r() * (w - 6), -h + (r() * (h - gh) / 3 | 0) * 3 + 1, 5 + r() * 3, 2, r() < 0.5 ? D2 : H1);
+    if (!small) for (let i = 0; i < w * (h - gh) / 170; i++) R(o, x + dab() * (w - 6), -h + (dab() * (h - gh) / 3 | 0) * 3 + 1, 5 + dab() * 3, 2, dab() < 0.5 ? D2 : H1);
     pwDither(o, x + w - Math.round(w * 0.16), -h, Math.round(w * 0.16), h - gh, D2, 1); R(o, x, -h, 1, h, H1); R(o, x + w - 2, -h, 2, h, D3);
     if (!small) for (let y = 0; y < h - gh; y += 8){ R(o, x, -h + y, y % 16 ? 4 : 6, 6, t0); R(o, x, -h + y + 5, y % 16 ? 4 : 6, 1, t2); R(o, x + w - (y % 16 ? 4 : 6), -h + y, y % 16 ? 4 : 6, 6, t1); }
     const n = Math.max(1, Math.round(w / ((kind === 2 ? 27 : 22) * z))), ww = Math.max(3, Math.round((kind === 2 ? 15 : 10) * z)), wh = Math.max(4, Math.round(17 * z)), esc = !small && kind === 0 && w > 60 * z && r() < 0.45 ? (r() * Math.max(1, n - 1) | 0) : -9;
@@ -17156,18 +17158,18 @@ function pwFront(o, E, T, r, x, w, fl, kind, z, shop){
       else { R(o, wx, y, ww, Math.max(1, wh * 0.3), glass[0]); if (!small) for (let q = 0; q < wh * 0.55; q++) R(o, wx + 1 + q * 0.5, y + wh * 0.8 - q, 2, 1, glass[2]); if (cu < 0.35){ R(o, wx, y, Math.max(1, ww * 0.25), wh, T.c("#d8d2c0", -0.1)); R(o, wx + ww * 0.78, y, ww * 0.24, wh, T.c("#d8d2c0", -0.22)); } else if (cu < 0.5) R(o, wx, y, ww, wh * 0.45, T.c("#cfc3a0", -0.08)); }
       R(o, wx, y + (wh >> 1), ww, 1, t0); if (ww > 7) R(o, wx + (ww >> 1), y, 1, wh, t0);
       if (!small){ R(o, wx - 3, y - 5, ww + 6, 3, t0); R(o, wx - 3, y - 2, ww + 6, 1, t2); R(o, wx + (ww >> 1) - 1, y - 6, 3, 4, t0); R(o, wx - 3, y + wh + 1, ww + 6, 2, t0); R(o, wx - 3, y + wh + 3, ww + 6, 1, D3);
-        const e = r(); if (e < 0.10){ R(o, wx - 1, y + wh - 6, ww + 2, 7, ink); R(o, wx, y + wh - 5, ww, 5, T.c("#b8bec0")); for (let q = 1; q < ww; q += 2) R(o, wx + q, y + wh - 4, 1, 3, T.c("#6a7278")); } else if (e < 0.24){ R(o, wx - 2, y + wh - 1, ww + 4, 3, T.c("#8a4a30")); for (let q = -2; q < ww + 2; q += 2) R(o, wx + q, y + wh - 3 - (r() * 2 | 0), 2, 3, T.c(["#e0485a","#f0b838","#5fa04a","#4f8a40"][r() * 4 | 0])); } } }
+        const e = r(); if (e < 0.10){ R(o, wx - 1, y + wh - 6, ww + 2, 7, ink); R(o, wx, y + wh - 5, ww, 5, T.c("#b8bec0")); for (let q = 1; q < ww; q += 2) R(o, wx + q, y + wh - 4, 1, 3, T.c("#6a7278")); } else if (e < 0.24){ R(o, wx - 2, y + wh - 1, ww + 4, 3, T.c("#8a4a30")); for (let q = -2; q < ww + 2; q += 2) R(o, wx + q, y + wh - 3 - (dab() * 2 | 0), 2, 3, T.c(["#e0485a","#f0b838","#5fa04a","#4f8a40"][dab() * 4 | 0])); } } }
     if (esc >= 0){ const ex = Math.round(x + (esc + 0.5) * w / n - ww), ew = Math.round(w / n + ww * 2), ir = T.c("#23262e"), il = T.c("#4a505c"); for (let f = 0; f < fl; f++){ const y = -gh - f * fh - Math.round(3 * z); R(o, ex, y, ew, 2, ir); R(o, ex, y - 9 * z, ew, 1, ir); R(o, ex, y - 9 * z - 1, ew, 1, il); for (let q = 0; q <= ew; q += 4) R(o, ex + q, y - 9 * z, 1, 9 * z, ir); if (f < fl - 1) for (let q = 0; q < fh; q++) R(o, f % 2 ? ex + ew - 5 - q * (ew - 10) / fh : ex + 5 + q * (ew - 10) / fh, y - q, 3, 1, q % 3 ? ir : il); } }
   }
   const ch = Math.max(2, Math.round(6 * z)); R(o, x - 2, -h - ch, w + 4, ch, t0); R(o, x - 2, -h - ch, w + 4, 1, T.c(tr, 0.3)); R(o, x - 2, -h - 1, w + 4, 1, t2); if (!small){ for (let q = 2; q < w - 4; q += Math.round(8 * z)) R(o, x + q, -h, 3, 4, t1), R(o, x + q, -h + 4, 3, 1, D3); pwDither(o, x, -h + 1, w, 5, D3, 0); }
   if (E.snow) R(o, x - 2, -h - ch - 2, w + 4, 3, T.c("#f4f8fc"));
-  const rf = r(), ry = -h - ch, q = Math.round(x + w * (0.15 + r() * 0.4));
+  r = pwRng(s0 + 2); const rf = r(), ry = -h - ch, q = Math.round(x + w * (0.15 + r() * 0.4));
   if (rf < 0.28){ const b = Math.round(20 * z), bh = Math.round(17 * z); for (const k of [0.1, 0.5, 0.85]) R(o, q + b * k, ry - 8 * z, 2, 8 * z, ink); R(o, q, ry - 8 * z - bh, b, bh, T.c("#8a5a38")); R(o, q, ry - 8 * z - bh, b * 0.25, bh, T.c("#b07a4c")); R(o, q + b * 0.7, ry - 8 * z - bh, b * 0.3, bh, T.c("#5f3c28")); for (const k of [0.25, 0.65]) R(o, q, ry - 8 * z - bh * k, b, 1, ink); for (let i = 0; i < 7 * z; i++) R(o, q - 1 + i * b * 0.075, ry - 8 * z - bh - i, b + 2 - i * b * 0.15, 1, T.c("#4a4448", i < 2 ? 0.2 : 0)); }
   else if (rf < 0.5){ R(o, q, ry - 9 * z, 20 * z, 9 * z, T.c("#9aa4aa")); R(o, q, ry - 9 * z, 20 * z, 1, T.c("#d4dce0")); for (let i = 1; i < 6; i++) R(o, q + i * 3 * z, ry - 7 * z, 1, 5 * z, T.c("#4a525a")); R(o, q + 28 * z, ry - 14 * z, 5 * z, 14 * z, T.c("#8a4a3a")); R(o, q + 27 * z, ry - 15 * z, 7 * z, 2 * z, t0); }
   else if (rf < 0.66){ R(o, q, ry - 24 * z, 1, 24 * z, T.c("#4a525a")); for (let i = 0; i < 4; i++) R(o, q - 4 * z + i, ry - (22 - i * 4) * z, 9 * z - i * 2, 1, T.c("#4a525a")); pxDisc(o.g, Math.round(o.ax + q + 14 * z), Math.round(o.ay + ry - 5 * z), Math.max(2, Math.round(4 * z)), T.c("#c8d0d4")); }
   else if (rf < 0.76 && !small && w > 70 * z){ const ad = PW_ADS[r() * 8 | 0], bw = ad[0].length * 4 + 10; for (const k of [0.15, 0.8]) R(o, q + bw * k, ry - 8 * z, 2, 8 * z, ink); R(o, q, ry - 25 * z, bw, 18 * z, ink); R(o, q + 1, ry - 25 * z + 1, bw - 2, 18 * z - 2, night ? T.e(ad[1]) : T.c(ad[1], 0.05)); pwText(o, ad[0], q + 5, ry - 25 * z + 5, night ? T.e("#fff4d0") : T.c("#fff4e0"), 1); R(o, q + 5, ry - 13 * z, bw * 0.5, 2, night ? T.e("#ffd070") : T.c("#f0c060")); if (night) (o.glow || (o.glow = [])).push({ k:"sign", x:q + bw / 2, y:ry - 16 * z, r:bw * 0.7, col:ad[1] }); }
   if (!shop) return h;
-  const s = shop, sc = T.c(s[1]), sd = T.c(s[1], -0.35), sl = T.c(s[1], 0.22), lit = r() < E.G.lit * 1.6, bh = Math.max(13, Math.round(12 * z)), gy = -gh + bh + 5, ph = Math.round(6 * z), dw = Math.round(15 * z), dl = r() < 0.5, dx = dl ? x + 5 : x + w - dw - 6, wx0 = dl ? dx + dw + 4 : x + 5, wx1 = dl ? x + w - 6 : dx - 4;
+  r = pwRng(s0 + 3); const s = shop, sc = T.c(s[1]), sd = T.c(s[1], -0.35), sl = T.c(s[1], 0.22), lit = r() < E.G.lit * 1.6, bh = Math.max(13, Math.round(12 * z)), gy = -gh + bh + 5, ph = Math.round(6 * z), dw = Math.round(15 * z), dl = r() < 0.5, dx = dl ? x + 5 : x + w - dw - 6, wx0 = dl ? dx + dw + 4 : x + 5, wx1 = dl ? x + w - 6 : dx - 4;
   R(o, x, -gh, w, gh, sd); R(o, x, -gh, 3, gh, sl); R(o, x + w - 3, -gh, 3, gh, ink); R(o, x, -gh - 3, w, 3, t0); R(o, x, -gh - 1, w, 1, t2);
   R(o, x + 3, -gh + 1, w - 6, bh, ink); R(o, x + 4, -gh + 2, w - 8, bh - 2, sc); R(o, x + 4, -gh + 2, w - 8, 1, sl); const k = w > s[0].length * 8 + 14 && z > 0.8 ? 2 : 1, tw = s[0].length * 4 * k - k, ty = -gh + 1 + Math.round((bh - 5 * k) / 2); pwText(o, s[0], x + (w - tw) / 2 + 1, ty + 1, ink, k); pwText(o, s[0], x + (w - tw) / 2, ty, lit ? T.e("#fff2c4") : T.c("#fbf1d8"), k);
   R(o, wx0 - 1, gy - 1, wx1 - wx0 + 2, -gy - ph + 2, ink); R(o, wx0, gy, wx1 - wx0, -gy - ph, lit ? T.e("#ffd890", 0.96) : glass[1]); R(o, wx0, gy, wx1 - wx0, 4 * z, lit ? T.e("#c88a4a", 0.8) : glass[0]);
@@ -17175,7 +17177,7 @@ function pwFront(o, E, T, r, x, w, fl, kind, z, shop){
   for (let q0 = wx0 + 3; q0 < wx1 - 6 * z; q0 += 8 * z){ const g0 = r(), hh = (4 + r() * 8) * z, col = ["#d8483c","#f0b030","#3f9a6a","#4a7ac0","#e8e0c8","#a85aa0"][r() * 6 | 0]; R(o, q0, -ph - hh, 6 * z, hh, lit ? T.e(col, 0.95) : T.c(col, -0.38)); R(o, q0, -ph - hh, 6 * z, 1, lit ? T.e("#fff0c0", 0.7) : T.c(col, -0.1)); if (g0 < 0.3) R(o, q0 + 1, -ph - hh - 3, 3, 3, lit ? T.e("#5a3a34") : T.c("#26303a")); }
   for (let q0 = wx0 + 22 * z; q0 < wx1 - 8; q0 += 24 * z) R(o, q0, gy, 2, -gy - ph, sd); R(o, wx0 - 2, -ph, wx1 - wx0 + 4, 2, sl);
   R(o, dx - 1, gy - 1, dw + 2, -gy + 1, ink); R(o, dx, gy, dw, -gy, sc); R(o, dx + 3, gy + 3, dw - 6, -gy - 11 * z, lit ? T.e("#ffe2a4", 0.9) : glass[1]); if (!lit) R(o, dx + 4, gy + 4, 2, -gy - 14 * z, glass[2]); R(o, dx + dw - 5, -11 * z, 2, 3, T.c("#f0c860")); R(o, dx - 2, -2, dw + 4, 2, t1);
-  if (r() < 0.62){ const ah = Math.round(8 * z), sw = Math.max(3, Math.round(6 * z)); for (let q0 = 0, i = 0; q0 < w - 4; q0 += sw, i++){ const ww = Math.min(sw, w - 4 - q0), cc = i % 2 ? T.c("#f6efe0") : sc, cd = i % 2 ? T.c("#c4baa8") : sd; R(o, x + 2 + q0, gy - 3, ww, ah, cc); R(o, x + 2 + q0, gy - 3 + ah - 3, ww, 2, cd); R(o, x + 2 + q0 + 1, gy - 3 + ah, Math.max(1, ww - 2), 2, cd); } R(o, x + 2, gy - 4, w - 4, 1, ink); pwDither(o, x + 4, gy - 3 + ah + 2, w - 8, 4, ink, 0); }
+  r = pwRng(s0 + 4); if (r() < 0.62){ const ah = Math.round(8 * z), sw = Math.max(3, Math.round(6 * z)); for (let q0 = 0, i = 0; q0 < w - 4; q0 += sw, i++){ const ww = Math.min(sw, w - 4 - q0), cc = i % 2 ? T.c("#f6efe0") : sc, cd = i % 2 ? T.c("#c4baa8") : sd; R(o, x + 2 + q0, gy - 3, ww, ah, cc); R(o, x + 2 + q0, gy - 3 + ah - 3, ww, 2, cd); R(o, x + 2 + q0 + 1, gy - 3 + ah, Math.max(1, ww - 2), 2, cd); } R(o, x + 2, gy - 4, w - 4, 1, ink); pwDither(o, x + 4, gy - 3 + ah + 2, w - 8, 4, ink, 0); }
   if (lit) (o.glow || (o.glow = [])).push({ k:"shop", x, y:gy / 2, w, col:"#ffc878" });
   if (r() < 0.5){ const bx = dl ? x + w - 4 : x - 5; R(o, bx, -gh - 14 * z, 10 * z, 1, ink); R(o, bx, -gh - 12 * z, 9 * z, 11 * z, ink); R(o, bx + 1, -gh - 12 * z + 1, 9 * z - 2, 11 * z - 2, sc); R(o, bx + 3, -gh - 9 * z, 3 * z, 5 * z, lit ? T.e("#fff2c4") : T.c("#fbf1d8")); }
   return h;
@@ -17638,7 +17640,7 @@ function pwEnv(cond, V, mode){
   E.bh = [E.by[1] - E.by[0] + 8, E.by[2] - E.by[1] + 9, E.by[3] - E.by[2] + 12, E.by[4] - E.by[3] + 6 + ex, 0, 0, E.by[7] - E.by[6] + 10 + ex, V.VH - E.by[7] + 8 + ex];
   E.s = F.map((f, i) => i < 4 ? V.ppm * f * 0.95 : i === 4 ? 14.5 * z * 1.06 : i === 5 ? 1.5 * z : (i === 6 ? 17 : 23) * z);
   const GF = th.fl && E.night ? Object.assign({}, G, { m:[.62,.66,.76], sat:.88 }) : null;   /* floodlit venues */
-  E.T = PW_HZ.map((h, i) => pwTone(GF && i > 1 && i !== 5 ? { G:GF, snow:E.snow, sn } : E, h, PW_DK[i] * (GF && i > 5 ? 0.8 : 1))); E.tw = [440, 460, 480, 500, Math.round(20 * V.ppm), 0, 440, 480]; E.farH = Math.round(V.H0); E.lotW = Math.ceil(11 * V.ppm); E.lotsOn = th.b.some(b => b.lots); E.every = m => Math.round(m * V.ppm);
+  E.T = PW_HZ.map((h, i) => pwTone(GF && i > 1 && i !== 5 ? { G:GF, snow:E.snow, sn } : E, h, PW_DK[i] * (GF && i > 5 ? 0.8 : 1))); E.tw = PW_TM.map((m, i) => Math.ceil(m * F[i] * V.ppm)); E.far = F[5] * V.VW / PX_VIEWS.wide.metres; E.farH = Math.round(V.H0); E.lotW = Math.ceil(11 * V.ppm); E.lotsOn = th.b.some(b => b.lots); E.every = m => Math.round(m * V.ppm);
   PW.envs.push(E); if (PW.envs.length > 3){ let o = 0; for (let i = 1; i < PW.envs.length - 1; i++) if (PW.envs[i].seen < PW.envs[o].seen) o = i; PW.envs.splice(o, 1); }
   return E;
 }
@@ -17668,7 +17670,7 @@ const pwGK = (L, sp, v) => 1e6 * (L + 1) + sp.id * 16 + v, pwRK = (b, v, lead) =
 const PW_SET = { city:[], taxi:[], delivery:[], drawbridge:["gap","btower"], train:["rails","xing"], tunnel:["tunnel","portal"], highway:["toll","exit","work","barrel"], weave:["exit","work","barrel"], drive:["work","barrel"], freeroam:["ramp"], stunt:["ramp"], airace:["finish"], championship:["finish"], drag:["finish","tree"], runway:["finish","plane"] };
 const PW_RV = 4;                             /* road tile variants per biome */
 function pwAhead(E, b){
-  if (E.qb === b.id) return; const q = E.q; q.length = 0; const f0 = Math.floor(PW.V.scroll * PW_F[5] / PW_FARW);
+  if (E.qb === b.id) return; const q = E.q; q.length = 0; const f0 = Math.floor(PW.V.dist * E.far / PW_FARW);
   if (E.qb < 0){ q.push([3, 0, 1]); q.push([3, 0, 2]); for (let i = 0; i < 4; i++) q.push([3, 0, 10 + i]); for (let i = 0; i < 3; i++) q.push([4, 0, f0 + i]); }
   if (E.qb < 0) for (const k of PW_SET[S.mode] || []) for (let v = 0; v < PW_EX[k].n; v++) q.push([0, 4, PW_EX[k], v]);
   E.qb = b.id;
@@ -17686,7 +17688,7 @@ function pwDrain(E, ms){
     const j = E.q.shift(), k = j[0] === 1 ? pwRK(j[2], j[3] === 9 ? 0 : j[3], j[3] === 9 ? 1 : 0) : j[0] === 2 ? pwGK(j[1], j[2], j[3]) : 0;
     if (j[0] === 0) pwGet(E, j[2], j[1], j[3]);
     else if (j[0] === 3) pwTile(E, j[2], () => j[2] === 1 ? pwSky(E) : j[2] === 2 ? pwSun(E) : pwCloud(E, j[2] - 10));
-    else if (j[0] === 4){ const fm = PW_FARW / (PW_F[5] * E.ppm); if (!E.tl.has(3e7 + j[2])) E.job = { key:3e7 + j[2], it:pwFarTile(E, j[2], pwBiome(E, j[2] * fm), pwBiome(E, (j[2] + 1) * fm)), now:0 }; }
+    else if (j[0] === 4){ const fm = PW_FARW / E.far; if (!E.tl.has(3e7 + j[2])) E.job = { key:3e7 + j[2], it:pwFarTile(E, j[2], pwBiome(E, j[2] * fm), pwBiome(E, (j[2] + 1) * fm)), now:0 }; }
     else if (!E.tl.has(k)) E.job = { key:k, it:j[0] === 1 ? pwRoadTile(E, j[2], j[3] === 9 ? 0 : j[3], j[3] === 9 ? 1 : 0) : pwGroundTile(E, j[1], j[2], j[3]), now:0 };
   }
   PW.left = keep;
@@ -17696,9 +17698,9 @@ function pwSkyLayer(c, E, V){
   const sky = pwTile(E, 1, () => pwSky(E)); if (sky) c.drawImage(sky.cv, -4, -4); else { c.fillStyle = PX_PAL[E.cond].sky[1]; c.fillRect(-4, -4, E.VW + 8, E.H0 + 30); }
   const cond = E.cond, over = cond === "rain" || cond === "storm" || cond === "fog", now = V.now;
   if (!over){ const s = pwTile(E, 2, () => pwSun(E)); if (s){ const low = cond === "sunset"; let y = low ? E.H0 - 26 * E.z : E.H0 * 0.36; if (V.cycle && !E.night) y = E.H0 - 18 - Math.sin(Math.min(1, V.sunT / 0.52) * Math.PI) * E.H0 * 0.6; pwPut(c, s, Math.round(E.VW * (low ? 0.60 : 0.725)), Math.round(y)); } }
-  const n = cond === "fog" ? 0 : over ? 7 : cond === "night" ? 5 : 7, span = E.VW + 320, off = V.scroll * 0.012 + now * (cond === "storm" ? 9 : 2.4);
+  const n = cond === "fog" ? 0 : over ? 7 : cond === "night" ? 5 : 7, span = E.VW + 320, off = V.far * 0.012 + now * (cond === "storm" ? 9 : 2.4);
   for (let i = 0; i < n; i++){ const o = pwTile(E, 10 + i % 4, () => pwCloud(E, i % 4)); if (!o) continue; let x = (pwH(i, 41) * 0.6 + i / n) * span - off * (0.7 + pwH(i, 3) * 0.6); x = ((x % span) + span) % span - 160; pwPut(c, o, Math.round(x), Math.round(E.H0 * (over ? 0.10 + (i % 3) * 0.13 : 0.18 + pwH(i, 8) * 0.42) + o.h * 0.4)); }
-  if (cond === "day" || cond === "sunset" || cond === "desert"){ c.fillStyle = cond === "sunset" ? "#4a2f45" : "#5d7a8c"; for (let i = 0; i < 6; i++){ const sp = E.VW + 200, x = ((pwH(i, 5) * 120 + now * 9 - V.scroll * 0.02 + 300) % sp + sp) % sp - 60 + (i % 3) * 13, y = E.H0 * 0.34 + Math.abs(i - 3) * 5 + Math.sin(now * 1.1 + i) * 2, f = Math.sin(now * 7 + i * 1.9) > 0 ? -2 : 1; c.fillRect(x | 0, y | 0, 2, 1); c.fillRect((x | 0) - 3, (y | 0) + f, 3, 1); c.fillRect((x | 0) + 2, (y | 0) + f, 3, 1); } }
+  if (cond === "day" || cond === "sunset" || cond === "desert"){ c.fillStyle = cond === "sunset" ? "#4a2f45" : "#5d7a8c"; for (let i = 0; i < 6; i++){ const sp = E.VW + 200, x = ((pwH(i, 5) * 120 + now * 9 - V.far * 0.02 + 300) % sp + sp) % sp - 60 + (i % 3) * 13, y = E.H0 * 0.34 + Math.abs(i - 3) * 5 + Math.sin(now * 1.1 + i) * 2, f = Math.sin(now * 7 + i * 1.9) > 0 ? -2 : 1; c.fillRect(x | 0, y | 0, 2, 1); c.fillRect((x | 0) - 3, (y | 0) + f, 3, 1); c.fillRect((x | 0) + 2, (y | 0) + f, 3, 1); } }
 }
 const PW_OPEN = new Set(["beach","headland","marina","harbour","hwRiver","lake"]);   /* open water */
 function pwMoonPath(c, E, V, L, y0){          /* the moon's broken reflection */
@@ -17708,16 +17710,16 @@ function pwMoonPath(c, E, V, L, y0){          /* the moon's broken reflection */
 function pwBands(c, E, V, L0, L1){
   const ppm = E.ppm, pX = V.playerX, sd = pwSunDir(E, V);
   for (let L = L0; L <= L1; L++){
-    const f = PW_F[L], W = E.tw[L], off = Math.round(V.scroll * f - pX), y0 = E.by[L], amp = E.amp[L], fm = 1 / (f * ppm), fg = L > 5, slope = V.hilly && fg ? (L === 6 ? 0.9 : 0.6) : 0;
+    const f = PW_F[L], W = PW_TM[L] * f * ppm, tw = E.tw[L], off = Math.round(V.scroll * f - pX), y0 = E.by[L], amp = E.amp[L], fm = 1 / (f * ppm), fg = L > 5, slope = V.hilly && fg ? (L === 6 ? 0.9 : 0.6) : 0;
     for (let i = Math.floor(off / W); i * W - off < E.VW + 4; i++){
-      const b = pwBiome(E, (i + 0.5) * W * fm), sp = fg ? b.fg[L - 6] : b.g[L], v = pwH(i, L) * 3 | 0, x = i * W - off, o = pwAny(E, pwGK(L, sp, v), pwGK(L, sp, 0), 1, 3) || pwTile(E, pwGK(L, sp, v), () => pwGroundTile(E, L, sp, v));
-      if (!o){ c.fillStyle = E.T[L].gc(sp.c || sp.cs[0]); c.fillRect(x, y0, W, E.bh[L]); }
+      const b = pwBiome(E, (i + 0.5) * W * fm), sp = fg ? b.fg[L - 6] : b.g[L], v = pwH(i, L) * 3 | 0, x = Math.round(i * W) - off, o = pwAny(E, pwGK(L, sp, v), pwGK(L, sp, 0), 1, 3) || pwTile(E, pwGK(L, sp, v), () => pwGroundTile(E, L, sp, v));
+      if (!o){ c.fillStyle = E.T[L].gc(sp.c || sp.cs[0]); c.fillRect(x, y0, tw, E.bh[L]); }
       else if (!slope) c.drawImage(o.cv, x - o.ax, y0 - (sp.flat ? 0 : amp)); else pwSlices(c, o, x - o.ax, y0 - (sp.flat ? 0 : amp), V, slope);
       if (sp.k === "water" && E.cond !== "fog"){ c.fillStyle = E.T[L].e(E.night ? "#b8c8ee" : E.cond === "sunset" ? "#ffe0a0" : "#ffffff", 0.5); for (let q = 0; q < 7; q++){ const ph = V.now * 0.7 + pwH(i * 9 + q, 6) * 9, on = Math.sin(ph); if (on > 0.2) c.fillRect((x + pwH(i * 7 + q, Math.floor(ph / 6.283)) * W) | 0, (y0 + 3 + pwH(q, 4) * (E.bh[L] - 14)) | 0, 3 + on * L * 2 | 0, 1); } }
     }
     if (E.cond === "night" && !fg) pwMoonPath(c, E, V, L, y0);
     if (fg){ pwFore(c, E, V, L, off, slope); continue; }
-    const sl = Math.round((L === 0 ? 15 : L === 1 ? 11 : 9.5) * E.s[L]), bh = E.by[L + 1] - y0;
+    const sl = PW_SM[L] * f * ppm, bh = E.by[L + 1] - y0;
     for (let row = 0; row < 2; row++){
       const seed = L * 8 + row, first = Math.floor((off - 90) / sl), last = Math.ceil((off + E.VW + 120) / sl);
       for (let k = first; k <= last; k++){
@@ -17740,7 +17742,7 @@ function pwLandmark(c, E, V, q, step, off, k, y){
   for (let j = 0; j < n; j++){ const m = pwLmAt(E, q, step, j, n), x = Math.round(m * k) - off; if (x < -340 || x > E.VW + 340) continue; const b = pwBiome(E, m); if (!b.lm) continue; const d = b.lm[pwH(q * 7 + j, 77) * b.lm.length | 0], o = pwGet(E, d, 3, pwH(q, 78 + j) * d.n | 0); if (o){ pwPut(c, o, x, Math.round(y)); if (d.anim) d.anim(c, E, 3, x, Math.round(y), q, V.now); } }
 }
 function pwFore(c, E, V, L, off, slope){       /* low plants and props in front of the road */
-  const sl = Math.round((L === 6 ? 74 : 104) * E.z), f = PW_F[L], fm = 1 / (f * E.ppm), first = Math.floor((off - 60) / sl), last = Math.ceil((off + E.VW + 60) / sl), h = (L === 6 ? E.by[7] : E.VH) - E.by[L];
+  const f = PW_F[L], fm = 1 / (f * E.ppm), sl = PW_SM[L] * f * E.ppm, first = Math.floor((off - 60) / sl), last = Math.ceil((off + E.VW + 60) / sl), h = (L === 6 ? E.by[7] : E.VH) - E.by[L];
   for (let k = first; k <= last; k++){ if (pwH(k, L * 9) > 0.62) continue; const X = (k + pwH(k, L * 9 + 1) * 0.8) * sl, b = pwBiome(E, X * fm), set = b.fo[L - 6]; if (!set.length) continue; const d = set[pwH(k, L * 9 + 2) * set.length | 0], o = pwGet(E, d, L, pwH(k, L * 9 + 3) * d.n | 0); if (!o) continue; const x = Math.round(X) - off, dy = slope ? (V.ground(V.dist + (x - V.playerX) / E.ppm) - E.Y0) * slope : 0, y = E.by[L] + h * (L === 6 ? 0.55 + pwH(k, 5) * 0.4 : 0.5 + pwH(k, 5) * 0.5) + dy;
     if (y - o.ay < E.bot + dy + 3) continue; pwPut(c, o, x, Math.round(y)); }
 }
@@ -17749,17 +17751,17 @@ function pwSlices(c, o, x, y, V, k){           /* follow the hill in whole-pixel
   for (let q = a; ; q += st){ const p = Math.min(q, end), d = p >= end ? null : Math.round((V.ground(V.dist + (p + st / 2 - V.playerX) / V.ppm) - V.Y0) * k); if (dy === null) dy = d; if (d !== dy || p >= end){ if (p > from) c.drawImage(o.cv, from - x, 0, p - from, o.h, from, y + dy, p - from, o.h); from = p; dy = d; } if (p >= end) break; }
 }
 function pwRoad(c, E, V){
-  const W = E.tw[4], off = V.off, fm = 1 / E.ppm;
+  const W = 20 * E.ppm, off = V.off, fm = 1 / E.ppm;
   for (let i = Math.floor(off / W); i * W - off < E.VW + 4; i++){
-    const b = pwBiome(E, (i + 0.5) * W * fm), pb = pwBiome(E, (i - 0.5) * W * fm), lead = pb !== b ? 1 : 0, v = lead ? 0 : pwH(i, 66) * PW_RV | 0, x = i * W - off, o = pwAny(E, pwRK(b, v, lead), pwRK(b, 0, lead ? 1 : 0), 2, lead ? 1 : PW_RV) || (lead && pwAny(E, 0, pwRK(b, 0, 0), 2, PW_RV)) || pwTile(E, pwRK(b, v, lead), () => pwRoadTile(E, b, v, lead));
-    if (!o){ c.fillStyle = E.T[4].c(b.road.c); c.fillRect(x, E.top, W, E.roadH); c.fillStyle = E.T[4].gc(b.near.c); c.fillRect(x, E.bot, W, E.nearH); continue; }
+    const b = pwBiome(E, (i + 0.5) * W * fm), pb = pwBiome(E, (i - 0.5) * W * fm), lead = pb !== b ? 1 : 0, v = lead ? 0 : pwH(i, 66) * PW_RV | 0, x = Math.round(i * W) - off, o = pwAny(E, pwRK(b, v, lead), pwRK(b, 0, lead ? 1 : 0), 2, lead ? 1 : PW_RV) || (lead && pwAny(E, 0, pwRK(b, 0, 0), 2, PW_RV)) || pwTile(E, pwRK(b, v, lead), () => pwRoadTile(E, b, v, lead));
+    if (!o){ c.fillStyle = E.T[4].c(b.road.c); c.fillRect(x, E.top, E.tw[4], E.roadH); c.fillStyle = E.T[4].gc(b.near.c); c.fillRect(x, E.bot, E.tw[4], E.nearH); continue; }
     if (V.hilly) pwSlices(c, o, x - o.ax, E.top - o.ay, V, 1); else c.drawImage(o.cv, x - o.ax, E.top - o.ay);
   }
 }
 function pwScene(c, E, V){
   const near = pwBiome(E, V.dist); PW_GROUND = E.snow ? "#dfe7ef" : pwGndHex(near.fg[1].c || near.fg[1].cs[0], E.sn);
   pwSkyLayer(c, E, V);
-  { const f = PW_F[5], off = Math.round(V.scroll * f), W = PW_FARW, fm = 1 / (f * E.ppm); for (let i = Math.floor(off / W); i * W - off < E.VW + 4; i++){ const o = pwTile(E, 3e7 + i, () => pwFarTile(E, i, pwBiome(E, i * W * fm), pwBiome(E, (i + 1) * W * fm))); if (o) pwPut(c, o, i * W - off, Math.round(E.H0) + 3); }
+  { const off = Math.round(V.dist * E.far), W = PW_FARW, fm = 1 / E.far; for (let i = Math.floor(off / W); i * W - off < E.VW + 4; i++){ const o = pwTile(E, 3e7 + i, () => pwFarTile(E, i, pwBiome(E, i * W * fm), pwBiome(E, (i + 1) * W * fm))); if (o) pwPut(c, o, i * W - off, Math.round(E.H0) + 3); }
     if (PW.left > 1){ const i = Math.floor((off + E.VW) / W) + 1; if ((off + E.VW) % W > W * 0.7) pwTile(E, 3e7 + i, () => pwFarTile(E, i, pwBiome(E, i * W * fm), pwBiome(E, (i + 1) * W * fm))); } }
   pwBands(c, E, V, 0, 3);
   pwRoad(c, E, V); pwBands(c, E, V, 6, 7);
@@ -17777,7 +17779,7 @@ function pwSide(c, E, V){
   for (let k = Math.floor(m0 / sm); k <= m1 / sm; k++){ const m = (k + 0.2 + pwH(k, 91) * 0.6) * sm, b = pwBiome(E, m); if (!b.side.length || pwH(k, 92) > (b.lots ? 0.85 : 0.5) || V.clear && V.clear(m)) continue; const d = b.side[pwH(k, 93) * b.side.length | 0], o = pwGet(E, d, 4, pwH(k, 94) * d.n | 0), X = Math.round(m * ppm); if (o){ const y = y0 + gy(X) - Math.round(pwH(k, 95) * 3); pwCast(c, o, X - off, y, sd, roadW); pwPut(c, o, X - off, y); if (d.anim) d.anim(c, E, 4, X - off, y, k, V.now); } }
   if (window.PLACE_ROAD) PLACE_ROAD.scene(c, E, V, off);                 /* the garage, the shops: 99v1. People walk past in front of them */
   if (window.LIFE && LIFE.flow) LIFE.flow(c, E, V, y0, gy, off);
-  for (let r = 0; r < 2; r++) for (let bi = 0; bi < E.th.b.length; bi++){ const bb = E.th.b[bi], g = bb.reg && bb.reg[r]; if (!g || E.th.b.indexOf(bb) !== bi) continue; const st = E.every(g[0]); for (let k = Math.floor(m0 * ppm / st) - 1; k * st < off + E.VW + 140; k++){ const X = k * st, m = X / ppm; if (pwBiome(E, m) !== bb || V.clear && V.clear(m)) continue; const o = pwGet(E, g[1], 4, g[1].n > 1 ? (k % g[1].n + g[1].n) % g[1].n : 0); if (o){ pwCast(c, o, X - off, y0 + gy(X) + g[2], sd && g[1] !== PD.pole && sd, roadW); pwPut(c, o, X - off, y0 + gy(X) + g[2]); } } }
+  for (let r = 0; r < 2; r++) for (let bi = 0; bi < E.th.b.length; bi++){ const bb = E.th.b[bi], g = bb.reg && bb.reg[r]; if (!g || E.th.b.indexOf(bb) !== bi) continue; for (let k = Math.floor(m0 / g[0]) - 1; k * g[0] < m1; k++){ const m = k * g[0], X = Math.round(m * ppm); if (pwBiome(E, m) !== bb || V.clear && V.clear(m)) continue; const o = pwGet(E, g[1], 4, g[1].n > 1 ? (k % g[1].n + g[1].n) % g[1].n : 0); if (o){ pwCast(c, o, X - off, y0 + gy(X) + g[2], sd && g[1] !== PD.pole && sd, roadW); pwPut(c, o, X - off, y0 + gy(X) + g[2]); } } }
 }
 return { hd:m => !!PT[PW_MODE[m] || "drive"].hd, trim:pwTrim, PW, X:PW_EX, P:PD, F:PW_F, env:pwEnv, sun:pwSunDir, scene:pwScene, sky:pwSkyLayer, road:pwRoad, get:pwGet, put:pwPut, tile:pwTile, biome:pwBiome, at:(mode, m) => pwBiome({ th:PT[PW_MODE[mode] || "drive"] }, (Math.floor(m / 20) + 0.5) * 20), ahead:pwAhead, drain:pwDrain, car:pwCarSprite, H:pwH, text:pwText, gradeDay:PW_GRADE.day, kit:{ pool:pwPool, front:pwFront, tree:pwTree, lit:PW_LIT, tone:pwTone, ink:pwInk, D, G$, PB, P:PD, G:PG, RD, ST:PW_ST, S:pwS, R, flush:pwFlush, rng:pwRng } };
 })();
@@ -18829,7 +18831,7 @@ function pxLightWorld(c, q){
   const { E, V, VW, VH, now, cond, horizon, roadY0, lanePx, ppm, top, bot } = q, n = PXL.n, z = E.z, roadH = bot - top, cars = pxlCars(q), wet = cond === "rain" || cond === "storm";
   if (S.mode === "dyno" || S.mode === "mechanic") return;
   const lite = (PX.coarse || 0) > 1, glow = V.glow || [], tunnel = S.mode === "tunnel";
-  if (tunnel){ const P = E.tw[4] / 4; for (let i = Math.floor(V.off / P) - 1; i * P < V.off + VW + P; i++){ const w = (i + .46) * P; if (pxlInTunnel(w / ppm)) PXL.pts.push({ x:w - V.off, r:P * .56, k:.62, c:[255,222,158] }); } }
+  if (tunnel){ const P = 5 * ppm; for (let i = Math.floor(V.off / P) - 1; i * P < V.off + VW + P; i++){ const w = (i + .46) * P; if (pxlInTunnel(w / ppm)) PXL.pts.push({ x:w - V.off, r:P * .56, k:.62, c:[255,222,158] }); } }
   if (PXL.off){ pxlShadows(c, cond, q); return; }
 
   const lamps = [];
@@ -20002,10 +20004,10 @@ PWS.P.place = PWS.kit.D((E, L, v) => {
   return o;
 }, 7);
 const PX_VIEWS = {
-  close:  { vh:256, metres:24, playerX:0.38, horizon:0.43, roadY:0.69, lanePx:15, secs:1.6, minZoom:0.92 },
-  normal: { vh:288, metres:31, playerX:0.36, horizon:0.40, roadY:0.67, lanePx:18, secs:2.2, minZoom:0.86 },
-  wide:   { vh:320, metres:33, playerX:0.35, horizon:0.37, roadY:0.655, lanePx:21, secs:2.8, minZoom:0.82 },
-  ultra:  { vh:352, metres:50, playerX:0.26, horizon:0.35, roadY:0.65, lanePx:24, secs:3.4, minZoom:0.66 }
+  close:  { vh:256, metres:24, playerX:0.38, horizon:0.43, roadY:0.69, lanePx:15 },
+  normal: { vh:288, metres:31, playerX:0.36, horizon:0.40, roadY:0.67, lanePx:18 },
+  wide:   { vh:320, metres:33, playerX:0.35, horizon:0.37, roadY:0.655, lanePx:21 },
+  ultra:  { vh:352, metres:50, playerX:0.26, horizon:0.35, roadY:0.65, lanePx:24 }
 };
 function pxLaneTags(c, VW, VH, roadY0, lanePx, playerX, ppm){
   if (!PX.tags || S.replayActive || document.body.classList.contains("ui-home") || S.uiPaused) return;
@@ -20016,24 +20018,6 @@ function pxLaneTags(c, VW, VH, roadY0, lanePx, playerX, ppm){
     if (!o || h.gap < o.gap) byLane.set(li, h);
   }
   if (byLane.size && window.pxLaneArt) pxLaneArt(c, byLane, lanes, VW, li => Math.round(roadY0 + lanes[li] * lanePx) - 9, lanePx);   /* drawn in 96c1 */
-}
-const PXZ = { far:1.13, on:38, off:31, lv:0, dir:0, t:0, fade:0, ahead:0 };      /* on, off: m/s */
-function pxZoomStep(dt, still){
-  const Z = PXZ, v = Math.abs(S.speed || 0); Z.ahead = 0;
-  if (still){ Z.lv = Z.dir = Z.fade = 0; return; }
-  if (Z.dir){ Z.t += dt / 1.8; if (Z.t >= 1){ if (Z.dir < 0){ Z.lv = 0; Z.snap = 1; } Z.dir = 0; } return; }
-  if (S.wreck || S.uiPaused) return;
-  if (!Z.lv && v > Z.on){ Z.lv = Z.dir = 1; Z.t = 0; Z.snap = 1; }
-  else if (Z.lv && v < Z.off){ Z.dir = -1; Z.t = 0; }
-  else if (Z.lv ? v < Z.on : v > Z.off) Z.ahead = 1;      /* 64 paints the scenery of the other step in time */
-}
-function pxZoomGlide(RW, RH, sc, x, y, g, h){
-  const Z = PXZ; if (!Z.dir && !(Z.fade > 0)) return;
-  const c = road.getContext("2d"), mk = n => { const q = Z[n] || (Z[n] = document.createElement("canvas")); if (q.width !== RW || q.height !== RH){ q.width = RW; q.height = RH; } return q; };
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  if (Z.dir && h){ const e = Z.t * Z.t * (3 - 2 * Z.t), t = Z.dir > 0 ? 1 - e : e, k = Math.pow(h.ppm / g.ppm, t), dy = ((h.roadY0 + (S.lat || 0) * h.lanePx) - (g.roadY0 + (S.lat || 0) * g.lanePx)) * t * sc;
-    if (k > 1.002){ const q = mk("cv"), d = q.getContext("2d"); d.drawImage(road, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(q, x * sc * (1 - k), y * sc * (1 - k) + dy, RW * k, RH * k); } }
-  if (Z.fade > 0){ c.globalAlpha = Math.min(1, Z.fade); c.drawImage(Z.old, 0, 0); c.globalAlpha = 1; }
 }
 function drawPixelRoad(){
   const stage = road.parentElement;
@@ -20073,16 +20057,12 @@ function drawPixelRoad(){
   const isHome = document.body.classList.contains("ui-home");
   const homePortrait = isHome && cw < ch;
   const HF = isHome && window.HOMEFX || null; if (HF) HF.tick(now, homePortrait);          /* 98p: car changes on the main screen */
-  pxZoomStep(dt, isHome || onDyno);
-  const metresAt = lv => homePortrait ? 17 : isHome ? Math.min(view.metres, HF ? HF.metres : 19) : view.metres * (lv ? PXZ.far : 1); /* portrait home: car big in its band */
-  const metres = metresAt(PXZ.lv);
-  const ppm = (VW / metres) * camZoom;       /* pixels per metre */
-  if (PXZ.snap){ PXZ.snap = 0; const q = PXZ.old || (PXZ.old = document.createElement("canvas")); if (q.width !== RW || q.height !== RH){ q.width = RW; q.height = RH; } const d = q.getContext("2d"); d.imageSmoothingEnabled = false; d.drawImage(road, 0, 0); PXZ.fade = 1.15; }
-  else if (PXZ.fade > 0) PXZ.fade = Math.max(0, PXZ.fade - dt / .20);
-  if (PX.lastDist === null || Math.abs((S.distance || 0) - PX.lastDist) > 60)
-    PX.scrollPx = (S.distance || 0) * ppm;
-  else PX.scrollPx += ((S.distance || 0) - PX.lastDist) * ppm;
-  PX.lastDist = S.distance || 0;
+  const metres = homePortrait ? 17 : isHome ? Math.min(view.metres, HF ? HF.metres : 19) : view.metres; /* portrait home: car big in its band */
+  const ppm = (VW / metres) * camZoom;       /* pixels per metre: the same at every speed */
+  PX.scrollPx = (S.distance || 0) * VW / PX_VIEWS.wide.metres;      /* clouds and their shadows: the same in every view */
+  const zoom = Math.max(0.45, Math.min(1.15, 34 / view.metres)) *
+    Math.sqrt(VH / view.vh) * Math.sqrt(camZoom);         /* scenery scale */
+  let lanePx = view.lanePx * (VH / view.vh) * (0.82 + 0.18 * camZoom);
   const dist = S.distance || 0;
   if (isHome && !(now - (PX.homeAt || -9) < 0.4 && PX.homeUp === homePortrait)){
     const a = $("uiHomePanel"), b = $("homeCar"), d = $("homePaint"); PX.homeAt = now; PX.homeUp = homePortrait;
@@ -20093,27 +20073,19 @@ function drawPixelRoad(){
   const homeFit = isHome && (HF && HF.fit || PX.homeFit) || { x:homePortrait ? 0.50 : 0.68, w:0.44, y:0.60, h:0.2 };
   const playerX = isHome ? VW / 2 + (homeFit.x - 0.5) * RW / fitScale
     : onDyno ? dynoAt.x : VW * (view.playerX - (S.camera === "bumper" || S.camera === "hood" ? 0.04 : 0));
+  let horizon = VH * (isHome ? (homePortrait ? 0.34 : 0.40)
+    : view.horizon - (S.camera === "roof" ? 0.07 : document.body.classList.contains("rl-cock") ? 0.085 : 0));
+  let roadY0 = VH * (isHome ? homeFit.y : onDyno ? dynoAt.y
+    : view.roadY + (S.camera === "bumper" ? 0.03 : S.camera === "roof" ? -0.03 : document.body.classList.contains("rl-cock") ? -0.085 : 0));
   const laneList = lanesForMode();
   const maxLat = Math.max(0.66, ...laneList.map(l => Math.abs(l)));
   const dashTop = !isHome && !onDyno && window.DASH ? DASH.top() : 0;
-  const geo = lv => {
-    const m = metresAt(lv), far = lv ? view.metres / m : 1;
-    const zoom = Math.max(0.45, Math.min(1.15, 34 / view.metres)) * Math.pow(far, .75) *
-      Math.sqrt(VH / view.vh) * Math.sqrt(camZoom);                         /* scenery scale */
-    let lanePx = view.lanePx * (VH / view.vh) * (0.82 + 0.18 * camZoom) * Math.pow(far, .4);
-    let horizon = VH * (isHome ? (homePortrait ? 0.34 : 0.40)
-      : view.horizon - (S.camera === "roof" ? 0.07 : document.body.classList.contains("rl-cock") ? 0.085 : 0));
-    let roadY0 = VH * (isHome ? homeFit.y : onDyno ? dynoAt.y
-      : view.roadY + (S.camera === "bumper" ? 0.03 : S.camera === "roof" ? -0.03 : document.body.classList.contains("rl-cock") ? -0.085 : 0));
-    if (dashTop){
-      const over = roadY0 + (maxLat + ROAD_EDGE) * lanePx - dashTop * VH;
-      if (over > 0){ const was = roadY0; lanePx *= 1 - 0.15 * Math.min(1, over / (0.12 * VH)); roadY0 = dashTop * VH - (maxLat + ROAD_EDGE) * lanePx; horizon -= (was - roadY0) * 0.85; }
-    }
-    return { ppm:VW / m * camZoom, zoom, lanePx, horizon, roadY0, roadOff:(maxLat + ROAD_EDGE) * lanePx }; };
-  const geoNow = geo(PXZ.lv), geoTo = PXZ.dir ? geo(0) : null;
-  PXZ.next = PXZ.ahead ? geo(1 - PXZ.lv) : null;                /* 64 paints its scenery in advance */
-  const { zoom, lanePx, horizon, roadY0 } = geoNow, roadTopOff = geoNow.roadOff, roadBotOff = geoNow.roadOff;
-  PX.aheadM = (VW - playerX) / ppm;
+  if (dashTop){
+    const over = roadY0 + (maxLat + ROAD_EDGE) * lanePx - dashTop * VH;
+    if (over > 0){ const was = roadY0; lanePx *= 1 - 0.15 * Math.min(1, over / (0.12 * VH)); roadY0 = dashTop * VH - (maxLat + ROAD_EDGE) * lanePx; horizon -= (was - roadY0) * 0.85; }
+  }
+  const roadTopOff = (maxLat + ROAD_EDGE) * lanePx;
+  const roadBotOff = (maxLat + ROAD_EDGE) * lanePx;
   const elevHere = pxElev(dist);
   const groundAt = (wx) => roadY0 - (pxElev(wx) - elevHere) * ppm * 0.55;
   const shake = ((S.shake || 0) + (isHome || onDyno ? 0 : FEEL.cam())) * 3;
@@ -20121,13 +20093,13 @@ function drawPixelRoad(){
   PX.shakeY = (Math.cos(now * 47.9) + Math.sin(now * 71.7) * 0.6) / 1.6 * shake * 0.35;
   c.save();
   c.translate(Math.round(PX.shakeX), Math.round(PX.shakeY));
-  const v0 = { VW, VH, ppm, horizon, roadY0, lanePx, zoom, roadTopOff, roadBotOff, playerX, groundAt, scroll:PX.scrollPx };
+  const v0 = { VW, VH, ppm, horizon, roadY0, lanePx, zoom, roadTopOff, roadBotOff, playerX, groundAt };
   { /* in here every length is in world pixels, wq times the frame's */
   const VW = Math.round(v0.VW * wq), VH = Math.round(v0.VH * wq), ppm = v0.ppm * wq, horizon = v0.horizon * wq, roadY0 = v0.roadY0 * wq, lanePx = v0.lanePx * wq, zoom = v0.zoom * wq, roadTopOff = v0.roadTopOff * wq, roadBotOff = v0.roadBotOff * wq, playerX = v0.playerX * wq, groundAt = m => v0.groundAt(m) * wq;
   c.setTransform(1, 0, 0, 1, Math.round(PX.shakeX) * wq, Math.round(PX.shakeY) * wq); PX.fine = Math.round(fine / wq);
   const W3 = PWS, WX = W3.X, WP = W3.P, V = W3.PW.V;
   V.VW = VW; V.VH = VH; V.H0 = horizon; V.Y0 = roadY0; V.ppm = ppm; V.zoom = zoom; V.lanes = laneList; V.lanePx = lanePx;
-  V.topOff = roadTopOff; V.botOff = roadBotOff; V.playerX = playerX; V.dist = dist; V.scroll = v0.scroll * wq; V.now = now; V.ground = groundAt;
+  V.topOff = roadTopOff; V.botOff = roadBotOff; V.playerX = playerX; V.dist = dist; V.scroll = dist * ppm; V.far = PX.scrollPx * wq; V.now = now; V.ground = groundAt;
   V.off = Math.round(dist * ppm - playerX); V.cycle = S.cond === "cycle"; V.sunT = PX.sunT || 0;
   V.hilly = ["hill","mountain","touge","offroad","rally"].includes(S.mode);
   V.grid = ["city","taxi","delivery"].includes(S.mode); V.gridOff = V.grid ? 157.5 : 0;
@@ -20137,7 +20109,7 @@ function drawPixelRoad(){
   if (cond === "desert" && (S.cond === "sunset" || S.cond === "cycle" && (PX.sunT || 0) >= 0.38)) cond = "sunset";   /* deserts get dusk too */
   const E = W3.env(cond, V, S.mode);
   {
-    const PWs = W3.PW, jump = PWs.cur !== E && !(E.qb >= 0 && PWs.cur && PWs.cur.cond === E.cond) || Math.abs(dist - (PWs.ld || 0)) > 40;
+    const PWs = W3.PW, jump = PWs.cur !== E || Math.abs(dist - (PWs.ld || 0)) > 40;
     if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; }
     PWs.cur = E; PWs.ld = dist; /* a new place: paint one of everything first, then let variety trickle in */
     if (jump){ PWs.hurry = 45; const b0 = W3.biome(E, dist - 11), b1 = W3.biome(E, dist + 20); E.qb = -1; W3.ahead(E, b0); W3.drain(E, b0 === b1 ? 90 : 45); if (b0 !== b1){ W3.ahead(E, b1); W3.drain(E, 55); } }
@@ -20155,7 +20127,6 @@ function drawPixelRoad(){
       }
     }
     if (!jump){ if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, PWs.hurry ? 7 : PWs.slow ? 1.2 : 2); }
-    if (!jump && PXZ.next && !isHome && !onDyno){ const g = PXZ.next, E3 = W3.env(cond, Object.assign({}, V, { H0:g.horizon * wq, Y0:g.roadY0 * wq, ppm:g.ppm * wq, zoom:g.zoom * wq, lanePx:g.lanePx * wq, topOff:g.roadOff * wq, botOff:g.roadOff * wq }), S.mode); if (E3 !== E){ E3.seen = PWs.frame; W3.ahead(E3, W3.biome(E3, dist + 60)); W3.drain(E3, PWs.slow ? 1.6 : 3); } }
     if (S.cond === "cycle"){                                  /* paint the next light before it arrives */
       const ph = PX.sunT || 0, nx = ph > 0.30 && ph < 0.38 ? "sunset" : ph > 0.44 && ph < 0.52 ? "night" : ph > 0.78 && ph < 0.86 ? "sunset" : ph > 0.92 ? "day" : null;
       if (nx){ const E2 = W3.env(S.mode === "desert" && nx === "day" ? "desert" : nx, V, S.mode); if (E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, 2.2); } }
@@ -20293,11 +20264,10 @@ function drawPixelRoad(){
     const y = horizon * 0.62; for (let x = -((V.off % 24) + 24) % 24; x < VW; x += 12){ const m = x + V.off, sag = Math.abs(((m % 192) + 192) % 192 - 96) / 96; box(x, y + (1 - sag * sag) * 18, 12, 1, "rgba(20,24,30,.6)"); box(x + 4, y + (1 - sag * sag) * 18 + 1, 3, 3, ["#ffd98a","#ff9a8a","#9ad8e8","#b0e89a"][Math.abs(Math.round(m / 12)) % 4]); } }
 
   if (M === "tunnel"){                         /* tunnel 60-430 m of every 700, open mountainside between */
-    const W = E.tw[4]; every(700, 0, VW + 60, () => {});
     for (let k = Math.floor((dist - 60) / 700) ; k <= Math.floor((dist + 60) / 700); k++){
       if (k < 0) continue; const a = atX(k * 700 + (k === 0 ? 60 : 0)), b = atX(k * 700 + 430); if (b < -80 || a > VW + 80) continue;
       const from = Math.max(a, -6), to = Math.min(b, VW + 6);
-      for (let i = Math.floor((from + V.off) / W); i * W - V.off < to; i++){ const x = i * W - V.off, l = Math.max(from, x), r = Math.min(to, x + W), o = W3.get(E, WX.tunnel, 4, W3.H(i, 6) * 5 | 0); if (r <= l) continue; if (o) c.drawImage(o.cv, l - x, 0, r - l, o.h, l, 0, r - l, o.h); else box(l, 0, r - l, wRoadTop, "#2a2826"); }
+      for (let i = Math.floor((from + V.off) / ppm / 20); atX(i * 20) < to; i++){ const x = atX(i * 20), l = Math.max(from, x), r = Math.min(to, x + E.tw[4]), o = W3.get(E, WX.tunnel, 4, W3.H(i, 6) * 5 | 0); if (r <= l) continue; if (o) c.drawImage(o.cv, l - x, 0, r - l, o.h, l, 0, r - l, o.h); else box(l, 0, r - l, wRoadTop, "#2a2826"); }
       put(WX.portal, a - 40 * wz, 0, 0); put(WX.portal, b - 24 * wz, 0, 1);
     }
   }
@@ -20309,7 +20279,7 @@ function drawPixelRoad(){
     if (E.G.lit > 0.35 || M === "tunnel") box(x0 + Math.round(w / 2) - 2, y - Math.round(h * 0.55), 4, 2, "#ffb52e");
   }
   if (M === "dyno" || M === "mechanic"){
-    const W = E.tw[4], base = M === "dyno" ? 2 : 0; for (let i = Math.floor(V.off / W); i * W - V.off < VW + 4; i++) if (!onDyno) put(WX.hall, i * W - V.off, 0, base + (i & 1));   /* the dyno room itself is in 61m */
+    const base = M === "dyno" ? 2 : 0; for (let i = Math.floor(V.off / ppm / 20); atX(i * 20) < VW + 4; i++) if (!onDyno) put(WX.hall, atX(i * 20), 0, base + (i & 1));   /* the dyno room itself is in 61m */
     const y = latY(0); if (M === "mechanic")
     { for (const s of [-1.75, 1.75]){ const x = Math.round(playerX + s * ppm); box(x - 5, y - 10, 10, 12, "#a8503c"); box(x - 12, y + 1, 24, 4, "#5a6268"); } box(playerX - 2.4 * ppm, y + 4, 4.8 * ppm, 4, "#c8a040"); }
   }
@@ -20585,8 +20555,7 @@ function drawPixelRoad(){
       c.fillStyle = "rgba(226,196,150,.30)"; for (let i = 0; i < 22; i++) c.fillRect(Math.round(wrap(pxHash(i * 7) * VW - now * (60 + (i % 5) * 26 + airV * 0.8), VW + 20) - 10), Math.round(roadY0 - roadTopOff - 6 + pxHash(i * 13) * (VH - roadY0 + roadTopOff)), 4 + i % 7, 1); }
   }
   c.restore();
-  const glide = () => pxZoomGlide(RW, RH, PX.fitScale || 1, playerX, roadY0 + (S.lat || 0) * lanePx, geoNow, geoTo);
-  if (straight) return glide();                      /* already on the screen */
+  if (straight) return;                      /* already on the screen */
   const rctx2 = road.getContext("2d");
   rctx2.setTransform(1, 0, 0, 1, 0, 0);
   rctx2.imageSmoothingEnabled = false;
@@ -20595,7 +20564,6 @@ function drawPixelRoad(){
   const scale = PX.fitScale || Math.max(1, Math.round(Math.min(RW / VW, RH / VH)));
   const dw = VW * scale, dh = VH * scale;
   rctx2.drawImage(PX.hi, Math.round((RW - dw) / 2), Math.round((RH - dh) / 2), dw, dh);
-  glide();
 }
 drawRoad = drawPixelRoad;
 if (!S.traffic.length && S.mode === "drive"){
@@ -24067,19 +24035,22 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
-var ped = { at:-9, x:1, y:1 };
+var ped = { at:-9, x:1, y:1, bx:1, by:0 };
 function pedals(){
-  var t = performance.now(); if (t - ped.at < 400) return ped; ped.at = t; var rot = document.body.classList.contains("rot"), w = rot ? innerHeight : innerWidth, h = rot ? innerWidth : innerHeight; ped.x = ped.y = 1;
-  ["pedalBrake","pedalGas"].forEach(function(i){ var e = $(i), b = e && e.getBoundingClientRect(); if (!b || !b.width) return; ped.x = Math.min(ped.x, (rot ? b.top : b.left) / w); ped.y = Math.min(ped.y, (rot ? innerWidth - b.right : b.top) / h); }); return ped;
+  var t = performance.now(); if (t - ped.at < 400) return ped; ped.at = t; var rot = document.body.classList.contains("rot"), w = rot ? innerHeight : innerWidth, h = rot ? innerWidth : innerHeight; ped.x = ped.y = ped.bx = 1; ped.by = 0;
+  ["pedalBrake","pedalGas"].forEach(function(i){ var e = $(i), b = e && e.getBoundingClientRect(); if (!b || !b.width) return; ped.x = Math.min(ped.x, (rot ? b.top : b.left) / w); ped.y = Math.min(ped.y, (rot ? innerWidth - b.right : b.top) / h); });
+  if (!rot) ["rcBtn","contextBtn"].forEach(function(i){ var e = $(i), b = e && /\b(on|show)\b/.test(e.className) && e.getBoundingClientRect(); if (!b || !b.width || b.right < w - 60) return; ped.bx = Math.min(ped.bx, b.left / w); ped.by = Math.max(ped.by, b.bottom / h); }); return ped;
 }
 window.pxLaneArt = function(c, by, lanes, FULL, yAt, lanePx){
   var now = performance.now() / 1000, pd = pedals(), VH = FULL * road.clientHeight / road.clientWidth; c.save(); c.imageSmoothingEnabled = false; c.textBaseline = "middle";
-  by.forEach(function(h, li){
-    var y = yAt(li) - 1, low = y + 11 > pd.y * VH && pd.x > .5, VW = low ? Math.round(pd.x * FULL) - 4 : FULL, mine = Math.abs(lanes[li] - S.lat) < .42, near = clamp((6.5 - h.ttc) / 5, 0, 1), hot = mine && near > .72, flash = hot && now * 5 % 1 > .6;
+  var rows = Array.from(by, function(q){ var h = q[1], near = clamp((6.5 - h.ttc) / 5, 0, 1); return { li:q[0], h:h, near:near, hh:Math.round(16 + 6 * near), y:yAt(q[0]) - 1 }; }).sort(function(a, b){ return a.h.gap - b.h.gap; }).slice(0, 3).sort(function(a, b){ return b.y - a.y; }), top = pd.x > .5 ? pd.y * VH : VH;
+  rows.forEach(function(r){ r.at = r.y; r.y = Math.round(Math.min(r.y, top - 2 - r.hh / 2)); top = r.y - r.hh / 2; });
+  rows.forEach(function(r){
+    var h = r.h, li = r.li, y = r.y, near = r.near, hh = r.hh, low = y - hh / 2 < pd.by * VH, VW = low ? Math.round(pd.bx * FULL) - 6 : FULL, mine = Math.abs(lanes[li] - S.lat) < .42, hot = mine && near > .72, flash = hot && now * 5 % 1 > .6;
     var txt = String(Math.round(S.units === "mph" ? h.gap * 3.28 : h.gap)), icon = /person/i.test(h.label) ? "person" : /pothole/i.test(h.label) ? "hole" : /car\b|truck|police|rival|racer/i.test(h.label) ? "car" : "bang", col = hot ? RED : mine ? (near > .4 ? "#ff8a1f" : AMB) : "#2b303a", ink = hot || !mine ? "#ffffff" : "#15130a", i, j;
-    if (mine){ var len = 40 + 120 * near; for (i = 0; i < 12; i++){ c.globalAlpha = (hot ? .5 : .32) * near * (1 - i / 12); c.fillStyle = col; c.fillRect(VW - len * (i + 1) / 12, y - lanePx * .42, len / 12, lanePx * .84); } }
+    if (mine){ var len = 40 + 120 * near; for (i = 0; i < 12; i++){ c.globalAlpha = (hot ? .5 : .32) * near * (1 - i / 12); c.fillStyle = col; c.fillRect(VW - len * (i + 1) / 12, r.at - lanePx * .42, len / 12, lanePx * .84); } }
     c.globalAlpha = mine ? 1 : .6 + .35 * near;
-    var n = Math.round(13 + 5 * near), hh = Math.round(16 + 6 * near), cnt = mine ? 1 + Math.round(2 * near) : 1; c.font = "800 " + (11 + 4 * near) + "px 'Barlow Game', sans-serif"; var w = n + Math.ceil(c.measureText(txt).width) + 14, x = VW - w;
+    var n = Math.round(13 + 5 * near), cnt = mine ? 1 + Math.round(2 * near) : 1; c.font = "800 " + (11 + 4 * near) + "px 'Barlow Game', sans-serif"; var w = n + Math.ceil(c.measureText(txt).width) + 14, x = VW - w;
     var tile = function(x, w, q){ c.fillStyle = q; for (var j = 0; j < hh; j++) c.fillRect(Math.round(x + (hh - j) * .16), Math.round(y - hh / 2) + j, w, 1); };
     tile(x - 3, low ? w + 1 : 60, flash ? "#ffffff" : "#15171d"); tile(x - 1, low ? w - 3 : 60, col); c.drawImage(pic(icon, n * 2, ink), x + 5, Math.round(y - n / 2), n, n); c.fillStyle = ink; c.fillText(txt, x + n + 8, y + 1);
     for (i = 0; i < cnt; i++){ var lit = !mine || Math.floor(now * (5 + 6 * near)) % (cnt + 1) !== cnt - 1 - i, k = Math.round(hh * .36), cx = x - 8 - i * 8; c.fillStyle = !mine ? "#c3c7d0" : lit ? col : "#15171dcc"; for (j = -k; j <= k; j++) c.fillRect(cx - (k - Math.abs(j)) * .6 + 2, Math.round(y) + j, 5, 1); }
@@ -30092,7 +30063,7 @@ function taperNear(V, pad){
   for (let i = 0; i < segs.length - 1; i++){ const a = segs[i], b = segs[i + 1]; if (a.lanes === b.lanes) continue; const z0 = a.lanes > b.lanes ? a.to - TAPER : a.to, z1 = z0 + TAPER; if (z1 > m0 && z0 < m1) return { a:a.lanes, b:b.lanes, z0, z1, down:a.lanes > b.lanes, seg:a }; }
   return null;
 }
-function seam(E, V, at){ const W = E.tw[4], i = Math.ceil(at * V.ppm / W - .5); return i * W / V.ppm; }
+function seam(E, V, at){ return Math.ceil(at / 20 - .5) * 20; }
 const narrowAt = (t, m) => { const u = sm(cl((m - t.z0) / TAPER, 0, 1)); return t.down ? u : 1 - u; };
 let oc = null, og = null, warm = null;
 PWS.scene = function(c, E, V){
@@ -34681,7 +34652,7 @@ function wall(g, w, h, u, E){
 function draw(c, E, V, P){
   var VW = E.VW, top = E.top, up = V.VH > V.VW, u = top / 170 * (up ? .62 : 1), lift = Math.round(top - 170 * u), now = still ? 0 : V.now, lit = E.G.lit > .35, id = [Math.round(top), up, E.cond, S.season].join(), y0 = Math.round(SHORE * u) + lift, i, x, y;
   P.sky(c, E, V);
-  var w = Math.round(LONG * u), city = layer("city", id, w, Math.round((SHORE + 3) * u), function(g){ shore(g, w, u, E); }), off = (V.scroll - (from0 === null ? from0 = V.scroll : from0)) * .035 + 560 * u - VW * (up ? .5 : .60), each = function(f){ for (var i = Math.floor(off / w); i * w - off < VW; i++) f(Math.round(i * w - off)); };
+  var w = Math.round(LONG * u), city = layer("city", id, w, Math.round((SHORE + 3) * u), function(g){ shore(g, w, u, E); }), off = (V.dist - (from0 === null ? from0 = V.dist : from0)) * V.ppm * .035 + 560 * u - VW * (up ? .5 : .60), each = function(f){ for (var i = Math.floor(off / w); i * w - off < VW; i++) f(Math.round(i * w - off)); };
   each(function(X){ c.drawImage(city, X, lift); });
   var T = E.T[2], h = top - y0, sea = layer("sea", id, 1, h, function(g){ for (var y = 0; y < h; y++){ g.fillStyle = E.T[y / h < .3 ? 1 : 2].c("#4f7f92", .16 - y / h * .30); g.fillRect(0, y, 1, 1); } }); c.drawImage(sea, 0, y0, VW, h);
   var st = Math.max(1, Math.round(u)); c.globalAlpha = lit ? .62 : .34; each(function(X){ for (var y = 0; y < h; y += st){ var sy = Math.round(SHORE * u) - 2 - y * 2.1; if (sy < 1) break; c.drawImage(city, 0, sy, w, st, X + Math.round((Math.sin(now * 1.7 + y * .55) + Math.sin(now * 2.9 + y * .23) * .7) * (.3 + y / h * 1.7) * u), y0 + y, w, st); } }); c.globalAlpha = 1;
@@ -36694,9 +36665,9 @@ var reset0 = resetMode; resetMode = function(){ API.FR.length = 0; API.hold = {}
 return API; })();
 </script>
 <style>
-#voice{ position:fixed; z-index:22; right:calc(10px + var(--sr,0px)); top:calc(38px + var(--st,0px)); max-width:min(var(--cd-side,300px),44vw); height:27px; box-sizing:border-box; display:flex; align-items:center; gap:7px; padding:0 10px 0 9px; white-space:nowrap; overflow:hidden; pointer-events:none; color:#fff; background:rgba(11,13,18,.88); border-left:4px solid var(--k,#8b95a5); border-radius:3px; font:700 15px/27px var(--sign,sans-serif); opacity:0; translate:18px 0; transition:opacity .22s, translate .26s cubic-bezier(.2,1.1,.4,1); }
-#voice.on{ opacity:1; translate:0 0; } #voice em{ flex:none; font:800 11px/17px var(--sign,sans-serif); min-width:17px; height:17px; padding:0 5px; box-sizing:border-box; text-align:center; border-radius:9px; background:var(--k); color:#fff; } #voice b{ font-weight:700; transform-origin:0 50%; }
-#voice.radio{ --k:#3b82f6; } #voice.radio b{ font:400 15.5px/27px "Pop Radio",monospace; color:#cfe8ff; } #voice.radio.on{ animation:vCop .5s steps(1) 4; } #voice.cash{ --k:#35c46a; } #voice.cash b{ color:#8dffb4; } #voice.hit{ --k:#ffd21f; } #voice.hit b{ font:400 18px/27px "Pop Comic",sans-serif; color:#ffd21f; letter-spacing:.02em; } #voice.sign{ --k:#ffc91f; } #voice.sign em{ color:#15130a; border-radius:3px; } #voice.good{ --k:#4df07a; } #voice.good b{ color:#c9ffd6; } #voice.car{ --k:#ff9d2e; }
+#voice{ position:fixed; z-index:22; right:calc(10px + var(--sr,0px)); top:calc(38px + var(--st,0px)); max-width:min(var(--cd-side,300px),44vw); min-height:27px; box-sizing:border-box; display:flex; align-items:center; gap:7px; padding:0 10px 0 9px; pointer-events:none; color:#fff; background:rgba(11,13,18,.88); border-left:4px solid var(--k,#8b95a5); border-radius:3px; font:700 15px/18px var(--sign,sans-serif); opacity:0; translate:18px 0; transition:opacity .22s, translate .26s cubic-bezier(.2,1.1,.4,1); }
+#voice.on{ opacity:1; translate:0 0; } #voice em{ flex:none; font:800 11px/17px var(--sign,sans-serif); min-width:17px; height:17px; padding:0 5px; box-sizing:border-box; text-align:center; border-radius:9px; background:var(--k); color:#fff; } #voice b{ font-weight:700; padding:3px 0; text-wrap:balance; }   /* long ones take a second line */
+#voice.radio{ --k:#3b82f6; } #voice.radio b{ font:400 15.5px/18px "Pop Radio",monospace; color:#cfe8ff; } #voice.radio.on{ animation:vCop .5s steps(1) 4; } #voice.cash{ --k:#35c46a; } #voice.cash b{ color:#8dffb4; } #voice.hit{ --k:#ffd21f; } #voice.hit b{ font:400 18px/19px "Pop Comic",sans-serif; color:#ffd21f; letter-spacing:.02em; } #voice.sign{ --k:#ffc91f; } #voice.sign em{ color:#15130a; border-radius:3px; } #voice.good{ --k:#4df07a; } #voice.good b{ color:#c9ffd6; } #voice.car{ --k:#ff9d2e; }
 #voice.now{ background:#b3170f; border-left-color:#ffd21f; font-size:16px; } #voice.now b{ color:#fff; } #voice.now em{ background:#ffd21f; color:#15130a; border-radius:3px; } #voice.now.on{ animation:vNow .34s steps(1) 3; } #voice.talk em{ border-radius:9px; }
 @keyframes vCop{ 50%{ border-left-color:#ff3b30; } } @keyframes vNow{ 50%{ background:#ff4a35; } }
 body.ui-home #voice,body.on-dyno #voice,body.v-still #voice{ display:none; } body.v-line .stage .stage-msg.stage-msg{ display:none !important; }
@@ -36705,6 +36676,7 @@ body.ui-home #voice,body.on-dyno #voice,body.v-still #voice{ display:none; } bod
 #pauseG .big{ grid-template-columns:1.3fr repeat(6,1fr) !important; } #pauseG .big .mb{ font-size:18px !important; } #pauseG .big .go{ font-size:25px !important; }
 @media (orientation:portrait){ body:not(.rot) #pauseG .big{ grid-template-columns:repeat(4,1fr) !important; } body:not(.rot) #pauseG .big .go{ grid-column:span 2; } }
 body.cd-on #rcBtn{ top:calc(71px + var(--st,0px)) !important; transform-origin:100% 0; transition:scale .25s, right .2s; } body.cd-on #contextBtn{ top:calc(71px + var(--st,0px)) !important; transform-origin:100% 0; margin-top:0 !important; transition:scale .25s, right .2s; } body.cd-on.v-roll #rcBtn{ scale:.70; } body.cd-on.v-roll #contextBtn{ scale:.86; }
+body.v-tall #rcBtn,body.v-tall #contextBtn{ translate:0 16px; }
 body.cd-on.v-two #contextBtn{ right:calc(var(--rc-w,260px) + 20px + var(--sr,0px)) !important; }
 #msgList{ position:absolute; inset:0; z-index:5; display:none; background:#090b0f; padding:calc(12px + var(--st,0px)) calc(16px + var(--sr,0px)) 12px calc(16px + var(--sl,0px)); overflow:auto; } #msgList.on{ display:block; } #msgList h3{ margin:0 0 8px; font:italic 800 22px/36px var(--head,sans-serif); color:#fff; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; background:#0b0d12; } #msgList button{ min-width:84px; min-height:40px; font:800 16px/1 var(--sign,sans-serif); border:0; border-radius:4px; background:#ffd21f; color:#15130a; }
 #msgList p{ display:flex; gap:10px; align-items:center; margin:0; padding:7px 4px; border-bottom:1px solid rgba(255,255,255,.12); font:600 16px/1.25 var(--sign,sans-serif); color:#e9edf3; } #msgList p em{ flex:none; min-width:74px; padding:2px 7px; border-radius:9px; text-align:center; font:800 13px/18px var(--sign,sans-serif); color:#fff; } #msgList p span{ flex:1; } #msgList p i{ font-style:normal; color:#8b95a5; font-size:14px; } #pMsg .n{ display:none; position:absolute; right:6px; top:4px; min-width:20px; height:20px; border-radius:10px; background:#ff3b30; color:#fff; font:800 13px/20px var(--sign,sans-serif); text-align:center; } #pMsg.new .n{ display:block; } #pMsg{ position:relative; }
@@ -36765,7 +36737,7 @@ var TALK = {
 };
 var el = document.createElement("div"); el.id = "voice"; el.setAttribute("aria-live", "polite"); el.innerHTML = "<em></em><b></b>"; body.appendChild(el); var em = el.firstChild, bt = el.lastChild, Q = [], cur = null, tm = null, lastTalk = -99, ruleAt = {}, seen = {};
 function pick(id, n){ var u = seen[id] || (seen[id] = []), o = []; if (u.length >= n - (n > 3 ? 1 : 0)) u.splice(0, u.length - 1); for (var i = 0; i < n; i++) if (u.indexOf(i) < 0) o.push(i); if (!o.length){ u.length = 0; o = [0]; } i = o[Math.floor(R() * o.length)]; u.push(i); return i; }
-function paint(q){ el.className = q.kind + (q.u === 3 ? " now" : ""); el.style.removeProperty("--k"); em.style.display = q.badge ? "" : "none"; em.textContent = q.badge || ""; if (q.color) el.style.setProperty("--k", q.color); bt.textContent = q.t; bt.style.fontSize = ""; body.classList.add("v-line"); void el.offsetWidth; var fs = parseFloat(getComputedStyle(bt).fontSize), g = 0; while (bt.scrollWidth + (q.badge ? em.offsetWidth + 7 : 0) > el.clientWidth - 18 && g++ < 6){ fs -= .7; bt.style.fontSize = fs + "px"; } el.classList.add("on"); }
+function paint(q){ el.className = q.kind + (q.u === 3 ? " now" : ""); el.style.removeProperty("--k"); em.style.display = q.badge ? "" : "none"; em.textContent = q.badge || ""; if (q.color) el.style.setProperty("--k", q.color); bt.textContent = q.t; body.classList.add("v-line"); void el.offsetWidth; el.classList.add("on"); }
 function show(q){ cur = q; q.from = now(); q.ms = Math.min(3600, 1150 + q.t.length * 46 + (q.u === 3 ? 500 : 0)); paint(q); API.shown.push([S.time, q.u, q.kind, q.badge || "", q.t]); if (API.shown.length > 200) API.shown.shift(); clearTimeout(tm); tm = setTimeout(over, q.ms); if (window.sfx && !S.uiPaused){ if (q.kind === "radio") sfx("police_radio", { gain:.7 }); else if (q.kind === "cash") sfx("coin", { gain:.6 }); else if (q.phone) sfx("notify", { gain:.6 }); else if (q.u === 3) sfx("popup", { gain:.7 }); } }
 function over(){ cur = null; el.classList.remove("on"); clearTimeout(tm); tm = setTimeout(next, 260); }
 function next(){ var n = now(); Q = Q.filter(function(q){ return n - q.at < (q.u >= 2 ? 6000 : 4500); }); if (cur || !Q.length) return; if (S.uiPaused || !rolling()){ return; } Q.sort(function(a, b){ return b.u - a.u || a.at - b.at; }); show(Q.shift()); }
@@ -36814,7 +36786,7 @@ function watch(dt){
   if (S.raceDone && !st.race){ st.race = 1; later((S.racePos || 1) === 1 ? "win" : "lose", 3); } if (!S.raceDone) st.race = 0; st.drive += v > 3 ? dt : 0; if (st.drive > 540){ st.drive = 0; later("long", 1); }
   st.still = v < .3 && S.engineOn && S.traffic.length && !(S.copRestart > 0) && S.mode !== "parking" ? (st.still || 0) + dt : 0; }
 var gd = S.gearboxDmg || 0; setInterval(function(){
-  var on = rolling(), rc = $("rcBtn"), cb = $("contextBtn"), ro = on && AB(S.speed) > 3, two = !!(rc && cb && rc.classList.contains("on") && cb.classList.contains("show")); body.classList.toggle("v-roll", ro); if (on) body.classList.add("v-line"); body.classList.toggle("v-two", two); if (two) body.style.setProperty("--rc-w", Math.round(rc.offsetWidth * (ro ? .70 : 1)) + "px"); body.classList.toggle("v-still", S.uiPaused || body.classList.contains("ui-home")); if (!S.uiPaused && !body.classList.contains("ui-home") && !S.replayActive && ["dyno","mechanic","meet"].indexOf(S.mode) < 0){ watch(.25); if ((S.gearboxDmg || 0) > gd + .004) later("grind", 4); gd = S.gearboxDmg || 0; } if (!cur && Q.length) next(); if (!on && cur && cur.kind !== "talk" && !S.uiPaused && AB(S.speed) < .2 && now() - cur.from > 1500) over(); if (body.classList.contains("v-line") && !on && !cur) body.classList.remove("v-line"); badge();
+  var on = rolling(), rc = $("rcBtn"), cb = $("contextBtn"), ro = on && AB(S.speed) > 3, two = !!(rc && cb && rc.classList.contains("on") && cb.classList.contains("show")); body.classList.toggle("v-roll", ro); if (on) body.classList.add("v-line"); body.classList.toggle("v-two", two); body.classList.toggle("v-tall", el.classList.contains("on") && el.offsetHeight > 30); if (two) body.style.setProperty("--rc-w", Math.round(rc.offsetWidth * (ro ? .70 : 1)) + "px"); body.classList.toggle("v-still", S.uiPaused || body.classList.contains("ui-home")); if (!S.uiPaused && !body.classList.contains("ui-home") && !S.replayActive && ["dyno","mechanic","meet"].indexOf(S.mode) < 0){ watch(.25); if ((S.gearboxDmg || 0) > gd + .004) later("grind", 4); gd = S.gearboxDmg || 0; } if (!cur && Q.length) next(); if (!on && cur && cur.kind !== "talk" && !S.uiPaused && AB(S.speed) < .2 && now() - cur.from > 1500) over(); if (body.classList.contains("v-line") && !on && !cur) body.classList.remove("v-line"); badge();
 }, 250);
 var m0 = setMode; setMode = function(){ Q.length = 0; LATE.length = 0; ruleAt = {}; at = {}; lastTalk = -99; if (cur) over(); return m0.apply(this, arguments); };
 var r0 = resetMode; resetMode = function(){ ruleAt = {}; at = {}; lastTalk = -99; LATE.length = 0; st.race = 0; st.cr = 0; st.pass.length = 0; return r0.apply(this, arguments); };
@@ -38187,7 +38159,7 @@ function hold(){ S.latVel = 0; S.yaw = 0; S.yawVel = 0; S.slideA = 0; S.startGra
 O.can = function(m){ return !NOT[m || S.mode] && !S.career_run && !S.replayActive && !(window.CREWS && CREWS.run) && !(window.MY_SHOP && MY_SHOP.on) && !(window.STRIP && STRIP.on); };
 O.play = function(place, then){
   dom(); hideNote(); if (!RING.by[place] || RING.by[place].art === undefined) place = "garage"; O.last0 = place; var trip = !!(window.LP_ROADS && LP_ROADS.on), via = trip || GAS.MODES.indexOf(S.mode) < 0;
-  st = { t:0, ph:"door", via:via ? { m:S.mode, trip:trip } : null, e:0, dir:1, go:0 }; O.busy = true; O.place = place; O.door = 0; O.inside = true; O.n++; PLACE_ROAD.open[place] = 0;
+  st = { t:0, ph:"door", via:via ? { m:S.mode, trip:trip, pass:!!(window.PASS && PASS.on) } : null, e:0, dir:1, go:0 }; O.busy = true; O.place = place; O.door = 0; O.inside = true; O.n++; PLACE_ROAD.open[place] = 0;
   if (trip) LP_ROADS.on = false; if (via) S.mode = "drive"; RING.from(place); own = true; try{ resetMode(false); } finally { own = false; } S.objective = "";
   O.bay = S.distance + 3; S.speed = 0; S.wreck = null; S.airborne = false; S.airY = 0; S.lat = PLACE_ROAD.lat; S.pull = { ph:"place", step:step, dark:true, big:{ kind:"out", yaw:.98, dir:1.5 } }; S.signal = 0; if (S.auto) S.autoSel = 0; else { S.gear = 0; S.pendingGear = null; } refreshGearUI(); TAKE.letGo(); hold();
   body.classList.add("out-on"); dark.className = "on"; void dark.offsetWidth; dark.className = "fade"; skipB.classList.toggle("on", seen++ < 4); if (window.ORDER) ORDER.clear();
@@ -38212,7 +38184,7 @@ function step(dt){
 function end(stay){
   var q = st, far = farLane(); st = null; O.busy = false; O.inside = false; O.door = 1; S.pull = null; zoom(1); body.classList.remove("out-on"); skipB.classList.remove("on"); skipB.textContent = "Tap to skip"; S.signal = 0; S.yaw = 0; S.airborne = false; hold(); var id = O.place; setTimeout(function(){ if (O.place === id && !O.busy){ O.place = ""; } }, 4000);
   S.steer = 0; S.lat = far; S.speed = stay ? 0 : Math.max(S.speed, 5.6); S.startGrace = 1; S.prevSpeedExt = S.speed; S._accelSm = 0;
-  if (q && q.via){ dark.className = "fade on"; setPausedSoft(); setTimeout(function(){ if (q.via.trip){ LP_ROADS.on = true; S.mode = "highway"; } else S.mode = q.via.m; S.speed = 0; O.keep = true; try{ hideNoteSoon(); resetMode(false); } finally { O.keep = false; } if (typeof updateObjective === "function") updateObjective(true); if (S.auto && S.engineOn) requestGear(1); S.speed = 0; S.topSpeed = 0; dark.className = "fade"; S.uiPaused = false; if (q.via.trip || !LINE[q.via.m]) return; __ui.start(true); }, 430); }
+  if (q && q.via){ dark.className = "fade on"; setPausedSoft(); setTimeout(function(){ if (q.via.trip){ LP_ROADS.on = true; S.mode = "highway"; } else S.mode = q.via.m; S.speed = 0; O.keep = true; try{ hideNoteSoon(); if (q.via.pass) PASS.start(); else resetMode(false); } finally { O.keep = false; } if (typeof updateObjective === "function") updateObjective(true); if (S.auto && S.engineOn) requestGear(1); S.speed = 0; S.topSpeed = 0; dark.className = "fade"; S.uiPaused = false; if (q.via.trip || !LINE[q.via.m]) return; __ui.start(true); }, 430); }
   else { if (!stay){ if (S.auto) requestGear(1); else if (S.fuel > 0) inFirst(); } if (typeof updateObjective === "function") updateObjective(true); if (window.__saveGame) __saveGame(); if (stay && window.AWAY && AWAY.stand) AWAY.stand(); }
 }
 var LINE = { topspeed:1, drag:1, runway:1, pinkslip:1, airace:1, championship:1, tandem:1, touge:1, autocross:1, rally:1, drift:1, hill:1, parking:1, stunt:1, monster:1 };

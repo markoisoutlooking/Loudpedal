@@ -366,7 +366,7 @@ function taperNear(V, pad){
   return null;
 }
 /* where the painted surface really changes: road tiles are 20 m long and keep their own grid */
-function seam(E, V, at){ const W = E.tw[4], i = Math.ceil(at * V.ppm / W - .5); return i * W / V.ppm; }
+function seam(E, V, at){ return Math.ceil(at / 20 - .5) * 20; }
 const narrowAt = (t, m) => { const u = sm(cl((m - t.z0) / TAPER, 0, 1)); return t.down ? u : 1 - u; };
 let oc = null, og = null, warm = null;
 PWS.scene = function(c, E, V){

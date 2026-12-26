@@ -1,0 +1,40 @@
+# Mistakes we already made
+Dec 26, 2026. The owner said "Yes, add both" to this list and LOOK.md. Idea from the "napkin" skill, written by us.
+Read it before you start and once more before you hand over. When the owner points out a new mistake, add one line: what went wrong, then what to do instead. Fold repeats together. Keep it to one page.
+
+## Playing
+- The camera zoomed out until the car was tiny at 110 mph. The owner disliked it. Then one small step stayed, and the background swapped with it. The camera keeps one distance at every speed.
+- "When it zooms out a different background appears": the land was laid out in pixels, so another zoom put other trees and houses at the same spot. Lay out everything beside the road in metres (`PW_TM`, `PW_SM` in 61c), and draw random details from a stream that a bigger picture can't shift.
+- A place sent you to a plain road after the garage film, because the film started the drive again without what makes that place special. After a change to the way out, start every place and look at the road.
+- The car stayed put after the garage or a shop, reported twice as fixed. Play the owner's whole path: Menu, Garage, change a part, Done, drive. Look for a window still open underneath.
+- The drive-out ended sideways on the shoulder, and cut to another place halfway. Finish in the lane, in the same place.
+- Damage appeared only after the crash. What happens to the car shows at that moment, in every picture of it: spin, roll, garage, mirror, map.
+- A crash at night lit the whole car. Light the car from the lamps and the scene around it.
+- The car floated above the road up close. Check the tires touch the ground, on every car.
+- Strong parts made the car slower. Time the car stock and modified after any engine, clutch or gear change.
+- Things stood in the lane and covered the car. Near the road only low things, and nothing you can drive through.
+- The rear camera showed a truck where a car was. Draw what is really there, never a stand-in.
+- Traffic drove on in the speed test after the car ran dry. Test the modes when things go wrong too: no gas, dead engine, 100% damage.
+
+## What the game says
+- Two horsepower figures for one car. Every place takes it from `__tune.power()`.
+- Messages blamed the player for things they didn't do. Know the cause before you name it.
+- Warnings for cars that were no danger. Warn only when something will really happen.
+- Banners piled up over the gauges and the road. One at a time, never over gauges, road or buttons.
+- Keyboard hints in a phone game. Touch words only.
+- Nothing said that a modification worked. After each change, show what changed.
+- A long message was cut off at the edge of its box, and signs for cars ahead lay on top of each other. Let text take a second line, and give every sign its own row.
+
+## Looks
+- Colored outline around the selected item in the shop. Never, in any color.
+- The same picture on two buttons, and old speedometer and key icons left in some places. Search the whole game for the old one.
+- White tire smoke hid the crash. None in crashes. Burnouts and skids may smoke.
+- Flames that looked like stickers. Fire and fumes are one cloud, from the pipe, by muffler and condition.
+- The same startup rev on every engine. Each engine starts, idles and pulls its own way.
+
+## How we work
+- Fixed only the example the owner named. Fix every place in the game with the same fault.
+- Sent a first picture without looking hard at it ("that's so bad"). Look at it at phone size, then send before and after.
+- Called something fixed that was only tested without errors. Say what was played, and what wasn't tried on a phone.
+- Built on old source or wrote over someone's file. Start from the newest zip, compare again before you hand over.
+- Used too many agents and too much usage. Few, short runs.

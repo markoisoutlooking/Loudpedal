@@ -4,13 +4,13 @@
      engine in 61c; this part feeds it the camera and then adds the
      things that belong to a mode, at the distances the physics uses.
      ================================================================ */
-  const v0 = { VW, VH, ppm, horizon, roadY0, lanePx, zoom, roadTopOff, roadBotOff, playerX, groundAt, scroll:PX.scrollPx };
+  const v0 = { VW, VH, ppm, horizon, roadY0, lanePx, zoom, roadTopOff, roadBotOff, playerX, groundAt };
   { /* in here every length is in world pixels, wq times the frame's */
   const VW = Math.round(v0.VW * wq), VH = Math.round(v0.VH * wq), ppm = v0.ppm * wq, horizon = v0.horizon * wq, roadY0 = v0.roadY0 * wq, lanePx = v0.lanePx * wq, zoom = v0.zoom * wq, roadTopOff = v0.roadTopOff * wq, roadBotOff = v0.roadBotOff * wq, playerX = v0.playerX * wq, groundAt = m => v0.groundAt(m) * wq;
   c.setTransform(1, 0, 0, 1, Math.round(PX.shakeX) * wq, Math.round(PX.shakeY) * wq); PX.fine = Math.round(fine / wq);
   const W3 = PWS, WX = W3.X, WP = W3.P, V = W3.PW.V;
   V.VW = VW; V.VH = VH; V.H0 = horizon; V.Y0 = roadY0; V.ppm = ppm; V.zoom = zoom; V.lanes = laneList; V.lanePx = lanePx;
-  V.topOff = roadTopOff; V.botOff = roadBotOff; V.playerX = playerX; V.dist = dist; V.scroll = v0.scroll * wq; V.now = now; V.ground = groundAt;
+  V.topOff = roadTopOff; V.botOff = roadBotOff; V.playerX = playerX; V.dist = dist; V.scroll = dist * ppm; V.far = PX.scrollPx * wq; V.now = now; V.ground = groundAt;
   V.off = Math.round(dist * ppm - playerX); V.cycle = S.cond === "cycle"; V.sunT = PX.sunT || 0;
   V.hilly = ["hill","mountain","touge","offroad","rally"].includes(S.mode);
   V.grid = ["city","taxi","delivery"].includes(S.mode); V.gridOff = V.grid ? 157.5 : 0;
@@ -20,7 +20,7 @@
   if (cond === "desert" && (S.cond === "sunset" || S.cond === "cycle" && (PX.sunT || 0) >= 0.38)) cond = "sunset";   /* deserts get dusk too */
   const E = W3.env(cond, V, S.mode);
   {
-    const PWs = W3.PW, jump = PWs.cur !== E && !(E.qb >= 0 && PWs.cur && PWs.cur.cond === E.cond) || Math.abs(dist - (PWs.ld || 0)) > 40;
+    const PWs = W3.PW, jump = PWs.cur !== E || Math.abs(dist - (PWs.ld || 0)) > 40;
     if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; }
     PWs.cur = E; PWs.ld = dist; /* a new place: paint one of everything first, then let variety trickle in */
     if (jump){ PWs.hurry = 45; const b0 = W3.biome(E, dist - 11), b1 = W3.biome(E, dist + 20); E.qb = -1; W3.ahead(E, b0); W3.drain(E, b0 === b1 ? 90 : 45); if (b0 !== b1){ W3.ahead(E, b1); W3.drain(E, 55); } }
@@ -38,8 +38,6 @@
       }
     }
     if (!jump){ if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, PWs.hurry ? 7 : PWs.slow ? 1.2 : 2); }
-    /* the scenery for the next step of the view (62), a little per frame while there is time */
-    if (!jump && PXZ.next && !isHome && !onDyno){ const g = PXZ.next, E3 = W3.env(cond, Object.assign({}, V, { H0:g.horizon * wq, Y0:g.roadY0 * wq, ppm:g.ppm * wq, zoom:g.zoom * wq, lanePx:g.lanePx * wq, topOff:g.roadOff * wq, botOff:g.roadOff * wq }), S.mode); if (E3 !== E){ E3.seen = PWs.frame; W3.ahead(E3, W3.biome(E3, dist + 60)); W3.drain(E3, PWs.slow ? 1.6 : 3); } }
     if (S.cond === "cycle"){                                  /* paint the next light before it arrives */
       const ph = PX.sunT || 0, nx = ph > 0.30 && ph < 0.38 ? "sunset" : ph > 0.44 && ph < 0.52 ? "night" : ph > 0.78 && ph < 0.86 ? "sunset" : ph > 0.92 ? "day" : null;
       if (nx){ const E2 = W3.env(S.mode === "desert" && nx === "day" ? "desert" : nx, V, S.mode); if (E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, 2.2); } }
@@ -187,11 +185,10 @@
 
   /* ---- under a roof ---- */
   if (M === "tunnel"){                         /* tunnel 60-430 m of every 700, open mountainside between */
-    const W = E.tw[4]; every(700, 0, VW + 60, () => {});
     for (let k = Math.floor((dist - 60) / 700) ; k <= Math.floor((dist + 60) / 700); k++){
       if (k < 0) continue; const a = atX(k * 700 + (k === 0 ? 60 : 0)), b = atX(k * 700 + 430); if (b < -80 || a > VW + 80) continue;
       const from = Math.max(a, -6), to = Math.min(b, VW + 6);
-      for (let i = Math.floor((from + V.off) / W); i * W - V.off < to; i++){ const x = i * W - V.off, l = Math.max(from, x), r = Math.min(to, x + W), o = W3.get(E, WX.tunnel, 4, W3.H(i, 6) * 5 | 0); if (r <= l) continue; if (o) c.drawImage(o.cv, l - x, 0, r - l, o.h, l, 0, r - l, o.h); else box(l, 0, r - l, wRoadTop, "#2a2826"); }
+      for (let i = Math.floor((from + V.off) / ppm / 20); atX(i * 20) < to; i++){ const x = atX(i * 20), l = Math.max(from, x), r = Math.min(to, x + E.tw[4]), o = W3.get(E, WX.tunnel, 4, W3.H(i, 6) * 5 | 0); if (r <= l) continue; if (o) c.drawImage(o.cv, l - x, 0, r - l, o.h, l, 0, r - l, o.h); else box(l, 0, r - l, wRoadTop, "#2a2826"); }
       put(WX.portal, a - 40 * wz, 0, 0); put(WX.portal, b - 24 * wz, 0, 1);
     }
   }
@@ -204,7 +201,7 @@
     if (E.G.lit > 0.35 || M === "tunnel") box(x0 + Math.round(w / 2) - 2, y - Math.round(h * 0.55), 4, 2, "#ffb52e");
   }
   if (M === "dyno" || M === "mechanic"){
-    const W = E.tw[4], base = M === "dyno" ? 2 : 0; for (let i = Math.floor(V.off / W); i * W - V.off < VW + 4; i++) if (!onDyno) put(WX.hall, i * W - V.off, 0, base + (i & 1));   /* the dyno room itself is in 61m */
+    const base = M === "dyno" ? 2 : 0; for (let i = Math.floor(V.off / ppm / 20); atX(i * 20) < VW + 4; i++) if (!onDyno) put(WX.hall, atX(i * 20), 0, base + (i & 1));   /* the dyno room itself is in 61m */
     const y = latY(0); if (M === "mechanic")
     { for (const s of [-1.75, 1.75]){ const x = Math.round(playerX + s * ppm); box(x - 5, y - 10, 10, 12, "#a8503c"); box(x - 12, y + 1, 24, 4, "#5a6268"); } box(playerX - 2.4 * ppm, y + 4, 4.8 * ppm, 4, "#c8a040"); }
   }

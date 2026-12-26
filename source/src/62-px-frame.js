@@ -10,10 +10,10 @@
    fitted to an exact integer upscale of the real canvas — no
    letterbox bars, pixels stay crisp and locked.                    */
 const PX_VIEWS = {
-  close:  { vh:256, metres:24, playerX:0.38, horizon:0.43, roadY:0.69, lanePx:15, secs:1.6, minZoom:0.92 },
-  normal: { vh:288, metres:31, playerX:0.36, horizon:0.40, roadY:0.67, lanePx:18, secs:2.2, minZoom:0.86 },
-  wide:   { vh:320, metres:33, playerX:0.35, horizon:0.37, roadY:0.655, lanePx:21, secs:2.8, minZoom:0.82 },
-  ultra:  { vh:352, metres:50, playerX:0.26, horizon:0.35, roadY:0.65, lanePx:24, secs:3.4, minZoom:0.66 }
+  close:  { vh:256, metres:24, playerX:0.38, horizon:0.43, roadY:0.69, lanePx:15 },
+  normal: { vh:288, metres:31, playerX:0.36, horizon:0.40, roadY:0.67, lanePx:18 },
+  wide:   { vh:320, metres:33, playerX:0.35, horizon:0.37, roadY:0.655, lanePx:21 },
+  ultra:  { vh:352, metres:50, playerX:0.26, horizon:0.35, roadY:0.65, lanePx:24 }
 };
 /* ---- lane markers: for every car or hazard still off the right edge,
    a small tag sits in that lane with the distance to it ---- */
@@ -26,28 +26,6 @@ function pxLaneTags(c, VW, VH, roadY0, lanePx, playerX, ppm){
     if (!o || h.gap < o.gap) byLane.set(li, h);
   }
   if (byLane.size && window.pxLaneArt) pxLaneArt(c, byLane, lanes, VW, li => Math.round(roadY0 + lanes[li] * lanePx) - 9, lanePx);   /* drawn in 96c1 */
-}
-/* ================= AT SPEED THE VIEW PULLS BACK A LITTLE =================
-   The car keeps 88% of its size (the owner, Dec 26: no big zoom). What is further ahead shows as signs at the edge.
-   Scenery is painted for one scale at a time: one step, and the finished picture glides to it around your car. */
-const PXZ = { far:1.13, on:38, off:31, lv:0, dir:0, t:0, fade:0, ahead:0 };      /* on, off: m/s */
-function pxZoomStep(dt, still){
-  const Z = PXZ, v = Math.abs(S.speed || 0); Z.ahead = 0;
-  if (still){ Z.lv = Z.dir = Z.fade = 0; return; }
-  if (Z.dir){ Z.t += dt / 1.8; if (Z.t >= 1){ if (Z.dir < 0){ Z.lv = 0; Z.snap = 1; } Z.dir = 0; } return; }
-  if (S.wreck || S.uiPaused) return;
-  if (!Z.lv && v > Z.on){ Z.lv = Z.dir = 1; Z.t = 0; Z.snap = 1; }
-  else if (Z.lv && v < Z.off){ Z.dir = -1; Z.t = 0; }
-  else if (Z.lv ? v < Z.on : v > Z.off) Z.ahead = 1;      /* 64 paints the scenery of the other step in time */
-}
-/* the last picture melts into the new one, and the new one glides to its size */
-function pxZoomGlide(RW, RH, sc, x, y, g, h){
-  const Z = PXZ; if (!Z.dir && !(Z.fade > 0)) return;
-  const c = road.getContext("2d"), mk = n => { const q = Z[n] || (Z[n] = document.createElement("canvas")); if (q.width !== RW || q.height !== RH){ q.width = RW; q.height = RH; } return q; };
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  if (Z.dir && h){ const e = Z.t * Z.t * (3 - 2 * Z.t), t = Z.dir > 0 ? 1 - e : e, k = Math.pow(h.ppm / g.ppm, t), dy = ((h.roadY0 + (S.lat || 0) * h.lanePx) - (g.roadY0 + (S.lat || 0) * g.lanePx)) * t * sc;
-    if (k > 1.002){ const q = mk("cv"), d = q.getContext("2d"); d.drawImage(road, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(q, x * sc * (1 - k), y * sc * (1 - k) + dy, RW * k, RH * k); } }
-  if (Z.fade > 0){ c.globalAlpha = Math.min(1, Z.fade); c.drawImage(Z.old, 0, 0); c.globalAlpha = 1; }
 }
 function drawPixelRoad(){
   const stage = road.parentElement;
@@ -106,16 +84,12 @@ function drawPixelRoad(){
   const isHome = document.body.classList.contains("ui-home");
   const homePortrait = isHome && cw < ch;
   const HF = isHome && window.HOMEFX || null; if (HF) HF.tick(now, homePortrait);          /* 98p: car changes on the main screen */
-  pxZoomStep(dt, isHome || onDyno);
-  const metresAt = lv => homePortrait ? 17 : isHome ? Math.min(view.metres, HF ? HF.metres : 19) : view.metres * (lv ? PXZ.far : 1); /* portrait home: car big in its band */
-  const metres = metresAt(PXZ.lv);
-  const ppm = (VW / metres) * camZoom;       /* pixels per metre */
-  if (PXZ.snap){ PXZ.snap = 0; const q = PXZ.old || (PXZ.old = document.createElement("canvas")); if (q.width !== RW || q.height !== RH){ q.width = RW; q.height = RH; } const d = q.getContext("2d"); d.imageSmoothingEnabled = false; d.drawImage(road, 0, 0); PXZ.fade = 1.15; }
-  else if (PXZ.fade > 0) PXZ.fade = Math.max(0, PXZ.fade - dt / .20);
-  if (PX.lastDist === null || Math.abs((S.distance || 0) - PX.lastDist) > 60)
-    PX.scrollPx = (S.distance || 0) * ppm;
-  else PX.scrollPx += ((S.distance || 0) - PX.lastDist) * ppm;
-  PX.lastDist = S.distance || 0;
+  const metres = homePortrait ? 17 : isHome ? Math.min(view.metres, HF ? HF.metres : 19) : view.metres; /* portrait home: car big in its band */
+  const ppm = (VW / metres) * camZoom;       /* pixels per metre: the same at every speed */
+  PX.scrollPx = (S.distance || 0) * VW / PX_VIEWS.wide.metres;      /* clouds and their shadows: the same in every view */
+  const zoom = Math.max(0.45, Math.min(1.15, 34 / view.metres)) *
+    Math.sqrt(VH / view.vh) * Math.sqrt(camZoom);         /* scenery scale */
+  let lanePx = view.lanePx * (VH / view.vh) * (0.82 + 0.18 * camZoom);
   const dist = S.distance || 0;
   /* home preview: hero sits right of the menu panel, above DRIVE and
      the orientation bar — never covered by them */
@@ -130,30 +104,21 @@ function drawPixelRoad(){
   const homeFit = isHome && (HF && HF.fit || PX.homeFit) || { x:homePortrait ? 0.50 : 0.68, w:0.44, y:0.60, h:0.2 };
   const playerX = isHome ? VW / 2 + (homeFit.x - 0.5) * RW / fitScale
     : onDyno ? dynoAt.x : VW * (view.playerX - (S.camera === "bumper" || S.camera === "hood" ? 0.04 : 0));
+  let horizon = VH * (isHome ? (homePortrait ? 0.34 : 0.40)
+    : view.horizon - (S.camera === "roof" ? 0.07 : document.body.classList.contains("rl-cock") ? 0.085 : 0));
+  let roadY0 = VH * (isHome ? homeFit.y : onDyno ? dynoAt.y
+    : view.roadY + (S.camera === "bumper" ? 0.03 : S.camera === "roof" ? -0.03 : document.body.classList.contains("rl-cock") ? -0.085 : 0));
   const laneList = lanesForMode();
   const maxLat = Math.max(0.66, ...laneList.map(l => Math.abs(l)));
   /* a dashboard along the bottom (96l): the whole road, every lane of it, has to stay above it. The lanes also
      move a little closer together, so the far lane does not end up behind the dials */
   const dashTop = !isHome && !onDyno && window.DASH ? DASH.top() : 0;
-  /* everything that depends on the scale, for this step of the view or another one */
-  const geo = lv => {
-    const m = metresAt(lv), far = lv ? view.metres / m : 1;
-    const zoom = Math.max(0.45, Math.min(1.15, 34 / view.metres)) * Math.pow(far, .75) *
-      Math.sqrt(VH / view.vh) * Math.sqrt(camZoom);                         /* scenery scale */
-    let lanePx = view.lanePx * (VH / view.vh) * (0.82 + 0.18 * camZoom) * Math.pow(far, .4);
-    let horizon = VH * (isHome ? (homePortrait ? 0.34 : 0.40)
-      : view.horizon - (S.camera === "roof" ? 0.07 : document.body.classList.contains("rl-cock") ? 0.085 : 0));
-    let roadY0 = VH * (isHome ? homeFit.y : onDyno ? dynoAt.y
-      : view.roadY + (S.camera === "bumper" ? 0.03 : S.camera === "roof" ? -0.03 : document.body.classList.contains("rl-cock") ? -0.085 : 0));
-    if (dashTop){
-      const over = roadY0 + (maxLat + ROAD_EDGE) * lanePx - dashTop * VH;
-      if (over > 0){ const was = roadY0; lanePx *= 1 - 0.15 * Math.min(1, over / (0.12 * VH)); roadY0 = dashTop * VH - (maxLat + ROAD_EDGE) * lanePx; horizon -= (was - roadY0) * 0.85; }
-    }
-    return { ppm:VW / m * camZoom, zoom, lanePx, horizon, roadY0, roadOff:(maxLat + ROAD_EDGE) * lanePx }; };
-  const geoNow = geo(PXZ.lv), geoTo = PXZ.dir ? geo(0) : null;
-  PXZ.next = PXZ.ahead ? geo(1 - PXZ.lv) : null;                /* 64 paints its scenery in advance */
-  const { zoom, lanePx, horizon, roadY0 } = geoNow, roadTopOff = geoNow.roadOff, roadBotOff = geoNow.roadOff;
-  PX.aheadM = (VW - playerX) / ppm;
+  if (dashTop){
+    const over = roadY0 + (maxLat + ROAD_EDGE) * lanePx - dashTop * VH;
+    if (over > 0){ const was = roadY0; lanePx *= 1 - 0.15 * Math.min(1, over / (0.12 * VH)); roadY0 = dashTop * VH - (maxLat + ROAD_EDGE) * lanePx; horizon -= (was - roadY0) * 0.85; }
+  }
+  const roadTopOff = (maxLat + ROAD_EDGE) * lanePx;
+  const roadBotOff = (maxLat + ROAD_EDGE) * lanePx;
   const elevHere = pxElev(dist);
   const groundAt = (wx) => roadY0 - (pxElev(wx) - elevHere) * ppm * 0.55;
   const shake = ((S.shake || 0) + (isHome || onDyno ? 0 : FEEL.cam())) * 3;
