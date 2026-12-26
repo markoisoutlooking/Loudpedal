@@ -6178,9 +6178,10 @@ function applyHudSize(v){
     b.setAttribute("aria-pressed", String(b.dataset.hudsize === v)));
 }
 
+function enginePower(E, mine){ return window.__tune ? __tune.power(mine || E.id === eng().id ? null : E) : peakStats(E); }
 function buildEnginePicker(){
   $("enginePicker").innerHTML = ENGINES.map((e,i)=>{
-    const p = peakStats(e);
+    const p = enginePower(e);
     return `<button class="engine-btn" data-eng="${i}" aria-pressed="${i===S.engIdx}">
       <b>${e.name}</b><span>${e.short} · ${p.pp} hp · ${p.pt} Nm</span></button>`;
   }).join("");
@@ -6221,7 +6222,8 @@ function refreshStartUI(){
   $("startLabel").textContent = S.cranking>0 ? "···" : S.engineOn ? "STOP" : "START";
 }
 function refreshSpecs(){
-  const E = eng(), p = peakStats(E);
+  const E = eng(), p = enginePower(E, true);
+  document.querySelectorAll("#enginePicker [data-eng]").forEach(b => { const s = b.querySelector("span"), q = enginePower(ENGINES[+b.dataset.eng]), w = s && s.textContent.replace(/\d+ hp · \d+ Nm/, q.pp + " hp · " + q.pt + " Nm"); if (s && w !== s.textContent) s.textContent = w; });
   $("specName").textContent = E.name;
   $("specSub").textContent = E.desc;
   const rows = [
@@ -7527,8 +7529,8 @@ const ENGINE_USA = () => S.units === "mph";
 function engineCC(E){ const f = ENGINE_FACTS[E.id] || {}; return f.cc || (f.bore ? Math.PI / 4 * f.bore * f.bore * f.stroke * E.cyl / 1000 : 0); }
 function engineTorque(nm){ return ENGINE_USA() ? Math.round(nm * .73756).toLocaleString("en-US") + " lb-ft" : Math.round(nm).toLocaleString("en-US") + " Nm"; }
 function engineYears(f){ return f.to ? f.from + " to " + f.to : "since " + f.from; }
-function engineRows(E){
-  const f = ENGINE_FACTS[E.id] || {}, p = peakStats(E), n = v => v.toLocaleString("en-US"), cc = engineCC(E), w = ENGINE_USA() ? n(Math.round(f.kg * 2.20462)) + " lb" : f.kg + " kg";
+function engineRows(E, fig){
+  const f = ENGINE_FACTS[E.id] || {}, p = fig || __tune.power(E), n = v => v.toLocaleString("en-US"), cc = engineCC(E), w = ENGINE_USA() ? n(Math.round(f.kg * 2.20462)) + " lb" : f.kg + " kg";
   const top = [["Power", n(p.pp) + " hp" + (E.electric ? "" : " at " + n(p.ppRpm) + " rpm")], ["Torque", engineTorque(p.pt) + (E.electric ? " from a stop" : " at " + n(p.ptRpm) + " rpm")]];
   if (E.electric) return top.concat([["Type", f.type], ["Made", engineYears(f).replace("since", "Since")], ["Battery", f.kwh + " kWh, " + f.volts + " volts"], ["Top motor speed", n(E.redline) + " rpm"], ["Weight", w + " for both motors"], ["Gears", "One"]]);
   return top.concat([["Red line", n(E.redline) + " rpm"], ["Type", f.type], ["Size", (cc / 1000).toFixed(1) + " liters (" + n(Math.round(cc)) + " cc)"], ["Made", engineYears(f).replace("since", "Since")], ["Air", E.turbo && E.turbo.kit ? "Turbo kit, added later" : f.breath],
@@ -7660,6 +7662,8 @@ function physics(dt){
            :                         { curve:1.35, dead:0.030, lockHi:0.42, tauIn:0.085, tauOut:0.058, grip:1.05, lane:0.55 };
   S._assist = AS;
   if (Math.abs(steerTarget) < AS.dead) steerTarget = 0;            // deadzone: no twitch
+  if (S.pull){ S._hands = { v:steerTarget, t:0 }; steerTarget = 0; S.steer = 0; S.steerDrag = 0; }
+  else if (S._hands){ S._hands.t += dt; if (S._hands.t < 0.4){ S._hands.v = steerTarget; steerTarget = 0; S.steerDrag = 0; } else if (steerTarget === 0 || Math.abs(steerTarget - S._hands.v) > 0.25 || S._hands.t > 2.5) S._hands = null; else steerTarget = 0; }
   steerTarget = Math.sign(steerTarget) * Math.pow(Math.abs(steerTarget), AS.curve);
   const spd0 = Math.abs(S.speed);
   const bodySteer = clamp(0.82 / ((BODIES[S.bodyIdx] && BODIES[S.bodyIdx].lane) || 0.85), 0.72, 1.18);
@@ -11920,7 +11924,7 @@ function chartArea(cv){
   const x = cv.getContext("2d"), css = getComputedStyle(document.body); x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, w, h); return { x, w, h, font:css.getPropertyValue("--sign") || "sans-serif", accent:css.getPropertyValue("--accent").trim() || "#ffd21f" };
 }
 function drawTorqueCurve(){
-  const A = chartArea($("torqueCanvas")); if (!A) return; const { x, w, h } = A, E = eng(), kmh = S.units === "kmh", tk = kmh ? 1 : .7376, l = 38, b = h - 22, t0 = 24, hpAt = r => Math.max(0, torqueAt(E, r) * r / 9549 * 1.341), tqAt = r => torqueAt(E, r) * tk;
+  const A = chartArea($("torqueCanvas")); if (!A) return; const { x, w, h } = A, E = eng(), kmh = S.units === "kmh", tk = kmh ? 1 : .7376, l = 38, b = h - 22, t0 = 24, P = window.__tune ? __tune.power() : { at:r => torqueAt(E, r) }, hpAt = r => Math.max(0, P.at(r) * r / 9549 * 1.341), tqAt = r => P.at(r) * tk;
   let top = 60; for (let r = 500; r <= E.redline; r += 100) top = Math.max(top, hpAt(r), tqAt(r)); const st = [50, 100, 200, 250, 500, 1000].find(q => top / q <= 4) || 2000; top *= 1.06;
   const X = r => l + r / E.redline * (w - l - 10), Y = v => b - v / top * (b - t0); x.font = "600 13px " + A.font; x.lineWidth = 1; x.strokeStyle = "#232a34"; x.fillStyle = "#97a0ac"; x.textAlign = "right";
   for (let v = 0; v <= top; v += st){ x.beginPath(); x.moveTo(l, Y(v)); x.lineTo(w - 8, Y(v)); x.stroke(); x.fillText(v, l - 5, Y(v) + 4); } x.textAlign = "center"; for (let r = 2000; r <= E.redline; r += E.redline > 12000 ? 4000 : 2000) x.fillText(r / 1000 + "k", X(r), h - 6);
@@ -21803,7 +21807,7 @@ function migrate(){
 }
 function sync(){                                          /* keep the record in step with what is on the car */
   if (S.replayActive || cur !== S.bodyIdx || !last) return;
-  absorb(); var t = now(); t.eng = eng().id; t.drv = S.drivetrain;
+  absorb(); var t = now(); t.eng = eng().id; t.drv = S.drivetrain; t.hp = power().pp;      /* so the dealer can still name it when you drive another car */
 }
 var baseEquip = window.equipBody;
 window.equipBody = function(i, quiet){
@@ -21848,6 +21852,28 @@ function pullAt(E, rpm, boost){
 function hp(t){ var m = 0; curve(t).forEach(function(q){ if (q[2] > m) m = q[2]; }); return Math.round(m); }
 function curve(t){
   return sandbox(t || now(), function(){ var E = eng(), o = []; for (var i = 0; i <= 40; i++){ var r = Math.max(600, E.redline * i / 40), n = pullAt(E, r, boostAt(E, r)); o.push([r, n, n * r / 9549 * 1.341]); } return o; });
+}
+function figures(c){
+  var o = { pp:0, ppRpm:0, pt:0, ptRpm:0, curve:c }, r50 = function(v){ return Math.round(v / 50) * 50; };
+  c.forEach(function(q){ if (q[2] > o.pp){ o.pp = q[2]; o.ppRpm = r50(q[0]); } if (q[1] > o.pt){ o.pt = q[1]; o.ptRpm = r50(q[0]); } }); o.pp = Math.round(o.pp); o.pt = Math.round(o.pt);
+  o.at = function(r){ if (r <= c[0][0]) return c[0][1] * clamp(r / c[0][0], .25, 1); for (var i = 1; i < c.length; i++) if (r <= c[i][0]){ var a = c[i - 1], b = c[i]; return b[0] > a[0] ? lerp(a[1], b[1], (r - a[0]) / (b[0] - a[0])) : b[1]; } return c[c.length - 1][1]; };
+  return o;
+}
+var plain = {}, mineK = "", mineP = null;
+function power(E){
+  if (E){ if (!plain[E.id]) plain[E.id] = figures(factory(ENGINES.find(function(e){ return e.id === E.id; }) || E)); return plain[E.id]; }
+  var t = now(), k = [S.bodyIdx, S.engIdx, JSON.stringify(t.fit), JSON.stringify(t.set), S.pipeFit ? S.pipeFit.id : "", S.build, S.handBuilt].join("|"); if (k !== mineK || !mineP){ mineP = figures(curve(t)); mineK = k; } return mineP;
+}
+function factory(E){
+  var T = E.turbo, o = []; for (var i = 0; i <= 40; i++){ var r = Math.max(600, E.redline * i / 40), b = !T ? 0 : E.id === "scv8" ? T.maxBoost * clamp(r / 2600, .25, 1) : T.maxBoost * clamp((r - T.spoolStart) / (T.spoolFull - T.spoolStart), 0, 1) * clamp(.35 + r / E.redline * 1.38, .35, 1.12), n = torqueAt(E, r) * boostF(E, b) * (E.id === "i4t" && r > 5200 ? 1.085 : E.id === "flat6" && r > 6200 ? 1.05 : 1); o.push([r, n, n * r / 9549 * 1.341]); } return o;
+}
+function inCar(id){
+  if (id === eng().id) return power(); var n = ENGINES.findIndex(function(e){ return e.id === id; }), t = now(), was = S.engIdx, old = CARS.shelf("eng", id) || {}; if (n < 0) return power();
+  return sandbox(t, function(){ try{ S.engIdx = n; S.build = old.build || ""; S.handBuilt = old.handBuilt || 0; fitTune(t); var E = eng(), o = []; for (var i = 0; i <= 40; i++){ var r = Math.max(600, E.redline * i / 40), v = pullAt(E, r, boostAt(E, r)); o.push([r, v, v * r / 9549 * 1.341]); } return figures(o); } finally { S.engIdx = was; } });
+}
+function carHp(i){
+  if (i === S.bodyIdx) return power().pp; var b = BODIES[i], t = bodyOwned(i) && S.carTune ? S.carTune[i] : null; if (t && t.hp > 0) return t.hp;
+  var id = t && t.eng || b.sig; return power(ENGINES.find(function(e){ return e.id === id; }) || eng()).pp;
 }
 var count = function(){ return window.carGears ? carGears() : 6; };       /* some cars have 4 or 5, electric ones 1 */
 function gearSpeeds(t){ return sandbox(t || now(), function(){ var o = [0]; S.speed = 60; for (var g = 1; g <= count(); g++) o.push(eng().redline * 2 * Math.PI / 60 * WHEEL_R / effRatio(g)); return o; }); }
@@ -21907,7 +21933,7 @@ function preset(id){ var p = PRESETS.find(function(x){ return x.id === id; }); i
 function max(){ var t = now(); Object.keys(PARTS).forEach(function(p){ var n = PARTS[p].stages.length; t.own[p] = PARTS[p].pick ? 3 : n; t.fit[p] = n; }); Object.keys(TIRES).forEach(function(s){ t.tires[s] = 1; }); t.tire = "slick"; S.nos = 100; apply(); }
 
 function forget(){ last = null; }
-window.__tune = { hp:hp, forget:forget, PARTS:PARTS, TIRES:TIRES, SET:SET, PRESETS:PRESETS, now:now, rec:rec, range:range, val:val, owns:owns, useful:useful, usefulSet:usefulSet, costTo:costTo, buy:buy, stock:stock, waiting:waiting, price:price, fit:fitPart, withPart:withPart, set:setTo, preset:preset, engine:function(t){ return sandbox(t, eng); }, inside:sandbox,  stats:stats, curve:curve, gearSpeeds:gearSpeeds, partsBack:partsBack, sync:sync, apply:apply, max:max };
+window.__tune = { hp:hp, power:power, inCar:inCar, carHp:carHp, forget:forget, PARTS:PARTS, TIRES:TIRES, SET:SET, PRESETS:PRESETS, now:now, rec:rec, range:range, val:val, owns:owns, useful:useful, usefulSet:usefulSet, costTo:costTo, buy:buy, stock:stock, waiting:waiting, price:price, fit:fitPart, withPart:withPart, set:setTo, preset:preset, engine:function(t){ return sandbox(t, eng); }, inside:sandbox,  stats:stats, curve:curve, gearSpeeds:gearSpeeds, partsBack:partsBack, sync:sync, apply:apply, max:max };
 
 var nb = document.createElement("button"); nb.className = "sig-btn"; nb.id = "hudNos"; nb.setAttribute("aria-label", "Nitrous, hold"); nb.innerHTML = "<i></i><b>N2O</b>"; $("signalPad").appendChild(nb);
 var downAt = 0, latch = false;
@@ -24909,11 +24935,11 @@ function info(run){
   var b = B(), mine = CARLOT.mine(), m = BODIES[mine], e = engine(b), own = bodyOwned(sel), n0 = function(v){ return Math.round(v).toLocaleString(); }, n100 = function(v){ return String(Math.round(v * 100)); }, k = BRANDS[b.brand];
   count($("dCash"), shown.cash, S.money, fmtMoney); shown.cash = S.money; $("dHead").style.setProperty("--bc", k ? k.col : "#ffd21f"); $("dMarkBig").innerHTML = brandLogo(b.brand, 120); $("dName").textContent = b.name; $("dBrand").textContent = k ? b.year + " " + k.name + ", " + k.from + (b.kind ? " · " + b.kind : "") : b.year + " · " + b.tier;
   if (own || !run) count($("dPrice"), 0, 0, function(){ return own ? state(sel) : fmtMoney(b.price); }); else count($("dPrice"), shown.price, b.price, fmtMoney); shown.price = own ? 0 : b.price; $("dTrait").textContent = b.trait + ". " + (k ? k.line : "");
-  $("dEng").replaceChildren(ENGINE_INFO.button(e.id)); $("dFacts").textContent = [b.drive.toUpperCase(), b.sig === "ev" ? "One speed" : window.__box ? (window.BOXES ? BOXES.name(sel, b.sig, __box.stock(sel)) : __box.stock(sel) === "auto" ? "Automatic" : "Manual") : "", carHasAids(sel) ? "" : "No ABS or traction control"].filter(Boolean).join(" · ");
+  var in1 = own && (sel === S.bodyIdx ? eng().id : (S.carTune && S.carTune[sel] || {}).eng); $("dEng").replaceChildren(own ? ENGINE_INFO.button(in1 || e.id, "", sel) : ENGINE_INFO.button(e.id)); $("dFacts").textContent = [b.drive.toUpperCase(), b.sig === "ev" ? "One speed" : window.__box ? (window.BOXES ? BOXES.name(sel, b.sig, __box.stock(sel)) : __box.stock(sel) === "auto" ? "Automatic" : "Manual") : "", carHasAids(sel) ? "" : "No ABS or traction control"].filter(Boolean).join(" · ");
   var fam = BODIES.map(function(_, i){ return i; }).filter(function(i){ return (BODIES[i].like || BODIES[i].style) === (b.like || b.style); }), v = $("dVers"); v.innerHTML = ""; v.style.display = fam.length > 1 ? "" : "none"; fam.forEach(function(i){ var q = mk("d-b", BODIES[i].kind || "Original", function(){ if (list.indexOf(i) < 0){ kind = "all"; brand = ""; filters(); strip(); } pick(i); }); q.dataset.ver = i; q.setAttribute("aria-pressed", String(i === sel)); v.appendChild(q); });
   $("dPaintBox").style.display = own ? "none" : ""; var P = $("dPaint"), now = look().paint; P.innerHTML = ""; if (!own) (LOOKS.COLOURS.indexOf(LOOKS.stock(sel).paint) < 0 ? [LOOKS.stock(sel).paint] : []).concat(LOOKS.COLOURS).forEach(function(h){ var q = mk("", "", function(){ var old = set; paint = h; build(); if (old && old !== set && !mv && !calm.matches) { swap = { set:old, t:0, col:pxRGB(h).slice(0, 3).join() }; snd("spray", { ms:420 }); } P.querySelectorAll("button").forEach(function(z){ z.setAttribute("aria-pressed", String(z === q)); }); }); q.style.background = h; q.setAttribute("aria-label", "Color " + h); q.setAttribute("aria-pressed", String(h === now)); P.appendChild(q); });
-  $("dVs").textContent = sel === mine ? "The car you drive" : "White line: your " + m.name; var pw = function(q){ return peakStats(engine(q)).pp; };
-  $("dStats").innerHTML = bar("Power", " hp", pw(b), pw(m), 1100, 0, n0) + bar("Weight", " kg", b.massKg, m.massKg, 3600, 1, n0) + bar("Grip", "", b.grip, m.grip, 1.4, 0, n100) + bar("Brakes", "", b.brake, m.brake, 1.55, 0, n100) + bar("Steering", " s", b.lane, m.lane, 1.7, 1, function(v){ return v.toFixed(2); });
+  $("dVs").textContent = sel === mine ? "The car you drive" : "White line: your " + m.name;
+  $("dStats").innerHTML = bar("Power", " hp", __tune.carHp(sel), __tune.carHp(mine), 1100, 0, n0) + bar("Weight", " kg", b.massKg, m.massKg, 3600, 1, n0) + bar("Grip", "", b.grip, m.grip, 1.4, 0, n100) + bar("Brakes", "", b.brake, m.brake, 1.55, 0, n100) + bar("Steering", " s", b.lane, m.lane, 1.7, 1, function(v){ return v.toFixed(2); });
   requestAnimationFrame(function(){ requestAnimationFrame(function(){ $("dStats").querySelectorAll("u").forEach(function(u){ u.style.width = u.dataset.w + "%"; }); }); });
   var s = $("dSell"); s.style.display = own && b.price > 0 ? "" : "none"; s.disabled = !CARLOT.canSell(sel); s.textContent = s.disabled ? "You can't sell your only car" : "Sell it for " + fmtMoney(CARLOT.worth(sel)); $("dTest").style.display = own ? "none" : ""; pay();
 }
@@ -25282,7 +25308,7 @@ function bubble(){
   g.save(); g.globalAlpha = a; g.translate(0, (1 - Math.min(1, talk.t * 6)) * 6); g.fillStyle = "rgba(6,8,12,.35)"; g.beginPath(); g.roundRect(x + 1.5, y + 2.5, w, h, 7); g.fill(); g.fillStyle = "#fbfbf7"; g.beginPath(); g.roundRect(x, y, w, h, 7); g.fill(); var tx = clamp(vera.sx, x + 12, x + w - 12); g.beginPath(); if (y + h <= vera.sy + 6){ g.moveTo(tx - 6, y + h - 1); g.lineTo(tx + 6, y + h - 1); g.lineTo(vera.sx + (left ? 2 : -2), Math.min(y + h + 9, vera.sy + 2)); } else { var ex = left ? x + 1 : x + w - 1; g.moveTo(ex, y + 12); g.lineTo(ex, y + 24); g.lineTo(ex + (left ? -8 : 8), y + 20); } g.fill(); g.fillStyle = "#1a1e27"; g.textAlign = "left"; g.textBaseline = "alphabetic"; L.forEach(function(q){ if (shown <= 0) return; g.fillText(q.slice(0, shown), x + 9, y + 5 + z * .86 + (i = (i || 0)) * z * 1.16); i++; shown -= q.length; }); g.restore();
 }
 function lines(i){
-  var b = BODIES[i], m = BODIES[CARLOT.mine()], own = bodyOwned(i), E = ENGINES.find(function(q){ return q.id === b.sig; }) || eng(), hp = Math.round(peakStats(E).pp), M = ENGINES.find(function(q){ return q.id === m.sig; }) || eng(), hm = Math.round(peakStats(M).pp), L = [], lb = S.units === "mph" ? Math.round(b.massKg * 2.2046).toLocaleString("en-US") + " pounds" : b.massKg.toLocaleString("en-US") + " kilos", short = b.price - S.money, k = BRANDS[b.brand];
+  var b = BODIES[i], m = BODIES[CARLOT.mine()], own = bodyOwned(i), E = ENGINES.find(function(q){ return q.id === b.sig; }) || eng(), hp = __tune.carHp(i), hm = __tune.carHp(CARLOT.mine()), L = [], lb = S.units === "mph" ? Math.round(b.massKg * 2.2046).toLocaleString("en-US") + " pounds" : b.massKg.toLocaleString("en-US") + " kilos", short = b.price - S.money, k = BRANDS[b.brand];
   if (own) L.push(i === CARLOT.mine() ? "Yours already. She looks good in here!" : "That one is yours. Take it out sometime.", "Selling? I pay in cash, today."); else {
     if (short <= 0) L.push(b.price < S.money * .3 ? "You could buy this one three times over." : "You have the money for it. Just saying."); else if (short < b.price * .2) L.push("You are only " + fmtMoney(short) + " short. One good race!"); else L.push("Not today? Come and sit in it anyway.");
     if (hp > hm * 1.5) L.push(hp + " horsepower. Your " + m.name + " has " + hm + "."); else if (hp > 700) L.push(hp + " horsepower. Do be careful with it."); if (hp < 120) L.push("Only " + hp + " horsepower, but it never lets you down."); if (E.electric) L.push("Electric. Press the pedal and hold on to your hat."); if (E.diesel) L.push("A diesel. It pulls like a train."); if (E.turbo) L.push("Listen for the turbo when you rev it.");
@@ -27284,7 +27310,7 @@ function shelf(nw){
   var B = $("wBody"), cur, k, l;
   if (pick){ k = pick.kind; cur = inCar(k); l = yours(k); $("wTitle").textContent = pick.name; $("wClose").textContent = "Back"; var g = mk("div", "w-pics"), same = pick.n === cur && !fresh(k, cur);
     l.forEach(function(n){ var b = mk("button", "", ""); b.dataset.wfit = n; b.setAttribute("aria-pressed", String(n === pick.n)); b.appendChild(pic(k, n, 76, 44)); b.appendChild(document.createTextNode(choiceName(k, n))); b.appendChild(mk("small", "", fresh(k, n) ? "New" : n === cur ? "In the car" : isNew(k) === n ? "New" : "On the shelf")); b.addEventListener("click", function(){ pick = fitJob(k, n); snd("jack", { gain:.4 }); render(); }); g.appendChild(b); }); B.appendChild(g);
-    var p = mk("p", "w-text"), old = k === "engine" ? CARS.shelf("eng", pick.n) : null; if (same) p.textContent = "This is what is in the car now."; else if (k === "engine"){ var e = ENGINES.find(function(x){ return x.id === pick.n; }), hp = peakStats(e).pp; p.textContent = hp + " hp. " + (BOX.brings(e.id)) + (fresh(k, e.id) || !old ? "" : old.engBlown ? " This one is blown and needs a rebuild." : old.engDmg > 5 ? " This one is worn: down " + Math.round(old.engDmg * .45) + "% on power." : ""); } else if (k === "gearbox") p.textContent = pick.n === "auto" ? "It shifts by itself: pick D and drive." : "You shift: clutch in, pick a gear, ease it out."; else p.innerHTML = T.diff(T.stats(), T.stats(T.withPart(k, pick.n))) || (k === "tire" ? T.TIRES[pick.n].note : T.PARTS[k].note); B.appendChild(p);
+    var p = mk("p", "w-text"), old = k === "engine" ? CARS.shelf("eng", pick.n) : null; if (same) p.textContent = "This is what is in the car now."; else if (k === "engine"){ var e = ENGINES.find(function(x){ return x.id === pick.n; }), hp = __tune.inCar(e.id).pp; p.textContent = hp + " hp in this car. " + (BOX.brings(e.id)) + (fresh(k, e.id) || !old ? "" : old.engBlown ? " This one is blown and needs a rebuild." : old.engDmg > 5 ? " This one is worn: down " + Math.round(old.engDmg * .45) + "% on power." : ""); } else if (k === "gearbox") p.textContent = pick.n === "auto" ? "It shifts by itself: pick D and drive." : "You shift: clutch in, pick a gear, ease it out."; else p.innerHTML = T.diff(T.stats(), T.stats(T.withPart(k, pick.n))) || (k === "tire" ? T.TIRES[pick.n].note : T.PARTS[k].note); B.appendChild(p);
     if (same) return go("", "More in the parts store", "See what else fits", null, function(){ toStore(k); }); go("hot", "Fit it yourself", "You turn the bolts", 0, function(){ start([pick], true); }); go("", "Mechanic fits it", "You pay the labour", pick.cost(), function(){ start([pick], false); }); return; }
   var row = function(k, n, small, right){ var b = mk("button", "w-row pic"); b.dataset.wshelf = k; b.appendChild(pic(k, n, 70, 44)); b.appendChild(mk("b", "", k === "engine" ? choiceName(k, n) : kindName(k))); b.appendChild(mk("span", "", small)); b.appendChild(mk("em", "", right)); b.addEventListener("click", function(){ pick = fitJob(k, n); snd("jack", { gain:.6 }); render(); }); B.appendChild(b); };
   if (nw.length){ B.appendChild(mk("div", "w-sub", "New, ready to go in")); nw.forEach(function(j){ row(j.kind, j.n, j.kind === "engine" ? "Engine" : choiceName(j.kind, j.n), "Fit"); }); }
@@ -27614,7 +27640,7 @@ function shelf(B){
   if (c.id === "used"){ extras().forEach(function(x){ var free = x.can(); item(B, x.id, 1, x.name, "", free ? fmtMoney(x.price) : x.id === "ext" ? "Full" : "Yours", !free, null, function(){ show(x.id, 1); }); }); var j = junkFix(); item(B, "nav", 5, "Used part", j ? "Fits your car" : "Nothing worn", j ? "$180" : "", false, null, function(){ show("junk", 1); }); return; }
   if (c.id === "engine"){ var n = 0; try{ n = USED_ENGINES.mine ? USED_ENGINES.mine().length : 0; }catch(e){} var y = item(B, "nav", 5, "Used engines", n ? "You have " + n : "Cheap, test first", "Go", false, null, function(){ USED_ENGINES.open(); }); y.dataset.yard = "1"; }
   if (!l.length){ var p = mk("p", "w-text", "Electric cars have one speed, so there is no gearbox to swap."); p.style.cssText = "width:300px;padding:14px;background:rgba(9,11,15,.9);align-self:center"; B.appendChild(p); return; }
-  if (flat(c)) l.forEach(function(n){ var e = c.id === "engine" && ENGINES.find(function(x){ return x.id === n; }), own = has(c.id, n); item(B, c.id, n, W.choiceName(c.id, n), e ? peakStats(e).pp + " hp" : c.id === "tire" ? { street:"All round", sport:"+10% grip", slick:"+16% dry", rain:"+24% wet", winter:"For snow", offroad:"For dirt" }[n] || "" : n === "auto" ? "Shifts itself" : "You shift", own ? n === W.inCar(c.id) ? "In car" : "Yours" : fmtMoney(price(c.id, n)), own, null, function(){ show(c.id, n); }); });
+  if (flat(c)) l.forEach(function(n){ var e = c.id === "engine" && ENGINES.find(function(x){ return x.id === n; }), own = has(c.id, n); item(B, c.id, n, W.choiceName(c.id, n), e ? (n === eng().id ? __tune.power() : __tune.power(e)).pp + " hp" : c.id === "tire" ? { street:"All round", sport:"+10% grip", slick:"+16% dry", rain:"+24% wet", winter:"For snow", offroad:"For dirt" }[n] || "" : n === "auto" ? "Shifts itself" : "You shift", own ? n === W.inCar(c.id) ? "In car" : "Yours" : fmtMoney(price(c.id, n)), own, null, function(){ show(c.id, n); }); });
   else l.forEach(function(k){ var P = T.PARTS[k], n = W.inCar(k), max = P.pick ? 0 : P.stages.length, have = T.now().own[k] || 0, next = P.pick ? [1, 2].find(function(x){ return !T.owns(T.now(), k, x); }) : have < max ? have + 1 : 0, dots = P.pick ? [1, 2].filter(function(x){ return T.owns(T.now(), k, x); }).length : have; item(B, k, next || n || 1, W.kindName(k), "", next ? fmtMoney(T.costTo(k, next)) : "Yours", !next, [dots, P.stages.length], function(){ show(k, next || n); }); });
 }
 var api = { go:function(){ return go.apply(null, arguments); }, tell:function(t){ tell(t); }, paid:function(){ paid(); }, bar:function(){ return bar.apply(null, arguments); }, show:function(k, n){ show(k, n); }, hit:hit, snd:snd, item:function(){ return item.apply(null, arguments); }, shut:function(){ shut(); } };
@@ -27626,7 +27652,7 @@ function detail(B){
   var k = part, one = flat(cat), P = !one && T.PARTS[k], cur = W.inCar(k);
   if (!one){ var g = mk("div"); g.id = "sStg"; (cur ? [0] : []).concat(P.stages.map(function(_, i){ return i + 1; })).forEach(function(n){ var b = mk("button"); b.type = "button"; b.dataset.stage = n; b.setAttribute("aria-pressed", String(n === sel)); b.title = W.choiceName(k, n); b.appendChild(W.pic(k, n, 66, 46)); b.appendChild(mk("span", "", W.choiceName(k, n).split(",")[0])); b.appendChild(mk("small", "", state(k, n).replace("On your shelf", "Yours").replace(", new", ""))); b.addEventListener("click", function(){ show(k, n); }); g.appendChild(b); }); if (g.children.length > 1) B.appendChild(g); }
   var p = mk("p", "w-text");
-  if (k === "engine"){ var e = ENGINES.find(function(x){ return x.id === sel; }), d = e.desc.split("· ")[1] || e.desc, h = mk("button", "s-hear", "Hear it rev"), D = mk("div", "s-duo"), me = peakStats(eng()).pp, it = peakStats(e).pp; h.dataset.hear = sel; h.addEventListener("click", function(){ ENGINE_LIST.hear(sel); }); D.appendChild(h); D.appendChild(ENGINE_INFO.button(sel, "Engine info")); B.appendChild(D); bar(B, "Power", me, it, 0, 1100, function(v){ return Math.round(v) + " hp"; }); if (!e.electric && !eng().electric) bar(B, "Red line", eng().redline, e.redline, 3000, 14500, function(v){ return v.toLocaleString("en-US"); });
+  if (k === "engine"){ var e = ENGINES.find(function(x){ return x.id === sel; }), d = e.desc.split("· ")[1] || e.desc, h = mk("button", "s-hear", "Hear it rev"), D = mk("div", "s-duo"), me = __tune.power().pp, it = __tune.inCar(sel).pp; h.dataset.hear = sel; h.addEventListener("click", function(){ ENGINE_LIST.hear(sel); }); D.appendChild(h); D.appendChild(ENGINE_INFO.button(sel, "Engine info")); B.appendChild(D); bar(B, sel !== eng().id && it !== __tune.power(e).pp ? "In your car" : "Power", me, it, 0, 1100, function(v){ return Math.round(v) + " hp"; }); if (!e.electric && !eng().electric) bar(B, "Red line", eng().redline, e.redline, 3000, 14500, function(v){ return v.toLocaleString("en-US"); });
     p.textContent = d.replace(/^./, function(x){ return x.toUpperCase(); }) + (e.electric ? ", no gears" : "") + (sel === factoryEngine(S.bodyIdx) ? ". This car's own engine." : "."); B.appendChild(p); B.appendChild(mk("p", "w-text dim", BOX.brings(sel))); }
   else if (k === "gearbox"){ p.textContent = BOXES.name(S.bodyIdx, eng().id, sel) + ". " + (sel === "auto" ? "It shifts by itself: pick D and drive." : "You shift: clutch in, pick a gear, ease it out."); B.appendChild(p); B.appendChild(mk("p", "w-text dim", BOX.story() + " One you buy stays with this car.")); }
   else { var a = now().s, b = sel === cur ? a : after(k, sel), n = 0, F1 = function(v){ return v.toFixed(1) + " s"; }; n += bar(B, "Rating", a.pts, b.pts, 100, 1000, function(v){ return (v >= 850 ? "X" : v >= 730 ? "S" : v >= 610 ? "A" : v >= 490 ? "B" : v >= 370 ? "C" : "D") + Math.round(v); });
@@ -28777,11 +28803,11 @@ function render(){
   if (RUN){ $("yTitle").textContent = RUN.name; B.appendChild(mk("p", "y-say", RUN.self ? "Tap the glowing spot on the picture." : "The mechanic is on it.")); B.appendChild(mk("p", "y-say dim", RUN.self ? "If you leave now, you get your money back and it stays broken." : "It is paid for, so you can leave and it still gets done.")); return; }
   if (!on) return list(B, Y); var e = on, E = engOf(e.id), own = mine(), l = parts(e); $("yTitle").textContent = E.name; if (window.ENGINE_INFO && !TEST){ var ib = mk("button", "", "Info"); ib.id = "yInfo"; ib.addEventListener("click", function(){ ENGINE_INFO.open(e.id); }); $("yHead").insertBefore(ib, $("yClose")); }
   if (!TEST) l.filter(function(p){ return p.id !== "engine" || own; }).sort(function(a, b){ return (e.known[b.id] ? b.bad : .01) - (e.known[a.id] ? a.bad : .01); }).forEach(function(p){ var k = e.known[p.id], b = mk("button", "y-tag", p.name); b.dataset.part = p.id; b.style.setProperty("--c", k ? tone(p.bad) : "#59626e"); b.style.setProperty("--w", k ? Math.max(5, (1 - p.bad) * 100) + "%" : "0%"); b.appendChild(mk("i")); if (k) b.appendChild(mk("u")); else { b.appendChild(document.createElement("br")); b.appendChild(mk("small", "", "Not tested")); } b.setAttribute("aria-pressed", String(p.id === sel)); b.addEventListener("click", function(){ sel = sel === p.id ? null : p.id; snd("jack", { gain:.4 }); render(); }); G.appendChild(b); }); G.scrollTop = y;
-  if (TEST){ B.appendChild(mk("p", "y-say", { start:"He hooks up a battery and turns it over.", comp:"A gauge goes in every cylinder, one by one.", oil:"He lets a little oil into a jar and holds it to the light." }[TEST.k])); facts(B, [["Power", peakStats(E).pp + " hp"], [built(e) ? "Built " + built(e) + ", driven" : "Driven", driven(e)], ["New", fmtMoney(newPrice(e.id))]]); B.appendChild(mk("p", "y-say told", "\u201c" + e.story + "\u201d")); return; }
+  if (TEST){ B.appendChild(mk("p", "y-say", { start:"He hooks up a battery and turns it over.", comp:"A gauge goes in every cylinder, one by one.", oil:"He lets a little oil into a jar and holds it to the light." }[TEST.k])); facts(B, [["Power", __tune.power(E).pp + " hp"], [built(e) ? "Built " + built(e) + ", driven" : "Driven", driven(e)], ["New", fmtMoney(newPrice(e.id))]]); B.appendChild(mk("p", "y-say told", "\u201c" + e.story + "\u201d")); return; }
   var p = sel && l.find(function(q){ return q.id === sel; });
   if (p){ var k = e.known[p.id]; B.appendChild(mk("p", "y-say", p.name + ": " + (k ? p.say : "nobody has tested it") + ".")); if (p.does) B.appendChild(mk("p", "y-say dim", p.does)); if (ENGINE_ART.ids.indexOf(p.id) >= 0){ var pc = mk("canvas"); pc.id = "yPart"; pc.dataset.wear = k ? p.bad : 0; B.appendChild(pc); } }
   if (own) return ours(B, e, l, p);
-  if (!p){ facts(B, [["Power", peakStats(E).pp + " hp"], [built(e) ? "Built " + built(e) + ", driven" : "Driven", driven(e)], ["New", fmtMoney(newPrice(e.id))]]); B.appendChild(mk("p", "y-say told", "\u201c" + e.story + "\u201d")); Object.keys(TESTS).forEach(function(k){ if (e.did[k]) B.appendChild(mk("p", "y-say", e.did[k])); });
+  if (!p){ facts(B, [["Power", __tune.power(E).pp + " hp"], [built(e) ? "Built " + built(e) + ", driven" : "Driven", driven(e)], ["New", fmtMoney(newPrice(e.id))]]); B.appendChild(mk("p", "y-say told", "\u201c" + e.story + "\u201d")); Object.keys(TESTS).forEach(function(k){ if (e.did[k]) B.appendChild(mk("p", "y-say", e.did[k])); });
     var kn = l.filter(function(q){ return q.due && e.known[q.id] && q.id !== "engine"; }), sum = e.c.engBlown ? bill(e) : kn.reduce(function(a, q){ return a + q.cost; }, 0), blind = l.some(function(q){ return !e.known[q.id] && q.id !== "engine" && q.id !== "plugs"; });
     B.appendChild(mk("p", "y-say dim", sum ? "Repairs we know about: " + fmtMoney(sum * SELF) + " if you do them, " + fmtMoney(sum) + " for the mechanic." + (blind ? " There may be more." : "") : blind ? "Nothing found yet, but not everything is tested." : "Nothing wrong found.")); }
   Object.keys(TESTS).forEach(function(k){ var q = TESTS[k], did = !!e.did[k], b = go("third" + (did ? " did" : ""), q.name, did ? "Again" : q.cost ? fmtMoney(q.cost) : "Free", 0, function(){ test(e, k); }); b.dataset.test = k; if (!did && S.money < q.cost) b.classList.add("no"); });
@@ -29078,16 +29104,16 @@ var tall = 0, clear = false; window.DASH = { clear:function(){ return clear; }, 
 <script>
 (function(){
 "use strict";
-var $ = function(id){ return document.getElementById(id); }, view = null, E = null, raf = 0, born = 0, calm = window.matchMedia ? matchMedia("(prefers-reduced-motion:reduce)") : { matches:false };
+var $ = function(id){ return document.getElementById(id); }, view = null, E = null, P = null, raf = 0, born = 0, calm = window.matchMedia ? matchMedia("(prefers-reduced-motion:reduce)") : { matches:false };
 var find = function(id){ return ENGINES.find(function(e){ return e.id === id; }); }, isOpen = function(){ return $("uiEngInfo").classList.contains("open"); };
 function revs(){ var b = performance.now() / 1000 % 5.4, u = Math.min(1, b / 2.1); return b < 2.1 ? u * u * (3 - 2 * u) : b < 2.75 ? 1 : Math.exp(-(b - 2.75) * 2.3); }
 function curve(){
   var cv = $("eiCurve"), w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, window.devicePixelRatio || 1); if (!w || h < 40) return; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
-  var c = cv.getContext("2d"), p = peakStats(E), r0 = E.electric ? 0 : E.curve[0][0], r1 = E.redline, L = 4, R = w - 6, T = 26, B = h - 18, X = function(r){ return L + (r - r0) / (r1 - r0) * (R - L); }, grow = calm.matches ? 1 : 1 - Math.pow(1 - Math.min(1, (performance.now() - born) / 900), 3), i, r;
+  var c = cv.getContext("2d"), p = P, r0 = E.electric ? 0 : E.curve[0][0], r1 = E.redline, L = 4, R = w - 6, T = 26, B = h - 18, X = function(r){ return L + (r - r0) / (r1 - r0) * (R - L); }, grow = calm.matches ? 1 : 1 - Math.pow(1 - Math.min(1, (performance.now() - born) / 900), 3), i, r;
   c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); c.font = "600 13px " + getComputedStyle(document.body).fontFamily; c.lineJoin = "round";
   c.strokeStyle = "rgba(255,255,255,.10)"; c.lineWidth = 1; c.fillStyle = "#8d99a8"; c.textAlign = "center";
   var step = r1 > 9500 ? 3000 : r1 > 5000 ? 2000 : 1000; for (r = Math.ceil(r0 / step) * step; r <= r1; r += step){ c.beginPath(); c.moveTo(X(r), T); c.lineTo(X(r), B); c.stroke(); if (X(r) > 16 && X(r) < w - 34) c.fillText((r / 1000) + "k", X(r), h - 4); } c.textAlign = "right"; c.fillText("rpm", R, h - 4);
-  var hp = function(r){ return torqueAt(E, r) * r / 9549 * 1.341 / p.pp; }, nm = function(r){ return torqueAt(E, r) / p.pt; }, now = E.electric ? r1 * (.06 + .925 * revs()) : E.idle + (r1 * .985 - E.idle) * revs(); now = Math.max(r0, now);
+  var hp = function(r){ return p.at(r) * r / 9549 * 1.341 / p.pp; }, nm = function(r){ return p.at(r) / p.pt; }, now = E.electric ? r1 * (.06 + .925 * revs()) : E.idle + (r1 * .985 - E.idle) * revs(); now = Math.max(r0, now);
   [[nm, "#6fc3ff"], [hp, "#ffd21f"]].forEach(function(q){
     var Y = function(r){ return B - q[0](r) * (B - T); }; c.beginPath(); for (i = 0; i <= 60 * grow; i++){ r = r0 + (r1 - r0) * i / 60; c.lineTo(X(r), Y(r)); } c.strokeStyle = q[1]; c.lineWidth = 2.6; c.stroke();
     if (grow > .98 && !calm.matches){ c.fillStyle = q[1]; c.strokeStyle = "#12161d"; c.lineWidth = 2; c.beginPath(); c.arc(X(now), Y(now), 5, 0, 7); c.fill(); c.stroke(); } });
@@ -29095,19 +29121,19 @@ function curve(){
 }
 function loop(){ raf = isOpen() ? requestAnimationFrame(loop) : 0; if (!raf) return; drawEngineBay(view); curve(); }
 function open(id, mine){if(window.LPK&&LPK.hold("uiEngInfo",open,arguments))return;
-  var base = find(id), f = ENGINE_FACTS[id]; if (!base || !f) return; E = mine && eng().id === id ? eng() : base; view = { cv:$("eiEng"), E:E, demo:true, fill:true };
+  var base = find(id), f = ENGINE_FACTS[id]; if (!base || !f) return; mine = !!mine && eng().id === id; E = mine ? eng() : base; P = __tune.power(mine ? null : base); view = { cv:$("eiEng"), E:E, demo:true, fill:true };
   $("eiName").textContent = base.name; $("eiSub").textContent = base.short + " · " + (f.to ? "made " : "") + engineYears(f); $("eiStory").textContent = f.story; $("eiHear").dataset.hear = id;
-  var a = peakStats(E).pp, b = peakStats(base).pp; $("eiParts").textContent = E !== base && a !== b ? "With the parts you fitted: " + (a > b ? "+" : "") + (a - b).toLocaleString("en-US") + " hp over stock" : "";
-  var R = $("eiRows"); R.innerHTML = ""; engineRows(E).forEach(function(q, i){ var l = document.createElement("div"), s = document.createElement("span"), v = document.createElement("b"); l.className = "ei-r" + (i < 2 ? " big" : ""); s.textContent = q[0]; v.textContent = q[1]; l.appendChild(s); l.appendChild(v); R.appendChild(l); });
+  var a = P.pp, b = __tune.power(base).pp; $("eiParts").textContent = a !== b ? "With the parts you fitted: " + (a > b ? "+" : "") + (a - b).toLocaleString("en-US") + " hp over stock" : "";
+  var R = $("eiRows"); R.innerHTML = ""; engineRows(E, P).forEach(function(q, i){ var l = document.createElement("div"), s = document.createElement("span"), v = document.createElement("b"); l.className = "ei-r" + (i < 2 ? " big" : ""); s.textContent = q[0]; v.textContent = q[1]; l.appendChild(s); l.appendChild(v); R.appendChild(l); });
   var cars = BODIES.filter(function(q){ return q.sig === id; }).sort(function(x, y){ return x.year - y.year; }); $("eiCars").textContent = cars.length ? cars.map(function(q){ return q.year + " " + q.name; }).join(", ") + "." : "No car on sale came with it. You can swap it into yours.";
-  $("eiCurve").setAttribute("aria-label", "Power peaks at " + peakStats(E).ppRpm + " rpm, torque at " + peakStats(E).ptRpm + " rpm"); $("eiBody").scrollTop = 0; born = performance.now();
+  $("eiCurve").setAttribute("aria-label", "Power peaks at " + P.ppRpm + " rpm, torque at " + P.ptRpm + " rpm"); $("eiBody").scrollTop = 0; born = performance.now();
   $("uiEngInfo").classList.add("open"); if (!raf) raf = requestAnimationFrame(loop);
 }
 function close(){ if (!isOpen()) return; S.hearRevAt = 0; $("uiEngInfo").classList.remove("open"); }
 $("eiClose").addEventListener("click", close); $("eiHear").addEventListener("click", function(){ if (E) ENGINE_LIST.hear(E.id); });
 addEventListener("keydown", function(e){ if (e.code === "Escape" && isOpen()){ e.stopImmediatePropagation(); close(); } }, true);
-function button(id, words){ var e = find(id), b = document.createElement("button"); b.type = "button"; b.className = "d-b ei-go"; b.dataset.engInfo = id; b.innerHTML = "<i>›</i><span></span><small></small>"; b.children[1].textContent = words || e.name; b.lastChild.textContent = words ? "" : line(id).split(" · ").slice(1).join(" · "); b.addEventListener("click", function(){ open(id); }); return b; }
-function line(id){ var e = find(id), p = peakStats(e); return [e.electric ? "Electric" : (engineCC(e) / 1000).toFixed(1) + "L " + ENGINE_FACTS[id].type.split(",")[0], p.pp.toLocaleString("en-US") + " hp", engineTorque(p.pt)].join(" · "); }
+function button(id, words, car){ var e = find(id), b = document.createElement("button"); b.type = "button"; b.className = "d-b ei-go"; b.dataset.engInfo = id; b.innerHTML = "<i>›</i><span></span><small></small>"; b.children[1].textContent = words || e.name; b.lastChild.textContent = words ? "" : line(id, car).split(" · ").slice(1).join(" · "); b.addEventListener("click", function(){ open(id, car === S.bodyIdx); }); return b; }
+function line(id, car){ var e = find(id), here = car === S.bodyIdx && eng().id === id, p = __tune.power(here ? null : e), hp = car === undefined ? p.pp : __tune.carHp(car); return [e.electric ? "Electric" : (engineCC(e) / 1000).toFixed(1) + "L " + ENGINE_FACTS[id].type.split(",")[0], hp.toLocaleString("en-US") + " hp", engineTorque(p.pt)].join(" · "); }
 window.ENGINE_INFO = { open:open, close:close, button:button, line:line, rows:function(id){ return engineRows(find(id)); }, of:function(id){ return ENGINE_FACTS[id]; } };
 document.addEventListener("click", function(e){ var c = e.target.closest && e.target.closest("#hcCard"); if (c && document.body.classList.contains("ui-home")) open(eng().id, true); });
 })();
@@ -30487,10 +30513,10 @@ function did(j, id){ return j.did[id] > mended(j); }
 function clue(j, id){ var T = TESTS[id], E = engOf(j); if (did(j, id)) return; var r = T.run(j, E); j.did[id] = 1 + mended(j); j.min += T.min; j.notes = j.notes.filter(function(n){ return n.id !== id; }); j.notes.unshift({ id:id, t:r.t, c:r.c }); show = { id:id, r:r, at:now(), j:j }; sound(id, r); save(); render(); }
 var now = function(){ return performance.now() / 1000; }, show = null;
 function atRpm(E, n){ var q = E.curve, i; if (n <= q[0][0]) return q[0][1] * Math.max(.3, n / q[0][0]); for (i = 1; i < q.length; i++) if (n <= q[i][0]) return lerp(q[i - 1][1], q[i][1], (n - q[i - 1][0]) / (q[i][0] - q[i - 1][0])); return q[q.length - 1][1]; }
-var hpAt = function(nm, n){ return nm * n / 9549 * 1.341; }, peakNm = function(E){ return Math.max.apply(null, E.curve.map(function(q){ return q[1]; })); }, peakHp = function(E){ var m = 0; for (var i = 1; i <= 60; i++) m = Math.max(m, hpAt(atRpm(E, i / 60 * E.redline), i / 60 * E.redline)); return m; };
+var hpAt = function(nm, n){ return nm * n / 9549 * 1.341; }, peakNm = function(E){ return Math.max.apply(null, E.curve.map(function(q){ return q[1]; })); }, peakHp = function(E){ return __tune.power(E).pp; };
 function pullRun(E, s){
   var o = { red:E.redline, old:[], now:[], hp:0, hp0:0, stop:1, nm:0 }, top = peakNm(E); s = s || {}; var v = function(k){ return (s[k] || 0) > (LIMIT[k] || .3) * .6 ? s[k] : 0; }; if (v("belt") || v("cooling")) o.stop = .62;
-  for (var i = 0; i <= 48; i++){ var u = i / 48, n = u * E.redline, t = atRpm(E, n), f = 1 - v("pistons") * .42 * (1.2 - u * .6); f *= 1 - v("valves") * .55 * (.2 + u); f *= 1 - v("gasket") * .45; f *= 1 - v("bearings") * .12; if (!E.diesel && v("plugs")) f *= 1 - v("plugs") * .30 * u - (pxHash(i * 5.3) > .66 ? .10 * u : 0); if (E.turbo) f *= 1 - E.turbo.share * v("turbo") * 1.25 * clamp((n - E.turbo.spoolStart) / (E.turbo.spoolFull - E.turbo.spoolStart), 0, 1);
+  for (var i = 0; i <= 48; i++){ var u = i / 48, n = u * E.redline, t = __tune.power(E).at(n), f = 1 - v("pistons") * .42 * (1.2 - u * .6); f *= 1 - v("valves") * .55 * (.2 + u); f *= 1 - v("gasket") * .45; f *= 1 - v("bearings") * .12; if (!E.diesel && v("plugs")) f *= 1 - v("plugs") * .30 * u - (pxHash(i * 5.3) > .66 ? .10 * u : 0); if (E.turbo) f *= 1 - E.turbo.share * v("turbo") * 1.25 * clamp((n - E.turbo.spoolStart) / (E.turbo.spoolFull - E.turbo.spoolStart), 0, 1);
     var w = t * Math.max(.1, f); if (v("clutch")) w = Math.min(w, top * (1.18 - v("clutch") * .62)); if (i / 48 < .12) w = t = 0; o.old.push(t); o.now.push(u > o.stop ? 0 : w); if (u <= o.stop){ var h = hpAt(w, n); if (h > o.hp){ o.hp = h; o.at = n; } o.nm = Math.max(o.nm, w); } o.hp0 = Math.max(o.hp0, hpAt(t, n)); } return o; }
 var lb = function(){ return S.units === "mph"; }, uNm = function(v){ return lb() ? Math.round(v * .7376) + " lb-ft" : Math.round(v) + " Nm"; }, uCm = function(v){ return lb() ? Math.round(v / 2.54) + " in" : Math.round(v) + " cm"; }, uKg = function(v){ return lb() ? Math.round(v * 2.2046) + " lb" : Math.round(v) + " kg"; }, rnd100 = function(v){ return (Math.round(v / 100) * 100).toLocaleString("en-US"); };
 function dynoSay(o){ var lo = 0, hi = 0, a = 0, b = 0, i; for (i = 8; i <= 20; i++){ lo += o.now[i]; a += o.old[i]; } for (i = 34; i <= 47; i++){ hi += o.now[i]; b += o.old[i]; } lo /= a; hi /= b; if (o.stop < 1) return ["You had to stop at " + rnd100(o.red * o.stop) + " rpm. The needle ran into the red. No water is moving.", "#ff4b3e"]; var t = Math.round(o.hp) + " hp. It left the factory with " + Math.round(o.hp0) + ". "; return o.hp > o.hp0 * .96 && lo > .96 ? [Math.round(o.hp) + " hp. That is all it ever had.", "#3fd17a"] : [t + (lo > hi + .07 ? "It is fine at low revs and falls away at the top." : hi > lo + .035 ? "The bottom end is the weak part." : "It is down everywhere."), "#ff4b3e"]; }
@@ -32657,7 +32683,7 @@ var D = {};
 var title = function(g, a, b){ print(g, a.toUpperCase(), 9, 14, 10.4, RED, "left", 800); if (b) print(g, b, PW - 8, 13.6, 6.2, PRINT, "right"); g.fillStyle = RED; g.fillRect(9, 17.4, PW - 17, .9); g.fillRect(9, 19, PW - 17, .3); };
 D.id = function(g, R){
   var b = CAR(), k = BRANDS[b.brand] || { name:"Loud Pedal", from:"" }, E = eng(), v = visits(R)[0]; g.fillStyle = "#24406e"; g.globalAlpha = .13; g.fillRect(6, 6, PW - 12, PH - 12); g.globalAlpha = 1; g.strokeStyle = "rgba(36,64,110,.5)"; g.lineWidth = .8; g.strokeRect(6, 6, PW - 12, PH - 12); print(g, "SERVICE BOOK", PW / 2, 24, 14, "#24406e", "center", 800); print(g, "Keep it in the glove box.", PW / 2, 32, 5.6, "#24406e", "center", 600);
-  var rows = [["Make", k.name + (k.from ? ", " + k.from : "")], ["Model", b.name], ["Year", String(b.year || "")], ["Engine", E.name || E.id], ["Power", Math.round(peakStats(E).pp) + " hp"], ["Drive", { fwd:"front wheels", rwd:"rear wheels", awd:"all four wheels" }[S.drivetrain || b.drive] || b.drive], ["Gearbox", E.electric ? "one speed" : S.auto ? "automatic" : "manual"], ["Weight", S.units === "mph" ? Math.round(b.massKg * 2.2046).toLocaleString("en-US") + " lb" : b.massKg + " kg"], ["First entry", v && v.at ? day(v.at) + ", at " + far(v.km) : "still to come"]];
+  var rows = [["Make", k.name + (k.from ? ", " + k.from : "")], ["Model", b.name], ["Year", String(b.year || "")], ["Engine", E.name || E.id], ["Power", __tune.power().pp + " hp"], ["Drive", { fwd:"front wheels", rwd:"rear wheels", awd:"all four wheels" }[S.drivetrain || b.drive] || b.drive], ["Gearbox", E.electric ? "one speed" : S.auto ? "automatic" : "manual"], ["Weight", S.units === "mph" ? Math.round(b.massKg * 2.2046).toLocaleString("en-US") + " lb" : b.massKg + " kg"], ["First entry", v && v.at ? day(v.at) + ", at " + far(v.km) : "still to come"]];
   rows.forEach(function(q, i){ var y = 52 + i * 14.2; print(g, q[0], 13, y, 6.4, "#24406e"); rule(g, 47, y + 1.6, PW - 13, "rgba(36,64,110,.45)"); hand(g, q[1], 49, y, "you", 1, "", PW - 64); });
 };
 var shot = null;
@@ -33674,7 +33700,7 @@ function torqueDone(){ var a = torque.q.reduce(function(x, y){ return x + y; }, 
 function pull(on_){ if (!torque || torque.show > 0) return; if (on_){ torque.hold = true; esnd("er_ratchet", .5); return; } if (!torque.hold) return; torque.hold = false; var v = torque.v, g = v > 1.08 ? .15 : 1 - Math.min(1, Math.abs(v - .86) / .30), perfect = Math.abs(v - .86) < .045; if (perfect) g = 1; torque.q.push(g); torque.res = v > 1.08 ? "Stretched!" : perfect ? "Perfect" : v < .70 ? "Too loose" : "Good"; torque.show = 1; esnd("er_click", .9) || snd(perfect ? "ok" : "tick"); buzz(perfect ? [10, 20, 10] : [20]); }
 ["pointerdown"].forEach(function(e){ $("eHold").addEventListener(e, function(ev){ ev.preventDefault(); pull(true); }); }); ["pointerup", "pointercancel", "pointerleave"].forEach(function(e){ $("eHold").addEventListener(e, function(){ pull(false); }); });
 
-function now(){ var e = eng(), c = rec(), w = function(k){ return clamp((c[k] || 0) / 60, 0, 1); }, l = []; for (var i = 0; i <= 40; i++){ var x = .12 + .88 * i / 40, r = E.redline * x, t = torqueAt(e, r) * (1 - .26 * w("wPiston") * (1 - .7 * x)) * (1 - .34 * w("wValve") * clamp((x - .4) / .45, 0, 1)) * (1 - .08 * w("wGasket")) * (1 - (S.pistonBroken ? 1 / Math.max(2, E.cyl) : 0)) * (E.turbo ? 1 - .25 * w("wTurbo") : 1) * (S.mod.power || 1); if (c.engBlown) t = 0; l.push([r, t * r / 9549 * 1.341, t]); } return l; }
+function now(){ var e = eng(), P = __tune.power(), c = rec(), w = function(k){ return clamp((c[k] || 0) / 60, 0, 1); }, l = []; for (var i = 0; i <= 40; i++){ var x = i / 40, r = Math.max(600, e.redline * x), t = P.at(r) * (1 - .26 * w("wPiston") * (1 - .7 * x)) * (1 - .34 * w("wValve") * clamp((x - .4) / .45, 0, 1)) * (1 - .08 * w("wGasket")) * (1 - (S.pistonBroken ? 1 / Math.max(2, E.cyl) : 0)) * (E.turbo ? 1 - .25 * w("wTurbo") : 1); if (c.engBlown) t = 0; l.push([r, t * r / 9549 * 1.341, t]); } return l; }
 function hp(l){ return (l || []).reduce(function(a, q){ return q[1] > a.hp ? { hp:q[1], r:q[0] } : a; }, { hp:0, r:0 }); }
 function graph(){ var cv = $("eGraph"); if (!cv || !cv.clientWidth) return; var D = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; cv.width = w * D; cv.height = h * D; var c = cv.getContext("2d"), a = now(), top = Math.max(hp(a).hp, hp(before).hp) * 1.12 || 1, x = function(r){ return 6 + (w - 12) * r / E.redline; }, y = function(v){ return h - 14 - (h - 26) * v / top; }, s = clamp((performance.now() - revT) / 1700, 0, 1); c.scale(D, D);
   c.fillStyle = "rgba(255,255,255,.04)"; c.fillRect(0, 0, w, h - 13); c.strokeStyle = "rgba(255,255,255,.09)"; c.lineWidth = 1; for (var i = 1; i < 5; i++){ c.beginPath(); c.moveTo(0, (h - 13) * i / 5); c.lineTo(w, (h - 13) * i / 5); c.stroke(); }
@@ -34463,7 +34489,7 @@ function brakePuff(q, t){ var c = q.c, i, u, r; if (t < 0 || t > .8) return; for
 var car = $("homeCar"), row = car.querySelector(".ui-carousel"), card = mk("div", "hcCard"), bd = mk("div", "hcBadge"), st = mk("div", "hcStats", "<div>Power<b></b><i><u></u></i></div><div>0 to 60<b></b><i><u></u></i></div><div>Grip<b></b><i><u></u></i></div>"), ln = mk("div", "hcLine"), ct = mk("div", "hcCount");
 card.className = "tap"; card.tabIndex = 0; card.setAttribute("role", "button"); card.setAttribute("aria-label", "Engine info"); card.appendChild(bd); card.appendChild(car.querySelector(".carname")); card.appendChild(st); row.appendChild(card); row.appendChild(ln); row.appendChild(ct); var stamp = "";
 function info(){
-  var b = BODIES[S.bodyIdx], own = mine(), k = [S.bodyIdx, body.dataset.look, own.length].join(); if (k === stamp) return; stamp = k;
+  var b = BODIES[S.bodyIdx], own = mine(), t0 = __tune.now(), k = [S.bodyIdx, body.dataset.look, own.length, __tune.power().pp, JSON.stringify(t0.fit), t0.tire, JSON.stringify(t0.set), S.drivetrain].join(); if (k === stamp) return; stamp = k;
   var cv = document.createElement("canvas"), n = body.dataset.look === "line" ? 72 : 54, m = badge(b.brand, n * 3); cv.width = cv.height = n * 3; cv.style.width = cv.style.height = n + "px"; cv.getContext("2d").drawImage(m, 0, 0); bd.innerHTML = ""; bd.appendChild(cv); card.style.setProperty("--bcol", BRANDS[b.brand].col); ct.textContent = own.indexOf(S.bodyIdx) + 1 + " / " + own.length;
   if (body.dataset.look === "spec"){ var a = __tune.stats(), hp = __tune.hp(), v = st.querySelectorAll("b"), u = st.querySelectorAll("u"); v[0].textContent = Math.round(hp) + " hp"; v[1].textContent = a.t60.toFixed(1) + " s"; v[2].textContent = a.lat.toFixed(2) + " g"; [cl(hp / 900), cl(1.1 - a.t60 / 12), cl((a.lat - .5) / 1.1)].forEach(function(f, i){ f = Math.max(.05, f); u[i].style.transform = "scaleX(" + f + ")"; if (!still) u[i].animate([{ transform:"scaleX(0)" }, { transform:"scaleX(" + f + ")" }], { duration:480, delay:120 + i * 60, easing:"cubic-bezier(.22,1,.36,1)", fill:"backwards" }); }); }
 }
@@ -37945,6 +37971,7 @@ var s0 = U.start; U.start = function(count){ var was = home(); if (was && !A.on 
 setInterval(function(){ if (!A.on) return; var l = document.querySelectorAll('[id^="ui"].open'), i; for (i = 0; i < l.length; i++) if (SEEN[l[i].id]) A.last = SEEN[l[i].id]; }, 200);
 if (window.WORK) WORK.snap(); else setTimeout(function(){ if (window.WORK && !A.parked) WORK.snap(); }, 0);
 A.back = back; A.state = function(){ return wait; };
+A.stand = function(){ wait = { t:0, lat:S.lat }; };
 return A;
 })();
 </script>
@@ -38083,9 +38110,9 @@ function step(dt){
 }
 function end(stay){
   var q = st, far = farLane(); st = null; O.busy = false; O.inside = false; O.door = 1; S.pull = null; zoom(1); body.classList.remove("out-on"); skipB.classList.remove("on"); skipB.textContent = "Tap to skip"; S.signal = 0; S.yaw = 0; S.airborne = false; hold(); var id = O.place; setTimeout(function(){ if (O.place === id && !O.busy){ O.place = ""; } }, 4000);
-  S.lat = stay ? far - .5 : far; S.speed = stay ? 0 : Math.max(S.speed, 5.6); S.startGrace = 1; S.prevSpeedExt = S.speed; S._accelSm = 0;
+  S.steer = 0; S.lat = stay ? far - .5 : far; S.speed = stay ? 0 : Math.max(S.speed, 5.6); S.startGrace = 1; S.prevSpeedExt = S.speed; S._accelSm = 0;
   if (q && q.via){ dark.className = "fade on"; setPausedSoft(); setTimeout(function(){ if (q.via.trip){ LP_ROADS.on = true; S.mode = "highway"; } else S.mode = q.via.m; S.speed = 0; O.keep = true; try{ hideNoteSoon(); resetMode(false); } finally { O.keep = false; } if (typeof updateObjective === "function") updateObjective(true); if (S.auto && S.engineOn) requestGear(1); S.speed = 0; S.topSpeed = 0; dark.className = "fade"; S.uiPaused = false; if (q.via.trip || !LINE[q.via.m]) return; __ui.start(true); }, 430); }
-  else { if (!stay){ if (S.auto) requestGear(1); else if (S.fuel > 0) say("You're in neutral. Clutch in and pick 1st."); } if (typeof updateObjective === "function") updateObjective(true); if (window.__saveGame) __saveGame(); }
+  else { if (!stay){ if (S.auto) requestGear(1); else if (S.fuel > 0) say("You're in neutral. Clutch in and pick 1st."); } if (typeof updateObjective === "function") updateObjective(true); if (window.__saveGame) __saveGame(); if (stay && window.AWAY && AWAY.stand) AWAY.stand(); }
 }
 var LINE = { topspeed:1, drag:1, runway:1, pinkslip:1, airace:1, championship:1, tandem:1, touge:1, autocross:1, rally:1, drift:1, hill:1, parking:1, stunt:1, monster:1 };
 function setPausedSoft(){ S.uiPaused = true; } function hideNoteSoon(){ clearTimeout(noteT); noteT = setTimeout(hideNote, 3600); }
@@ -38101,7 +38128,7 @@ function stepIn(dt){
 var GO = { garage:function(){ MY_GARAGE.open(); }, shop:function(){ WORKSHOP.open(); }, store:function(){ PARTS_STORE.open(); }, dealer:function(){ DEALER.open(); }, auction:function(){ AUCTION.open(); }, crews:function(){ CREWS.open(); }, mine:function(){ MY_SHOP.open(); } };
 O.GO = GO; O.hideNote = hideNote;
 var own = false; function cancel(){ if (!O.busy) return; st = null; O.busy = false; O.inside = false; O.place = ""; O.door = 1; S.pull = null; zoom(1); body.classList.remove("out-on"); if (dark) dark.className = ""; if (skipB) skipB.classList.remove("on"); }
-var rm0 = resetMode; resetMode = function(){ if (!own){ cancel(); if (!O.keep) hideNote(); } return rm0.apply(this, arguments); };
+var rm0 = resetMode; resetMode = function(){ S.steer = 0; S._hands = null; if (!own){ cancel(); if (!O.keep) hideNote(); } return rm0.apply(this, arguments); };
 var hide0 = U0(); function U0(){ var U = window.__ui, h = U.home; U.home = function(){ cancel(); hideNote(); return h.apply(this, arguments); }; return h; }
 return O;
 })();

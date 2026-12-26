@@ -54,8 +54,8 @@ function engineCC(E){ const f = ENGINE_FACTS[E.id] || {}; return f.cc || (f.bore
 function engineTorque(nm){ return ENGINE_USA() ? Math.round(nm * .73756).toLocaleString("en-US") + " lb-ft" : Math.round(nm).toLocaleString("en-US") + " Nm"; }
 function engineYears(f){ return f.to ? f.from + " to " + f.to : "since " + f.from; }
 /* the plate: [name, value] for everything there is to say. E may carry the car's own parts */
-function engineRows(E){
-  const f = ENGINE_FACTS[E.id] || {}, p = peakStats(E), n = v => v.toLocaleString("en-US"), cc = engineCC(E), w = ENGINE_USA() ? n(Math.round(f.kg * 2.20462)) + " lb" : f.kg + " kg";
+function engineRows(E, fig){
+  const f = ENGINE_FACTS[E.id] || {}, p = fig || __tune.power(E), n = v => v.toLocaleString("en-US"), cc = engineCC(E), w = ENGINE_USA() ? n(Math.round(f.kg * 2.20462)) + " lb" : f.kg + " kg";
   const top = [["Power", n(p.pp) + " hp" + (E.electric ? "" : " at " + n(p.ppRpm) + " rpm")], ["Torque", engineTorque(p.pt) + (E.electric ? " from a stop" : " at " + n(p.ptRpm) + " rpm")]];
   if (E.electric) return top.concat([["Type", f.type], ["Made", engineYears(f).replace("since", "Since")], ["Battery", f.kwh + " kWh, " + f.volts + " volts"], ["Top motor speed", n(E.redline) + " rpm"], ["Weight", w + " for both motors"], ["Gears", "One"]]);
   return top.concat([["Red line", n(E.redline) + " rpm"], ["Type", f.type], ["Size", (cc / 1000).toFixed(1) + " liters (" + n(Math.round(cc)) + " cc)"], ["Made", engineYears(f).replace("since", "Since")], ["Air", E.turbo && E.turbo.kit ? "Turbo kit, added later" : f.breath],
