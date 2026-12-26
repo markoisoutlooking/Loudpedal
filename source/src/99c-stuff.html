@@ -16,23 +16,28 @@ var P = null, IM = {}, DK = {}, L = window.LIFE, AB = Math.abs, R = Math.random,
 function say2(k, o, v){ for (var i = 0; i < EVS.length; i++) try{ EVS[i](k, o, v); }catch(e){ if (!API.err){ API.err = e; console.error(e); } } }
 function ready(){ if (P) return true; if (!window.STUFF_PICS || !L || !L.pack("stuff")) return false; P = STUFF_PICS; for (var k in P) (function(k){ var i = new Image(); i.onload = function(){ IM[k] = i; }; i.src = P[k][5]; })(k); return true; }
 API.meta = function(k){ return P && P[k] ? P[k][4] : null; };
-/* what belongs where: far side of the road, near side */
-var SET = { city:[["trash","hydrant","news","meter","bollard","planter","s_bus","bench","board","bags","s_park","meter","mailbox","bike","boxes"], ["trash","table","planter","bench","meter","bags","chair","board"]],
-  burb:[["postbox","trash","fence","hydrant","wheelie","s_35","bike","postbox"], ["fence","wheelie","postbox","bench","planter","trash"]],
-  farm:[["post","rail","milk","hay","s_deer","post","stone"], ["bale","rail","hay","logs","milk","post","crate","stone"]],
-  wood:[["post","stone","s_deer","logs","post"], ["logs","stone","rock","rail","post"]],
-  high:[["post","post","s_55","tire","barrel"], ["post","tire","crate","post"]],
-  beach:[["ring","bollard","bench","trash","bike"], ["parasol","deck","cooler","surf","deck","ring","parasol","pots"]],
-  dock:[["bollard","pots","drum","crate"], ["crate","pots","drum","boxes","drum"]],
-  sand:[["post","stone","drum"], ["cactus","rock","stone","cactus","drum","tire"]],
-  hill:[["snowpole","post","stone"], ["rock","stone","snowpole","logs"]],
-  race:[["tires","s_100","s_50","foam","cone"], ["tires","hay","water","foam","cone","hay","tires"]],
-  rally:[["hay","post","stone"], ["hay","logs","rock","stone","hay","rail"]],
-  yard:[["drum","tire","barrier","crate"], ["drum","tire","crate","bags","cart","boxes"]] };
+/* what belongs where: far side of the road, near side. The far side stands behind the cars and may be as tall as it likes.
+   The near side stands in front of them, so only low things go there, far enough out that their top stays under the
+   wheels of a car in the near lane (nearAt, and put() in draw for the closer views). Anything over 0.9 m: far side. */
+var SET = { city:[["trash","hydrant","news","meter","bollard","planter","s_bus","bench","board","table","s_park","meter","mailbox","bike","boxes","chair"], ["planter","bags","boxes","bags"]],
+  burb:[["postbox","trash","fence","hydrant","wheelie","s_35","bike","postbox","bench"], ["planter","stone","bags","stone"]],
+  farm:[["post","rail","milk","bale","s_deer","post","stone","rail"], ["stone","logs","hay","stone","milk"]],
+  wood:[["post","stone","s_deer","logs","post","rail"], ["logs","stone","rock","stone"]],
+  high:[["post","post","s_55","crate","barrel"], ["stone","tire","stone"]],
+  beach:[["ring","bollard","bench","trash","bike","parasol","surf","parasol"], ["cooler","deck","stone","pots"]],
+  dock:[["bollard","pots","drum","crate","drum"], ["pots","boxes","bags","tire"]],
+  sand:[["post","cactus","drum","cactus"], ["rock","stone","stone","tire"]],
+  hill:[["snowpole","post","stone","rail"], ["rock","stone","logs","stone"]],
+  race:[["tires","s_100","s_50","foam","cone","water"], ["hay","tire","hay","cone"]],
+  rally:[["hay","post","rail","hay"], ["hay","logs","rock","stone","hay"]],
+  yard:[["drum","tire","barrier","crate","cart"], ["tire","bags","boxes","tire"]] };
+/* how far out a thing on the near side has to stand: its top below the wheels in the near lane, and at least 0.45 off the tarmac */
+var NEAR_BIG = 1; function nearLane(){ var l = lanesForMode(); return l[l.length - 1]; }
+function nearAt(k, e, ed){ var m = P[k]; return Math.max(ed + .45 + m[4].w, nearLane() + .12 + m[1] / 96 * 1.82); }
 var RULE = [[/street|office|parkway|oldtown|hwCity/, "city"], [/hamlet|suburb|shops/, "burb"], [/farm|pasture|vine|lake|moor/, "farm"], [/wood|pine|maple|redwood|trail|heath/, "wood"], [/^hw|refinery|toll|gorge/, "high"], [/beach|headland/, "beach"], [/marina|harbour|quay|windcoast/, "dock"], [/mesa|dune|canyon|salt/, "sand"], [/valley|cliff|alpine|snow|hillfans/, "hill"], [/circuit|drift|cones|arena|show|strip/, "race"], [/rally|quarry/, "rally"], [/scrap/, "yard"]];
 var OFF = { dyno:1, mechanic:1, drag:1, pinkslip:1, meet:1, parking:1, runway:1, tunnel:1, drawbridge:1, train:1 }, nameSet = {};
 function setOf(b){ var n = b && b.name || ""; if (nameSet[n] === undefined){ var r = ""; for (var i = 0; i < RULE.length; i++) if (RULE[i][0].test(n)){ r = RULE[i][1]; break; } nameSet[n] = r; } return nameSet[n]; }
-function clear(d){ if (RING.near(d, 24)) return false; if (S.fuelStationAt && AB(d - S.fuelStationAt) < 26 || S.tollAt && S.mode === "highway" && AB(d - S.tollAt) < 14) return false; if (S.mode === "taxi" && AB(d - S.taxiDist) < 16 || (S.mode === "ambulance" || S.mode === "fire") && AB(d - S.incidentDist) < 60) return false; if (S.mode === "city" || S.mode === "taxi" || S.mode === "delivery"){ var q = nextCityLight(d - 20); if (AB(q.dist - d) < 19) return false; for (var i = Math.round((d - 20) / 41) - 1, j = i + 2; i <= j; i++){ var p = parkedSlot(i); if (p && AB(p.dist - d) < 4.2) return false; } } return true; }
+function clear(d){ if (RING.near(d, 24)) return false; if (S.mode === "monster"){ var mr = (((d - 55) % 85) + 85) % 85; if (mr < 6 || mr > 79) return false; } if (S.fuelStationAt && AB(d - S.fuelStationAt) < 26 || S.tollAt && S.mode === "highway" && AB(d - S.tollAt) < 14) return false; if (S.mode === "taxi" && AB(d - S.taxiDist) < 16 || (S.mode === "ambulance" || S.mode === "fire") && AB(d - S.incidentDist) < 60) return false; if (S.mode === "city" || S.mode === "taxi" || S.mode === "delivery"){ var q = nextCityLight(d - 20); if (AB(q.dist - d) < 19) return false; for (var i = Math.round((d - 20) / 41) - 1, j = i + 2; i <= j; i++){ var p = parkedSlot(i); if (p && AB(p.dist - d) < 4.2) return false; } } return true; }
 var memo = new Map(), mm = "";
 /* one slot: the same thing in the same place every time you pass */
 API.at = function(i){
@@ -40,10 +45,10 @@ API.at = function(i){
 function make(i){
   if (OFF[S.mode] || i < 2) return null; var d = i * SL + 2 + H(i, 1) * (SL - 4), M = S.mode, e = tarmacEdge(), rm = M === "autocross";
   if (rm){ var g = Math.round(i * SL / 34), gd = g * 34; if (g < 1 || AB(i * SL - gd) > SL * .51) return null; var c = g % 2 === 0 ? -.55 : .55; return { k:"cone", d:gd, lat:c - .34, two:c + .34, id:i }; }
-  /* road works on the near side, every 520 m */
-  if (/^(highway|weave|drive|city)$/.test(M) && !(window.LP_ROADS && LP_ROADS.on)){ var w = ((i * SL - 300) % 520 + 520) % 520; if (w < 60 && i * SL > 280 && clear(i * SL + 2)){ var n = Math.floor(w / SL); return { k:["s_works","cone","cone","cone","barrel","barrel","barrier","sandbarrel","barrel","cone"][n] || "cone", d:i * SL + 2, lat:e + [.20, .16, .12, .08, .09, .09, .20, .18, .09, .1][n], id:i }; } }
-  var L0 = limitsAt(Math.floor(d / EDGE_STEP)), b = PWS.at(M, d), s = SET[setOf(b)]; if (!s || inTunnel(d) || !clear(d)) return null; var near = H(i, 2) < .5, l = s[near ? 1 : 0], k = l[Math.floor(H(i, 3) * l.length)], lat; if (H(i, 4) > .72) return null; if (!P[k]) return null;
-  if (near){ if (L0.nearWall) return null; var C = PWS.PW.cur, ed = C && C.lanePx ? (C.bot - C.Y0) / C.lanePx : e; lat = Math.min(L0.near + .12, Math.max(e + .07 + P[k][4].w, ed + .20 + P[k][4].w * .5) + H(i, 5) * .16); } else lat = -(L0.farWall ? L0.far + .13 : e + .34 + H(i, 5) * .3); if (!near && P[k][4].l > .7) lat -= .03; if (AB(lat) > 2.35) return null; return { k:k, d:d, lat:lat, id:i, flip:H(i, 6) < .5 }; }
+  /* road works on the far shoulder, every 520 m: barrels and boards are tall, so they stand behind the cars */
+  if (/^(highway|weave|drive|city)$/.test(M) && !(window.LP_ROADS && LP_ROADS.on)){ var w = ((i * SL - 300) % 520 + 520) % 520; if (w < 60 && i * SL > 280 && clear(i * SL + 2)){ var n = Math.floor(w / SL); var LW = limitsAt(Math.floor((i * SL + 2) / EDGE_STEP)), wk = ["s_works","cone","cone","cone","barrel","barrel","barrier","sandbarrel","barrel","cone"][n] || "cone"; return { k:wk, d:i * SL + 2, lat:-(LW.farWall ? LW.far + .13 : e + [.30, .16, .15, .14, .16, .16, .24, .24, .16, .14][n]), id:i }; } }
+  var L0 = limitsAt(Math.floor(d / EDGE_STEP)), b = PWS.at(M, d), s = SET[setOf(b)]; if (!s || inTunnel(d) || !clear(d)) return null; var near = H(i, 2) < .36, l = s[near ? 1 : 0], k = l[Math.floor(H(i, 3) * l.length)], lat; if (H(i, 4) > .72) return null; if (!P[k]) return null;
+  if (near){ if (L0.nearWall) return null; var C = PWS.PW.cur, ed = C && C.lanePx ? (C.bot - C.Y0) / C.lanePx : e; lat = nearAt(k, e, Math.max(e, ed)); if (lat > L0.near + .16) return null; lat = Math.min(L0.near + .16, lat + H(i, 5) * .22); } else lat = -(L0.farWall ? L0.far + .13 : e + .34 + H(i, 5) * .3); if (!near && P[k][4].l > .7) lat -= .03; if (lat < -2.35) return null; return { k:k, d:d, lat:lat, id:i, flip:H(i, 6) < .5 }; }
 /* ---------- moving ---------- */
 var LO = API.loose, G = 9.81;
 API.throwIt = function(k, d, lat, v, lv, flip){ if (!ready() || !P[k]) return null; var m = P[k][4], light = clamp(60 / (m.m + 20), .18, 1), o = { k:k, d:d, lat:lat, y:.02, v:v * (.72 + R() * .3), lv:(lv || 0) + (R() - .5) * .22 * light, vy:clamp(AB(v) * (.10 + R() * .12) * light + .6, .5, 7), rot:0, vr:(v < 0 ? -1 : 1) * clamp(AB(v) / Math.max(.5, m.l * 2) * (.35 + R() * .4), .8, 13), t:0, m:m, flip:flip, rest:false }; if (LO.length > 46){ var far = 0; LO.forEach(function(q, i){ if (AB(q.d - S.distance) > AB(LO[far].d - S.distance)) far = i; }); LO.splice(far, 1); } LO.push(o); return o; };
@@ -91,8 +96,10 @@ function put(c, k, x, y, s, night, o){ var p = P[k], im = pic(k, night); if (!im
   c.restore(); }
 var CO = { letters:["#f4f2ec","#e8e4d6","#dfe8f2","#f4f2ec","#d8c9a0"], junk:["#e8e4d6","#c94b3a","#4a7fb0","#e8b62c","#7c5a3a"], straw:["#e0bd5a","#c79c38","#f0d480","#d9b44c","#b88a2a"], soil:["#5a3f2a","#6d4d31","#4d7a35","#e2445c","#f4d03f"], cups:["#f4f2ec","#d8432e","#7c4a2a","#f4f2ec","#c3cad3"], cans:["#d8321f","#c3cad3","#2f7fd0","#7fd6e8","#e8b62c"] };
 function draw(layer, c, v){
-  if (layer === "car" || !ready() || S.replayActive && !LO.length) return; var near = layer === "front", hl = S.lat || 0, s = v.ppm, i, o, x, d0 = v.dist - v.playerX / s - 3, d1 = v.dist + (v.VW - v.playerX) / s + 3, side = function(l){ return (l > hl + .03) === near; }, sc = function(l){ return s * (1 + l * .10) * BIG; };
-  if (!OFF[S.mode]) each(d0, d1, function(q){ if (!side(q.lat) || q.d < d0 || q.d > d1) return; x = v.onX(q.d); put(c, q.k, x, v.yOf(q.d, q.lat), sc(q.lat), v.night, q.flip ? { y:0, flip:1 } : null); if (q.k === "barrel" || q.k === "barrier"){ if (Math.floor(v.now * 2.4 + q.id) % 2 === 0){ var yy = v.yOf(q.d, q.lat) - (q.k === "barrel" ? 1.12 : 1.0) * sc(q.lat), xx = x - (q.k === "barrier" ? .46 * s : 0); c.fillStyle = "rgba(255,190,60,.35)"; c.beginPath(); c.arc(xx, yy, .28 * s, 0, 7); c.fill(); c.fillStyle = "#fff0b0"; c.fillRect(xx - 1.5, yy - 1.5, 3, 3); } } });
+  if (layer === "car" || !ready() || S.replayActive && !LO.length) return; var near = layer === "front", hl = S.lat || 0, s = v.ppm, i, o, x, d0 = v.dist - v.playerX / s - 3, d1 = v.dist + (v.VW - v.playerX) / s + 3, side = function(l){ return (l > hl + .03) === near; }, sc = function(l){ return s * (1 + l * .10) * BIG; }, rim = tarmacEdge(), nl = nearLane() + .08,
+    /* near side: real size, and smaller still when a close view would lift it over the near lane */
+    low = function(q){ var z = s * (1 + q.lat * .10) * NEAR_BIG, room = v.yOf(q.d, q.lat) - v.yOf(q.d, nl); return Math.min(z, Math.max(z * .5, room / (P[q.k][3] / 96))); };
+  if (!OFF[S.mode]) each(d0, d1, function(q){ if (!side(q.lat) || q.d < d0 || q.d > d1) return; x = v.onX(q.d); put(c, q.k, x, v.yOf(q.d, q.lat), q.lat > rim ? low(q) : sc(q.lat), v.night, q.flip ? { y:0, flip:1 } : null); if (q.k === "barrel" || q.k === "barrier"){ if (Math.floor(v.now * 2.4 + q.id) % 2 === 0){ var yy = v.yOf(q.d, q.lat) - (q.k === "barrel" ? 1.12 : 1.0) * sc(q.lat), xx = x - (q.k === "barrier" ? .46 * s : 0); c.fillStyle = "rgba(255,190,60,.35)"; c.beginPath(); c.arc(xx, yy, .28 * s, 0, 7); c.fill(); c.fillStyle = "#fff0b0"; c.fillRect(xx - 1.5, yy - 1.5, 3, 3); } } });
   for (i = 0; i < LO.length; i++){ o = LO[i]; if (!side(o.lat) || o.d < d0 || o.d > d1) continue; put(c, o.k, v.onX(o.d), v.yOf(o.d, o.lat), sc(o.lat), v.night, o); }
   for (i = 0; i < API.drops.length; i++){ o = API.drops[i]; if (!side(o.lat) || o.d < d0 - 2 || o.d > d1 + 2) continue; x = v.onX(o.d); var y = v.yOf(o.d, o.lat), S1 = sc(o.lat); if (o.k === "water"){ var a = clamp((40 - o.t) / 8, 0, 1) * (.8 + .2 * Math.sin(v.now * 9)), n = 120; c.fillStyle = "rgba(150,195,225,.25)"; c.beginPath(); c.ellipse(x, y + 1, clamp(o.t * .5, .5, 2.4) * S1, clamp(o.t * .09, .1, .34) * S1, 0, 0, 7); c.fill(); var ht = 2.9 * a * S1, gr = c.createLinearGradient(0, y, 0, y - ht); gr.addColorStop(0, "rgba(235,247,255,.92)"); gr.addColorStop(.6, "rgba(205,232,250,.62)"); gr.addColorStop(1, "rgba(205,232,250,0)"); c.fillStyle = gr; c.beginPath(); c.moveTo(x - .10 * S1, y); c.quadraticCurveTo(x - .10 * S1, y - ht * .7, x - (.34 + .05 * Math.sin(v.now * 17)) * S1, y - ht); c.lineTo(x + (.34 + .05 * Math.sin(v.now * 13)) * S1, y - ht); c.quadraticCurveTo(x + .10 * S1, y - ht * .7, x + .10 * S1, y); c.fill();
       for (var j = 0; j < n; j++){ var p = (v.now * (.62 + H(j, 7) * .22) + H(j, 9)) % 1, dx = (H(j, 3) - .5) * 3.4, up = 4 * p * (1 - p) * (2.3 + H(j, 5) * 1.5) * a, big = 1 - p * .4; c.fillStyle = j % 3 ? "rgba(206,232,250,.80)" : "rgba(255,255,255,.92)"; c.fillRect(x + dx * p * S1, y - up * S1, Math.max(1.6, S1 * .065 * big), Math.max(2, S1 * (p < .4 ? .17 : .10) * big)); if (p > .93){ c.fillRect(x + dx * p * S1 - 3, y - 1, 6, 1.5); } }
