@@ -54,7 +54,7 @@ function glowTime(){ return clamp((42 - S.temp) * .085, 0, 6.5); }
 var inner = toggleEngine;
 toggleEngine = function(){
   var r = X.R, off = !S.engineOn && !(S.cranking > 0), E = eng();
-  if (!off || !r || E.electric){ if (G){ G = null; X.lamp("glow", false); chip("glow"); } if (!off && r) stopped(r); return inner.apply(this, arguments); }
+  if (!off || !r || E.electric){ if (G){ G = null; X.lamp("glow", false); chip("glow"); } if (!off && r) stopped(r, true); return inner.apply(this, arguments); }
   if (E.diesel && !S.engBlown && S.fuel > 0){
     var need = glowTime(); if (!G && need > .6){ G = { t:0, need:need }; snd("glow_relay"); X.lamp("glow", true); tell("glow", 60, "Glow plugs on. It cranks when the lamp goes out.", false, true); return; }
   }
@@ -88,11 +88,11 @@ var gelAt = function(r){ return r.gelProof ? -30 : -11; };
 function gelled(r){ return eng().diesel && !(r.heater && X.home()) && S.fuel > 0 && S.temp < 20 && X.air() < gelAt(r); }
 
 /* ---------- it has just been switched off ---------- */
-function stopped(r){
+function stopped(r, byKey){
   var t = r.tOil; if (r.warmed !== 1 && r.ran > 25 && t < 62) { r.water = Math.min(1, r.water + .035); r.shorts = (r.shorts || 0) + 1; if (r.water > .35) tell("short", 240, "Only short trips lately. Water stays in the oil until it gets properly hot.", false); }
   r.ran = 0; T0 = null; chip("warm"); chip("dry");
   /* a turbo that is still glowing loses its oil flow */
-  if (eng().turbo && r.tTurbo > 640 && !eng().diesel){ var worse = clamp((r.tTurbo - 640) / 300, 0, 1); if (X.old() || worse > .55){ CARS.now().wTurbo = Math.min(100, (CARS.now().wTurbo || 0) + .5 * worse); S.engDmg = Math.min(100, S.engDmg + .001); tell("coke", 180, "The turbo was still glowing. Let it idle half a minute before you switch off.", false); } }
+  if (byKey && eng().turbo && r.tTurbo > 640 && !eng().diesel){ var worse = clamp((r.tTurbo - 640) / 300, 0, 1); if (X.old() || worse > .55){ CARS.now().wTurbo = Math.min(100, (CARS.now().wTurbo || 0) + .5 * worse); S.engDmg = Math.min(100, S.engDmg + .001); tell("coke", 180, "The turbo was still glowing. Let it idle half a minute before you switch off.", false); } }
 }
 var warmTo = function(){ return clamp((S.oilTemp - 5) / 62, 0, 1); };
 /* the highest revs this oil protects, in steps of 250 */
@@ -106,7 +106,7 @@ X.sys("cold", {
     if (!on && carb()){ if (S.throttle > .6 && C.gas <= .3){ C.pumps++; C.wet = Math.min(3, C.wet + .55); } if (S.throttle > .6 || S.throttle < .3) C.gas = S.throttle; }
     if (S.cranking > 0 && window.CRANK && !CRANK.shaped) shape(CRANK, r, 0);
     if (on && !T0){ T0 = { t:0, dry:clamp(.25 + Math.pow(clamp(thick(r, r.tOil), .5, 400), .33) * .17, .3, 3.2) * (S.oilLevel < .5 ? 1.5 : 1), cold:S.temp, scr:0 }; r.warmed = S.oilTemp > 68 ? 1 : 0; r.ran = 0; }
-    if (!on){ if (T0 && !(S.cranking > 0)){ if (r.ran > 3) stopped(r); T0 = null; } return; }
+    if (!on){ if (T0 && !(S.cranking > 0)){ if (r.ran > 3) stopped(r, S.keyOff); T0 = null; } return; }
     T0.t += dt; r.ran = (r.ran || 0) + dt;
     /* no oil at the bearings yet */
     if (T0.t < T0.dry){ S.oilPressure = Math.min(S.oilPressure, 3 * Math.pow(T0.t / T0.dry, 3)); if (S.rpm > E.redline * .5){ T0.scr += dt; CARS.now().wBearing = Math.min(100, (CARS.now().wBearing || 0) + dt * .9); S.engDmg = Math.min(100, S.engDmg + 1e-4); tell("dryrev", 40, "Too soon! The oil hasn't reached the bearings yet.", true); } }
