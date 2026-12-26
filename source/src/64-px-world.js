@@ -100,8 +100,8 @@
       { const cx = atX(pk.bay === undefined ? pk.dist : pk.bay), hw = Math.round(L2 * 0.66), h = Math.max(5, Math.round(lanePx * 0.52)), y0 = wRoadTop - h, tar = wT.c("#4b4d53", -0.04), sk = Math.round(h * 0.7);
         for (let y = 0; y < h + 2; y++){ const k = Math.round(sk * (1 - y / h)); box(cx - hw + k, y0 + y, hw * 2 - k * 2, 1, tar); box(cx - hw + k - 1, y0 + y, 2, 1, wT.c("#dcdcd4")); box(cx + hw - k - 1, y0 + y, 2, 1, wT.c("#dcdcd4")); }
         box(cx - hw + sk - 1, y0 - 2, (hw - sk) * 2 + 2, 2, wT.c("#b3b1a8")); box(cx - hw + sk - 1, y0, (hw - sk) * 2 + 2, 1, "rgba(8,10,14,.35)"); }
-      const o = W3.car(E, (((idx % 6) + 6) % 6) * 3 + ["sedan","hatch","crossover"].indexOf(pk.style), pk.style, pk.color, L2);
-      if (o) PX.late.push([o.cv, atX(pk.dist) - Math.round(L2 / 2), latY(pk.lat), o.ax, o.ay]); });
+      const o = W3.car(E, (((idx % 6) + 6) % 6) * 3 + ["sedan","hatch","crossover"].indexOf(pk.style), pk.style, pk.color, L2), q = window.DENT && DENT.park[idx], o1 = q && W3.car(E, 1000 + q.n, pk.style, pk.color, L2, { hurt:q.hurt }) || o;      /* bent where it was hit: 99a1 */
+      if (o1) PX.late.push([o1.cv, atX(pk.dist) - Math.round(L2 / 2), latY(pk.lat), o1.ax, o1.ay]); });
   }
 
   /* ---- fast-road structures ---- */

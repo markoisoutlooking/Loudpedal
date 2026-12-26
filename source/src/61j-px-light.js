@@ -198,12 +198,12 @@ function pxlWreck(raw, c, cx, gy, L, w0, e){
   c.globalAlpha = 1; c.drawImage(P, 0, 0, w * D, h * D, ox, oy, w, h);
   for (const k in r) if (Array.isArray(r[k])) r[k] = typeof r[k][0] === "number" ? [r[k][0] + ox, r[k][1] + oy] : r[k].map(p => [p[0] + ox, p[1] + oy]); else if (typeof r[k] === "number" && !/^(front|on)$/.test(k)) r[k] += k.slice(-1) === "Y" || k === "wy" ? oy : ox;
   const u = Math.max(1, Math.round(L / 46)), shine = (p, R, col, a) => { const s = pxlSpr("o", pxlStep(R * 2, 4), pxlStep(R * 2, 4), col, pxlRound); c.globalAlpha = Math.max(0, Math.min(1, a)); c.drawImage(s, Math.round(p[0] - s.width / 2), Math.round(p[1] - s.height / 2)); }, core = (p, cw, ch, col) => { c.fillStyle = col; c.fillRect(Math.round(p[0] - cw / 2), Math.round(p[1] - ch / 2), cw, ch); };
-  const on = headlightsOn(true), gone = P3D.mine(), f = r.front || 0;
+  const on = headlightsOn(true), gone = P3D.mine(), hu = P3D.car(CARS.now()), goneT = [hu[2] > 2, hu[2] > 3], f = r.front || 0;
   if (on && f > .05) (r.heads || []).forEach((p, i) => { if (gone[i]) return; core(p, u + 1, u + (f > .6 ? 1 : 0), "#fffbe6"); });
-  if (on && f < -.05) (r.tails || []).forEach(p => core(p, u + 1, u, S.look.tailCol || "#ff3a2c"));
+  if (on && f < -.05) (r.tails || []).forEach((p, i) => { if (!goneT[i]) core(p, u + 1, u, S.look.tailCol || "#ff3a2c"); });
   c.globalCompositeOperation = "lighter";
   if (on && f > .05) (r.heads || []).forEach((p, i) => { if (!gone[i]) shine(p, Math.min(13, L * (.07 + .04 * f)), S.look.lampCol || "#fff0c0", .28 + .26 * f); });
-  if (on && f < -.05) (r.tails || []).forEach(p => shine(p, Math.min(7, L * .06), S.look.tailCol || "#ff3024", .42));
+  if (on && f < -.05) (r.tails || []).forEach((p, i) => { if (!goneT[i]) shine(p, Math.min(7, L * .06), S.look.tailCol || "#ff3024", .42); });
   if (S.hazard && pxlBlink(S.time, true)) (f > 0 ? r.heads : r.tails || []).forEach(p => shine(p, Math.min(9, L * .07), "#ff9a28", .6));
   c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; return r;
 }

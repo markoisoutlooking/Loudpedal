@@ -1351,7 +1351,7 @@ drawCockpit = function(ctx,W,H,paint,vib){
     ctx.beginPath(); ctx.moveTo(W*0.16,H); ctx.lineTo(W*0.30,H*0.80); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(W*0.44,H); ctx.lineTo(W*0.30,H*0.80); ctx.stroke();
   }
-  if (S.damage>38){ /* cracked windshield */
+  if (P3D.screen()){ /* cracked windshield: when the car in the picture has one */
     ctx.strokeStyle="rgba(230,242,255,.6)"; ctx.lineWidth=1.2;
     const cx0=W*0.68, cy0=H*0.34;
     for (let i=0;i<8;i++){
@@ -2022,7 +2022,7 @@ function initMegaUI(){
   $("photoSnapBtn").addEventListener("click",()=>{
     drawRoad();
     const a = document.createElement("a");
-    a.download = "merk-car-" + S.camera + ".png";
+    a.download = "the owner-car-" + S.camera + ".png";
     a.href = road.toDataURL("image/png");
     a.click();
     say("Photo saved — check your downloads.");

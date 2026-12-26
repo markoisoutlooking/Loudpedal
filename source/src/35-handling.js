@@ -257,7 +257,7 @@ function physics(dt){
   if (BEND_MODES[S.mode] && speedAbs > 7 && Math.abs(S.lat) > 1.18 && bendAt(S.distance) * S.lat < 0){
     S.speed -= Math.sign(S.speed) * dt * 15; S.shake = Math.max(S.shake, 0.3);
     if (Math.abs(S.lat) > latBound + 0.04 && S.time - (S.bendHitAt || -9) > 1.6){
-      S.bendHitAt = S.time; S.speed *= 0.62; S.damage = Math.min(100, S.damage + clamp(speedAbs * 0.16, 2, 8)); S.shake = 0.8;
+      S.bendHitAt = S.time; S.speed *= 0.62; CARS.hit("side"); S.damage = Math.min(100, S.damage + clamp(speedAbs * 0.16, 2, 8)); S.shake = 0.8;
       audioClunk(1.2); say("You ran wide! Brake before the bend and steer " + (S.lat < 0 ? "right" : "left") + ".", true);
     }
   }

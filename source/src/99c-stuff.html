@@ -61,7 +61,7 @@ function knock(q, v, lv, who){ var m = P[q.k][4], o = API.throwIt(q.k, q.d, q.la
 function meet(q, d, lat, hl, hw, v, lv, mass, mine){
   var m = P[q.k][4], dl = q.lat - lat; if (AB(q.d - d) > hl + m.l || AB(dl) > hw + m.w) return 0; var av = AB(v); if (m.fixed === 1 || m.need && av < m.need) return 2; if (av < .25 && AB(lv || 0) < .3) return 1;
   knock(q, v * mass * 1.15 / (mass + m.m), Math.sign(dl || 1) * clamp(.12 + av * .006, 0, .5), mine);
-  if (mine){ var dv = av * m.m / (mass + m.m) + (m.need ? m.need * .16 : 0); S.speed = Math.sign(v) * Math.max(0, av - dv); S.shake = Math.max(S.shake, clamp(m.m / 160 + .06, .08, .8)); if (!DBG.god && !m.soft && (m.hurt || m.m > 8)){ var dm = (m.hurt || m.m / 40) * clamp(av / 16, .15, 1.5) * (S.rollCage ? .72 : 1); S.damage = Math.min(100, S.damage + dm); if (dm > 1) CARS.hit(AB(q.d - d) > hl - .5 ? v > 0 ? "front" : "rear" : "side"); } S.crashes += m.m > 20 && !m.soft ? 1 : 0; }
+  if (mine){ var dv = av * m.m / (mass + m.m) + (m.need ? m.need * .16 : 0); S.speed = Math.sign(v) * Math.max(0, av - dv); S.shake = Math.max(S.shake, clamp(m.m / 160 + .06, .08, .8)); if (!DBG.god && !m.soft && (m.hurt || m.m > 8)){ var dm = (m.hurt || m.m / 40) * clamp(av / 16, .15, 1.5) * (S.rollCage ? .72 : 1); CARS.hit(AB(q.d - d) > hl - .5 ? v > 0 ? "front" : "rear" : "side"); S.damage = Math.min(100, S.damage + dm); } S.crashes += m.m > 20 && !m.soft ? 1 : 0; }
   return 1; }
 var FX = [], tick = 0;
 /* solid ones (rocks, log piles, posts you are too slow for) go to SOLID as bodies */

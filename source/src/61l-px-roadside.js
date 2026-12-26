@@ -57,7 +57,7 @@ function rsVehicle(c, v, e, ph){
   const G = v.geo && v.geo.L === L ? v.geo : null, tail = G ? x + G.tail : 0, bed = G ? g - G.bed : 0, a = (tail - x) / m;
   if (G && v.kind !== "tow") rsPaint(c, x, bed, m, false, [[a + 0.40, 0, 0.85, 0.80, "#c81e1e"], [a + 0.40, 0.62, 0.85, 0.12, "#ef6256", 1], [a + 0.40, 0, 0.12, 0.80, "#7d120d", 1], [a + 0.62, 0.80, 0.22, 0.10, "#8b95a2"], [a + 1.36, 0, 0.62, 0.66, "#3a414d"], [a + 1.36, 0.56, 0.62, 0.07, "#8b95a2", 1]]);
   if (G && v.kind === "tow") rsBoom(c, v, m, tail, g, ph);
-  const r = pxCarFine(c, x, g, L, "pickup", v.kind === "tow" ? "#f2f3f5" : "#ffb81f", { spin:v, wheelRot:v.dist / 0.33, brake:!!v.brake, reverse:!!v.rev, hazard:v.speed < 0.6, time:e.now, night:e.night, lights:true, speed:v.speed, seed:12, lenM:v.len, wheelKind:"steelie", rim:"#aab2bd" });
+  const r = pxCarFine(c, x, g, L, "pickup", v.kind === "tow" ? "#f2f3f5" : "#ffb81f", { spin:v, wheelRot:v.dist / 0.33, brake:!!v.brake, reverse:!!v.rev, hazard:v.speed < 0.6, time:e.now, night:e.night, lights:true, speed:v.speed, seed:12, lenM:v.len, hurt:v._hurt, wheelKind:"steelie", rim:"#aab2bd" });
   v.geo = { L, tail:Math.min(r.tailX, r.noseX) - x, bed:g - r.beltY - 0.30 * m };
   if (v.kind === "tow") rsWrecker(c, v, m, Math.min(r.tailX, r.noseX), g, Math.min(r.wxR, r.wxF), r, e); else rsBeacon(c, (r.noseX + r.tailX) / 2 + L * 0.02, r.roofY - 4, L, e.now);
 }
