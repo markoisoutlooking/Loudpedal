@@ -69,7 +69,7 @@ function room(cx, at, t, px, first){
 function smokeAt(cx, x, y, s, t){ var o = c; c = cx; smoke(x, y, s, t); c = o; }
 /* ---------- the dyno: a customer's car on the rollers, pulling to the red line again and again ---------- */
 var guest = null;
-function visitor(){ var i = Math.floor(Math.random() * BODIES.length), n = 0; while (n++ < 40 && (i === S.bodyIdx || /van|bus|truck|pickup|semi|wagon/i.test(BODIES[i].style + BODIES[i].name) || factoryEngine(i) === "ev")) i = (i + 7) % BODIES.length; guest = { i:i, paint:["#e5352b", "#f2b91e", "#2f7fd0", "#3fae5a", "#7a3fd0", "#e9eef4"][Math.floor(Math.random() * 6)], spin:0, hp:220 + Math.floor(Math.random() * 520) }; }
+function visitor(){ var i = Math.floor(Math.random() * BODIES.length), n = 0; while (n++ < 40 && (i === S.bodyIdx || /van|bus|truck|pickup|semi|wagon/i.test(BODIES[i].style + BODIES[i].name) || factoryEngine(i) === "ev")) i = (i + 7) % BODIES.length; guest = { i:i, paint:["#e5352b", "#f2b91e", "#2f7fd0", "#3fae5a", "#7a3fd0", "#e9eef4"][Math.floor(Math.random() * 6)], spin:0, hp:__tune.power(ENGINES.find(function(e){ return e.id === BODIES[i].sig; }) || eng()).pp }; }
 function dyno(c, V, px, t, glow){
   if (!guest) visitor(); var RM = SHOP_ROOM, K = RM.kit(c), s = V.s / px, X = function(v){ return V.x(v) / px; }, Y = function(v){ return V.y(v) / px; }, cyc = t % 7, rise = cyc < 4.6 ? Math.pow(cyc / 4.6, 1.25) : cyc < 5.2 ? 1 - Math.abs(Math.sin(cyc * 30)) * .03 : Math.max(0, 1 - (cyc - 5.2) / 1.1), run = cyc < 5.2, dt = clamp(t - (guest.t || t), 0, .06), i, k; guest.t = t; guest.spin += dt * (3 + rise * 60);
   /* the rollers turn */

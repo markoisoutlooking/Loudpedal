@@ -20,7 +20,7 @@
   if (cond === "desert" && (S.cond === "sunset" || S.cond === "cycle" && (PX.sunT || 0) >= 0.38)) cond = "sunset";   /* deserts get dusk too */
   const E = W3.env(cond, V, S.mode);
   {
-    const PWs = W3.PW, jump = PWs.cur !== E || Math.abs(dist - (PWs.ld || 0)) > 40;
+    const PWs = W3.PW, jump = PWs.cur !== E && !(E.qb >= 0 && PWs.cur && PWs.cur.cond === E.cond) || Math.abs(dist - (PWs.ld || 0)) > 40;
     if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; }
     PWs.cur = E; PWs.ld = dist; /* a new place: paint one of everything first, then let variety trickle in */
     if (jump){ PWs.hurry = 45; const b0 = W3.biome(E, dist - 11), b1 = W3.biome(E, dist + 20); E.qb = -1; W3.ahead(E, b0); W3.drain(E, b0 === b1 ? 90 : 45); if (b0 !== b1){ W3.ahead(E, b1); W3.drain(E, 55); } }
@@ -38,6 +38,8 @@
       }
     }
     if (!jump){ if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, PWs.hurry ? 7 : PWs.slow ? 1.2 : 2); }
+    /* the scenery for the next step of the view (62), a little per frame while there is time */
+    if (!jump && PXZ.next && !isHome && !onDyno){ const g = PXZ.next, E3 = W3.env(cond, Object.assign({}, V, { H0:g.horizon * wq, Y0:g.roadY0 * wq, ppm:g.ppm * wq, zoom:g.zoom * wq, lanePx:g.lanePx * wq, topOff:g.roadOff * wq, botOff:g.roadOff * wq }), S.mode); if (E3 !== E){ E3.seen = PWs.frame; W3.ahead(E3, W3.biome(E3, dist + 60)); W3.drain(E3, PWs.slow ? 1.6 : 3); } }
     if (S.cond === "cycle"){                                  /* paint the next light before it arrives */
       const ph = PX.sunT || 0, nx = ph > 0.30 && ph < 0.38 ? "sunset" : ph > 0.44 && ph < 0.52 ? "night" : ph > 0.78 && ph < 0.86 ? "sunset" : ph > 0.92 ? "day" : null;
       if (nx){ const E2 = W3.env(S.mode === "desert" && nx === "day" ? "desert" : nx, V, S.mode); if (E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, 2.2); } }
