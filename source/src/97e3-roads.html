@@ -491,7 +491,7 @@ const reset0 = resetMode; resetMode = function(announce){
 };
 const set0 = setMode; setMode = function(m){
   const was = R.on; R.on = m === "trip"; if (was !== R.on) store();
-  if (!R.on) return set0(m); const tl = $id("treeLights"); if (tl) tl.classList.remove("show"); const sel = $id("modeSelect"); if (sel) sel.value = "trip"; S.mode = "highway"; resetMode(true);
+  if (!R.on) return set0(m); const sel = $id("modeSelect"); if (sel) sel.value = "trip"; S.mode = "highway"; resetMode(true);
 };
 const obj0 = updateObjective; updateObjective = function(force){ if (!R.on) return obj0(force); const m = S.mode; S.mode = "trip"; try{ obj0(force); } finally { S.mode = m; } };
 R.next = function(){ const s = R.on && segAt(S.distance); return s ? { no:s.no, id:s.next, name:KIND[s.next].name, gap:Math.max(0, s.to - S.distance) } : null; };      /* for the guide: 99v3 */

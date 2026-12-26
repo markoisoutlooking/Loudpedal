@@ -68,7 +68,10 @@ function take(q){ var r = K.rec(S.bodyIdx); r.own[q.p] = q.n - 1; if ((r.fit[q.p
 /* ---------- the race ---------- */
 function race(k, i, stake){
   var c = CREW[k], m = c.m[i], q = { c:c, m:m, stake:stake, cash:stake === "cash" ? cash(m) : stake === "car" ? bossBet(m) : 0, mode:$("modeSelect").value, cond:$("condSelect").value, et:pace(m) }; if (stake === "part"){ q.prize = prize(m); q.mine = yours(); if (!q.prize) return; if (!q.mine) q.cash = Math.round(K.price(q.prize.p, q.prize.n) * .5 / 10) * 10; }
-  if (q.cash > S.money) return; U.close("uiCrews"); quiet(); D.races++; run = q; snd("cash");
+  if (q.cash > S.money) return; U.close("uiCrews"); quiet(); D.races++; snd("cash"); if (window.OUT) OUT.first(function(){ begin(q); }); else begin(q);
+}
+function begin(q){
+  var c = q.c, m = q.m; run = q;
   if (c.kind === "strip"){ var foe = { name:m.n, i:m.i, color:m.paint, et:q.et, talk:m.line, burn:2.8, who:m.folk }; STRIP.duel(foe, function(w){ end(w); }); U.start(true); return; }
   setSky(c.sky); $("modeSelect").value = c.mode; setMode(c.mode); U.start(true); line();
 }

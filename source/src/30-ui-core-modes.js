@@ -1213,7 +1213,6 @@ function resetMode(announce){
 function setMode(m){
   S.mode = m;
   $("modeSelect").value = m;
-  $("treeLights").classList.toggle("show", m === "drag" || m === "pinkslip");
   resetMode(true);
   if (m === "drag") say(S.auto ? "Quarter mile. Wait for the green light, then full gas." : "Quarter mile. Clutch in, first gear, rev it, and wait for the green light.", true);
 }

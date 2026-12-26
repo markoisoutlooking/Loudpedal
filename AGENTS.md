@@ -4,7 +4,7 @@ Loud Pedal is a realistic 2D pixel driving game that runs in a phone's browser, 
 `main` holds the newest game, the build of December 26, 2026. Start from it. The pull requests numbered 2 to 6 were made for an older layout, so don't build on them.
 
 ## Where things are
-- `source/src/`: the real source, 298 numbered files that are joined in name order. All of them share one global scope, so a later file can wrap a function from an earlier one.
+- `source/src/`: the real source, 300 numbered files that are joined in name order. All of them share one global scope, so a later file can wrap a function from an earlier one.
 - `source/split/`: turns the source into the game that loads in parts.
 - Files at the top (`index.html`, `packs/`, `img/`, `voice.js`, `files.json`): the built game. Never edit these by hand.
 - `source/tools/`: scripts that made the ring road maps (`mapgen.js`, runs inside the game page) and the door and guide sounds (`mk.py`, `mk2.py`, need numpy, scipy and ffmpeg). You don't need them to build.
@@ -134,7 +134,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - No keyboard keys in any text. Write new text for thumbs
 - Home gets only the packs it needs next. A map marker without its picture shows a drawn one (`lpk.js`, `99v3-nav.html`)
 
-**Being built by the owner's team now, so don't take these:** the real cars in the rear camera and mini map, the countdown and old icons, the jump after the garage, the Car Meet panel.
+**Just joined, build on them:** the real cars in the rear camera and maps (`99v4-around.html`: one list, `AROUND.list()`), how a run starts (`99v4-starts.html`: lamps, flag or go when ready; no countdown), the metal emblems (`98x0`), the way from the garage into a career or crew race (`OUT.first()` in `99v1`), the flat tire (`97t1`).
 
 Before any new content, area 6 makes room.
 

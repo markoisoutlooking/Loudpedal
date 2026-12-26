@@ -18,7 +18,7 @@
 window.LEAVE = (function(){
 "use strict";
 var $ = function(i){ return document.getElementById(i); }, U = window.__ui, box = $("uiLeave"), cv = $("lvScene"), c = cv.getContext("2d"), pass = 0, away = 0, act = null, kind = "garage", T = 0, last = 0, raf = 0, txt = $("lvText"), INK = "#0c0e13", from = "", rot = 0;
-var MINE = { uiPause:1, uiModes:1, uiLeave:1, uiRoad:1, uiCoach:1, uiSettings:1, uiCountdown:1 }, now = function(){ return performance.now(); };
+var MINE = { uiPause:1, uiModes:1, uiLeave:1, uiRoad:1, uiCoach:1, uiSettings:1 }, now = function(){ return performance.now(); };
 var elsewhere = function(){ var l = document.querySelectorAll('[id^="ui"].open'), i; for (i = 0; i < l.length; i++) if (!MINE[l[i].id]) return true; return false; };
 var visit = false; setInterval(function(){ if (elsewhere() || window.LPK && LPK.waiting) away = Date.now(); else if (visit && Date.now() - away > 700) visit = false; }, 120);
 function onRoad(){ return !document.body.classList.contains("ui-home") && !elsewhere() && Date.now() - away > 500 && !/^(dyno|mechanic)$/.test(S.mode) && !S.replayActive; }
@@ -30,10 +30,10 @@ var WAIT = "The car goes with you. When you're done, you drive off from there.",
 function ask(where, go, name){
   if (pass || !onRoad()) return go(); if (box.classList.contains("open")) return; var t = TO[where] || TO.garage, p = txt.querySelectorAll("p"); act = go; kind = where; from = $("uiPause").classList.contains("open") || $("uiModes").classList.contains("open") ? "menu" : "road";
   $("lvH").textContent = t[0]; p[0].textContent = where === "place" ? "You stop driving here and go to " + name + "." : t[1]; p[1].textContent = window.__career && __career.RUN && __career.RUN.e && t[2] === ENDS ? "The event you're in ends and doesn't count." : t[2]; $("lvGo").textContent = t[3];
-  $("uiCountdown").classList.remove("open"); grab(); U.open("uiLeave"); T = 0; rot = 0; last = now(); if (window.sfx) sfx("popup", { gain:.5 }); if (!raf) raf = requestAnimationFrame(loop);
+  grab(); U.open("uiLeave"); T = 0; rot = 0; last = now(); if (window.sfx) sfx("popup", { gain:.5 }); if (!raf) raf = requestAnimationFrame(loop);
 }
 function free(go){ pass++; try{ return go(); } finally { pass--; } }
-$("lvGo").addEventListener("click", function(){ var g = act; act = null; if (!g) return; box.classList.remove("open"); $("uiCountdown").classList.remove("open"); if (window.sfx) sfx("door", { gain:.7 }); away = Date.now(); visit = !!(TO[kind] && TO[kind][2] === WAIT); TAKE.stop(); if (kind !== "place" && window.AWAY) AWAY.leave(kind); free(g); });
+$("lvGo").addEventListener("click", function(){ var g = act; act = null; if (!g) return; box.classList.remove("open"); if (window.sfx) sfx("door", { gain:.7 }); away = Date.now(); visit = !!(TO[kind] && TO[kind][2] === WAIT); TAKE.stop(); if (kind !== "place" && window.AWAY) AWAY.leave(kind); free(g); });
 function stay(){ act = null; box.classList.remove("open"); U.close("uiLeave"); if (from === "menu"){ $("uiModes").classList.remove("open"); $("uiResumeBtn").click(); } }
 $("lvStay").addEventListener("click", stay); window.addEventListener("keydown", function(e){ if (e.code === "Escape" && box.classList.contains("open")){ e.stopImmediatePropagation(); stay(); } }, true);
 
