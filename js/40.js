@@ -1,34 +1,395 @@
 
-/* The car a job gives you: a taxi to drive a taxi, a fire truck to fight a fire. It works like a test
-   drive (S.testDriveBody): nothing about it is saved, and your own car comes back with the wear it had.
-   S.workCar is the job it belongs to, or "". 65-px-actors.js paints the stripes and the lights on it. */
-(function(){
+/* =====================================================================
+   THE PICTURE AT THE GAS STATION: the lot, the shop inside, the car wash.
+   96j keeps the rules, the money and the buttons; this file only draws and
+   moves things. Pictures: 96j0 (rendered by tools/art/station.c, which uses
+   the same camera as at() here), sounds: 96j1.
+   All lengths are in 440 dots across; hz is the eye line, gy the ground
+   under the car. at(x, y, z) takes metres: z 0 is the car, minus is further.
+   ===================================================================== */
+window.GAS_AUDIO = (function(){
 "use strict";
-var JOB = {
-  taxi:{ like:"taxi" }, delivery:{ like:"van" }, monster:{ like:"monster" },
-  ambulance:{ like:"van", paint:"#f4f6f8" }, fire:{ like:"truck", paint:"#c9211b" }
-};
-var AWAY = ["uiMyGarage","uiGarage","uiDealer","uiStore","uiWorkshop","uiYard"];
-var body = document.body, kind = function(i){ return BODIES[i].like || BODIES[i].style; };
-S.workCar = "";
-function wanted(m){
-  var j = JOB[m]; if (!j || S.career_run || S.replayActive || body.classList.contains("ui-home")) return "";
-  for (var i = 0; i < AWAY.length; i++){ var o = document.getElementById(AWAY[i]); if (o && o.classList.contains("open")) return ""; }
-  return !S.workCar && kind(S.bodyIdx) === j.like && !j.paint ? "" : m;      /* you own a fitting one and came in it */
+var B = {}, asked = {}, on = {}, want = {}, seen = 0, ok = function(){ return typeof AC !== "undefined" && AC && A && S.sound; };
+function bytes(b){ var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
+function get(n){ var P = window.GAS_SOUNDS; if (B[n] || asked[n] || !P || !P[n] || typeof AC === "undefined" || !AC) return B[n]; asked[n] = 1; try{ var r = AC.decodeAudioData(bytes(P[n][1]), function(b){ B[n] = b; }, function(){}); if (r && r.catch) r.catch(function(){}); }catch(e){} return null; }
+function ready(){ for (var n in window.GAS_SOUNDS || {}) get(n); }
+function play(n, o){ if (!ok()) return false; var b = get(n); if (!b) return false; o = o || {}; var s = AC.createBufferSource(), g = AC.createGain(), e = g; s.buffer = b; s.playbackRate.value = o.rate || 1; g.gain.value = .5 * (o.gain === undefined ? 1 : o.gain); s.connect(g); if (o.pan && AC.createStereoPanner){ e = AC.createStereoPanner(); e.pan.value = clamp(o.pan, -1, 1); g.connect(e); } e.connect(A.fxBus || A.master); s.onended = function(){ e.disconnect(); }; s.start(AC.currentTime + (o.delay || 0)); return true; }
+/* say each frame how loud a loop is; what is not named goes quiet by itself */
+function loop(n, v, rate){ want[n] = [v, rate || 1]; seen = performance.now(); }
+function tick(quiet){
+  if (typeof AC === "undefined" || !AC || !A) return; var gone = quiet || performance.now() - seen > 500;
+  for (var n in want){ var w = want[n], v = gone || !S.sound ? 0 : w[0], q = on[n]; if (!q){ if (v < .01) continue; var b = get(n); if (!b) continue; var s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; s.loop = true; s.loopStart = .15; s.loopEnd = .15 + GAS_SOUNDS[n][0]; g.gain.value = 0; s.connect(g); g.connect(A.fxBus || A.master); s.start(0, .15); q = on[n] = { s:s, g:g, v:0, r:1, off:0 }; }
+    try{ if (Math.abs(q.v - v) > .004){ q.v = v; q.g.gain.setTargetAtTime(v, AC.currentTime, .10); } if (Math.abs(q.r - w[1]) > .01){ q.r = w[1]; q.s.playbackRate.setTargetAtTime(w[1], AC.currentTime, .1); } }catch(e){}
+    q.off = v < .01 ? q.off + 1 : 0; if (q.off > 10){ try{ q.s.stop(); q.g.disconnect(); }catch(e){} delete on[n]; } w[0] *= gone ? 0 : 1; }
 }
-function sync(to){
-  if (S.workCar && S.testDriveBody < 0) S.workCar = "";                            /* another car was picked meanwhile */
-  var w = wanted(typeof to === "string" ? to : S.mode); if (w === S.workCar) return;
-  if (S.workCar){ S.workCar = ""; CARLOT.endTest(); }
-  if (!w || S.testDriveBody >= 0) return;                                          /* a real test drive keeps its car */
-  var j = JOB[w], i = BODIES.findIndex(function(b){ return b.style === j.like; }), hurt = S.damage; if (i < 0) return;
-  S.testDrivePrev = CARLOT.mine(); S.testDriveBody = i; equipBody(i, true); CARS.fresh(i); CARS.settle(); S.workCar = w;
-  if (j.paint) LOOKS.wear(Object.assign({}, LOOKS.lookOf(i), { paint:j.paint }), i);
-  if (hurt) S.deliveryDamage0 = 0;
-}
-var base = setMode;
-setMode = function(m){ sync(m); return base.apply(this, arguments); };
-/* the garage reads the car as it opens, so your own is back before that */
-document.addEventListener("click", function(e){ if (S.workCar && e.target.closest && e.target.closest("#pGarage,#uiPauseGarage")){ S.workCar = ""; CARLOT.endTest(); } }, true);
-addEventListener("DOMContentLoaded", function(){ new MutationObserver(sync).observe(body, { attributes:true, attributeFilter:["class"] }); setInterval(function(){ sync(); }, 400); });
+setInterval(tick, 120);
+return { play:play, loop:loop, ready:ready, on:on, want:want, tick:tick };
 })();
+
+window.GAS_SCENE = function(X){
+"use strict";
+var W = X.W, T, tm = 0, dt = 0, h = 0, gy = 0, hz = 0, g = null, Z = 2, SND = GAS_AUDIO, still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+var H1 = function(i){ return pxHash(i * 1.37 + 2.9); }, ease = function(v, a, r){ return v + (a - v) * (1 - Math.exp(-dt * r)); }, sm = function(a, b, v){ v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, ev = X.ev;
+var mk = function(w, q){ var c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(q)); return c; };
+var R = function(x, y, w, q, f){ g.fillStyle = f; g.fillRect(x, y, w, q); }, pic = {};
+function img(n){ var i = pic[n], P = window.GAS_PICS; if (!i && P && P[n]){ i = pic[n] = new Image(); i.src = P[n]; } return i && i.complete && i.naturalWidth ? i : null; }
+function add(f){ g.save(); g.globalCompositeOperation = "lighter"; f(); g.restore(); }
+function glow(x, y, r, rgb, a){ if (a <= .01) return; var q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, "rgba(" + rgb + "," + Math.min(1, a) + ")"); q.addColorStop(1, "rgba(" + rgb + ",0)"); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+function word(s, x, y, px, col, al, it){ g.font = (it ? "italic " : "") + "800 " + px + "px 'Barlow Race','Barlow Game',sans-serif"; g.textAlign = al || "center"; g.textBaseline = "middle"; g.fillStyle = col; g.fillText(s, x, y); }
+/* number tubes, any size */
+var SEG = { 0:63, 1:6, 2:91, 3:79, 4:102, 5:109, 6:125, 7:7, 8:127, 9:111 };
+function led(s, x, y, q, col, off){ var u = q / 10, x0 = x; for (var i = s.length - 1; i >= 0; i--){ if (s[i] === "."){ x0 -= u * 2.2; R(x0, y + q - u * 1.4, u * 1.4, u * 1.4, col); continue; } x0 -= u * 7.4; for (var k = 0; k < 7; k++){ var lit = SEG[s[i]] >> k & 1; if (!lit && !off) continue; var a = [[1, 0, 4, 1.3], [4.9, .8, 1.3, 4], [4.9, 5.2, 1.3, 4], [1, 8.7, 4, 1.3], [0, 5.2, 1.3, 4], [0, .8, 1.3, 4], [1, 4.35, 4, 1.3]][k]; R(x0 + a[0] * u, y + a[1] * u, a[2] * u, a[3] * u, lit ? col : off); } } }
+
+/* ---------- light and weather ---------- */
+var cond = X.cond, dark = X.dark, kind = function(){ return { sunset:"dusk", night:"night", rain:"grey", storm:"grey", fog:"grey", snow:"grey" }[cond()] || "day"; };
+function at(x, y, z){ var k = 594 / (11 - z); return [220 + x * k, hz - (y - 1.7) * k, k]; }
+
+/* ---------- small things that fly ---------- */
+var bits = [];
+function bit(o){ if (bits.length < 260) bits.push(o); }
+function fly(layer){ for (var i = bits.length - 1; i >= 0; i--){ var b = bits[i]; if ((b.layer || 0) !== layer) continue; b.t += dt; if (b.t >= b.l){ bits.splice(i, 1); continue; } b.vy += (b.g || 0) * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.floor && b.y > b.floor){ if (b.ring){ rings.push({ x:b.x, y:b.floor, t:0, s:b.ring }); bits.splice(i, 1); continue; } b.y = b.floor; b.vy *= -.3; b.vx *= .5; } var u = b.t / b.l, s = b.s * (1 + (b.grow || 0) * u); g.globalAlpha = (b.a === undefined ? 1 : b.a) * (b.fade === 0 ? 1 : 1 - u); if (b.puff){ g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, s, 0, 7); g.fill(); } else R(b.x - s / 2, b.y - s / 2, s, b.long ? s * b.long : s, b.c); } g.globalAlpha = 1; }
+var rings = [];
+function ringsDraw(){ for (var i = rings.length - 1; i >= 0; i--){ var q = rings[i]; q.t += dt * 2.6; if (q.t > 1){ rings.splice(i, 1); continue; } g.strokeStyle = "rgba(225,238,250," + .6 * (1 - q.t) + ")"; g.lineWidth = .6; g.beginPath(); g.ellipse(q.x, q.y, q.s * q.t, q.s * q.t * .32, 0, 0, 7); g.stroke(); } }
+
+/* ---------- people: the shop's puppet (96h4) dressed as one of the 20 (96h7), or in work clothes when that file is not there ---------- */
+var CLOTHES = ["old", "street", "crew"];
+function who(i){ return window.FOLK && FOLK.has("folk" + i) ? "folk" + i : CLOTHES[i % 3]; }
+function person(id, x, y, K, dir, step, o){
+  var M = window.SHOP_ROOM; if (!M || !M.rig) return; o = o || {}; var wk = step !== null, u = step || 0, q = M.rig([0, wk ? 48.4 + Math.cos((u - .3) * 12.566) * 1.1 : 50.2], (o.lean || 0) + (wk ? .06 : .01 + .015 * Math.sin(tm * .8 + x)), Math.sin(tm * 1.9 + x) * .35), sw = Math.cos(u * 6.283); q.who = id;
+  q.fN = wk ? M.foot(u) : [-2.6, 4, 0]; q.fF = wk ? M.foot(u + .5) : [5.4, 4, 0]; q.near = o.near || (wk ? q.swing(q.shN, -.42 * sw) : [-1, 47.6 + Math.sin(tm + x) * .4]); q.far = o.far || (wk ? q.swing(q.shF, .42 * sw) : [6.6, 47.8]); q.tip = o.tip === undefined ? Math.sin(tm * .7 + x) * .05 : o.tip; q.fistN = !!o.fist; q.fistF = !!o.fistF; q.rag = null;
+  M.body(g, x, y, K, dir < 0 ? -1 : 1, q, o.held);
+}
+/* ---------- the lot: who comes by. One guest at a time, on foot or by car, into the shop and out again ---------- */
+var guest = null, nextAt = 1.5, nGuest = 0, door = 0, doorWas = 0, IN = [[-1.25, 1.02], [3.49, 6.62]];
+function newGuest(){ nGuest++; var s = Math.floor(Math.random() * 9999), car = s % 5 < 3, side = s % 2 ? 1 : -1, v = { id:who(s % 20), h:.94 + H1(s) * .1, step:0, i:0, wait:0, dir:1, shown:!car, bag:false, x:side * 9.5, z:-6.95 };
+  if (car){ var px = -4.5 + (s % 3) * .5, z = -5.7; v.car = { i:Math.floor(H1(s + 5) * 40) % BODIES.length, paint:["#c22d25", "#dfe6ee", "#2f6db3", "#e8b62c", "#3a414b", "#2f8f5e", "#8a939e", "#e06a1f"][s % 8], x:-14, to:px, z:z, v:0, ph:"in", t:0, rot:0 }; }
+  var home = car ? v.car.to + .3 : v.x; v.path = [[2.25, -6.9], [2.25, -8.45], [.2 + H1(s + 2) * .6, -8.62, 2.6], [-.7, -8.62, 1.8], [4.2, -8.66, 3.0, "pay"], [2.25, -8.45], [2.25, -6.9], [car ? home : -side * 9.5, car ? -6.35 : -6.95]]; guest = v; }
+function guestStep(){
+  if (!guest){ nextAt -= dt; if (nextAt < 0) newGuest(); else { door = ease(door, 0, 5); return; } } var v = guest, c = v.car;
+  if (c && c.ph !== "park"){ c.t += dt; if (c.ph === "in"){ var d = c.to - c.x, s = Math.min(6.5, Math.sqrt(Math.max(0, d) * 6) + .15); c.x = Math.min(c.to, c.x + s * dt); c.v = s; if (d < .05){ c.ph = "park"; c.v = 0; v.shown = true; v.x = c.to + .3; v.z = -6.35; SND.play("g_in", { gain:.16, pan:-.4, rate:.8 }); } } else if (c.t > .7){ c.v = Math.min(8, c.v + dt * 3); c.x += c.v * dt; if (c.x > 13){ guest = null; nextAt = 3 + Math.random() * 6; return; } } c.rot += c.v * dt / .33; }
+  if (v.shown){ var p = v.path[v.i]; if (!p){ v.shown = false; if (c){ c.ph = "out"; c.t = 0; SND.play("g_in", { gain:.16, pan:-.4, rate:.8 }); } else { guest = null; nextAt = 3 + Math.random() * 6; return; } }
+    else { var dx = p[0] - v.x, dz = p[1] - v.z, n = Math.hypot(dx, dz), go = Math.min(n, 1.45 * dt); if (Math.abs(p[0] - 2.25) < .1 && v.z > -8.1 && p[1] < -8 && door < .7) go = 0; if (n > .02){ v.x += dx / n * go; v.z += dz / n * go; v.step += go / 1.35; v.walk = go > 0; if (Math.abs(dx) > .05) v.dir = dx < 0 ? -1 : 1; } else { v.walk = false; v.wait += dt; if (v.wait > (p[2] || 0)){ if (p[3]) v.bag = true; v.wait = 0; v.i++; } } } }
+  var open = v.shown && Math.abs(v.x - 2.25) < 1.2 && Math.abs(v.z + 8) < 1.25 ? 1 : 0; door = open ? Math.min(1, door + dt * 2.2) : Math.max(0, door - dt * 1.7); if (open && !doorWas){ SND.play("g_slide", { gain:.22, pan:.2 }); if (v.z > -8) SND.play("g_chime", { gain:.16, pan:.2, delay:.25 }); } doorWas = open;
+}
+function guestBody(v){ var p = at(v.x, v.z < -8 ? .08 : v.z < -6.6 ? .10 : 0, v.z), K = 1.75 * v.h * p[2] / 100, bag = v.bag; if (v.z > -8){ g.fillStyle = "rgba(4,6,10,.30)"; g.beginPath(); g.ellipse(p[0], p[1], K * 13, 1.6, 0, 0, 7); g.fill(); }
+  person(v.id, p[0], p[1], K, v.dir, v.walk ? v.step : null, { near:!v.walk && v.z < -8 ? [14 + Math.sin(tm * 1.6) * 3, 66 + Math.sin(tm * 1.1) * 8] : bag ? [4, 50] : null, fist:bag, held:bag ? function(q){ g.fillStyle = "#17120c"; g.fillRect(q[0] - 6, -q[1] + 1, 12, 15); g.fillStyle = "#c79a62"; g.fillRect(q[0] - 5, -q[1] + 2, 10, 13); g.fillStyle = "#e0432f"; g.fillRect(q[0] - 3, -q[1] + 6, 6, 5); } : null }); }
+function guestCar(c, n){ var p = at(c.x, 0, c.z), M = window.SHOP_ROOM, L = (BODIES[c.i].len || 4.6) * p[2], q = M && M.car && M.atlas() ? M.car(L * Z, { i:c.i, paint:c.paint, lit:c.ph !== "park" && n > .2, far:1 }) : null; if (!q) return; var m = L / q.L, x = p[0] - L / 2, y = p[1]; g.fillStyle = "rgba(4,6,10,.4)"; g.beginPath(); g.ellipse(p[0], y, L * .52, 3.4, 0, 0, 7); g.fill(); g.imageSmoothingEnabled = true; g.drawImage(q.cv, x - q.m * m, y - q.h * m, q.cv.width * m, q.cv.height * m);
+  if (c.v > .2 && q.at && q.at.wxR){ var r = (q.h - q.at.wy) * m * .86; [q.at.wxR, q.at.wxF].forEach(function(wx){ var X0 = x + (wx - q.m) * m, Y0 = y - (q.h - q.at.wy) * m; g.save(); g.beginPath(); g.arc(X0, Y0, r, 0, 7); g.clip(); g.translate(X0, Y0); g.rotate(c.rot); g.drawImage(q.cv, wx - r / m, q.at.wy - r / m, r * 2 / m, r * 2 / m, -r, -r, r * 2, r * 2); g.restore(); }); }
+  if (n > .2 && c.ph !== "park") add(function(){ glow(x + L, y - L * .12, L * .22, "255,244,212", .8); glow(x + L * 1.2, y - 1, L * .34, "255,240,200", .28); glow(x, y - L * .15, L * .12, "255,40,30", .8); }); }
+
+/* ---------- pigeons by day, a cat by night ---------- */
+var birds = null;
+function birdsDraw(){
+  if (!birds){ birds = []; for (var i = 0; i < 6; i++) birds.push({ x:-1.9 + i * 1.05 + H1(i) * .5, z:1.5 + H1(i + 9) * 1.2, a:0, dir:i % 2 ? 1 : -1, gone:0 }); } var hot = T.in && T.x > -.75 || T.go > .3, any = false;
+  birds.forEach(function(b, i){
+    if (hot && !b.a && !b.gone){ b.a = .001 + i * .02; any = true; } var p = at(b.x, 0, b.z), s = p[2] / 62, x = p[0], y = p[1], col = ["#7d8794", "#6b7480", "#98a2ad"][i % 3];
+    if (b.a){ b.a += dt; var u = b.a; x += b.dir * u * 95 + u * u * 40; y -= u * 60 + u * u * 95; if (u > 2.4){ b.a = 0; b.gone = 9 + H1(i + 40) * 8; } var f = Math.sin(tm * 34 + i) * 5 * s; R(x - 3 * s, y - 2 * s, 6 * s, 2.4 * s, col); R(x + b.dir * 3 * s, y - 3 * s, 2 * s, 2 * s, "#4f6a5a"); g.fillStyle = "#aeb7c1"; g.beginPath(); g.moveTo(x - 2 * s, y - 1 * s); g.lineTo(x + 2 * s, y - 1 * s); g.lineTo(x - b.dir * 3 * s, y - f); g.fill(); return; }
+    if (b.gone){ if (!hot && !T.go && T.x === 0) b.gone -= dt; if (b.gone <= 0){ b.gone = 0; b.x = -2 + H1(i + Math.floor(tm)) * 6; b.z = 2 + H1(i + 3 + Math.floor(tm)) * .8; } else return; }
+    var k = tm * 1.3 + i * 2.1, peck = Math.sin(k * 3) > .3 && Math.sin(k) > 0 ? 1 : 0; if (Math.sin(k * .5) > .9){ b.x += b.dir * dt * .35; } else if (Math.sin(k * .5) < -.995) b.dir *= -1; g.fillStyle = "rgba(4,6,10,.3)"; g.fillRect(x - 4 * s, y - .5, 8 * s, 1.2); var D = b.dir; R(x - 4 * s, y - 6.4 * s, 7.6 * s, 4.4 * s, "#1c2026"); R(x - 3.5 * s, y - 6 * s, 6.6 * s, 3.6 * s, col); R(x - (D > 0 ? 3.5 : -.4) * s, y - 5.4 * s, 3.4 * s, 1.2 * s, "#3c444e"); R(x - D * 5 * s - (D < 0 ? 0 : 1), y - 5 * s, 2.4 * s, 1.6 * s, "#4a525d"); R(x - 1 * s, y - 2.2 * s, .8 * s, 2.2 * s, "#d8604a"); R(x + 1 * s, y - 2.2 * s, .8 * s, 2.2 * s, "#d8604a"); var hx = x + D * (3.2 + (peck ? 1.6 : Math.sin(k * 6) * .5)) * s, hy = y - (peck ? 2.8 : 8) * s; R(hx - 1.4 * s, hy - 1 * s, 2.8 * s, 3 * s, "#4f7f6a"); R(hx + D * 1.2 * s - .4 * s, hy, 1.6 * s, .8 * s, "#e0b060"); });
+  if (any) SND.play("g_birds", { gain:.5, pan:.2 });
+}
+function cat(){ var p = at(-1.72, .1, -7.0), x = p[0], y = p[1], a = Math.sin(tm * 1.7) * 3, c = "#14161c"; g.strokeStyle = c; g.lineWidth = 1.7; g.lineCap = "round"; g.beginPath(); g.moveTo(x - 4, y - 1); g.quadraticCurveTo(x - 9, y - 2, x - 9 + a, y - 9); g.stroke(); R(x - 4, y - 7, 6, 7, c); R(x - 1, y - 11, 5.4, 5, c); R(x - 1, y - 12.6, 1.5, 2, c); R(x + 2.8, y - 12.6, 1.5, 2, c); if (tm % 4 > .16){ R(x + 1, y - 9.4, 1, 1, "#ffe066"); R(x + 3, y - 9.4, 1, 1, "#ffe066"); } }
+
+/* ---------- your car, painted once and then only copied while nothing on it changes ---------- */
+var fits = null, fitKey = "", carC = null, carKey = "", ref = null, L = 250, prof = null, PAD = 34, CH = 170;
+function fitCar(){ var b = BODIES[S.bodyIdx], look = LOOKS.opts(S.look, S.bodyIdx), k = [S.bodyIdx, h, JSON.stringify(S.look)].join(); if (k !== fitKey){ fitKey = k; fits = pxSolidFit(b.style, look, W * .575, gy * .42, 1e9); prof = null; } L = Math.round(fits.L); }
+function paintCar(o, cv){ var b = BODIES[S.bodyIdx], look = LOOKS.opts(S.look, S.bodyIdx), c = cv.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); return pxCar(c, PAD * Z, (CH - 14) * Z, L * Z, b.style, S.look.paint, Object.assign(look, { spin:o.spin, wheelRot:o.rot || 0, time:tm, bounce:0, seed:7, lights:!!o.lights, night:dark() > .5, brake:!!o.brake, dirt:o.dirt, damage:S.damage, lenM:b.len, live:o.exact ? 0 : 1 })); }
+function car(o){
+  var w = (L + PAD * 2) * Z, q = CH * Z, key = [fitKey, Z, o.lights ? 1 : 0, o.brake ? 1 : 0, Math.round(o.dirt * 14), S.damage | 0, Math.round((o.rot || 0) * 14), dark() > .5, o.exact ? "x" : Math.floor(tm * 4)].join(); if (!carC || carC.width !== Math.ceil(w)) { carC = mk(w, q); carKey = ""; }
+  if (key !== carKey){ carKey = key; ref = paintCar(o, carC); ["tailX", "noseX", "wxR", "wxF"].forEach(function(k){ ref[k] = ref[k] / Z - PAD; }); ["beltY", "roofY", "wy"].forEach(function(k){ ref[k] = CH - 14 - ref[k] / Z; }); if (ref.ex && ref.ex[0]) ref.pipe = [ref.ex[0][0] / Z - PAD, CH - 14 - ref.ex[0][1] / Z]; } return ref; }
+/* the outline of its top, one number for every dot along it: brushes roll on it, the windshield is found with it */
+function outline(){ if (prof && prof.k === fitKey) return prof; var w = L + PAD * 2, c = mk(w, CH), x = c.getContext("2d", { willReadFrequently:true }); x.drawImage(carC, 0, 0, w, CH); var D = x.getImageData(0, 0, Math.ceil(w), CH).data, a = [], i, y, W0 = Math.ceil(w); for (i = 0; i < W0; i++){ a[i] = 0; for (y = 0; y < CH - 16; y++) if (D[(y * W0 + i) * 4 + 3] > 120){ a[i] = CH - 14 - y; break; } }
+  var top = 0; for (i = PAD; i < W0 - PAD; i++) top = Math.max(top, a[i]); var mid = ref.beltY, lo = 0, hi = 0; for (i = W0 - PAD - 1; i > PAD; i--){ if (!lo && a[i] > mid + (top - mid) * .30) lo = i; if (a[i] > mid + (top - mid) * .86){ hi = i; break; } } if (!lo || !hi || lo - hi < 6 || lo - hi > L * .4){ hi = PAD + L * .62; lo = PAD + L * .76; } prof = { k:fitKey, a:a, top:top, glass:[hi - PAD, lo - PAD, top, mid] }; return prof; }
+function putCar(x, wet){ g.imageSmoothingEnabled = Z > 2 || cam.k > 1.02; if (wet > 0){ g.save(); g.beginPath(); g.rect(x - PAD, gy + 7, L + PAD * 2, 60); g.clip(); g.globalAlpha = wet; g.translate(0, (gy + 7) * 2 - 1); g.scale(1, -1); g.translate(0, (gy + 6) * .45); g.scale(1, .55); g.drawImage(carC, x - PAD, gy + 6 - CH + 14, L + PAD * 2, CH); g.restore(); } g.drawImage(carC, x - PAD, gy + 6 - CH + 14, L + PAD * 2, CH); }
+
+/* ---------- camera ---------- */
+var cam = { x:220, y:0, k:1, tx:220, ty:0, tk:1 };
+function aim(x, y, k){ cam.tx = x; cam.ty = y; cam.tk = still ? 1 : k; }
+function look(first, left, right, bottom){ var r = first ? 999 : 2.3; cam.k = ease(cam.k, cam.tk, r); cam.x = ease(cam.x, cam.tx, r); cam.y = ease(cam.y, cam.ty, r); var a = W / 2 / cam.k, b = h / 2 / cam.k; cam.x = clamp(cam.x, left + a, Math.max(left + a, right - a)); cam.y = Math.min(cam.y, Math.max(h - b, bottom - b)); cam.y = Math.max(cam.y, b); g.setTransform(Z * cam.k, 0, 0, Z * cam.k, Z * (W / 2 - cam.x * cam.k), Z * (h / 2 - cam.y * cam.k)); }
+
+function paper(){ if (receipt > 0 || ev() || !(T.sum > 0)) return; receipt = .001; SND.play("g_print", { gain:.35, pan:-.4, delay:.4 }); }
+/* ---------- the lot ---------- */
+var lv = null, lvAt = -1, receipt = 0, hoseM = null, lensIn = 0, wipe = null, clickAt = -9, bellAt = -9, bells = 0, wasIn = false, wasT = null;
+function lot(){
+  var n = dark(), cn = cond(), k = kind(), i, p, q, x, y, wet = cn === "rain" || cn === "storm", home = 276, cx = home + T.x * W, cl = cx - L / 2, moving = Math.abs(T.v || 0) > .01, r = car({ spin:T, rot:T.wheel, lights:n > .3 && (moving || T.go > 0), brake:T.in && T.x > -.5, dirt:S.dirtLevel || 0 }), fx = cl + Math.min(r.tailX, r.noseX) + L * .20, fy = gy + 6 - r.beltY * .74, m = T.man; if (m.px === undefined){ m.px = HOME; m.step = 0; m.dir = -1; }
+  var glass = outline().glass;
+  /* where to look: the whole lot, the filler while it runs, the window while it is wiped */
+  if (T.in) aim(220 + T.x * 34, h / 2, 1.0); else if (T.go) aim(236, h / 2, 1.0); else if (T.pour > 0) aim(cx + L * .24, gy - 64, 1.5); else if (m.latch && m.job) aim((fx + cl + glass[1]) / 2, gy - 70, 1.22); else if (T.nozzle > .8 && (T.want || m.has)) aim(fx - 12, fy - 2, 1.72); else if (m.has) aim((m.px + fx) / 2 + 20, gy - 70, 1.22); else aim(220, h / 2, 1.0);
+  look(T !== wasT, -40, 480, hz + 190); wasT = T;
+  /* sky, town and traffic: a picture of its own, so a moving camera never has to paint it again */
+  var lw = 520, lh = hz + 2; if (!lv || lv.height !== Math.round(lh * 2)){ lv = mk(lw * 2, Math.round(lh * 2)); lvAt = -1; } if (tm - lvAt > .030){ lvAt = tm; var lc = lv.getContext("2d"); lc.setTransform(2, 0, 0, 2, 0, 0); lc.clearRect(0, 0, lw, lh); LIVE_VIEW.draw(lc, 0, 0, lw, lh, tm, { road:.955, len:78, seed:Math.floor(pxHash(S.fuelStationAt || 1) * 9) }); }
+  g.imageSmoothingEnabled = true; g.drawImage(lv, -40 + (cam.x - 220) * .25, 0, lw, lh); R(-40, hz + 1, 520, h - hz, n > .5 ? "#15182a" : "#8f8e87");
+  var im = img(k); if (im){ var big = ground(im, k, n); g.imageSmoothingEnabled = cam.k > 1.002; g.drawImage(big, -40, hz - 300, 520, 490); if (h > hz + 188) g.drawImage(im, 0, im.naturalHeight - 6, im.naturalWidth, 4, -40, hz + 187, 520, h - hz - 186); }
+  else { p = at(-1.6, 3.9, -8); q = at(9, 0, -8); R(p[0], p[1], q[0] - p[0], q[1] - p[1], X.shade("#e6dcc8", -n * .5)); p = at(-9, 5.5, 3); R(-40, 0, 520, Math.max(0, hz - 119), X.shade("#dfe4e8", -n * .4)); }
+  if (cn === "snow") snowLie();
+  signs(n); if (cn === "night") cat(); shopLife(n);
+  if (cn !== "night" && !wet) birdsDraw();
+  /* the hose across the drive that rings the bell */
+  p = at(-3.9, 0, 5); q = at(-3.9, 0, -.86); var jump = tm - bellAt < .25 ? Math.sin((tm - bellAt) * 60) * 1.2 : 0; g.lineCap = "round"; g.strokeStyle = "#0c0e13"; g.lineWidth = 2.4; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo((p[0] + q[0]) / 2 + jump, (p[1] + q[1]) / 2 - Math.abs(jump), q[0], q[1]); g.stroke(); g.strokeStyle = "#4a525e"; g.lineWidth = 1; g.stroke();
+  [r.wxF, r.wxR].forEach(function(w0, j){ var on = cl + w0 > at(-3.9, 0, .3)[0]; if (T.in && on && bells <= j){ bells = j + 1; bellAt = tm; SND.play("g_bell", { gain:.75, rate:j ? 1.01 : 1, pan:-.3 }); } }); if (!T.in) bells = 2;
+  pump(n);
+  /* the car, its shadow, and the lamps on and around it */
+  g.fillStyle = "rgba(6,8,12," + (n > .3 ? .5 : .34) + ")"; g.beginPath(); g.ellipse(cx, gy + 7, L * .52, 8, 0, 0, 7); g.fill(); putCar(cl, wet ? .24 : n > .3 ? .15 : cn === "fog" || cn === "snow" ? .10 : .05);
+  if (T.nozzle > .55 && !T.go || m.latch) flap(fx, fy);
+  if (moving || T.go > 0) tail(cl, r, n);
+  hose(fx, fy, r); worker(cx, cl, fx, fy, r, glass, n); wipeDraw(cl, glass);
+  toss(cl, r); fly(0); if (n > .25) lamps(n); weather(cn, n, wet); ringsDraw();
+  if (cn === "storm"){ var e = tm % 4.3, f = Math.floor(tm / 4.3); if (e < .35 && pxHash(Math.floor(tm * 20) * 1.731 + 4.1) > .3){ g.fillStyle = "rgba(205,218,255,.16)"; g.fillRect(-60, 0, 560, h + 40); } if (e < .1 && lot.th !== f){ lot.th = f; } }
+  lens(fx);
+}
+function snowLie(){ var i, a, b; g.fillStyle = "#f4f8fc"; [[-1.7, 8.9, 3.86, -7.6], [-3.95, -2.05, 5.76, -10.9], [-.15, 1.35, 4.56, -8.9], [3.9, 5.9, 4.68, -8.7]].forEach(function(q, k){ a = at(q[0], q[2], q[3]); b = at(q[1], q[2], q[3]); for (i = a[0]; i < b[0]; i += 2) g.fillRect(i, a[1] - 2.4 - H1(Math.floor(i / 6) + k * 9) * 1.6, 2, 3.4 + H1(Math.floor(i / 6) + k * 9) * 1.6); }); a = at(0, 0, -5.6)[1]; b = at(0, 0, -18)[1]; for (i = 0; i < 150; i++){ var y = b + H1(i) * (a - b), w = 10 + H1(i + 7) * 36; g.globalAlpha = .55; g.fillRect(-50 + H1(i + 3) * 215, y, w, 1.6); } g.globalAlpha = 1; }
+/* everything on the signs, and the things on the roof that turn */
+function signs(n){
+  var p, q, i, name = "PIT STOP", lit = n > .15, k;
+  p = at(2.25, 3.36, -7.61); g.font = "italic 800 " + p[2] * .62 + "px 'Barlow Race','Barlow Game',sans-serif"; g.textBaseline = "middle"; g.textAlign = "left"; var w = g.measureText(name).width, x = p[0] - w / 2;
+  for (i = 0; i < name.length; i++){ var on = !(n > .5 && i === 5 && Math.sin(tm * 31) * Math.sin(tm * 2.3) > .62); g.fillStyle = "#5c0b07"; g.fillText(name[i], x + .8, p[1] + 1.3); g.fillStyle = on ? "#fffaf0" : "#b98a80"; g.fillText(name[i], x, p[1] + .4); x += g.measureText(name[i]).width; } if (lit) add(function(){ glow(p[0], p[1], 46, "255,200,170", .20 + .10 * n); });
+  p = at(5.12, 3.36, -7.61); word("FOOD", p[0] - 2, p[1] - 3.6, 7.4, "#ffd23a", "left"); word("ICE  COFFEE", p[0] - 2, p[1] + 4, 5.6, "#fff", "left"); p = at(-1.35, 3.36, -7.61); word("24 HOURS", p[0], p[1] + .4, 7, "#ffd23a", "left");
+  /* neon in the windows */
+  p = at(5.9, 2.3, -7.95); var a = tm % 5 < .16 || tm % 5 > .3 && tm % 5 < .38 ? .25 : 1; g.fillStyle = "#0b0d12"; g.fillRect(p[0] - 13, p[1] - 5.6, 26, 11); word("OPEN", p[0], p[1] + .5, 8, a > .5 ? "#ff5a6a" : "#5a2a34"); g.strokeStyle = a > .5 ? "#4fd0ff" : "#1f4a5c"; g.lineWidth = 1; g.strokeRect(p[0] - 11.5, p[1] - 4.3, 23, 8.6); if (a > .5) add(function(){ glow(p[0], p[1], 22, "255,80,110", .16 + .26 * n); });
+  /* the price board: this station's own price on top */
+  p = at(-3.0, 5.27, -10.8); word("LOUD PEDAL", p[0], p[1] - 3, 7.6, "#fff", 0, 1); word(ev() ? "CHARGE" : "FUEL", p[0], p[1] + 5, 6.6, "#ffd23a"); var pr = GAS.price(), rows = ev() ? [["FAST", 0], ["SLOW", -.09], ["NIGHT", -.12], ["", null]] : [["REG", 0], ["PLUS", .40], ["PREM", .80], ["DIESEL", .55]];
+  for (i = 0; i < 4; i++){ p = at(-3.0, 4.50 - i * .52, -10.8); if (rows[i][1] === null){ word("PER kWh", p[0], p[1] + .4, 6.4, "#8fdcff"); continue; } word(rows[i][0], p[0] - 21.5, p[1] + .5, 6.2, "#e9edf2", "left"); led((pr + rows[i][1]).toFixed(2), p[0] + 21.5, p[1] - 4.3, 8.6, i ? "#ff9a2e" : "#ffd23a", "rgba(255,150,40,.10)"); } if (n > .2) add(function(){ p = at(-3, 4, -10.8); glow(p[0], p[1], 44, "255,150,60", .16 * n); });
+  /* the roof: two fans turn, the vent steams */
+  [[.6, 4.22, -8.83, .25], [4.45, 4.27, -8.58, .25]].forEach(function(f, j){ p = at(f[0], f[1], f[2]); var r = f[3] * p[2], t = tm * (j ? 7 : 9); g.fillStyle = "#0f1115"; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); g.strokeStyle = n > .5 ? "#6d7788" : "#aab3bd"; g.lineWidth = 2; for (var b = 0; b < 4; b++){ g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0] + Math.cos(t + b * 1.571) * r * .85, p[1] + Math.sin(t + b * 1.571) * r * .85); g.stroke(); } R(p[0] - 1, p[1] - 1, 2, 2, "#e6eaee"); });
+  if (Math.random() < dt * 5){ p = at(2.9, 4.66, -9.5); bit({ layer:2, x:p[0], y:p[1], vx:3 + Math.random() * 4, vy:-9 - Math.random() * 5, t:0, l:2.4, s:1.6, grow:3.4, a:n > .5 ? .14 : .34, c:"#e9eef2", puff:1 }); } fly(2);
+  /* the canopy: name on its front, flags along its back edge */
+  p = at(.0, 5.31, 3.11); if (p[1] > -14){ g.save(); word("LOUD PEDAL", 220, p[1] + 1, 27, "#d8281e", 0, 1); g.restore(); }
+  var wind = { storm:3.2, rain:1.7, snow:1.2 }[cond()] || 1, cols = ["#e0332a", "#ffc72e", "#f4f1e8", "#2f7de0"]; q = at(-1.75, 4.62, -4.1); p = at(3.45, 4.62, -4.1); for (var s = 0; s < 2; s++){ var x0 = q[0] + (p[0] - q[0]) * s / 2, x1 = q[0] + (p[0] - q[0]) * (s + 1) / 2, sag = 8, N = 10; g.strokeStyle = "#1b1f26"; g.lineWidth = .7; g.beginPath(); for (i = 0; i <= N; i++){ var u = i / N, Y = q[1] + Math.sin(u * Math.PI) * sag + Math.sin(tm * 2.1 * wind + s + u * 3) * .8; if (i) g.lineTo(x0 + (x1 - x0) * u, Y); else g.moveTo(x0, Y); } g.stroke(); for (i = 0; i < N; i++){ u = (i + .5) / N; x = x0 + (x1 - x0) * u; Y = q[1] + Math.sin(u * Math.PI) * sag + Math.sin(tm * 2.1 * wind + s + u * 3) * .8; k = Math.sin(tm * 5 * wind + i * 1.3 + s) * 2 * wind + wind; g.fillStyle = X.shade(cols[(i + s) % 4], -n * .28); g.beginPath(); g.moveTo(x - 3.2, Y); g.lineTo(x + 3.2, Y); g.lineTo(x + k, Y + 8.4 - Math.abs(k) * .4); g.fill(); } }
+}
+/* behind the glass: the cashier, the guest, the sliding doors; then the guest and the car outside */
+function shopLife(n){
+  guestStep(); var v = guest, i, p, q, a, b; g.save(); g.beginPath(); IN.forEach(function(w){ a = at(w[0], 2.65, -8); b = at(w[1], .79, -8); g.rect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }); a = at(1.46, 2.58, -8); b = at(3.04, .08, -8); g.rect(a[0], a[1], b[0] - a[0], b[1] - a[1]); g.clip();
+  p = at(5.05, 0, -9.7); a = at(0, 1.16, -8.9); g.save(); g.beginPath(); g.rect(0, 0, 480, a[1]); g.clip(); var busy = v && v.i === 4 && !v.walk; person(who(9), p[0], p[1], 1.72 * p[2] / 100, -1, null, { near:busy ? [16 + Math.sin(tm * 5) * 3, 64] : [9, 58 + Math.sin(tm * .9)], far:[13, 60], tip:.06 }); g.restore();
+  if (v && v.shown && v.z <= -8) guestBody(v); g.restore();
+  /* doors */
+  var d = door * door * (3 - 2 * door) * .74; for (i = 0; i < 2; i++){ var x0 = i ? 2.26 + d : 1.46 - d, x1 = x0 + .78; a = at(x0, 2.56, -8.02); b = at(x1, .09, -8.02); var w = b[0] - a[0], hh = b[1] - a[1]; g.save(); q = at(1.40, 2.6, -7.95); p = at(3.10, 0, -7.95); g.beginPath(); g.rect(q[0], q[1], p[0] - q[0], p[1] - q[1]); g.clip(); R(a[0], a[1], w, hh, n > .4 ? "rgba(255,236,190,.10)" : "rgba(150,190,210,.26)"); g.fillStyle = "rgba(255,255,255," + (n > .4 ? .05 : .16) + ")"; g.beginPath(); g.moveTo(a[0] + w * .55, a[1]); g.lineTo(a[0] + w * .85, a[1]); g.lineTo(a[0] + w * .35, b[1]); g.lineTo(a[0] + w * .05, b[1]); g.fill(); R(a[0], a[1], 1.6, hh, "#2b3038"); R(b[0] - 1.6, a[1], 1.6, hh, "#2b3038"); R(a[0], b[1] - 3, w, 3, "#2b3038"); R(a[0], a[1], w, 1.6, "#2b3038"); R(a[0] + 2, a[1] + hh * .56, w - 4, 1.2, "#ff5a48"); R(i ? a[0] + 3 : b[0] - 4.4, a[1] + hh * .42, 1.4, 11, "#dfe6ee"); g.restore(); }
+  /* the drinks machine flickers */ if (n > .3){ p = at(-2.45, 1.12, -8); add(function(){ glow(p[0], p[1], 34, "120,190,255", (.24 + (tm % 7 < .3 ? Math.random() * .2 : 0)) * n); }); }
+  if (v && v.shown && v.z > -8 && !(v.car && v.z > -6.2)) guestBody(v); if (v && v.car) guestCar(v.car, n);
+  /* the posts and the hoop stand in front of them */
+  if (v){ var cut = function(x, y, w, q){ if (bigKey) g.drawImage(big, (x + 40) * Z, (y - hz + 300) * Z, w * Z, q * Z, x, y, w, q); }; [[7.5, 21.5, 3.5, 29, -2.5, 38.5], [358.5, 20.2, 355.5, 26.6, 351, 36]].forEach(function(c){ cut(c[0], hz - 110, c[1], 140.5); cut(c[2], hz + 30, c[3], 34.5); cut(c[4], hz + 64, c[5], 10.5); }); p = at(-1.98, .82, -1.2); q = at(-1.98, .14, -1.2); R(p[0] - 1.2, p[1], 6.4, 2.2, "#1c1f25"); R(p[0] - .6, p[1] + .3, 5.4, 1.5, "#ffc72e"); [0, 3.6].forEach(function(e){ R(p[0] + e - 1, p[1] + 1, 3, q[1] - p[1] - 1, "#1c1f25"); R(p[0] + e - .4, p[1] + 1.4, 1.8, q[1] - p[1] - 1.4, "#ffc72e"); R(p[0] + e - .4, p[1] + 14, 1.8, 6, "#1c1f25"); }); }
+}
+/* ---------- pump or charger, with a screen that works ---------- */
+function pump(n){
+  var im = img((ev() ? "volt" : "pump") + (n > .3 ? "n" : "")), on = T.flow > .3, p, q, w, u, i; g.fillStyle = "rgba(4,6,10,.34)"; p = at(-3.2, .16, -1.0); g.beginPath(); g.ellipse(p[0] + 2, p[1] + 1, 27, 3.4, 0, 0, 7); g.fill();
+  if (im){ var j = on && !ev() ? Math.sin(tm * 60) * .22 : 0; g.drawImage(im, 0 + j, hz - 40, 120, 150); }
+  if (!ev()){
+    p = at(-3.22, 1.66, -1.02); u = p[2]; R(p[0] - 14.6, p[1] - 10.2, 29.2, 20.4, "#10201a"); R(p[0] - 14.6, p[1] - 10.2, 29.2, .8, "#1d3a2e"); var idle = !on && T.sum === 0; if (idle && tm % 6 > 3){ word("PAY HERE", p[0], p[1] - 3.4, 5.6, "#7dffb0"); word("OR INSIDE", p[0], p[1] + 3.6, 5.6, "#7dffb0"); } else { led(T.sum.toFixed(2), p[0] + 13, p[1] - 8.6, 6.8, "#9dffb0", "rgba(157,255,176,.08)"); led(T.units.toFixed(2), p[0] + 13, p[1] - .4, 5.4, "#9dffb0", "rgba(157,255,176,.08)"); word("$", p[0] - 12.6, p[1] - 5, 5, "#5fbf80"); word("GAL", p[0] - 10.6, p[1] + 2.4, 3.8, "#5fbf80"); for (i = 0; i < 10; i++) R(p[0] - 13 + i * 2.6, p[1] + 6.8, 1.9, 1.7, on && Math.floor(tm * 14) % 10 >= i ? "#ffb52e" : "#2a4a3c"); }
+    p = at(-3.055, 1.32, -1.03); if (on || T.sum > 0) R(p[0] - 4.4, p[1] - 1.9, 8.8, 3.8, on && tm % .6 < .3 ? "#c8ffd8" : "#5fe89a"); p = at(-3.2, 2.16, -1.03); word("LOUD PEDAL", p[0], p[1] + .6, 6.9, "#d8281e", 0, 1);
+    /* the receipt comes out of its slot */
+    if (receipt > 0){ p = at(-2.94, .88, -1.02); var len = Math.min(17, receipt * 15), sw = Math.sin(tm * 2.4) * .8; R(p[0] - 3.6, p[1], 7.2, len + .6, "#1c1f25"); R(p[0] - 3.1, p[1], 6.2, len, "#fbfaf4"); for (i = 2; i < len - 1; i += 2) R(p[0] - 2.4, p[1] + i, 2 + (i * 7 % 3), .6, "#8a8f98"); R(p[0] - 3.1 + sw, p[1] + len - .8, 6.2, .8, "#d5d3c8"); }
+  } else {
+    p = at(-3.2, 1.62, -1.02); R(p[0] - 12.4, p[1] - 11.4, 24.8, 22.8, "#07121c"); w = S.fuel / 100; R(p[0] - 9.5, p[1] - 9, 17, 9.4, "#35505f"); R(p[0] + 7.5, p[1] - 6.4, 1.8, 4.2, "#35505f"); R(p[0] - 8.7, p[1] - 8.2, 15.4, 7.8, "#0b1a24"); for (i = 0; i < 7; i++) if (i < w * 7 || on && i <= w * 7 && tm % .8 < .5) R(p[0] - 8.2 + i * 2.15, p[1] - 7.6, 1.7, 6.6, w < .2 ? "#ff5a48" : "#45e08a"); led(T.units.toFixed(1), p[0] + 3, p[1] + 3, 5.6, "#8fdcff"); word("kWh", p[0] + 8.4, p[1] + 6.6, 4, "#5f98b4"); if (on) add(function(){ var y = (tm * 34) % 78; q = at(-3.565, 1.9, -1.05); glow(q[0], q[1] + y, 9, "60,215,255", .8); q = at(-2.835, 1.9, -1.05); glow(q[0], q[1] + y, 9, "60,215,255", .8); });
+  }
+}
+function flap(x, y){ var a = still ? 0 : Math.sin(tm * 2.3) * .5, col = S.look.paint || "#888"; R(x - 5.5, y - 5.5, 11, 11, "#0c0e13"); R(x - 4.6, y - 4.6, 9.2, 9.2, "#23272e"); g.fillStyle = "#0a0b0e"; g.beginPath(); g.arc(x, y, 3.4, 0, 7); g.fill(); g.strokeStyle = "#8a939e"; g.lineWidth = .8; g.stroke(); if (typeof col === "string" && col[0] === "#"){ R(x - 12, y - 5.5, 6, 11, "#0c0e13"); R(x - 11.3, y - 4.8, 4.8, 9.6, X.shade(col, -.25)); R(x - 11.3, y - 4.8, 4.8, 1, X.shade(col, .15)); }
+  /* the cap hangs on its strap */ g.strokeStyle = "#0c0e13"; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 2, y + 4); g.quadraticCurveTo(x + 4 + a, y + 9, x + 3 + a, y + 11); g.stroke(); g.fillStyle = "#0c0e13"; g.beginPath(); g.arc(x + 3 + a, y + 13, 3.2, 0, 7); g.fill(); g.fillStyle = ev() ? "#2f7de0" : "#3a4048"; g.beginPath(); g.arc(x + 3 + a, y + 13, 2.3, 0, 7); g.fill(); R(x + 1.4 + a, y + 12.5, 3.2, 1, "#9aa3ad"); }
+/* rolling: dust or spray from the wheels, exhaust when it pulls away, lights on the ground */
+function tail(cl, r, n){
+  var wet = /rain|storm/.test(cond()), gas = !ev() && (T.in || T.go > .3); if (gas && Math.random() < dt * (T.go ? 34 : 14)){ var e = r.pipe || [4, 12]; bit({ x:cl + e[0], y:gy + 6 - e[1], vx:-14 - Math.random() * 16, vy:-3 - Math.random() * 6, t:0, l:.9 + Math.random() * .6, s:1.6, grow:3.6, a:n > .5 ? .18 : .30, c:"#dfe3e8", puff:1 }); }
+  if (wet && Math.abs(T.v) > .15) for (var i = 0; i < 2; i++) bit({ x:cl + (i ? r.wxR : r.wxF) - 8, y:gy + 4, vx:-30 - Math.random() * 40, vy:-16 - Math.random() * 26, g:150, t:0, l:.4, s:1.1, a:.7, c:"#dcecf8" });
+  if (n > .3) add(function(){ var x = cl + r.noseX; glow(x + 2, gy + 6 - r.beltY * .72, 15, "255,246,214", .9); glow(x + 38, gy + 6, 62, "255,240,200", .34 * n); if (T.in && T.x > -.5) glow(cl + r.tailX, gy + 6 - r.beltY * .74, 34, "255,40,28", .55); });
+}
+
+/* ---------- the hose and what is on its end ---------- */
+var HOME = 114, TALL = 104, HX = 89, HOOK = [92, 0];
+function gun(x, y, ang, flip){
+  g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); g.rotate(ang); var F = function(p, f){ g.beginPath(); p.forEach(function(q, i){ g[i ? "lineTo" : "moveTo"](q[0], q[1]); }); g.closePath(); g.lineJoin = "round"; g.lineWidth = 1.4; g.strokeStyle = "#0b0d12"; g.stroke(); g.fillStyle = f; g.fill(); };
+  if (ev()){ F([[-10, -4.6], [2, -4.6], [4, -3], [4, 3], [-3, 3.6], [-9, 7], [-12, 4]], "#e6ebf0"); F([[3, -4.2], [10, -4], [10, 3], [3, 3.2]], "#1b1f26"); R(10, -2.4, 2.6, 4, "#8f99a5"); R(-6, -3.4, 7, 1.4, "#35d0ff"); R(-8, .4, 6, .8, "#aab3bd"); if (T.flow > .3) add(function(){ glow(-2, -2.6, 9, "60,215,255", .6 + .3 * Math.sin(tm * 7)); }); g.restore(); return; }
+  var q = g.createLinearGradient(0, -5, 0, 4); q.addColorStop(0, "#5fc98a"); q.addColorStop(.35, "#1f8a4c"); q.addColorStop(1, "#0f5430"); g.lineCap = "round"; g.strokeStyle = "#0b0d12"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-8, 2); g.quadraticCurveTo(-7, 7.5, -1, 6); g.lineTo(1, 1); g.stroke();
+  F([[4, -3.2], [10, -3], [13.5, -1.6], [13, .4], [9.6, -.6], [4, -.4]], "#aeb8c4"); R(5, -2.7, 5, .6, "#eef3f8"); F([[-11, 1], [-10, -3.4], [-6, -4.8], [2, -4.8], [5, -3.6], [5, .4], [0, 1.6], [-6, 1.4], [-9.5, 5]], q); F([[3, -4.4], [5.4, -4.2], [5.4, .9], [3, 1.2]], "#2b303a"); R(-7, -4, 8, .6, "rgba(255,255,255,.55)"); R(-4, 2.4 - (T.flow > .3 ? .9 : 0), 1, 3, "#c9d1da"); g.restore();
+}
+function hose(fx, fy, r){
+  var m = T.man, e = clamp((T.nozzle - .8) / .2, 0, 1), hx = HOOK[0], hy = hz + 13, nx = hx, ny = hy; e = e * e * (3 - 2 * e); var carry = [m.px + (m.dir < 0 ? -20 : 24), gy - 52], inn = [fx - 9, fy - 1];
+  if (m.has || m.latch){ if (m.latch){ nx = inn[0]; ny = inn[1]; } else { nx = carry[0] + (inn[0] - carry[0]) * e; ny = carry[1] + (inn[1] - carry[1]) * e; } m.grab = m.latch ? 1 : clamp((m.grab || 0) + (m.back ? -dt * 4 : dt * 5), 0, 1); nx = hx + (nx - hx) * m.grab; ny = hy + (ny - hy) * m.grab; }
+  if (tm - clickAt < .3){ nx += Math.sin((tm - clickAt) * 70) * (.3 - tm + clickAt) * 6; } m.nx = m.nx === undefined ? nx : ease(m.nx, nx, 16); m.ny = m.ny === undefined ? ny : ease(m.ny, ny, 16); nx = m.nx; ny = m.ny;
+  /* the hose has weight: its low point swings after the hand and trembles while it runs */
+  var ax = HX, ay = hz - 11, sag = Math.min(gy + 9, Math.max(ay, ny) + 66 - e * 20), mx = (ax + nx) / 2; if (!hoseM) hoseM = { x:mx, y:sag, vx:0, vy:0 }; var o = hoseM; for (var i = 0; i < 2; i++){ var s = dt / 2; o.vx += ((mx - o.x) * 60 - o.vx * 5) * s; o.vy += ((sag - o.y) * 90 - o.vy * 7) * s; o.x += o.vx * s; o.y = Math.min(gy + 12, o.y + o.vy * s); } var j = T.flow > .2 ? Math.sin(tm * 47) * .5 * T.flow : 0;
+  g.lineCap = "round"; var line = function(w, col, d){ g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(ax, ay + d); g.bezierCurveTo(ax + 14, o.y + d + j, o.x - 4, o.y + d + 3 - j, (o.x + nx) / 2 - 2, (o.y + ny) / 2 + 10 + d); g.quadraticCurveTo(nx - 13, ny + 12 + d, nx - 9, ny + 4 + d); g.stroke(); }; g.fillStyle = "rgba(4,6,10,.22)"; g.beginPath(); g.ellipse(o.x, gy + 12, Math.abs(nx - ax) * .3 + 8, 2, 0, 0, 7); g.fill(); line(ev() ? 7 : 6, "#0c0e13", 0); line(ev() ? 5 : 4, ev() ? "#1d2430" : "#2b303a", 0); line(1, ev() ? "#3f7fb8" : "#68727f", -1);
+  if (T.flow > .2 && ev()) add(function(){ for (var i = 0; i < 4; i++){ var u = (tm * .9 + i / 4) % 1, x = ax + (nx - ax) * u, y = ay + (ny - ay) * u + Math.sin(u * Math.PI) * (o.y - Math.max(ay, ny)) * .82; glow(x, y, 6, "80,200,255", .55); } });
+  m.e = e; if (!m.has || m.latch) gun(nx, ny, m.latch ? -.1 : ev() ? .2 : -1.3); 
+  /* fumes over the filler, drops when it comes out */
+  if (T.flow > .3 && !ev() && Math.random() < dt * 9) bit({ x:fx + 1, y:fy - 5, vx:-3 + Math.random() * 7, vy:-9 - Math.random() * 6, t:0, l:1.1, s:1.4, grow:3, a:.13, c:"#ffffff", puff:1 });
+  if (m.out && !ev()){ m.out = false; for (i = 0; i < 4; i++) bit({ x:nx + 13 + Math.random() * 2, y:ny + 2, vx:2, vy:i * 9, g:240, t:0, l:1.4, s:1.3, fade:0, c:"#e8b04a", floor:gy + 9 + i, ring:5 }); SND.play("g_drip", { gain:.4 }); }
+}
+/* ---------- the attendant: waves you in, sees to the hose, wipes the window while a full tank runs, pours oil, waves you off ---------- */
+function worker(cx, cl, fx, fy, r, glass, n){
+  var m = T.man, K = TALL / 100, y = gy + 14, pour = T.pour > 0, away = fx - 32, hurry = T.go > 0, wantIt = T.want && !T.in && !T.go && !pour, gmid = cl + (glass[0] + glass[1]) / 2, wx = gmid - 36;
+  if (m.latch && T.nozzle >= 1 && T.auto && !m.done){ if (!m.job && (m.idle = (m.idle || 0) + dt) > .35){ m.job = "wipe"; wipe = { t:0, on:0 }; m.idle = 0; } } else if (m.job && !T.auto){ m.job = ""; wipe = null; }
+  var goal = pour && !m.has && !m.latch ? cx + L * .27 : m.job ? wx : m.latch ? away : wantIt ? (m.has ? away : HOME) : m.has && T.nozzle > .8 ? away : HOME, d = goal - m.px, wk = Math.abs(d) > .8, sp = hurry ? 210 : 112, go = clamp(d, -dt * sp, dt * sp);
+  if (wk){ m.px += go; m.step += Math.abs(go) / (60 * K); m.dir = d < 0 ? -1 : 1; } else { m.px = goal; if (!m.job) m.step = 0; }
+  var home = !wk && goal === HOME, by = !wk && Math.abs(m.px - away) < 1; m.at = by && (m.has || m.latch); if (m.at) m.dir = 1;
+  if (home && wantIt && !m.has && !m.latch){ m.dir = -1; m.wait = (m.wait || 0) + dt; if (m.wait > .22){ m.has = true; m.grab = 0; m.wait = 0; SND.play(ev() ? "g_plug" : "g_lift", { gain:.55, rate:ev() ? 1.3 : 1 }); if (T.sum === 0) SND.play("g_card", { gain:.30, delay:.05 }); } }
+  else if (home && !wantIt && m.has){ m.dir = -1; m.wait = (m.wait || 0) + dt; m.back = true; if (m.wait > .3){ m.has = m.back = false; m.wait = 0; m.rest = 0; SND.play("g_lift", { gain:.5, rate:.9 }); paper(); } } else m.wait = 0;
+  /* the trigger is latched: his hands are free. When it stops he comes back for the hose */
+  if (m.has && m.at && T.auto && T.nozzle >= 1 && (m.hold = (m.hold || 0) + dt) > .7){ m.has = false; m.latch = true; m.hold = 0; } else if (!T.auto) m.hold = 0;
+  if (m.latch && by && !T.auto){ m.latch = false; m.has = true; m.grab = 1; }
+  if (m.has && !m.at) T.nozzle = clamp((m.px - HOME) / Math.max(1, away - HOME), 0, 1) * .8;
+  m.rest = home && !m.has && !wantIt ? (m.rest || 0) + dt : 0; if (m.rest > .4) m.dir = 1;
+  var P = function(X0, Y0){ return [(X0 - m.px) / K * m.dir, (y - Y0) / K]; }, o = { dir:m.dir, wk:wk, pour:pour && !wk && !m.has };
+  if (m.has || home && wantIt && !m.latch){ o.near = P(m.nx - 5 * m.dir, m.ny + 3); o.gun = m.has; if (m.at){ o.lean = .10; o.look = .22; o.far = [15 + Math.sin(tm * .8) * .4, 62]; } }
+  else if (o.pour){ o.lean = .30; o.look = .2; o.near = [25, 74 + Math.sin(tm * 5)]; o.far = [22, 70]; m.dir = o.dir = 1; }
+  else if (m.job && !wk){ m.dir = o.dir = 1; wipe.on = 1; var s = wipe.t, pass = s % 1.1 / 1.1, u = Math.floor(s / 1.1) % 2 ? 1 - pass : pass, gx = cl + glass[0] + (glass[1] - glass[0]) * u, top = gy + 6 - glass[2], bot = gy + 6 - glass[3], yy = top + (bot - top) * (.46 + .5 * u + Math.sin(pass * 12.6) * .14); wipe.x = gx; wipe.y = yy; wipe.u = u; o.near = P(gx - 13, yy + 5); o.lean = .20 + u * .12; o.look = .08; o.far = [14, 66]; o.squeegee = true; }
+  else if (T.in && T.x < -.12 || T.go && T.x < .7 && !wk){ m.dir = o.dir = 1; o.near = [19 + Math.sin(tm * 9) * 4, 97 - Math.abs(Math.sin(tm * 9)) * 1.5]; o.look = -.08; }
+  else if (m.latch && by){ o.look = .18; o.far = [12, 60]; }
+  else if (m.rest > 2 && (m.rest % 8) < 4.2 && (m.rest % 8) > 1.2){ var a = Math.sin(tm * 6) * 1.8; o.near = [13 + a, 64 + a * .4]; o.far = [15.5 - a, 64.5]; o.rag = true; o.look = .24; }
+  g.fillStyle = "rgba(4,6,10,.36)"; g.beginPath(); g.ellipse(m.px + 2, y, 18, 2.6, 0, 0, 7); g.fill();
+  if (!puppet(m, y, K, o)) pxPerson(g, m.px, y, TALL, { fit:PX_FIT.pump, dir:m.dir, t:tm, dim:n, walk:wk ? m.step : undefined, near:o.near, far:o.far, lean:o.lean, look:o.look, held:o.gun ? function(){ gun(m.nx, m.ny, 0, m.dir < 0); } : null });
+  if (o.pour){ T.pour -= dt; if (Math.floor(T.pour * 3) !== m.glug){ m.glug = Math.floor(T.pour * 3); SND.play("g_drip", { gain:.22, rate:.6 }); } }
+  if (m.job && wipe && wipe.on){ var b = Math.floor(wipe.t / 1.1); wipe.t += dt; if (Math.floor(wipe.t / 1.1) !== b || wipe.t - dt === 0) SND.play("g_wipe", { gain:.42, rate:.94 + (b % 3) * .06 }); if (wipe.t > 4.4){ m.job = ""; m.done = true; wipe.shine = .001; wipe.on = 0; } }
+}
+function puppet(m, y, K, o){
+  var M = window.SHOP_ROOM; if (!M || !M.atlas()) return false; var both = function(v, a, r){ return [ease(v[0], a[0], r), ease(v[1], a[1], r)]; }, z = m.pose || (m.pose = { b:0, f:o.dir, lean:0, look:0, near:[-1, 47.6], far:[7, 47.8] }), wk = o.wk;
+  z.b = ease(z.b, wk ? 1 : 0, 10); z.f = ease(z.f, o.dir, 14); z.lean = ease(z.lean, o.lean || 0, 7); z.look = ease(z.look, o.look || 0, 6);
+  var b = z.b, breath = Math.sin(tm * 1.9) * .3, gait = Math.cos(m.step * Math.PI * 2), mix = function(a, e){ return a.map(function(v, i){ return v + (e[i] - v) * b; }); };
+  var P = M.rig(mix([-.2 + Math.sin(tm * .7) * .3, 50], [0, 48.4 + Math.cos((m.step - .3) * Math.PI * 4) * 1.1]), z.lean + .06 * b, breath), near = o.near || [-1 + Math.sin(tm * .8) * .5, 47.6];
+  if (o.near){ var dx = near[0] - P.shN[0], dy = near[1] - P.shN[1], n = Math.hypot(dx, dy) || 1; near = [near[0] - dx / n * 4.4, near[1] - dy / n * 4.4]; }              /* the wrist sits short of what the fist holds */
+  z.near = both(z.near, wk && !o.near ? P.swing(P.shN, -.42 * gait) : near, m.has ? 40 : o.squeegee ? 18 : 11); z.far = both(z.far, o.far || (wk ? P.swing(P.shF, .42 * gait) : [7, 47.8]), wk ? 16 : 9);
+  P.fN = mix([-2.8, 4, 0], M.foot(m.step)); P.fF = mix([5.4, 4, 0], M.foot(m.step + .5)); P.near = z.near; P.far = z.far; P.tip = z.lean * .5 + z.look; P.fistN = !!(o.gun || o.rag || o.pour || o.squeegee || m.job); P.fistF = !!(o.rag || o.pour); P.rag = o.rag ? null : Math.sin(m.step * Math.PI * 4) * .16 * b + .05;
+  if (o.gun) gun(m.nx, m.ny, m.dir < 0 && !m.at ? .1 : -.1 - (1 - (m.e || 0)) * .35, m.dir < 0);
+  return M.body(g, m.px, y, K, (z.f < 0 ? -1 : 1) * Math.max(.4, Math.abs(z.f)), P, function(grip, piece){ if (o.pour) jug(grip); if (m.job) squeegee(grip); if (o.rag) piece("rag", [grip[0], grip[1] + 2.4], -.2 + Math.sin(tm * 6) * .22); });
+}
+function jug(p){ g.save(); g.translate(p[0] + 3, -p[1] - 1); g.save(); g.rotate(.9); R(-6, -12, 13, 17, "#0c0e13"); R(-5, -11, 11, 15, "#2b303a"); R(-5, -11, 3, 15, "#4a515e"); R(-3, -7, 7, 6, "#ffd21f"); word("OIL", .6, -3.8, 4.4, "#14161a"); R(-2, -16, 6, 4, "#0c0e13"); R(-1, -15, 4, 3, "#e23b2e"); g.restore(); var q = Math.sin(tm * 23) * .5; R(12 + q * .4, -7, 2, 15 + q, "#8a5510"); R(12.4 + q * .4, -7, .9, 15 + q, "#e8b04a"); g.restore(); }
+function squeegee(p){ g.save(); g.translate(p[0], -p[1]); g.rotate(1.12); R(-1.2, -11, 2.4, 15, "#0c0e13"); R(-.6, -10.6, 1.2, 14, "#ffc72e"); R(-8, -14, 16, 4, "#0c0e13"); R(-7.4, -13.4, 14.8, 1.6, wipe && Math.floor(wipe.t / 1.1) < 2 ? "#5aa0f0" : "#cfd6de"); R(-7.4, -11.8, 14.8, 1, "#22262d"); g.restore(); }
+/* suds go on in the first two strokes and come off in the next two; then it shines */
+function wipeDraw(cl, q){
+  if (!wipe) return; var t = wipe.t, n = Math.floor(t / 1.1), u = wipe.u || 0, i, H0 = q[2] - q[3]; if (wipe.on && n < 4){ g.save(); g.beginPath(); g.moveTo(cl + q[0], gy + 6 - q[2] + 2); g.lineTo(cl + q[1], gy + 6 - q[3]); g.lineTo(cl + q[1] - 16, gy + 6 - q[3]); g.lineTo(cl + q[0] - 9, gy + 6 - q[2] + 3); g.closePath(); g.clip(); for (i = 0; i < 90; i++){ var a = H1(i), v = H1(i + 200), seen = n === 0 ? a < u : n === 1 ? true : n === 2 ? a > u : a < u && a < .0; if (n === 3) seen = v > .8 && a < u; if (!seen) continue; var x = cl + q[0] - 9 + (q[1] - q[0] + 2) * a, y = gy + 6 - q[2] + H0 * (a * .85 + (v - .3) * .5) + (n === 1 ? (t % 1.1) * 4 * H1(i + 9) : 0); g.fillStyle = i % 4 ? "rgba(248,253,255,.86)" : "rgba(190,226,250,.9)"; g.beginPath(); g.arc(x, y, .8 + H1(i + 5) * 1.9, 0, 7); g.fill(); } g.restore(); if (Math.random() < dt * 14) bit({ x:wipe.x || cl + q[0], y:(wipe.y || gy - 60) + 4, vx:Math.random() * 8 - 4, vy:4, g:110, t:0, l:.8, s:1.1, a:.8, c:"#dff0fb" }); }
+  if (wipe.shine){ wipe.shine += dt * 1.1; var s = wipe.shine; if (s > 1){ wipe = null; return; } var X0 = cl + q[0] + (q[1] - q[0]) * .55, Y0 = gy + 6 - q[3] - H0 * .55; star(X0, Y0, Math.sin(s * Math.PI) * 9); star(X0 - 14, Y0 - 7, Math.sin(clamp(s * 1.4 - .3, 0, 1) * Math.PI) * 6); }
+}
+function star(x, y, z){ if (z < .4) return; R(x - z, y - .5, z * 2, 1, "#ffffff"); R(x - .5, y - z, 1, z * 2, "#ffffff"); add(function(){ glow(x, y, z * 1.6, "255,255,255", .5); }); }
+/* things bought inside land in the trunk */
+function toss(cl, r){ T.toss = T.toss.filter(function(q){ q.t += dt * 1.25; if (q.t < 0) return true; if (q.t >= 1){ X.snd("metal_drop", { gain:.3 }); return false; } var a = q.t, x0 = HOME + 14, X0 = x0 + (cl + r.tailX + L * .07 - x0) * a, y0 = gy - 60, Y0 = y0 + (gy + 6 - r.beltY - y0) * a - Math.sin(a * Math.PI) * 62, ic = X.icons[q.id]; if (!ic) return true; g.save(); g.translate(X0, Y0); g.rotate(a * 5); g.imageSmoothingEnabled = false; g.drawImage(ic, -11, -11, 22, 22); g.restore(); return true; }); }
+/* the big picture at the screen's own size, with the light of the lamps in it: made once for each light, then only copied */
+var big = null, bigKey = "";
+function ground(im, k, n){ var key = [k, cond(), Z, hz].join(); if (key === bigKey) return big; bigKey = key; big = big || mk(1, 1); big.width = 520 * Z; big.height = 490 * Z; var keep = g; g = big.getContext("2d"); g.setTransform(Z, 0, 0, Z, 40 * Z, (300 - hz) * Z); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(im, -40, hz - 300, 520, 490); if (n > .25){ g.globalCompositeOperation = "source-atop"; cones(n); } if (cond() === "storm"){ g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(8,14,34,.38)"; g.fillRect(-40, hz - 300, 520, 490); } if (n > .3){ g.globalCompositeOperation = "source-atop"; var e = g.createLinearGradient(0, gy, 0, h); e.addColorStop(0, "rgba(4,6,16,0)"); e.addColorStop(1, "rgba(4,6,16,.42)"); g.fillStyle = e; g.fillRect(-40, gy, 520, h - gy + 40); } g = keep; return big; }
+function cones(n){ var spots = [[-4.5, 1.3], [-1.5, 1.3], [1.5, 1.3], [-1.5, -2.3], [1.5, -2.3]], a = .085 * n; spots.forEach(function(s, i){ var p = at(s[0], 4.64, s[1]), q = at(s[0], 0, s[1]), f = 1, w = p[2] * .42, e = g.createLinearGradient(0, p[1], 0, q[1]); e.addColorStop(0, "rgba(255,240,200," + a * f + ")"); e.addColorStop(1, "rgba(255,240,200,0)"); g.fillStyle = e; g.beginPath(); g.moveTo(p[0] - w, p[1]); g.lineTo(p[0] + w, p[1]); g.lineTo(q[0] + w * 2.6, q[1]); g.lineTo(q[0] - w * 2.6, q[1]); g.fill(); glow(p[0], p[1], w * 1.5, "255,244,214", .20 * f * n); }); }
+/* one tube that will not settle, and moths */
+function lamps(n){ if (tm % 9 < .7 && H1(Math.floor(tm * 22)) < .55){ g.fillStyle = "rgba(24,30,44,.62)"; g.beginPath(); [[1.12, .98], [1.88, .98], [1.88, 1.62], [1.12, 1.62]].forEach(function(s, i){ var e = at(s[0], 4.66, s[1]); g[i ? "lineTo" : "moveTo"](e[0], e[1]); }); g.fill(); }
+  if (n > .5){ var p = at(1.5, 4.6, -2.3); for (var i = 0; i < 9; i++){ var u = tm * (2 + i * .3) + i * 2; R(p[0] + Math.sin(u) * (9 + i * 3), p[1] + 9 + Math.cos(u * 1.3) * (5 + i), 1.1, 1.1 + Math.abs(Math.sin(tm * 30 + i)) * .8, "#fff6d0"); } } }
+/* rain and snow fall behind and in front of the roof, never under it */
+function weather(cn, n, wet){
+  var i, p, a, x, y; if (wet){ var F = cn === "storm" ? 1.35 : 1; a = at(0, 4.6, -4)[1]; p = at(0, 0, -5)[1]; g.save(); g.beginPath(); g.rect(-40, a, 520, p - a + 4); g.clip(); g.strokeStyle = "rgba(205,224,242,.42)"; g.lineWidth = .7; g.beginPath(); for (i = 0; i < 90 * F; i++){ x = -50 + H1(i) * 540; y = a + (H1(i + 90) + tm * (2.0 + H1(i + 7) * .8) * F) % 1 * (p - a); g.moveTo(x, y); g.lineTo(x - 1.6 * F, y + 11); } g.stroke();
+    /* it runs off the back edge of the roof */ g.fillStyle = "rgba(214,232,248,.7)"; for (i = 0; i < 40; i++){ x = -30 + i * 10.6 + H1(i) * 5; if (x > 380) break; y = a + (H1(i + 300) + tm * 1.5) % 1 * (p - a); g.fillRect(x, y, .8, 5); } g.restore(); if (Math.random() < dt * 40){ var z = -5.5 - Math.random() * 9, q = at(-9 + Math.random() * 18, 0, z); rings.push({ x:q[0], y:q[1], t:0, s:q[2] * .18 }); }
+    /* and off the front one, close to us */ p = at(0, 0, 3.1)[1]; for (i = 0; i < 34 * F; i++){ x = H1(i + 500) * 520 - 40; y = (H1(i + 600) + tm * (1.25 + H1(i + 3) * .3) * F) % 1; g.fillStyle = "rgba(226,240,252," + (.20 + H1(i) * .25) + ")"; g.fillRect(x - y * 8 * (F - .6), y * p, 1.1, 13 + H1(i + 2) * 12); if (y > .97 && Math.random() < .35) rings.push({ x:x, y:p + Math.random() * 6, t:0, s:9 }); } }
+  else if (cn === "snow"){ a = at(0, 4.6, -4)[1]; g.save(); g.beginPath(); g.rect(-40, a, 520, at(0, 0, -5)[1] - a); g.clip(); g.fillStyle = "rgba(255,255,255,.9)"; for (i = 0; i < 80; i++){ y = (H1(i + 90) + tm * (.07 + H1(i) * .05)) % 1; g.fillRect(-40 + H1(i) * 520 + Math.sin(tm + i) * 4, a + y * 175, 1.2 + H1(i + 4), 1.2 + H1(i + 4)); } g.restore(); g.fillStyle = "rgba(255,255,255,.8)"; for (i = 0; i < 26; i++){ y = (H1(i + 190) + tm * (.09 + H1(i) * .05)) % 1; g.fillRect(-40 + H1(i + 50) * 520 + Math.sin(tm * .8 + i) * 12, y * (h + 10), 2.4, 2.4); } }
+  else if (cn === "fog"){ for (i = 0; i < 5; i++){ x = (tm * (4 + i * 2) + i * 170) % 760 - 280; g.fillStyle = "rgba(214,222,226,.13)"; g.beginPath(); g.ellipse(x, hz + 6 + i * 13, 170, 16, 0, 0, 7); g.fill(); } g.fillStyle = "rgba(200,209,214,.20)"; g.fillRect(-60, 0, 560, h + 40); }
+  else if (cn === "day" || cn === "sunset"){ for (i = 0; i < 16; i++){ x = (H1(i) * 520 + tm * (3 + H1(i + 5) * 4)) % 520 - 40; y = hz + 10 + H1(i + 9) * 90 + Math.sin(tm * .7 + i) * 6; g.fillStyle = "rgba(255,246,214," + (.25 + .25 * Math.sin(tm * 2 + i)) + ")"; g.fillRect(x, y, 1, 1); } }
+}
+/* ---------- looking into the tank (or the battery) while it fills. Stands still in the corner ---------- */
+var slosh = 0;
+function lens(fx){
+  var on = T.nozzle > .9 && !T.go || lensIn > 0 && T.flow > .1; lensIn = clamp(lensIn + (on ? dt : -dt) * 2.6, 0, 1); if (lensIn <= 0) return; var e = lensIn * lensIn * (3 - 2 * lensIn), w = 148, q = 78, x = W - w - 10 + (1 - e) * (w + 20), y = 10, i, u = S.fuel / 100; g.save(); g.setTransform(Z, 0, 0, Z, 0, 0); g.translate(x, y); slosh = ease(slosh, T.flow, 2);
+  R(-1.5, -1.5, w + 3, q + 3, "#0a0c10"); R(0, 0, w, q, "#161a21"); R(0, 0, 3, q, "#ffd21f"); word(ev() ? "BATTERY" : "IN THE TANK", 11, 9.5, 11, "#ffffff", "left"); word(Math.round(S.fuel) + "%", w - 8, 9.5, 13, S.fuel < 15 ? "#ff5a48" : "#ffd23a", "right");
+  if (ev()){ for (i = 0; i < 24; i++){ var cx = 12 + i % 8 * 16, cy = 21 + Math.floor(i / 8) * 17, f = clamp(u * 24 - i, 0, 1), hot = f > 0 && f < 1 && T.flow > .2; R(cx, cy, 14, 14, "#0a0c10"); R(cx + 1, cy + 1, 12, 12, "#2a313b"); R(cx + 2, cy + 2 + 10 * (1 - f), 10, 10 * f, hot && tm % .5 < .25 ? "#bff6ff" : S.fuel < 20 ? "#ff7a4a" : "#3fd98a"); R(cx + 2, cy + 2, 3, 10, "rgba(255,255,255,.12)"); } if (T.flow > .2) add(function(){ for (i = 0; i < 6; i++){ var a = (tm * 1.4 + i / 6) % 1; glow(8 + a * 132, 73, 5, "90,215,255", .8); } }); g.restore(); return; }
+  /* a steel tank cut open: neck, baffles, a float on its arm, the surface moving */
+  var tx = 24, ty = 26, tw = 112, th = 44, path = function(){ g.beginPath(); g.moveTo(tx + 6, ty); g.lineTo(tx + tw - 26, ty); g.lineTo(tx + tw - 18, ty + 8); g.lineTo(tx + tw, ty + 8); g.lineTo(tx + tw, ty + th - 5); g.lineTo(tx + tw - 5, ty + th); g.lineTo(tx + 5, ty + th); g.lineTo(tx, ty + th - 5); g.lineTo(tx, ty + 6); g.closePath(); }; g.lineJoin = "round"; g.lineCap = "butt"; g.strokeStyle = "#0a0c10"; g.lineWidth = 11; g.beginPath(); g.moveTo(6, 17); g.lineTo(15, 21); g.lineTo(tx + 10, ty + 9); g.stroke(); g.strokeStyle = "#8f9aa6"; g.lineWidth = 8.6; g.stroke(); g.strokeStyle = "#11151b"; g.lineWidth = 5.4; g.stroke(); path(); g.fillStyle = "#0d1117"; g.fill(); g.lineWidth = 5; g.strokeStyle = "#0a0c10"; g.stroke(); g.lineWidth = 3; g.strokeStyle = "#8f9aa6"; g.stroke();
+  g.save(); path(); g.clip(); var lv0 = ty + th - 2 - (th - 5) * u, wave = function(a){ return lv0 + Math.sin(a * .16 + tm * 5) * (.4 + slosh * 1.1) + Math.sin(a * .37 - tm * 8) * slosh * .8 + (a < tx + 34 ? -slosh * 1.5 * Math.sin(tm * 13 + a) * (tx + 34 - a) / 26 : 0); }; g.beginPath(); g.moveTo(tx - 4, ty + th + 4); for (i = tx - 4; i <= tx + tw + 4; i += 3) g.lineTo(i, wave(i)); g.lineTo(tx + tw + 4, ty + th + 4); g.closePath(); var gr = g.createLinearGradient(0, lv0, 0, ty + th); gr.addColorStop(0, "#ffd36a"); gr.addColorStop(.25, "#f0a92c"); gr.addColorStop(1, "#a8640f"); g.fillStyle = gr; g.fill(); g.strokeStyle = "rgba(255,244,205,.9)"; g.lineWidth = 1; g.beginPath(); for (i = tx - 4; i <= tx + tw + 4; i += 3) g[i > tx - 4 ? "lineTo" : "moveTo"](i, wave(i)); g.stroke();
+  if (T.flow > .1){ var fall = Math.max(ty + 12, lv0), sw = 2.6 + T.flow * 2.2; g.fillStyle = "#f4b640"; g.beginPath(); g.moveTo(tx + 9, ty + 7); g.quadraticCurveTo(tx + 18, ty + 10, tx + 20 + Math.sin(tm * 21), fall + 2); g.lineTo(tx + 20 + sw + Math.sin(tm * 21 + 1), fall + 2); g.quadraticCurveTo(tx + 20, ty + 7, tx + 11, ty + 3); g.fill(); for (i = 0; i < 16; i++){ var a = (tm * (1.1 + H1(i) * .8) + H1(i + 9)) % 1; g.fillStyle = "rgba(255,240,190," + .8 * (1 - a) + ")"; g.beginPath(); g.arc(tx + 20 + H1(i + 3) * 30 * a + Math.sin(tm * 9 + i), lv0 + 2 + H1(i + 6) * Math.max(4, ty + th - lv0 - 4) * (1 - a), .7 + H1(i) * 1.5, 0, 7); g.fill(); if (i < 7){ var b = (tm * 2.4 + i / 7) % 1; g.fillStyle = "#ffd98a"; g.fillRect(tx + 21 + (H1(i) - .4) * 26 * b, lv0 - Math.sin(b * Math.PI) * (3 + H1(i + 2) * 7), 1.2, 1.2); } } }
+  [tx + 46, tx + 80].forEach(function(b){ R(b, ty, 2.2, th, "#0a0c10"); R(b + .4, ty, 1.4, th, "#6d7884"); for (i = 0; i < 3; i++) R(b, ty + 9 + i * 12, 2.4, 5, "rgba(240,169,44," + (lv0 < ty + 11 + i * 12 ? .8 : .1) + ")"); }); g.restore();
+  var px = tx + 63, py = ty + 3, fy = clamp(wave(tx + 66) - 1.5, ty + 5, ty + th - 6); R(px - 5, ty - 5, 10, 6, "#0a0c10"); R(px - 4, ty - 4, 8, 4, "#aab3bd"); R(px - 1, py, 2, th - 6, "#c9d1da"); g.strokeStyle = "#dfe5ec"; g.lineWidth = 1; g.beginPath(); g.moveTo(px, ty + th * .5); g.lineTo(px + 10, fy); g.stroke(); R(px + 7, fy - 3, 8, 6, "#0a0c10"); R(px + 7.8, fy - 2.2, 6.4, 4.4, "#e23b2e"); R(px + 7.8, fy - 2.2, 6.4, 1.2, "#ff8a7a"); g.restore();
+}
+
+/* ---------- inside the shop ---------- */
+var till = null, bag = 0, bagPop = 0, sips = 0, snap = null, shopper = { x:-2.4, to:-4.2, step:0, dir:-1, w:0 };
+function store(first){
+  /* this room is seen a little closer: 1.34 times */
+  var k = 1.34, h0 = Math.round(h * .46), im = img("store"), i, p, q, P = function(x, y, z){ var a = 594 / (11 - z); return [220 + x * a, hz - (y - 1.7) * a, a]; }, save = [gy, hz]; hz = 0; gy = 92; aim(302, 0, k); cam.tx = clamp(302, 110 + W / 2 / k, 480 - W / 2 / k); if (T.buy && T.buy.length) cam.tk = still ? k : k * 1.10; else cam.tk = k; cam.ty = 0; var r = first ? 999 : 2.5; cam.k = ease(cam.k, cam.tk, r); cam.x = ease(cam.x, cam.tx, r); var a = W / 2 / cam.k; cam.x = clamp(cam.x, 110 + a, 480 - a); g.setTransform(Z * cam.k, 0, 0, Z * cam.k, Z * (W / 2 - cam.x * cam.k), Z * h0);
+  R(100, -400, 400, 700, "#b9b2a0"); if (im){ g.imageSmoothingEnabled = true; g.drawImage(im, 110, -180, 370, 360); if (h0 / cam.k > 179) g.drawImage(im, 0, 1, im.naturalWidth, 4, 110, -h0 / cam.k - 2, 370, h0 / cam.k - 176); if ((h - h0) / cam.k > 179) g.drawImage(im, 0, im.naturalHeight - 5, im.naturalWidth, 4, 110, 178, 370, (h - h0) / cam.k - 176); }
+  /* a light runs along the fridges; the board changes; a clock with the real time; the camera screen shows your car */
+  add(function(){ var x = P(-3 + (tm * .9) % 9, 1.4, -4.6)[0]; if (x < 281){ var e = g.createLinearGradient(x - 16, 0, x + 16, 0); e.addColorStop(0, "rgba(160,220,255,0)"); e.addColorStop(.5, "rgba(190,232,255,.16)"); e.addColorStop(1, "rgba(160,220,255,0)"); g.fillStyle = e; p = P(0, 2.5, -4.6); q = P(0, .2, -4.6); g.fillRect(x - 16, p[1], 32, q[1] - p[1]); } });
+  p = P(-1.2, 2.76, -4.55); word("COLD DRINKS", p[0], p[1] + .4, 9.6, "#fff", 0, 1);
+  p = P(3.15, 2.62, -5.23); var f = p[2], cards = [["COFFEE", "$2.50"], ["HOT DOG", "$3.00"], ["CAR WASH", "$60"], ["DRIVE SAFE", ""]], c = cards[Math.floor(tm / 3) % 4], u = clamp(tm % 3 * 4, 0, 1); g.save(); g.beginPath(); g.rect(p[0] - 1.40 * f, p[1] - .33 * f, 1.66 * f, .66 * f); g.clip(); word(c[0], p[0] - .56 * f + (1 - u) * 60, p[1] - (c[1] ? 4 : 0), 10.4, "#ffd23a", 0, 1); if (c[1]) word(c[1], p[0] - .56 * f - (1 - u) * 60, p[1] + 6, 9.6, "#ffffff"); g.restore();
+  R(p[0] + .34 * f, p[1] - .30 * f, 1.02 * f, .60 * f, "#05070a"); if (snap){ g.imageSmoothingEnabled = true; g.drawImage(snap, p[0] + .36 * f, p[1] - .28 * f, .98 * f, .56 * f); } R(p[0] + .36 * f, p[1] - .28 * f + (tm * 9) % (.55 * f), .98 * f, .5, "rgba(255,255,255,.25)"); if (tm % 1 < .5) R(p[0] + .40 * f, p[1] - .25 * f, 1.8, 1.8, "#ff4030"); word("CAM 1", p[0] + 1.30 * f, p[1] - .20 * f, 4.4, "#d8ffe0", "right");
+  p = P(5.15, 2.62, -5.3); g.fillStyle = "#0c0e13"; g.beginPath(); g.arc(p[0], p[1], 9.4, 0, 7); g.fill(); g.fillStyle = "#f4f1e8"; g.beginPath(); g.arc(p[0], p[1], 8, 0, 7); g.fill(); var D = new Date(), mn = D.getMinutes() / 60, hr = (D.getHours() % 12 + mn) / 12, sc = D.getSeconds() / 60; for (i = 0; i < 12; i++) R(p[0] + Math.sin(i * .5236) * 6.6 - .4, p[1] - Math.cos(i * .5236) * 6.6 - .4, .9, .9, "#2b303a"); [[hr, 3.8, 1.5, "#14161a"], [mn, 6, 1, "#14161a"], [sc, 6.4, .5, "#d8281e"]].forEach(function(z){ g.strokeStyle = z[3]; g.lineWidth = z[2]; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0] + Math.sin(z[0] * 6.283) * z[1], p[1] - Math.cos(z[0] * 6.283) * z[1]); g.stroke(); });
+  /* coffee steams, slush turns, hot dogs roll */
+  p = P(-.85, 1.14, -3.85); if (Math.random() < dt * 7) bit({ layer:1, x:p[0] + Math.random() * 3, y:p[1], vx:1 - Math.random() * 2, vy:-7, t:0, l:1.3, s:1, grow:2.4, a:.4, c:"#ffffff", puff:1 }); R(p[0] - 1.8, p[1] + .6, 4, 4.6, "#0c0e13"); R(p[0] - 1.4, p[1] + 1, 3.2, 3.8, "#f4f1e8"); if (tm % 5 < 1.8) R(p[0] - .2, p[1] - 3, .8, 4.4, "#5a3218");
+  [[-.43, "255,150,160"], [-.16, "150,205,255"]].forEach(function(z){ p = P(z[0], 1.30, -3.9); for (i = 0; i < 5; i++){ var y = p[1] - 6 + ((i * 3 + tm * 5) % 14); if (y < p[1] + 7) R(p[0] - 3.4 + Math.sin(tm * 3 + i) * 1.4, y, 5, .9, "rgba(" + z[1] + ",.75)"); } });
+  p = P(4.0, 1.25, -1.0); for (i = 0; i < 6; i++){ var X0 = p[0] - 15 + i * 6; R(X0 - .5, p[1] + 1, 5.4, 3.6, "#2a1208"); R(X0, p[1] + 1.3, 4.4, 2.8, "#a8431f"); R(X0, p[1] + 1.4 + (Math.sin(tm * 2.4 + i) + 1) * .8, 4.4, .8, "#e08a4a"); }
+  /* somebody looks for a drink at the back */
+  shopper.w -= dt; var d = shopper.to - shopper.x, wk = Math.abs(d) > .03 && shopper.w <= 0; if (wk){ shopper.x += clamp(d, -dt, dt); shopper.step += dt / 1.3; shopper.dir = d < 0 ? -1 : 1; } else if (Math.abs(d) <= .03 && shopper.w <= 0){ shopper.w = 3 + Math.random() * 3; shopper.to = -2.2 + Math.random() * 2.7; } p = P(shopper.x, 0, -3.5); person(who(13), p[0], p[1], 1.7 * p[2] / 100, wk ? shopper.dir : 1, wk ? shopper.step : null, wk ? {} : { near:[15, 70 + Math.sin(tm * 1.3) * 9], fist:0 });
+  sale(P, im); fly(1); hz = save[1]; gy = save[0];
+}
+/* the counter: you put it down, it is scanned, it goes into the bag, the drawer opens */
+function sale(P, im){
+  var b = T.buy || (T.buy = []), j = b[0], t = 0, i, p, q, ic, K0 = 1.72 * .54; if (j){ if (!j.t){ j.t = .0001; } var t0 = j.t; j.t += dt * (b.length > 1 ? 1.8 : 1); t = j.t; if (t0 < .52 && t >= .52) SND.play("g_scan", { gain:.45 }); if (t0 < .95 && t >= .95) SND.play("g_bag", { gain:.5 }); if (t0 < 1.12 && t >= 1.12){ SND.play("g_till", { gain:.5 }); till = tm; bag++; bagPop = 1; } if (t > 1.45){ b.shift(); } }
+  bagPop = ease(bagPop, 0, 6);
+  /* cashier, behind the counter */
+  p = P(2.42, 0, -1.95); q = P(0, .965, -1.54); g.save(); g.beginPath(); g.rect(0, -300, 500, q[1] + 300); g.clip(); var reach = j && t > .30 && t < 1.05, u = j ? clamp((t - .30) / .65, 0, 1) : 0; person(who(9), p[0], p[1], 1.74 * p[2] / 100, -1, null, { near:reach ? [22 - u * 16, 60 + Math.sin(u * 3.1) * 5] : till && tm - till < .5 ? [-3, 62] : [12 + Math.sin(tm * 1.1), 57], far:[14, 58], tip:j ? .14 : Math.sin(tm * .6) * .06, fist:reach }); g.restore();
+  /* register screen on its back, drawer, bell, the bag */
+  p = P(2.9, 1.32, -1.2); word(tm - (till || -9) < 1.4 ? "THANKS" : "PIT STOP", p[0], p[1] + 1.4, 5.4, tm - (till || -9) < 1.4 ? "#7dffb0" : "#8fa3b5"); if (till && tm - till < .7){ q = P(2.9, 1.0, -1.0); var o = Math.sin((tm - till) / .7 * Math.PI) * 5; R(q[0] - 11, q[1] + 1, 22, 2 + o, "#0c0e13"); R(q[0] - 10, q[1] + 2, 20, o, "#3a414d"); for (i = 0; i < 4; i++) R(q[0] - 9 + i * 5, q[1] + 2, 4, Math.max(0, o - 1.6), i % 2 ? "#6aa36a" : "#c9b04a"); }
+  q = P(2.05, .98, -1.05); if (j && t > .34 && t < .72) add(function(){ glow(q[0], q[1], 16, "255,30,20", .8); R(q[0] - 9, q[1] - 7 + Math.sin(tm * 40) * 5, 18, .8, "rgba(255,60,50,.9)"); });
+  if (bag > 0 || j && t > .9){ p = P(1.52, .965, -.95); var s = 1 + bagPop * .16, w = 17 * s, hh = 22 * (2 - s); R(p[0] - w / 2 - 1, p[1] - hh - 1, w + 2, hh + 1, "#17120c"); R(p[0] - w / 2, p[1] - hh, w, hh, "#c79a62"); R(p[0] - w / 2, p[1] - hh, 3, hh, "#dcb47c"); R(p[0] + w / 2 - 3, p[1] - hh, 3, hh, "#9c7444"); for (i = 0; i < 5; i++) R(p[0] - w / 2 + i * w / 5, p[1] - hh - 1.6, w / 10, 1.8, "#c79a62"); word("PIT", p[0], p[1] - hh * .55, 6, "#c22d25", 0, 1); word("STOP", p[0], p[1] - hh * .30, 6, "#c22d25", 0, 1); }
+  if (j && (ic = X.icons[j.id])){ var a = clamp(t / .34, 0, 1), c = clamp((t - .72) / .30, 0, 1); a = a * a * (3 - 2 * a); var A0 = P(1.22, 1.12, -.9), B0 = P(2.05, 1.14, -1.0), C0 = P(1.52, 1.16, -.95), x = A0[0] + (B0[0] - A0[0]) * a, y = A0[1] + (B0[1] - A0[1]) * a - Math.sin(a * Math.PI) * 4; if (c > 0){ x = B0[0] + (C0[0] - B0[0]) * c; y = B0[1] + (C0[1] - B0[1]) * c - Math.sin(c * Math.PI) * 26; } if (c < 1){ g.save(); g.imageSmoothingEnabled = false; if (c > .5){ g.beginPath(); g.rect(0, -300, 500, P(0, 1.36, -.95)[1] + 300); g.clip(); } g.drawImage(ic, x - 9, y - 9, 18, 18); g.restore(); } }
+  /* you, at the counter */
+  p = P(.52, 0, -.25); g.fillStyle = "rgba(4,6,10,.30)"; g.beginPath(); g.ellipse(p[0], p[1] + .5, 17, 2.6, 0, 0, 7); g.fill(); if (sips > 0) sips -= dt; var give = j && t < .36, sip = sips > 0 && sips < 1.7; person("driver", p[0], p[1], 1.78 * p[2] / 100, 1, null, { near:sip ? [9, 88] : give ? [20 + t * 14, 62] : [14, 58 + Math.sin(tm * .9) * .6], far:[13, 57], fist:give || sip, tip:sip ? -.26 : j ? .10 : Math.sin(tm * .5) * .08, held:sip ? function(z){ g.save(); g.translate(z[0] + 1, -z[1] - 2); g.rotate(.9); R(-2.6, -5, 5.2, 10, "#0c0e13"); R(-2, -4.4, 4, 8.8, "#2f7de0"); R(-2, -4.4, 1.2, 8.8, "#8fc0ff"); g.restore(); } : null }); if (sip && sips < .5) star(p[0] + 8, p[1] - 86, Math.sin(sips / .5 * Math.PI) * 6);
+}
+
+/* ---------- the car wash next door: a portal goes over the car three times ---------- */
+var foam = null, beads = [], gx = 0, washT = 0, dirty = null, clean = null, washKey = "", said = "", cars = null; var LONG = 11.2;
+function washRoom(first){
+  var q = T.wash, i, x, y, p, im = img("wash"), cx, u, n = dark(); if (washKey !== fitKey || first || !dirty){ washKey = fitKey; var w = (L + PAD * 2) * Z; dirty = mk(w, CH * Z); clean = mk(w, CH * Z); foam = mk(L + PAD * 2, CH); paintCar({ rot:0, dirt:Math.max(.02, S.dirtLevel || 0), exact:1 }, dirty); ref = null; carKey = ""; car({ rot:0, dirt:0, exact:1 }); clean.getContext("2d").drawImage(carC, 0, 0); outline(); beads = []; said = ""; }
+  var a = outline().a, roll = clamp(1 - q / 1.0, 0, 1), xc = 222 - roll * roll * 300, cl = xc - L / 2, lo = cl - 34, hi = cl + L + 34, ph = q < 1.2 ? 0 : q < 3.7 ? 1 : q < 7.1 ? 2 : q < 10 ? 3 : 4; u = ph === 1 ? (q - 1.2) / 2.5 : ph === 2 ? (q - 3.7) / 3.4 : ph === 3 ? (q - 7.1) / 2.9 : ph; gx = ph === 0 ? lo : ph === 1 ? lo + (hi - lo) * u : ph === 2 ? hi - (hi - lo) * u : ph === 3 ? lo + (hi - lo) * u : hi; washT = q;
+  aim(ph === 0 ? 220 : ph === 4 ? 222 : 220 + (gx - 220) * .22, gy - 74, ph === 0 ? 1.04 : ph === 4 ? 1.16 : 1.12); look(first, -40, 480, hz + 190); R(-60, 0, 560, h + 60, "#9fb0ba"); if (im){ g.imageSmoothingEnabled = Z > 2 || cam.k > 1.02; if (hz > 238) g.drawImage(im, 0, 1, im.naturalWidth, 3, -40, -4, 520, hz - 234); g.drawImage(im, -40, hz - 240, 520, 430); if (h > hz + 188) g.drawImage(im, 0, im.naturalHeight - 5, im.naturalWidth, 4, -40, hz + 187, 520, h - hz - 186); }
+  if (n > .4) for (i = -2; i < 3; i++){ p = at(-1.7 + 3.4 * i - 1.7 + 1.7, 2.97, -3.27); x = at(-1.7 + 3.4 * i + .97, 2.12, -3.27); R(p[0] - .97 * p[2], p[1], x[0] - p[0] + .97 * p[2], x[1] - p[1], "rgba(8,14,38,.86)"); }
+  /* lights that run along the wall with the machine */
+  add(function(){ p = at(0, 4.15, -3.15); for (i = 0; i < 26; i++){ var X0 = -40 + i * 20, z = .5 + .5 * Math.sin(tm * 6 - i * .7); glow(X0, p[1], 12, ph === 1 ? "255,90,190" : ph === 2 ? "80,170,255" : ph === 3 ? "255,220,120" : "90,215,255", .35 * z); } });
+  var back = img("gback"), front = img("gfront"), sh = ph === 2 ? Math.sin(tm * 38) * .3 : 0; if (back) g.drawImage(back, 150 + gx - 220, hz - 140, 140, 240); var word1 = ["WELCOME", "FOAM", "BRUSH", "RINSE + DRY", "ALL CLEAN"][ph]; p = at(0, 3.22, 1.98); R(gx - 26, p[1] - 6.4, 52, 12.8, "#08121c"); word(word1, gx, p[1] + .6, 9.4, ph === 4 ? "#7dffb0" : "#ffd23a");
+  /* the car: clean where the brushes have been */
+  var cxB = ph < 2 ? 1e9 : ph === 2 ? gx : -1e9, put = function(cv, x0, x1, flip){ x0 = Math.max(cl - PAD, x0); x1 = Math.min(cl + L + PAD, x1); if (x1 <= x0) return; var s = cv.width / (L + PAD * 2); g.drawImage(cv, (x0 - cl + PAD) * s, 0, (x1 - x0) * s, cv.height, x0, gy + 6 - CH + 14 + sh, x1 - x0, CH); }; g.imageSmoothingEnabled = Z > 2 || cam.k > 1.02;
+  g.save(); g.beginPath(); g.rect(-60, gy + 7, 560, 70); g.clip(); g.globalAlpha = .30; g.translate(0, (gy + 7) * 2); g.scale(1, -1); g.translate(0, (gy + 6) * .4); g.scale(1, .6); put(dirty, -1e9, cxB); put(clean, cxB, 1e9); g.restore(); g.fillStyle = "rgba(6,10,16,.42)"; g.beginPath(); g.ellipse(xc, gy + 7, L * .52, 7, 0, 0, 7); g.fill(); put(dirty, -1e9, cxB); put(clean, cxB, 1e9);
+  /* foam sticks to the car and slides down; the brush takes it away */
+  var fc = foam.getContext("2d"), H0 = CH - 14; if (ph === 1){ for (i = 0; i < 22; i++){ x = gx - cl + PAD + (Math.random() - .6) * 34; if (x < PAD || x > PAD + L) continue; var tp = a[Math.floor(x)] || 0; if (!tp) continue; y = H0 - tp + Math.pow(Math.random(), 1.4) * (tp - 8); var fcol = [["#ffffff", "#b9cfe0"], ["#ffc4e2", "#d983b4"], ["#c4e4ff", "#7fb2de"], ["#fff0b0", "#dcb95c"], ["#f6fbff", "#a9c4d8"]][Math.floor(x / 15 + Math.random() * 1.1) % 5], fr = 1.8 + Math.random() * 3.6; fc.fillStyle = fcol[1]; fc.beginPath(); fc.arc(x + .5, y + .9, fr + .5, 0, 7); fc.fill(); fc.fillStyle = fcol[0]; fc.beginPath(); fc.arc(x, y, fr, 0, 7); fc.fill(); fc.fillStyle = "#ffffff"; fc.fillRect(x - fr * .4, y - fr * .5, 1.2, 1); } }
+  if (ph === 2){ x = gx - cl + PAD - 4; fc.clearRect(x, 0, L + PAD * 2, CH); } if (ph >= 1 && ph < 3){ fc.save(); fc.globalCompositeOperation = "destination-in"; fc.imageSmoothingEnabled = true; fc.drawImage(dirty, 0, 0, L + PAD * 2, CH); fc.restore(); g.globalAlpha = .95; g.drawImage(foam, cl - PAD, gy + 6 - CH + 14 + sh); g.globalAlpha = 1; if (Math.random() < dt * 22 && u > .2){ x = cl + Math.random() * L; if (ph === 1 ? x < gx : x < gx - 20) bit({ x:x, y:gy - 6 - Math.random() * 22, vx:0, vy:10, g:60, t:0, l:1, s:2.6, a:.9, c:"#ffffff", puff:1, floor:gy + 8 }); } }
+  if (ph === 1){ nozzles(a, cl, [["255,120,200", -9], ["110,190,255", 0], ["255,214,90", 9]], .5); }
+  if (ph === 2){ topBrush(a, cl); wetBeads(a, cl); jets(a, cl, 22); }
+  if (ph === 3){ if (u < .55) jets(a, cl, -8); dryer(a, cl, u); } beadsDraw(cl, a); fly(0);
+  if (front){ var cut = 62; g.drawImage(front, 0, 0, front.naturalWidth, cut * 2, 150 + gx - 220, hz - 140, 140, cut); g.globalAlpha = .13; g.drawImage(front, 0, cut * 2, front.naturalWidth, front.naturalHeight - cut * 2, 150 + gx - 220, hz - 140 + cut, 140, 270 - cut); g.globalAlpha = 1; R(gx - 27, hz - 140 + cut - 1.6, 54, 1.6, "#0a0c10"); } if (ph === 2) sideBrush(); mist(ph);
+  /* clean: a light goes over the paint */
+  if (ph === 4){ u = (q - 10) / 1.2; g.save(); g.beginPath(); g.rect(cl, gy - 130, L, 140); g.clip(); var tmp = foam; fc.globalCompositeOperation = "copy"; fc.drawImage(clean, 0, 0, L + PAD * 2, CH); fc.globalCompositeOperation = "source-in"; x = PAD - 40 + u * (L + 80); var e = fc.createLinearGradient(x - 26, 0, x + 26, 12); e.addColorStop(0, "rgba(255,255,255,0)"); e.addColorStop(.5, "rgba(255,255,255,.62)"); e.addColorStop(1, "rgba(255,255,255,0)"); fc.fillStyle = e; fc.fillRect(0, 0, L + PAD * 2, CH); fc.globalCompositeOperation = "source-over"; g.drawImage(tmp, cl - PAD, gy + 6 - CH + 14); g.restore(); for (i = 0; i < 6; i++){ var s = clamp(u * 1.9 - i * .16, 0, 1); x = PAD + L * (.12 + i * .15); star(cl + x - PAD, gy + 6 - (a[Math.floor(x)] || 30) * (i % 2 ? .92 : .6), Math.sin(s * Math.PI) * 9); } }
+  if (word1 !== said){ said = word1; if (ph === 4) SND.play("g_chime", { gain:.45, rate:1.2 }); else if (ph) X.snd("relay_click", { gain:.4 }); }
+  SND.loop("g_spray", ph === 1 ? .30 : ph === 2 ? .20 : ph === 3 && u < .55 ? .34 : 0, ph === 1 ? .9 : 1.05); SND.loop("g_brush", ph === 2 ? .46 : 0, .96 + Math.sin(tm * 2) * .04); SND.loop("g_dry", ph === 3 ? .15 + .32 * sm(.3, .6, u) : 0, .8 + .25 * sm(.2, .7, ph === 3 ? u : 0));
+}
+function topOf(a, cl, x){ return gy + 6 - (a[clamp(Math.floor(x - cl + PAD), 0, a.length - 1)] || 0); }
+/* coloured foam from the beam, clear water from the jets */
+function nozzles(a, cl, cols, al){ var y0 = at(0, 2.9, 0)[1]; cols.forEach(function(c){ var x = gx + c[1], y1 = Math.min(gy + 6, topOf(a, cl, x)), e = g.createLinearGradient(0, y0, 0, y1); e.addColorStop(0, "rgba(" + c[0] + "," + al + ")"); e.addColorStop(1, "rgba(" + c[0] + ",.12)"); g.fillStyle = e; g.beginPath(); g.moveTo(x - 1, y0); g.lineTo(x + 1, y0); g.lineTo(x + 11, y1); g.lineTo(x - 11, y1); g.fill(); for (var i = 0; i < 9; i++){ var u = (tm * 3.1 + H1(i + c[1])) % 1, w = (H1(i * 3 + Math.floor(tm * 3.1 + H1(i + c[1]))) - .5) * 20 * u; g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(x + w, y0 + (y1 - y0) * u, 1.7, 3.4); } }); }
+function jets(a, cl, off){ var y0 = at(0, 2.9, 0)[1], i, x, y1; g.strokeStyle = "rgba(214,238,255,.62)"; g.lineWidth = .9; g.beginPath(); for (i = 0; i < 26; i++){ x = gx + off + (H1(i) - .5) * 14; var x1 = x + (H1(i + 30) - .5) * 34; y1 = Math.min(gy + 6, topOf(a, cl, x1)); var u = (tm * 4 + H1(i + 60)) % 1, v = Math.min(1, u + .22); g.moveTo(x + (x1 - x) * u, y0 + (y1 - y0) * u); g.lineTo(x + (x1 - x) * v, y0 + (y1 - y0) * v); if (u > .8 && Math.random() < .5) bit({ x:x1, y:y1, vx:(Math.random() - .5) * 70, vy:-30 - Math.random() * 40, g:260, t:0, l:.35, s:1.1, a:.85, c:"#e6f4ff" }); } g.stroke(); }
+/* the big brush lies across the car: we see its end. It rolls on the outline of the car */
+function topBrush(a, cl){
+  var r = 21, best = 1e9, i, x = gx; for (i = -r; i <= r; i += 2){ var y = topOf(a, cl, x + i) - Math.sqrt(Math.max(0, r * r - i * i)); best = Math.min(best, y); } best = Math.max(best, at(0, 2.7, 0)[1] + r); topBrush.y = topBrush.y === undefined || Math.abs(topBrush.y - best) > 60 ? best : ease(topBrush.y, best, 14); var cy = topBrush.y + 3, t = tm * 13; p = at(0, 2.94, 0); R(x - 2.4, p[1], 4.8, cy - p[1], "#0c0e13"); R(x - 1.4, p[1], 2.8, cy - p[1], "#aab3bd"); var p;
+  for (i = 0; i < 26; i++){ var q = i / 26 * 6.283 + t, l = r * (1.04 + .16 * H1(i) + .08 * Math.sin(tm * 40 + i)), ex = x + Math.cos(q + .5) * l, ey = cy + Math.sin(q + .5) * l, lim = topOf(a, cl, ex) + 3; if (ey > lim) ey = lim; g.strokeStyle = i % 3 === 0 ? "#8fd0ff" : i % 3 === 1 ? "#2f7de0" : "#1c4f9c"; g.lineWidth = 4.6; g.lineCap = "round"; g.beginPath(); g.moveTo(x, cy); g.quadraticCurveTo(x + Math.cos(q) * l * .6, cy + Math.sin(q) * l * .6, ex, ey); g.stroke(); }
+  g.fillStyle = "#0c0e13"; g.beginPath(); g.arc(x, cy, 6, 0, 7); g.fill(); g.fillStyle = "#c9d1da"; g.beginPath(); g.arc(x, cy, 4.6, 0, 7); g.fill(); R(x + Math.cos(t) * 2.6 - .8, cy + Math.sin(t) * 2.6 - .8, 1.6, 1.6, "#3a414d"); if (Math.random() < dt * 60){ q = Math.random() * 6.283; bit({ x:x + Math.cos(q) * r, y:cy + Math.sin(q) * r * .8, vx:Math.cos(q) * 70, vy:Math.sin(q) * 60 - 30, g:190, t:0, l:.6, s:1 + Math.random() * 1.8, a:.9, c:Math.random() < .5 ? "#ffffff" : "#cfe9ff" }); }
+}
+function sideBrush(){
+  var x = gx + 17, y0 = at(0, 2.05, 1.3)[1], y1 = gy + 14, top = at(0, 2.9, 1.3)[1], i, k, w = 15, t = tm * 14, e; R(x - 1.6, top, 3.2, y0 - top, "#0c0e13"); R(x - .9, top, 1.8, y0 - top, "#aab3bd");
+  /* loose ends stand out on both sides, then the drum, then the strips that wind round it */
+  g.lineCap = "round"; g.lineWidth = 2; for (i = 0; i < 44; i++){ var y = y0 + 2 + (y1 - y0 - 4) * i / 43, l = w + 2.6 + Math.sin(tm * 37 + i * 2.3) * 1.8, d = 3 + Math.sin(tm * 29 + i) * 1.6; g.strokeStyle = ["#1c4f9c", "#2f7de0", "#8fc4ff"][i % 3]; g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x - l, y + d); g.moveTo(x + 6, y); g.lineTo(x + l, y + d); g.stroke(); }
+  e = g.createLinearGradient(x - w, 0, x + w, 0); e.addColorStop(0, "#143c7a"); e.addColorStop(.4, "#2f7de0"); e.addColorStop(1, "#102f60"); g.fillStyle = e; g.fillRect(x - w + 1, y0, w * 2 - 2, y1 - y0);
+  for (k = 0; k < 9; k++){ var on = false; g.lineWidth = 3.4; g.strokeStyle = k % 3 === 0 ? "rgba(236,247,255,.95)" : k % 3 === 1 ? "rgba(110,178,255,.95)" : "rgba(24,76,156,.95)"; g.beginPath(); for (i = 0; i <= 16; i++){ var yy = y0 + (y1 - y0) * i / 16, a = t + k * .698 + i * .30 + Math.sin(tm * 20 + i) * .05; if (Math.cos(a) > .06){ var X0 = x + Math.sin(a) * (w - 1); if (on) g.lineTo(X0, yy); else g.moveTo(X0, yy); on = true; } else on = false; } g.stroke(); }
+  R(x - 9, y0 - 3.6, 18, 4.4, "#0c0e13"); R(x - 8, y0 - 3, 16, 2.4, "#c9d1da");
+}
+/* water left on the paint in beads; the blower chases it off */
+function wetBeads(a, cl){ for (var i = 0; i < 3; i++) if (beads.length < 130){ var x = gx + 8 + Math.random() * 14 - cl; if (x > 4 && x < L - 4){ var t = a[Math.floor(x + PAD)] || 0; if (t > 20) beads.push({ x:x, y:t * (.35 + Math.random() * .6), s:.7 + Math.random() * 1.2, v:0 }); } } }
+function beadsDraw(cl, a){ beads = beads.filter(function(b){ b.y -= dt * (1 + b.s * 1.6); if (washT > 7.1 && washT < 10 && cl + b.x < gx + 6 && gx - cl - b.x < 40){ b.v += dt * 420; } b.x -= b.v * dt; if (b.v > 60){ bit({ x:cl + b.x, y:gy + 6 - b.y, vx:-90 - Math.random() * 90, vy:-20 - Math.random() * 50, g:210, t:0, l:.5, s:b.s, a:.9, c:"#eaf6ff" }); return false; } if (b.y < 12) return false; R(cl + b.x, gy + 6 - b.y, b.s, b.s * 1.5, "rgba(236,248,255,.85)"); return true; }); }
+function dryer(a, cl, u){ if (u < .15) return; var y0 = at(0, 2.9, 0)[1], i; add(function(){ for (i = 0; i < 3; i++){ var x = gx - 12 + i * 12, y1 = Math.min(gy, topOf(a, cl, x)), e = g.createLinearGradient(0, y0, 0, y1); e.addColorStop(0, "rgba(255,226,150,.26)"); e.addColorStop(1, "rgba(255,226,150,0)"); g.fillStyle = e; g.beginPath(); g.moveTo(x - 3, y0); g.lineTo(x + 3, y0); g.lineTo(x + 9, y1); g.lineTo(x - 9, y1); g.fill(); } }); g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = .8; g.beginPath(); for (i = 0; i < 16; i++){ var X0 = gx - 14 + H1(i) * 28, v = (tm * 5 + H1(i + 8)) % 1, yy = y0 + (Math.min(gy, topOf(a, cl, X0)) - y0) * v; g.moveTo(X0, yy); g.lineTo(X0, yy + 8); } g.stroke(); }
+function mist(ph){ if (ph < 1 || ph > 3) return; for (var i = 0; i < 6; i++){ var x = gx + (H1(i) - .5) * 90 + Math.sin(tm * .7 + i) * 14, y = gy - 10 - H1(i + 9) * 40; g.fillStyle = "rgba(232,246,255," + (ph === 3 ? .06 : .11) + ")"; g.beginPath(); g.ellipse(x, y, 30 + H1(i + 3) * 26, 12, 0, 0, 7); g.fill(); } }
+
+/* ---------- what is heard outside ---------- */
+function air(){ var n = dark(), c = cond(), wet = /rain|storm/.test(c), out = place === "lot" ? 1 : .15; SND.loop("g_day", n < .5 && !wet ? .20 * out : 0); SND.loop("g_night", n >= .5 && !wet ? .16 * out : 0); SND.loop("g_rain", wet ? .30 * out : 0, c === "storm" ? 1.1 : 1); SND.loop("g_store", place === "store" ? .26 : 0); var f = place === "lot" ? T.flow : 0; if (ev()) SND.loop("g_charge", f * .22); else { SND.loop("g_pump", f * .15); SND.loop("g_flow", f * .40, .82 + S.fuel / 100 * .62); } }
+
+/* ---------- one frame ---------- */
+var place = "lot", fade = 0, wants = "lot", shown = "";
+function frame(cv, d, now){
+  T = X.T(); dt = d; tm = now; var cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !window.SHOP_ROOM) return; h = Math.round(ch / cw * W); gy = Math.round(h * .80); hz = gy - 92; Z = clamp(Math.ceil(cw * (window.devicePixelRatio || 1) / W), 2, 3); if (cv.width !== W * Z || cv.height !== h * Z){ cv.width = W * Z; cv.height = h * Z; } g = cv.getContext("2d");
+  wants = T.wash ? "wash" : X.page() === "shop" ? "store" : "lot"; if (wants !== place){ fade += dt * 5; if (fade >= 1){ fade = 1; if (place === "store") carryOut(); place = wants; if (place === "wash"){ var m = T.man; m.has = m.latch = m.back = false; m.job = ""; m.nx = undefined; m.ny = undefined; m.px = HOME; T.nozzle = 0; T.inCar = false; wipe = null; } if (place === "store"){ SND.play("g_chime", { gain:.5 }); bag = 0; } bits = []; rings = []; } } else fade = Math.max(0, fade - dt * 4);
+  if (T.wash && place === "wash" && fade < .5) T.wash += dt; var first = shown !== place; shown = place; g.setTransform(Z, 0, 0, Z, 0, 0); g.globalAlpha = 1; g.imageSmoothingQuality = "low"; fitCar(); if (typeof pxSolidTick === "function") pxSolidTick();          /* the car's own picture is finished here too, not only on the road */ if (receipt > 0 && receipt < 3) receipt += dt;
+  if (place === "store") store(first); else if (place === "wash") washRoom(first); else { if (first){ wasT = null; carKey = ""; prof = prof; } lot(); if (tm - (frame.snap || -9) > 1){ frame.snap = tm; if (!snap) snap = mk(88, 50); var s = snap.getContext("2d"); s.imageSmoothingEnabled = true; var q = cv.width * 50 / 88; s.drawImage(cv, 0, clamp(cv.height * .80 - q * .72, 0, Math.max(0, cv.height - q)), cv.width, q, 0, 0, 88, 50); } }
+  g.setTransform(Z, 0, 0, Z, 0, 0); 
+  if (fade > 0){ var f = fade * fade * (3 - 2 * fade); if (wants === "wash" || place === "wash"){ g.fillStyle = "#1f5fa8"; for (var i = 0; i < 11; i++){ var H0 = h * 1.12 * clamp(f * 1.5 - H1(i) * .5, 0, 1); g.fillRect(i * 40, 0, 41, H0); g.fillStyle = i % 2 ? "#2f7de0" : "#1f5fa8"; } } else { g.fillStyle = "rgba(6,8,12," + f + ")"; g.fillRect(0, 0, W, h); } }
+  air();
+}
+/* back at the car: what was bought goes into the trunk */
+function carryOut(){ (T.bought || []).forEach(function(id, i){ if (id !== "drink") T.toss.push({ id:id, t:-.35 - i * .30 }); }); T.bought = []; T.buy = []; bag = 0; }
+return { frame:frame, load:function(all){ img(kind()); img((ev() ? "volt" : "pump") + (dark() > .3 ? "n" : "")); if (all) ["store", "wash", "gback", "gfront"].forEach(img); },
+  start:function(){ guest = null; nextAt = .4; birds = null; bits = []; rings = []; receipt = 0; lensIn = 0; wipe = null; hoseM = null; bells = 0; place = "lot"; fade = 0; shown = ""; wasT = null; SND.ready(); }, stop:function(){ SND.tick(true); }, long:LONG,
+  click:function(){ clickAt = tm; SND.play("g_click", { gain:.9 }); }, sip:function(){ sips = 2.6; }, tap:function(){ if (place === "wash" && T.wash < 10) T.wash = 10; else if (birds) birds.forEach(function(b, i){ if (!b.a && !b.gone) b.a = .001 + i * .02; }); },
+  get place(){ return place; }, get busy(){ return !!(T && (T.man.has || T.man.latch)); }, out:function(){ if (T) T.man.out = true; }, guests:function(){ return nGuest; }, get cam(){ return cam; } };
+};

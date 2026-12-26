@@ -76,7 +76,7 @@ function load(){
     KEEP.forEach(function(k){ var v = d.s[k]; if (v === undefined || v === null) return; if (S[k] !== undefined && S[k] !== null && typeof S[k] !== typeof v) return; if (typeof v === "number" && !isFinite(v)) return; S[k] = v; });
     S.runEarnedFrom = S.earned || 0;
     if (d.snd && d.snd.antilag === true){ SND.antilag = true; $("antilagBtn").setAttribute("aria-pressed", "true"); $("antilagBtn").textContent = "Anti-lag: On"; }
-    SND.straight = S.exhaustType === "straight";
+    SND.straight = S.exhaustType === "straight" || S.exhaustType === "open";
     Object.assign(RECORDS, d.records || {});
     S.ownedBodies = S.ownedBodies || {}; if (!Object.keys(S.ownedBodies).length) S.ownedBodies[0] = true;
     LOOKS.restore(d.s, d.body);

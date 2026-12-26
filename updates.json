@@ -1,7 +1,22 @@
 {
   "game": "Loud Pedal",
-  "version": "1.5.0",
+  "version": "1.6.2",
   "updates": [
+    {
+      "v": "1.6.2",
+      "date": "2026-12-24",
+      "title": "Exit menu fix, catalog GitHub-only"
+    },
+    {
+      "v": "1.6.1",
+      "date": "2026-12-24",
+      "title": "Exit menu fix"
+    },
+    {
+      "v": "1.6.0",
+      "date": "2026-12-24",
+      "title": "Auction, crews + car check"
+    },
     {
       "v": "1.5.0",
       "date": "2026-12-24",

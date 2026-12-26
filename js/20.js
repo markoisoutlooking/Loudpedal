@@ -1,194 +1,58 @@
 
-/* =====================================================================
-   A run holds full gas while the rollers let the revs climb. Every physics
-   step hands over S.dynoTq, the torque the engine really made just then, with
-   its parts, tune, boost lag, heat and wear. Runs live on the car's own record
-   (__tune.now().dyno), so they are saved and sold with it.
-   ===================================================================== */
-window.DYNO = (function(){
+/* Money numbers. Every dollar amount on the page is drawn as digital dashboard digits.
+   The digits are vector shapes that take the size and colour of the text they replace;
+   the amount itself stays next to them as hidden text, so code and screen readers still
+   read it. While driving, a small panel by the Menu button shows the balance and the
+   change for a few seconds after the money moves. */
+(function(){
 "use strict";
-var K = __tune, N = 60, KEEP = 3, R = null, auto = "", gas = false, nos = false, cmp = -1, tune = false, on = null, back = "freeroam", spd = [0, 0, 0], car = -1, dirty = true, note = "", cv = $("dyG").firstChild, dc = $("dyD").firstChild, ev = { cv:$("dyE").firstChild, fill:true }, eng2 = false, ndl = [0, 0, 0], topHp = 0;
-var runs = function(){ var t = K.now(); if (!Array.isArray(t.dyno)) t.dyno = []; return t.dyno; };
-var hpOf = function(nm, rpm){ return nm * rpm / 9549 * 1.341; };
-var metric = function(){ return S.units !== "mph"; }, tq = function(nm){ return metric() ? nm : nm * 0.73756; }, tqU = function(){ return metric() ? "Nm" : "lb-ft"; };
-var fmt = function(n){ return Math.round(n).toLocaleString("en-US"); }, r100 = function(n){ return fmt(Math.round(n / 100) * 100); };
-var loss = function(){ return S.drivetrain === "awd" ? 0.80 : 0.85; };
-
-/* ---------- the run ---------- */
-function setup(){                                         /* what is on the car that changes the power */
-  var t = K.now(), o = {}; ["ecu","air","exh","cams","forged","turbo","kit","cool","e85","meth"].forEach(function(p){ if (K.useful(p)) o[p] = t.fit[p] || 0; });
-  ["boost","timing","mix","cam","rev","shot"].forEach(function(k){ if (K.usefulSet(k, t) && (k !== "shot" || nos)) o[k] = K.val(t, k); }); o.nos = nos ? t.fit.nos || 0 : 0; return o;
+var $ = function(i){ return document.getElementById(i); }, FIND = /[+\-−]?\$\d[\d,]*(?![\dkK])/g, BOX = { uiHomeCash:1, gCash:1, uiResCash:1, shopMoney:1 }, COIN = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEMAAABDCAMAAADwFEhBAAAAwFBMVEUVEhy3aRf+ykUVEhz+2Wv+6aL+01T71Yn+9M72tjSSUxBvRw77wTuoXBL+4nz+5pOUZBb++urvpSbNlynNnGnNoHXlliC2dxnrvEH/8LmCTw52UBLfjRzKojStfSCugyX5zHe9gB29jmOVcB/4zoP97skAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC6w1QmAAAAQHRSTlMA/////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATiD8QwAAA3JJREFUeJyt2ItWozAQBmCBBJpwKbaI1lp70X3/V9yZZHIlKdXd/7TaesjnTEiw+PS0lmr1iHuDw/wL8Pw7hgaH+RFjgI2KITaGeZCwABr0/QAPzTwmbLw8O2KjmFUFiSWgDfx6OPA1JChiu/Ve6jdocCzlLmFGDRAOecHQG3xut/Dc5BFH4KDhxaSHTBPHn22VkUcCou9xdIMRkMs0AYQIElnEEgMRTeOICxNCI1hKDvEJONoImmBMqOhScggQBxXGGBCNTzBDIAJvNDLECBCcCBCEI6SUt9vNEF3XoYLCMLAIQYMnCCGLaZoKKxCC88IiQxGQBSEkEgW3gkEYQj5SVRtF1HXtEZPERpAoCnzpEDiuBoTVHuKMgICxkyZ0tFCWZa8IgJzxIKGQUgURLMYhZKhO7hEFCcqAwAvfwBO+ShS89JA3jDE8wq5OS/AgZYTYZpzhFrhMEqFRe4VYw9tm0hLmXMQJmkkRtLQKTSSEqBkwcAOUW2PgmqSlxXMCGGWpNoA11Ga0l5yuY7cpOpvLXtA4nU6eAVcnIuBXM3YzpzMn4Oo4nQKDG6NTBJN2TcggVlgaMP+NaoWIThbpWAFWQrfHGIMbwxBZgxshMKrqjyLQsESZNWrP8JFnqsMQUO+6wVQd5zP1QkavCT1t4RpfGHjlVmWcg/kQPRJNmTJ4aOB6gkv9Yk7hut+xplkuBU16BmNknEOjgUWHF4/sipLGYMwZEGOosUJMGUKVbwzmGV9fX3ZOmwZ2IP5Zzgpp43OEmM2PF4LmcumzQi0XhhDjJ8RegzQhFkYdE6Exjp4hhNrzvY+Ee61IGF4rNKswI0EhyZXKeboVNL6/33aY3nWRMrgzdjus4tUzLgjsraHm4AHCtYIIEntCaB75feIYEmjsFQGI29zeRqFdw/wyjsfAAEQJ+8DAqxuXnmGEgTo5xh9idlSKQeh4GS9P+Oiy2x2xiDEkqJvr9UqIGxJ1MRARd0LdXFWgJU+IjMERx2NMIPKqM89zz5JRn8DnudVJf8h1yJwX7hEWKYpUKZGQIQgBQpcyJ4RVQiNowNmcZ+fQeCfcIRCBffQKp17KcfwI07YPEep+zhjqAfmAZ9sGwvpNIZVhDNmGxoN3p1RGynj8Jrmq5Ps7PFTaFp8E/OxuvYqM3/7bAPP+f/598UvAo1aP+AuUq25Ndc91DwAAAABJRU5ErkJggg==";
+/* ---- one digit is 58 wide and 100 high, bars are 15 thick (18 in small text, so they stay readable) ---- */
+var W = 58, G = 1.8, STEP = { ",":24, "+":56, "-":50 }, ON = { 0:"abcdef", 1:"bc", 2:"abged", 3:"abgcd", 4:"fgbc", 5:"afgcd", 6:"afgedc", 7:"abc", 8:"abcdefg", 9:"abcdfg", $:"afgcd", "-":"g", "+":"g" };
+function bar(x0, y0, x1, y1, T){ var h = T / 2 - .4, a = x0 + G, b = x1 - G;
+  if (y0 === y1) return "M" + [a, y0, a + h, y0 - h, b - h, y0 - h, b, y0, b - h, y0 + h, a + h, y0 + h].join(" ") + "Z";
+  a = y0 + G; b = y1 - G; return "M" + [x0, a, x0 + h, a + h, x0 + h, b - h, x0, b, x0 - h, b - h, x0 - h, a + h].join(" ") + "Z"; }
+function segs(x, T){ var l = x + T / 2, r = x + W - T / 2, t = T / 2, m = 50, d = 100 - T / 2; return { a:bar(l, t, r, t, T), g:bar(l, m, r, m, T), d:bar(l, d, r, d, T), f:bar(l, t, l, m, T), e:bar(l, m, l, d, T), b:bar(r, t, r, m, T), c:bar(r, m, r, d, T) }; }
+var made = {};
+function digits(txt, ghost){
+  var key = txt + (ghost ? "g" : ""); if (made[key]) return made[key]; var T = ghost ? 15 : 18, on = "", off = "", x = 0, s = txt.replace("−", "-"), i, c;
+  for (i = 0; i < s.length; i++){ c = s[i];
+    if (c === ","){ on += "M" + [x + 1, 87, x + 13, 87, x + 13, 101, x + 4, 116, x - 3, 116, x + 1, 101].join(" ") + "Z"; x += STEP[c]; continue; }
+    if (c === "+" || c === "-"){ on += "M" + [x, 43, x + 40, 43, x + 40, 57, x, 57].join(" ") + "Z"; if (c === "+") on += "M" + [x + 13, 30, x + 27, 30, x + 27, 41.5, x + 13, 41.5].join(" ") + "Z" + "M" + [x + 13, 58.5, x + 27, 58.5, x + 27, 70, x + 13, 70].join(" ") + "Z"; x += STEP[c]; continue; }
+    if (c === "1" && !ghost) x -= W - T; var g = segs(x, T), k; for (k in g) if (ON[c].indexOf(k) >= 0) on += g[k]; else if (ghost && c !== "$") off += g[k];
+    if (c === "$") on += "M" + [x + 24, -11, x + 34, -11, x + 34, -1.5, x + 24, -1.5].join(" ") + "Z" + "M" + [x + 24, 101.5, x + 34, 101.5, x + 34, 111, x + 24, 111].join(" ") + "Z"; x += W + 15; }
+  if (Object.keys(made).length > 400) made = {};
+  return made[key] = '<svg viewBox="0 0 ' + (x - 15 + 9) + ' 100" aria-hidden="true"><g transform="translate(9 0) skewX(-5)">' + (off ? '<path class="off" d="' + off + '"/>' : "") + '<path d="' + on + '"/></g></svg>';
 }
-function changed(a, b){
-  var o = []; if (a.eng !== b.eng) return [ENGINES.find(function(e){ return e.id === b.eng; }).name + " engine"];
-  Object.keys(b.set).forEach(function(k){ var x = a.set[k], y = b.set[k]; if (x === y) return;
-    if (K.SET[k]){ o.push(K.SET[k].name + " " + (x === undefined ? "" : K.show(k, x) + " to ") + K.show(k, y)); return; }
-    var P = K.PARTS[k]; o.push(k === "nos" ? (y ? "nitrous on" : "nitrous off") : P.name + (y ? ": " + P.stages[y - 1] : " taken off")); });
-  return o;
+function bright(el){   /* is it sitting on a light button? then keep the button's own ink */
+  for (; el && el !== document.body; el = el.parentElement){ var c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g); if (c && (c.length < 4 || +c[3] > .6)) return c[0] * .3 + c[1] * .59 + c[2] * .11 > 120; } return false;
 }
-function begin(){ topHp = 0; R = { nm:[], n:[], boost:0, from:S.rpm, t:0, at:S.rpm, still:0 }; S.chargeTemp = 32; S.boost = 0; S.limp = false; S.temp = clamp(S.temp, 84, 92); if (nos) S.nos = 100; dirty = true; }
-function finish(ok, why){
-  var r = R, wasAuto = auto; R = null; auto = ""; gas = false; S.nosHeld = false; dirty = true; buttons();
-  if (!ok){ note = why || ""; return; }
-  var L = runs(), E = eng(), out = [], pk = [0, 0], pt = [0, 0], w = 0;
-  for (var i = 0; i <= N; i++){ var v = r.n[i] ? r.nm[i] / r.n[i] : 0; out.push(Math.round(v)); }
-  for (i = 1; i < N; i++) if (!out[i] && out[i - 1] && out[i + 1]) out[i] = Math.round((out[i - 1] + out[i + 1]) / 2);
-  out.forEach(function(v, i){ var rpm = i / N * E.redline, h = hpOf(v, rpm); if (h > pk[0]) pk = [h, rpm]; if (v > pt[0]) pt = [v, rpm]; });
-  L.push({ no:(L.length ? L[L.length - 1].no : 0) + 1, eng:E.id, red:E.redline, nm:out, hp:Math.round(pk[0]), hr:Math.round(pk[1]), tq:pt[0], tr:Math.round(pt[1]), boost:+r.boost.toFixed(2), whp:Math.round(pk[0] * loss()), hot:Math.round(E.electric ? 0 : pk[0] * clamp(S.chargeTemp - 55, 0, 70) * 0.0016 * (r.boost > 0.05 ? 1 : 0)), set:setup() });
-  while (L.length > KEEP) L.shift();
-  cmp = L.length - 2; note = ""; try{ chirp(1); }catch(e){} if (window.__saveGame) __saveGame();
+function swap(node){
+  var p = node.parentElement, t = node.nodeValue; if (!p || t.indexOf("$") < 0 || p.className === "mt" || p.id === "uiMoney" || /^(SCRIPT|STYLE|OPTION|TITLE|TEXTAREA)$/.test(p.tagName) || p.closest("svg")) return;
+  FIND.lastIndex = 0; var m, at = 0, f = document.createDocumentFragment(), alone, box = BOX[p.id]; while (m = FIND.exec(t)){
+    if (m.index > at) f.appendChild(document.createTextNode(t.slice(at, m.index))); at = m.index + m[0].length; alone = m[0].length === t.trim().length;
+    var e = document.createElement("x-cash"); e.className = "mny" + (alone && !box && !bright(p) ? " price" + (m[0][0] === "+" ? " up" : m[0][0] === "$" ? "" : " dn") : ""); e.innerHTML = '<x-t class="mt">' + m[0] + "</x-t>" + digits(m[0], box); f.appendChild(e); }
+  if (!at) return; if (at < t.length) f.appendChild(document.createTextNode(t.slice(at)));
+  if (box){ p.classList.add("mnybox"); var c = new Image(); c.className = "mc"; c.alt = ""; c.src = COIN; f.insertBefore(c, f.firstChild); }
+  else if (!alone && /flex|grid/.test(getComputedStyle(p).display)){ var l = document.createElement("x-line"); l.className = "mnyline"; l.appendChild(f); f = l; }
+  p.replaceChild(f, node);
 }
-function stopRun(why){ if (R || auto) finish(false, why); }
-function step(dt){
-  var E = eng(), full = S.throttle > 0.9, start = E.idle + 200;
-  S.dynoV = S.rpm / (Math.abs(effRatio(Math.min(4, window.carGears ? carGears() : 6))) || 1) * 2 * Math.PI / 60 * WHEEL_R;
-  S.dynoDist = (S.dynoDist + S.dynoV * dt) % 1e6;
-  if (auto === "wait" && S.engineOn && S.rpm <= Math.max(start, 400)) auto = "run";
-  if (!S.engineOn && S.cranking <= 0 && R) return stopRun("The engine stopped.");
-  if (!R){ if (full && S.engineOn && S.rpm < E.redline * 0.35 + 200) begin(); return; }
-  if (S.throttle < 0.5) return stopRun("You let go before the red line. Hold the gas all the way up.");
-  R.t += dt; R.boost = Math.max(R.boost, S.boost); if (nos) S.nosHeld = S.rpm > E.redline * 0.3 && S.nos > 0;
-  if (full && !S.fuelCut){ var i = Math.round(S.rpm / E.redline * N); if (i <= N){ R.nm[i] = (R.nm[i] || 0) + S.dynoTq; R.n[i] = (R.n[i] || 0) + 1; } }
-  if (S.rpm > R.at + 15){ R.at = S.rpm; R.still = 0; } else R.still += dt;
-  if (S.rpm >= E.redline - 25) return finish(true);
-  if (R.still > 1.2 || R.t > 25) finish(S.rpm > E.redline * 0.82, "The engine could not pull to the red line. Check it in the Mechanic tab.");
+function look(n){
+  if (!n.isConnected) return; if (n.nodeType === 3) return swap(n); if (n.nodeType !== 1 || n.textContent.indexOf("$") < 0) return;
+  var w = document.createTreeWalker(n, 4), a = [], x; while (x = w.nextNode()) if (x.nodeValue.indexOf("$") >= 0) a.push(x); a.forEach(swap);
 }
-var baseMode = setMode; setMode = function(m){ if (m === "dyno" && S.mode !== "dyno") back = S.mode; return baseMode.apply(this, arguments); };   /* the place to go back to */
-/* the buttons on this screen work the gas */
-var baseInput = inputTargets;
-inputTargets = function(){ var t = baseInput(); if (S.mode === "dyno" && !S.uiPaused){ if (auto === "wait") t.throttle = 0; else if (auto === "run" || gas) t.throttle = 1; } return t; };
-
-/* ---------- words ---------- */
-function advice(r){
-  var o = [], E = eng(), hr = r.hr, red = r.red;
-  if (S.engDmg > 5) o.push("Engine wear costs " + Math.round(S.engDmg * 0.45) + "% power."); if (S.plugFoul > 0.6) o.push("Dirty spark plugs cost power.");
-  if (E.electric) o.push("Full pull from a standstill."); else {
-    var lim = r.tq * 0.9, a = r.nm.findIndex(function(v){ return v >= lim; }), b = N; while (b > 0 && r.nm[b] < lim) b--;
-    o.push(r.whp + " hp at the wheels. Strongest pull from " + r100(a / N * red) + " to " + r100(b / N * red) + " rpm.");
-    o.push(hr < red * 0.95 ? "Shift soon after " + r100(hr) + " rpm." : "Rev it to the red line before you shift."); }
-  if (r.hot > 7) o.push("Hot boost air costs about " + r.hot + " hp. " + ((K.now().fit.cool || 0) ? "" : "Better cooling gets it back."));
-  return o.join(" ");
-}
-function words(){
-  var L = runs(), n = L[L.length - 1], c = L[cmp], h = "";
-  if (R) return "<span>Measuring. Keep the gas down.</span>"; if (auto === "wait") return "<span>Letting the revs settle.</span>";
-  if (note) return note; if (!n) return "<span>Tap Run for a full pull, or hold Gas and do it yourself.</span>";
-  if (c){ var d = n.hp - c.hp, q = Math.round(tq(n.tq) - tq(c.tq)), s = function(v, u){ return '<b class="' + (v > 0 ? "up" : v < 0 ? "dn" : "") + '">' + (v > 0 ? "+" : "") + v + " " + u + "</b>"; }, w = changed(c, n);
-    h = s(d, "hp") + ", " + s(q, tqU()) + " against run " + c.no + ". " + (w.length ? "Changed: " + w.join(", ") + ". " : "Nothing changed. "); }
-  return h + "<span>" + advice(n) + "</span>";
-}
-
-/* with the engine filling the screen the dials step aside for one line of numbers */
-function line(){ var d = reads(), c = function(v, u, k){ return '<i style="color:' + k + '">' + v + " <small>" + u + "</small></i>"; }; return c(fmt(Math.round(d.rpm / 10) * 10), "rpm", "var(--ink)") + c(fmt(d.hp), d.last ? "best hp" : "hp", "var(--accent)") + (d.E.turbo ? c(d.bar ? Math.max(0, d.boost).toFixed(2) : (Math.max(0, d.boost) * 14.5).toFixed(1), d.bar ? "bar" : "psi", "#7cc4ff") : c(fmt(d.tq), tqU(), "#7cc4ff")); }
-
-/* ---------- drawing ---------- */
-function put(id, html){ var e = $(id); if (e._h !== html){ e._h = html; e.innerHTML = html; } }
-/* what the dials read now: live while there is gas, else the peak of the last run */
-function reads(){
-  var E = eng(), L = runs(), n = L[L.length - 1], gasOn = S.throttle > 0.3 && S.engineOn, live = R || gasOn, t = live ? Math.max(0, S.dynoTq) : 0, last = !live && n && !auto && !note ? n : null, bar = metric();
-  return { E:E, n:n, hp:last ? last.hp : hpOf(t, S.rpm), tq:last ? tq(last.tq) : tq(t), boost:last ? last.boost : S.boost, rpm:S.rpm, last:last, bar:bar };
-}
-var skin = {};                                           /* the parts of a dial that stay put are painted once */
-function face(r, D, key, o){
-  var had = skin[o.id]; if (had && had.key === key) return had.cv; var q = document.createElement("canvas"), z = (r + 3) * 2; q.width = q.height = Math.ceil(z * D); var x = q.getContext("2d"), g, A = Math.PI * 0.78, sw = Math.PI * 1.44, i; x.setTransform(D, 0, 0, D, (r + 3) * D, (r + 3) * D);
-  g = x.createLinearGradient(-r, -r, r, r); [[0, "#f4f7fa"], [.22, "#8d98a5"], [.45, "#3a424c"], [.6, "#6b7582"], [.8, "#d5dce4"], [1, "#59636f"]].forEach(function(s){ g.addColorStop(s[0], s[1]); }); x.beginPath(); x.arc(0, 0, r, 0, 7); x.fillStyle = g; x.shadowColor = "rgba(0,0,0,.8)"; x.shadowBlur = 5 * D; x.fill(); x.shadowBlur = 0;
-  x.beginPath(); x.arc(0, 0, r - 3, 0, 7); x.fillStyle = "#050608"; x.fill(); g = x.createRadialGradient(0, -r * .35, r * .1, 0, 0, r); g.addColorStop(0, "#2a313b"); g.addColorStop(.6, "#14181e"); g.addColorStop(1, "#08090c"); x.beginPath(); x.arc(0, 0, r - 4.5, 0, 7); x.fillStyle = g; x.fill();
-  x.lineWidth = 5; x.strokeStyle = "rgba(255,255,255,.07)"; x.beginPath(); x.arc(0, 0, r - 9, A, A + sw); x.stroke(); if (o.red < 1){ x.strokeStyle = "#d8261c"; x.beginPath(); x.arc(0, 0, r - 9, A + sw * o.red, A + sw); x.stroke(); }
-  var minor = o.parts * (o.parts > 6 ? 2 : 5); for (i = 0; i <= minor; i++){ var big = i % (minor / o.parts) === 0, a = A + sw * i / minor, r1 = r - 6.5, r2 = r1 - (big ? 8 : 4); x.beginPath(); x.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); x.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); x.lineWidth = big ? 2 : 1; x.strokeStyle = i / minor >= o.red ? "#ff6a5c" : big ? "#ffffff" : "#8e97a3"; x.stroke(); }
-  x.font = "800 13px " + o.font; x.textAlign = "center"; x.textBaseline = "middle"; var every = o.parts > 8 ? 2 : 1; for (i = every; i < o.parts; i += every){ a = A + sw * i / o.parts; var t = String(o.mark(i / o.parts)), rr = r - 22 - (t.length > 2 ? 3 : 0); x.fillStyle = i / o.parts >= o.red ? "#ff8577" : "#e6eaef"; x.fillText(t, Math.cos(a) * rr, Math.sin(a) * rr + .5); }
-  skin[o.id] = { key:key, cv:q }; return q;
-}
-/* three round gauges: revs, power, and boost (torque on an engine without a turbo). Needles have weight; a white pointer keeps the best power */
-function dials(){
-  var w = dc.clientWidth, h = dc.clientHeight, D = Math.min(2.2, window.devicePixelRatio || 1); if (!w || !h) return; if (dc.width !== Math.round(w * D) || dc.height !== Math.round(h * D)){ dc.width = Math.round(w * D); dc.height = Math.round(h * D); }
-  var x = dc.getContext("2d"), css = getComputedStyle(document.body), font = css.getPropertyValue("--sign"), P = css.getPropertyValue("--accent").trim() || "#ffc82e", d = reads(), E = d.E, A = Math.PI * 0.78, sw = Math.PI * 1.44, now = performance.now(), dt = Math.min(.05, (now - (dials.t || now)) / 1000); dials.t = now;
-  if (R) topHp = Math.max(topHp, S.fuelCut ? 0 : d.hp);
-  var H = scaleTop(Math.max(d.n ? d.n.hp : 0, topHp, scaleHp()) * 1.04), M = Math.ceil((E.redline + 400) / 1000), T = E.turbo, bk = d.bar ? 1 : 14.5, B = T ? E.turbo.maxBoost * TUNE.boost * 1.2 * bk : scaleTop(tq(topTq()) * 1.04); if (T) B = d.bar ? Math.max(1, Math.ceil(B * 2) / 2) : Math.max(10, Math.ceil(B / 5) * 5);
-  var bv = T ? Math.max(0, d.boost) * bk : d.tq, list = [
-    { id:"rpm", v:d.rpm / 1000 / M, top:M, parts:M, red:E.redline / 1000 / M, mark:function(q){ return Math.round(q * M); }, val:fmt(Math.round(d.rpm / 10) * 10), unit:"rpm", col:"#f1f4f7", hold:0 },
-    { id:"hp", v:d.hp / H, top:H, parts:cuts(H), red:2, mark:function(q){ return short(q * H); }, val:fmt(d.hp), unit:d.last ? "best hp" : "hp", col:P, hold:(R ? topHp : d.last ? d.last.hp : 0) / H },
-    { id:"aux", v:bv / B, top:B, parts:T ? (d.bar ? Math.round(B * 2) : Math.round(B / 5)) : cuts(B), red:2, mark:function(q){ var z = q * B; return T ? (d.bar && B < 3 ? +z.toFixed(1) : Math.round(z)) : short(z); }, val:T ? bv.toFixed(d.bar ? 2 : 1) : fmt(bv), unit:T ? (d.bar ? "bar" : "psi") : tqU(), col:"#59b6ff", hold:0 }];
-  x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, w, h); var r0 = Math.min(h / 2 - 1, w * .19), r1 = Math.min(r0 * .90, (w - r0 * 2 - 12) / 4), X = [w / 2 - r0 - r1 - 5, w / 2, w / 2 + r0 + r1 + 5];
-  list.forEach(function(o, i){
-    var r = i === 1 ? r0 : r1, cx = X[i], cy = i === 1 ? h / 2 : h - r - 1, want = clamp(o.v, 0, 1.03); o.font = font;
-    /* spring and damper: it overshoots a touch, like a real needle */
-    spd[i] += ((want - ndl[i]) * 260 - spd[i] * 22) * dt; ndl[i] = clamp(ndl[i] + spd[i] * dt, 0, 1.04); var f = ndl[i], a = A + sw * f, z = r + 3;
-    x.drawImage(face(r, D, [r.toFixed(1), D, o.top, o.parts, o.red.toFixed(3), T ? 1 : 0, S.units].join(), o), cx - z, cy - z, z * 2, z * 2);
-    x.save(); x.lineCap = "butt"; x.beginPath(); x.arc(cx, cy, r - 9, A, A + sw * Math.max(.004, f)); x.lineWidth = 5; x.strokeStyle = o.id === "rpm" && f > o.red - .02 ? "#ff4b3e" : o.col; x.globalAlpha = .28; x.lineWidth = 10; x.stroke(); x.globalAlpha = 1; x.lineWidth = 4; x.stroke(); x.restore();
-    if (o.hold > .01){ var q = A + sw * clamp(o.hold, 0, 1); x.save(); x.translate(cx + Math.cos(q) * (r - 5), cy + Math.sin(q) * (r - 5)); x.rotate(q); x.beginPath(); x.moveTo(-10, 0); x.lineTo(1, -4.5); x.lineTo(1, 4.5); x.closePath(); x.fillStyle = "#fff"; x.fill(); x.restore(); }
-    /* number window, then the needle over it */
-    var bw = r * 1.0, by = cy + r * .40, bh = Math.min(22, r * .42), g; x.beginPath(); x.roundRect(cx - bw / 2, by, bw, bh, 4); x.fillStyle = "#040507"; x.fill(); x.lineWidth = 1; x.strokeStyle = "#39424e"; x.stroke(); x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = o.col; x.font = "900 " + Math.round(clamp(r * .36, 14, 20)) + "px " + font; x.fillText(o.val, cx, by + bh / 2 + 1); x.fillStyle = "#b9c0ca"; x.font = "600 13px " + font; x.fillText(o.unit, cx, by - 8);
-    var nd = function(dx, dy, col){ x.save(); x.translate(cx + dx, cy + dy); x.rotate(a); x.beginPath(); x.moveTo(-r * .20, -2.8); x.lineTo(r - 14, -.8); x.lineTo(r - 11, 0); x.lineTo(r - 14, .8); x.lineTo(-r * .20, 2.8); x.closePath(); x.fillStyle = col; x.fill(); x.restore(); }; nd(1.5, 2.5, "rgba(0,0,0,.55)"); nd(0, 0, "#ff4a2a"); x.save(); x.translate(cx, cy); x.rotate(a); x.fillStyle = "rgba(255,220,200,.85)"; x.fillRect(0, -.5, r - 15, .9); x.restore();
-    g = x.createRadialGradient(cx - 2, cy - 2, 0, cx, cy, r * .14); g.addColorStop(0, "#f4f7fa"); g.addColorStop(.5, "#6b7582"); g.addColorStop(1, "#15181d"); x.beginPath(); x.arc(cx, cy, r * .13, 0, 7); x.fillStyle = g; x.fill();
-    /* glass */
-    x.save(); x.beginPath(); x.arc(cx, cy, r - 4, 0, 7); x.clip(); g = x.createLinearGradient(cx, cy - r, cx, cy); g.addColorStop(0, "rgba(255,255,255,.17)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.beginPath(); x.ellipse(cx - r * .1, cy - r * .62, r * .86, r * .5, -.15, 0, 7); x.fillStyle = g; x.fill(); x.restore();
-  });
-}
-function cuts(m){ return { 100:5, 150:3, 200:4, 300:6, 400:4, 500:5, 600:6, 800:4, 1000:5, 1200:6, 1600:4, 2000:4, 2400:6, 3200:4 }[m] || 5; }
-function short(v){ return v >= 1000 ? +(v / 1000).toFixed(1) + "k" : Math.round(v); }
-var expect = [null, 0, 0];                               /* the most this engine should make, to size the dials */
-function sized(){ var E = eng(), k = E.id + E.redline + JSON.stringify(setup()); if (expect[0] !== k){ var c = K.curve(), a = 0, b = 0; c.forEach(function(q){ a = Math.max(a, q[2]); b = Math.max(b, q[1]); }); if (nos) a *= S.mod.nos, b *= S.mod.nos; expect = [k, a, b]; } return expect; }
-function scaleHp(){ return sized()[1]; } function topTq(){ return sized()[2]; }
-function scaleTop(m){ var s = [100, 150, 200, 300, 400, 500, 600, 800, 1000, 1200, 1600, 2000, 2400, 3200]; for (var i = 0; i < s.length; i++) if (m <= s[i]) return s[i]; return Math.ceil(m / 1000) * 1000; }
-function nice(m){ var s = [50, 100, 200, 250, 500, 1000, 2000]; for (var i = 0; i < s.length; i++) if (m / s[i] <= 5) return s[i]; return 5000; }
-function graph(){
-  var w = cv.clientWidth, h = cv.clientHeight, D = Math.min(2.2, window.devicePixelRatio || 1); if (!w || !h) return;
-  if (cv.width !== Math.round(w * D) || cv.height !== Math.round(h * D)){ cv.width = Math.round(w * D); cv.height = Math.round(h * D); }
-  var x = cv.getContext("2d"), L = runs(), n = L[L.length - 1], c = L[cmp], live = null, css = getComputedStyle(document.body), P = css.getPropertyValue("--accent").trim() || "#ffc82e", Q = "#59b6ff";
-  if (R){ live = { nm:[], red:eng().redline }; for (var i = 0; i <= N; i++) live.nm[i] = R.n[i] ? R.nm[i] / R.n[i] : 0; c = n; n = live; }
-  var red = Math.max(n ? n.red : eng().redline, c ? c.red : 0), top = R ? 100 : 60, topQ = R ? 100 : 60; [n, c].forEach(function(r){ if (r) r.nm.forEach(function(v, i){ top = Math.max(top, hpOf(v, i / N * r.red)); topQ = Math.max(topQ, tq(v)); }); });
-  if (R || !n){ top = Math.max(top, scaleHp()); topQ = Math.max(topQ, tq(topTq())); }
-  var m = Math.max(top, topQ) * (n && !R ? 1.24 : 1.08), st = nice(m), l = 38, b = h - 20, X = function(r){ return l + r / red * (w - l - 10); }, Y = function(v){ return b - v / m * (b - 20); };
-  x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, w, h); x.font = "600 13px " + css.getPropertyValue("--sign"); x.lineWidth = 1; x.textBaseline = "alphabetic";
-  if (n || R){ var fl = x.createLinearGradient(0, 20, 0, b); fl.addColorStop(0, "rgba(255,200,40,.20)"); fl.addColorStop(1, "rgba(255,200,40,0)"); x.beginPath(); var f0 = 0; n.nm.forEach(function(v, i){ if (!v) return; var p = i / N * n.red; if (!f0){ x.moveTo(X(p), b); f0 = 1; } x.lineTo(X(p), Y(hpOf(v, p))); f0 = X(p); }); if (f0){ x.lineTo(f0, b); x.closePath(); x.fillStyle = fl; x.fill(); } }
-  x.strokeStyle = "#1d232c"; x.fillStyle = "#97a0ac"; x.textAlign = "right"; for (var v = 0; v <= m; v += st){ x.beginPath(); x.moveTo(l, Y(v)); x.lineTo(w - 8, Y(v)); x.stroke(); x.fillText(v, l - 5, Y(v) + 4); }
-  x.textAlign = "center"; var rs = red > 9500 ? 2000 : 1000; for (var r = rs; r <= red; r += rs){ x.beginPath(); x.moveTo(X(r), 18); x.lineTo(X(r), b); x.stroke(); x.fillText(r / 1000 + "k", X(r), h - 5); }
-  function line(r, f, col, wd, dash){ x.strokeStyle = col; x.lineWidth = wd; x.setLineDash(dash || []); x.lineJoin = "round"; x.beginPath(); var go = false; r.nm.forEach(function(v, i){ if (!v) return; var p = i / N * r.red; go ? x.lineTo(X(p), Y(f(v, p))) : x.moveTo(X(p), Y(f(v, p))); go = true; }); x.stroke(); x.setLineDash([]); }
-  if (c){ x.globalAlpha = 0.5; line(c, function(v){ return tq(v); }, Q, 1.6, [5, 4]); line(c, hpOf, P, 1.6, [5, 4]); x.globalAlpha = 1; }
-  if (n){ line(n, function(v){ return tq(v); }, Q, 2.2); line(n, hpOf, P, 3);
-    if (!R){ [[n.hr, n.hp, P], [n.tr, tq(n.tq), Q]].forEach(function(p){ x.fillStyle = "#0c0f14"; x.strokeStyle = p[2]; x.lineWidth = 2; x.beginPath(); x.arc(X(p[0]), Y(p[1]), 4.5, 0, 7); x.fill(); x.stroke(); });
-      var a = X(n.hr), b0 = X(n.tr), near = Math.abs(a - b0) < 120 && Math.abs(Y(n.hp) - Y(tq(n.tq))) < 26; tag(fmt(n.hp) + " hp at " + r100(n.hr), a, Y(n.hp) - 9, P); if (h > 95) tag(fmt(tq(n.tq)) + " " + tqU() + " at " + r100(n.tr), b0, near || n.hp > tq(n.tq) ? Math.min(b - 6, Math.max(Y(tq(n.tq)), near ? Y(n.hp) : 0) + 20) : Y(tq(n.tq)) - 9, Q); } }
-  function tag(t, px, py, col){ x.font = "800 13px " + css.getPropertyValue("--sign"); var tw = x.measureText(t).width, q = clamp(px - tw / 2, l + 4, w - tw - 12); py = Math.max(30, py); x.fillStyle = "rgba(8,10,14,.82)"; x.beginPath(); x.roundRect(q - 4, py - 12, tw + 8, 16, 4); x.fill(); x.fillStyle = col; x.textAlign = "left"; x.fillText(t, q, py); }
-  if (S.engineOn && (R || S.throttle > 0.1)){ x.fillStyle = "#ffffff"; x.globalAlpha = 0.7; x.fillRect(X(Math.min(S.rpm, red)), 18, 1.5, b - 18); x.globalAlpha = 1; }
-  x.textAlign = "left"; x.fillStyle = P; x.fillText("Power, hp", l + 2, 13); x.fillStyle = Q; x.fillText("Torque, " + tqU(), l + 74, 13); if (c){ x.fillStyle = "#b3b8c1"; x.textAlign = "right"; x.fillText("Dashed: run " + c.no, w - 9, 13); }
-}
-function buttons(){
-  var L = runs(), h = ""; if (cmp >= L.length - 1 || cmp < -1) cmp = L.length - 2;
-  if (!tune) for (var i = 0; i < L.length - 1; i++) h += '<button class="old" data-run="' + i + '" aria-pressed="' + (i === cmp) + '">Run ' + L[i].no + "<small>" + L[i].hp + " hp</small></button>";
-  put("dyB", h + '<button data-go="engine" aria-pressed="' + (eng2 && !tune) + '">' + (eng2 && !tune ? "Graph" : "Engine") + '</button><button data-go="tune" aria-pressed="' + tune + '">' + (tune ? "Done" : "Tune") + '</button>');
-  $("dyRun").textContent = auto ? "Stop" : "Run"; $("dyRun").classList.toggle("stop", !!auto); $("dyP").classList.toggle("tune", tune); $("dyP").classList.toggle("engine", eng2 && !tune);
-  var has = S.mod.nos > 1; if (!has) nos = false; $("dyNos").style.display = has ? "" : "none"; $("dyNos").setAttribute("aria-pressed", String(nos)); $("dyNos").lastChild.textContent = nos ? "On" : "Off";
-}
-function sliders(){
-  var el = $("dyS"); el.innerHTML = ""; if (!K.usefulSet("mix", K.now())){ el.innerHTML = '<p class="pf-lock">Electric motors have no boost, timing or fuel to tune. Engine work in the garage adds power.</p>'; return; }
-  el.appendChild(document.createElement("div")).className = "pf-top"; K.sliders(el, { refresh:sliders }, ["boost","timing","mix","cam","rev"].concat(nos ? ["shot"] : []));
-  var t = el.querySelector(".pf-top"); if (t) t.remove(); }
-$("dyB").addEventListener("click", function(ev){
-  var b = ev.target.closest("button"); if (!b) return;
-  if (b.dataset.run){ cmp = cmp === +b.dataset.run ? -1 : +b.dataset.run; note = ""; }
-  else if (b.dataset.go === "tune"){ stopRun(); tune = !tune; if (tune) sliders(); }
-  else if (b.dataset.go === "engine"){ if (tune) tune = false, eng2 = true; else eng2 = !eng2; }
-    buttons(); dirty = true;
-});
-$("dyOut").addEventListener("click", function(){ stopRun(); if (window.MENUS && MENUS.shop) MENUS.shop(); else GARAGE.open("tune", "pf-power"); });
-$("dyRun").addEventListener("click", function(){
-  if (auto){ stopRun("Stopped."); return; }
-  try{ initAudio(); }catch(e){} note = ""; tune = false; R = null;
-  if (S.fuel <= 0){ note = "The tank is empty. Fill it up in the garage first."; dirty = true; buttons(); return; }
-  if (!S.engineOn && S.cranking <= 0) toggleEngine(); auto = "wait"; buttons(); dirty = true;
-});
-bindHold($("dyGas"), function(){ if (auto) return; note = ""; tune = false; gas = true; if (!S.engineOn && S.cranking <= 0) toggleEngine(); buttons(); dirty = true; }, function(){ gas = false; });
-$("dyNos").addEventListener("click", function(){ if (R || auto) return; nos = !nos; if (tune) sliders(); buttons(); });
-
-(function tick(){
-  requestAnimationFrame(tick);
-  /* Home ends the session: the car goes back to the place it came from. Also when a save was made in here */
-  if (S.mode === "dyno" && document.body.classList.contains("ui-home") && on !== false){ on = true; stopRun(); gas = false; S.throttle = 0; S.dynoV = 0; setMode(back); }
-  var is = S.mode === "dyno" && !S.replayActive; if (is !== on){ on = is; document.body.classList.toggle("on-dyno", on); if (on){ car = -1; tune = false; } else { R = null; auto = ""; gas = false; nos = false; S.nosHeld = false; } }
-  if (!on || document.body.classList.contains("ui-home")) return;
-  if (car !== S.bodyIdx){ car = S.bodyIdx; R = null; auto = ""; note = ""; cmp = runs().length - 2; dirty = true; }
-  if (S.uiPaused){ gas = false; dirty = true; return; }
-  var busy = R || auto || S.throttle > 0.05; dials(); if (eng2 && !tune) drawEngineBay(ev); var big = eng2 && !tune && !dc.clientWidth; $("dyW").classList.toggle("live", big); put("dyW", big ? line() : words()); if (busy || dirty || cv._w !== cv.clientWidth + "x" + cv.clientHeight + S.units){ if (!tune && !eng2) graph(); cv._w = cv.clientWidth + "x" + cv.clientHeight + S.units; if (dirty) buttons(); dirty = busy; }
-})();
-return { step:step, runs:runs, now:reads, get busy(){ return !!(R || auto); } };
+var ob = new MutationObserver(function(list){ list.forEach(function(m){ if (m.type === "characterData") look(m.target); else m.addedNodes.forEach(look); }); ob.takeRecords(); });
+look(document.body); ob.observe(document.body, { childList:true, characterData:true, subtree:true });
+/* ---- while driving ---- */
+var box = document.createElement("div"); box.id = "cashDash"; box.innerHTML = '<span id="cashTotal"></span><span id="cashChange"></span>'; $("uiMenuBtn").parentNode.appendChild(box);
+var last = null, sum = 0, until = 0;
+setInterval(function(){
+  var now = performance.now(), m = Math.round(S.money);
+  if (last === null || document.body.classList.contains("ui-home") || document.querySelector(".ui-overlay.open")){ last = m; sum = 0; until = 0; box.classList.remove("on"); return; }
+  if (m !== last){
+    sum = now < until ? sum + m - last : m - last; last = m; until = now + 3600; box.classList.toggle("long", m >= 1e6); box.classList.toggle("solo", !sum);
+    $("cashTotal").innerHTML = digits("$" + m.toLocaleString("en-US"), true); $("cashChange").innerHTML = sum ? digits((sum > 0 ? "+$" : "-$") + Math.abs(sum).toLocaleString("en-US")) : ""; $("cashChange").classList.toggle("dn", sum < 0);
+  }
+  box.classList.toggle("on", now < until);
+}, 120);
 })();

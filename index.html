@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
 <title>Loud Pedal</title>
-<meta name="claude:search" content="Loud Pedal, a pixel-art car driving game played in the browser. Pick a car, shift gears with a clutch, gas and brake, and drive free roam, drag, drift, taxi and police chase modes. Run your own repair shop with customers, a junkyard, a dyno and engine swaps, and take a road trip over changing roads. Has hands-on engine repair games, a paint and looks tab, a personal garage with a neon name sign, a separate repair shop with a dyno, and a car dealer. Also known as Car Simulator, car sim, racing game.">
+<meta name="claude:search" content="Loud Pedal, a pixel-art car driving game played in the browser. Pick a car, shift gears with a clutch, gas and brake, and drive free roam, drag, drift, taxi and police chase modes. Run your own repair shop with customers, a junkyard, a dyno and engine swaps, and take a road trip over changing roads. Race a drag strip night with burnouts and a crowd. Take on rival crews, climb a mountain pass, bid at a car auction, stop at a gas station with a shop and car wash, and deal with cold starts and a car check. Has hands-on engine repair games, a paint and looks tab, a personal garage with a neon name sign, a separate repair shop with a dyno, and a car dealer. Also known as Car Simulator, car sim, racing game.">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
@@ -2818,6 +2818,7 @@ body.ui-home #startBtn{ display:none !important; }
 </style>
 <script src="js/07.js"></script>
 <script src="js/08.js"></script>
+<script src="js/09.js"></script>
 <style>
 /* =====================================================================
    GARAGE. The car stands live on the whole screen (96-garage-stage.html),
@@ -2828,13 +2829,13 @@ body.ui-home #startBtn{ display:none !important; }
    ===================================================================== */
 #uiGarage{ z-index:60; background:#0e1116; color:var(--ink); --gt:calc(56px + var(--st)); --gr:calc(76px + var(--sl)); --gp:clamp(296px, calc(var(--lw)*.36), 380px); }
 #gStage{ position:absolute; inset:0; overflow:hidden; touch-action:none; }
-#gCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
 #gSign{ position:absolute; background:none; border:0; padding:0; z-index:1; }
+#gCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
 #gHead{ position:absolute; z-index:4; left:0; right:0; top:0; height:var(--gt); box-sizing:border-box; padding:calc(4px + var(--st)) calc(8px + var(--sr)) 2px calc(6px + var(--sl)); display:flex; gap:6px; align-items:center; background:linear-gradient(180deg,rgba(8,9,13,.94),rgba(8,9,13,.80)); }
 #gHead .gstrip{ flex:0 1 330px; } #gTop{ flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:center; gap:4px; } #gTop .gn{ flex:0 1 auto; min-width:0; text-align:center; } #gTop .gn b{ font-family:var(--head, var(--sign)); display:block; font-size:22px; font-weight:800; line-height:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #gTop .gn span{ font-size:15px; font-weight:700; line-height:1; color:var(--accent); font-variant-numeric:tabular-nums; }
 #gTop button{ flex:none; width:44px; height:48px; padding:0; }
 #gRail{ position:absolute; z-index:3; left:0; top:var(--gt); bottom:0; width:var(--gr); box-sizing:border-box; padding:4px 5px calc(6px + var(--bo)) calc(5px + var(--sl)); display:flex; flex-direction:column; gap:4px; background:linear-gradient(90deg,rgba(8,9,13,.86),rgba(8,9,13,.55)); }
-#gRail button{ position:relative; flex:1 1 0; min-height:44px; min-width:0; border:0; border-left:3px solid transparent; border-radius:var(--r, 3px); background:rgba(28,31,40,.72); color:var(--dim); font-family:var(--head, var(--sign)); font-size:15px; font-weight:800; line-height:1; padding:1px 0 2px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; overflow:hidden; } #gRail canvas{ object-fit:contain; width:36px; height:28px; image-rendering:pixelated; flex:0 1 auto; min-height:0; } #gRail button[aria-pressed="true"]{ color:var(--accent); background:#33290c; border-color:var(--accent); }
+#gRail button{ position:relative; flex:1 1 0; min-height:44px; min-width:0; border:0; border-left:3px solid transparent; border-radius:var(--r, 3px); background:rgba(28,31,40,.72); color:var(--dim); font-family:var(--head, var(--sign)); font-size:15px; font-weight:800; line-height:1; padding:1px 0 2px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; overflow:hidden; } #gRail canvas{ object-fit:contain; width:50px; height:37px; flex:0 1 auto; min-height:0; } #gRail button[aria-pressed="true"]{ color:var(--accent); background:#33290c; border-color:var(--accent); }
 #gPanel{ position:absolute; z-index:3; right:0; top:var(--gt); bottom:0; width:calc(var(--gp) + var(--sr)); box-sizing:border-box; background:rgba(17,19,25,.93); border-left:2px solid #0a0c10; display:flex; flex-direction:column; padding:4px calc(8px + var(--sr)) calc(6px + var(--bo)) 8px; }
 #gClose{ font-family:var(--head, var(--sign)); background:var(--panel2); border:1px solid var(--line); border-radius:var(--r, 9px); color:var(--ink); height:46px; padding:0 14px; font-size:15px; font-weight:800; flex:none; }
 #gTabs{ display:flex; gap:5px; overflow-x:auto; scrollbar-width:none; margin:2px 0 4px; flex:none; } #gTabs::-webkit-scrollbar{ display:none; }
@@ -2849,6 +2850,21 @@ body.ui-home #startBtn{ display:none !important; }
 .g-card{ background:var(--panel2); border:1px solid var(--line); border-bottom:3px solid #0a0c10; border-radius:var(--r, 9px); color:var(--ink); min-height:48px; padding:4px 6px 5px; text-align:left; font-size:14px; font-weight:700; line-height:1.15; overflow:hidden; }
 .g-card canvas{ display:block; width:100%; height:auto; aspect-ratio:96/60; border-radius:5px; margin-bottom:4px; background:#39434f; } .g-card small{ display:block; font-size:13.5px; font-weight:700; color:var(--dim); margin-top:1px; } .g-card small.buy{ color:var(--accent); }
 .g-card[aria-pressed="true"]{ border-color:var(--accent); background:#2c2611; box-shadow:inset 0 0 0 1px var(--accent); }
+/* the choices come in one after the other, wait with a moving light until their picture is painted, and answer the tap */
+#gBody.in > *{ animation:g-in .26s cubic-bezier(.2,.8,.3,1) backwards; } #gBody.in > *:nth-child(2){ animation-delay:.03s; } #gBody.in > *:nth-child(3){ animation-delay:.06s; } #gBody.in > *:nth-child(n+4){ animation-delay:.09s; }
+#gBody.in .g-card,#gBody.in .g-dots button{ animation:g-pop .28s cubic-bezier(.2,1.3,.4,1) backwards; animation-delay:.15s; } #gBody.in .g-card:nth-child(-n+9),#gBody.in .g-dots button:nth-child(-n+18){ animation-delay:.12s; } #gBody.in .g-card:nth-child(-n+6),#gBody.in .g-dots button:nth-child(-n+12){ animation-delay:.08s; } #gBody.in .g-card:nth-child(-n+3),#gBody.in .g-dots button:nth-child(-n+6){ animation-delay:.03s; }
+@keyframes g-in{ from{ opacity:0; transform:translateX(16px); } } @keyframes g-pop{ from{ opacity:0; transform:translateY(12px) scale(.88); } }
+.g-card,.g-dots button,.g-num button,#gRail button,#gTools button{ transition:transform .12s ease-out; } .g-card:active,.g-dots button:active,.g-num button:active,#gRail button:active,#gTools button:active{ transform:scale(.93); }
+.g-card{ position:relative; } .g-card canvas.wait{ background:linear-gradient(100deg,#2b333d 30%,#4c5764 48%,#2b333d 66%) 0 0/220% 100%; animation:g-wait 1.1s linear infinite; } @keyframes g-wait{ from{ background-position:120% 0; } to{ background-position:-100% 0; } }
+.g-card[aria-pressed="true"]::before{ content:""; position:absolute; z-index:1; right:5px; top:5px; width:20px; height:20px; border-radius:50%; background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5 10.500 3.500 3.500L15 7' fill='none' stroke='%23191400' stroke-width='2.800'/%3E%3C/svg%3E") center/contain; }
+.g-card.hit{ animation:g-hit .42s cubic-bezier(.2,1.5,.4,1); } .g-card.hit::before{ animation:g-tick .4s .06s cubic-bezier(.2,1.8,.4,1) backwards; } .g-card.hit::after{ content:""; position:absolute; inset:0; background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.5) 50%,transparent 60%); animation:g-shine .6s ease-out both; pointer-events:none; }
+@keyframes g-hit{ 0%{ transform:scale(.92); } 60%{ transform:scale(1.04); } } @keyframes g-tick{ from{ transform:scale(0) rotate(-60deg); } } @keyframes g-shine{ from{ transform:translateX(-110%); } to{ transform:translateX(110%); } }
+.g-dots button.hit{ animation:g-hit .4s cubic-bezier(.2,1.5,.4,1),g-ring .55s ease-out; } @keyframes g-ring{ from{ box-shadow:0 0 0 2px var(--accent),0 0 0 2px rgba(255,210,31,.9); } to{ box-shadow:0 0 0 2px var(--accent),0 0 0 15px rgba(255,210,31,0); } }
+#gRail button[aria-pressed="true"] canvas{ animation:g-hop .42s cubic-bezier(.2,1.5,.4,1); } @keyframes g-hop{ 40%{ transform:translateY(-5px) rotate(-7deg) scale(1.12); } }
+.g-fly{ position:absolute; z-index:6; pointer-events:none; border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.5); } .g-fly.dot{ border-radius:50%; border:2px solid #fff; box-sizing:border-box; }
+#gCash.pay{ color:#fff; } #gPay.on{ animation:g-up .24s ease-out; } @keyframes g-up{ from{ opacity:0; transform:translateY(14px); } }
+.g-eq{ display:inline-block; width:26px; height:14px; margin-right:9px; vertical-align:-1px; background:linear-gradient(90deg,#ffd23a 0 5px,transparent 0 7px,#ff5a4a 0 12px,transparent 0 14px,#4af0dc 0 19px,transparent 0 21px,#9a6bff 0); animation:g-eq .9s steps(2) infinite alternate; } @keyframes g-eq{ from{ clip-path:polygon(0 60%,27% 60%,27% 10%,52% 10%,52% 70%,78% 70%,78% 30%,100% 30%,100% 100%,0 100%); } to{ clip-path:polygon(0 10%,27% 10%,27% 70%,52% 70%,52% 20%,78% 20%,78% 80%,100% 80%,100% 100%,0 100%); } }
+@media (prefers-reduced-motion:reduce){ #uiGarage *,#uiGarage *::before,#uiGarage *::after{ animation:none !important; transition:none !important; } }
 .g-dots{ display:grid; grid-template-columns:repeat(auto-fill,minmax(42px,1fr)); gap:6px; }
 .g-dots button{ height:42px; border-radius:var(--r, 9px); border:2px solid rgba(255,255,255,.22); padding:0; font-size:13px; font-weight:800; color:var(--ink); } .g-dots button[aria-pressed="true"]{ border-color:#fff; box-shadow:0 0 0 2px var(--accent); }
 .g-dots button{ position:relative; overflow:hidden; } .g-dots button:not(.mix):not(.none)::after{ content:""; position:absolute; left:12%; right:12%; top:9%; height:34%; border-radius:50%; background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.04)); } .g-dots .mix{ background:conic-gradient(#f33,#fc3,#3d5,#3cf,#53f,#f3a,#f33); color:#fff; text-shadow:0 0 3px #000,0 1px 2px #000; } .g-dots .none{ background:var(--panel2); }
@@ -2857,11 +2873,17 @@ body.ui-home #startBtn{ display:none !important; }
 .g-chips button{ font-family:var(--head, var(--sign)); flex:0 0 auto; min-height:44px; padding:0 12px; border-radius:var(--r, 9px); border:1px solid var(--line); background:var(--panel2); color:var(--ink); font-size:15px; font-weight:700; } .g-chips button[aria-pressed="true"]{ border-color:var(--accent); background:#2c2611; box-shadow:inset 0 0 0 1px var(--accent); }
 .g-row input.hue,.g-row input.sat,.g-row input.lum{ -webkit-appearance:none; appearance:none; height:44px; background:none; } .g-row input.hue::-webkit-slider-runnable-track{ height:20px; border-radius:10px; background:linear-gradient(90deg,#f33,#fd3,#3d5,#3df,#35f,#f3d,#f33); } .g-row input.sat::-webkit-slider-runnable-track,.g-row input.lum::-webkit-slider-runnable-track{ height:20px; border-radius:10px; background:var(--tr,#888); } .g-row input.hue::-webkit-slider-thumb,.g-row input.sat::-webkit-slider-thumb,.g-row input.lum::-webkit-slider-thumb{ -webkit-appearance:none; width:30px; height:34px; margin-top:-7px; border-radius:6px; background:var(--th,#fff); border:3px solid #fff; box-shadow:0 0 0 2px #14171d,0 2px 6px rgba(0,0,0,.6); }
 .g-num{ display:grid; grid-template-columns:repeat(6,1fr); gap:5px; } .g-num button{ min-height:44px; border:0; border-bottom:3px solid var(--line); border-radius:var(--r,3px); background:var(--panel2); color:var(--ink); font-family:var(--head, var(--sign)); font-size:22px; font-weight:800; padding:0; } .g-num button.wide{ grid-column:span 2; font-size:17px; } .g-now{ font-family:var(--sign); font-size:15px; font-weight:700; color:var(--dim); margin:2px 0 6px; } .g-now b{ color:var(--ink); font-size:17px; }
+.g-stk{ display:grid; grid-template-columns:repeat(auto-fill,minmax(62px,1fr)); gap:6px; } .g-stk .g-card{ padding:0; min-height:62px; } .g-stk canvas{ width:100%; margin:0; aspect-ratio:1; background:none; } .g-stk .g-card[aria-pressed="true"]::before{ width:15px; height:15px; right:3px; top:3px; }
+.g-three{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; padding:0 4px; } .g-three .ui-btn{ min-height:46px; font-size:17px; padding:0 4px; }
+.g-pipe{ display:grid; grid-template-columns:1fr auto; gap:2px 8px; width:100%; margin-bottom:6px; padding:0 9px 7px !important; } .g-pipe canvas{ grid-column:1/3; width:calc(100% + 18px); margin:0 -9px 4px; aspect-ratio:300/54; } .g-pipe small{ margin:0; text-align:right; } .g-pipe[aria-pressed="true"]::before{ top:4px; } .g-pipe em{ grid-column:1/3; font-style:normal; font-size:14px; color:var(--dim); line-height:1.3; } .g-pipe u{ grid-column:1/3; display:block; height:9px; margin-top:3px; text-decoration:none; background:#0c0e13; border-radius:2px; overflow:hidden; } .g-pipe u i{ display:block; height:100%; transform-origin:0 50%; background:linear-gradient(90deg,#43e07b,#ffd21f 60%,#ff5a4a); background-size:var(--w) 100%; animation:g-grow .5s cubic-bezier(.2,.8,.3,1); } @keyframes g-grow{ from{ transform:scaleX(0); } }
+.g-meter{ position:relative; height:44px; background:#0c0e13; border-bottom:3px solid var(--line); border-radius:var(--r,3px); overflow:hidden; margin-top:8px; } .g-meter i{ position:absolute; left:0; top:0; bottom:0; width:100%; transform-origin:0 50%; transform:scaleX(0); background:repeating-linear-gradient(90deg,transparent 0 9px,#0c0e13 9px 11px),linear-gradient(90deg,#1f8f4a,#ffd21f 62%,#ff3b2e 84%); } .g-meter b{ position:absolute; right:10px; top:50%; transform:translateY(-50%); font-family:var(--head,var(--sign)); font-size:24px; text-shadow:0 0 5px #000,0 0 3px #000; }
 .g-note{ font-size:14.5px; line-height:1.4; color:var(--dim); margin:8px 0; }
 .g-two{ display:grid; grid-template-columns:1fr 1fr; gap:6px; } .g-two .ui-btn{ min-height:46px; font-size:15px; }
 .g-slot{ display:grid; grid-template-columns:96px 1fr 1fr; gap:6px; align-items:center; margin-bottom:6px; } .g-slot canvas{ width:96px; aspect-ratio:96/60; border-radius:6px; background:#39434f; } .g-slot .ui-btn{ min-height:46px; font-size:15px; } .g-slot .ui-btn:disabled{ opacity:.4; }
 #gPay{ display:none; gap:6px; padding-top:7px; } #gPay.on{ display:flex; } #gPay button{ font-family:var(--head, var(--sign)); min-height:50px; border-radius:var(--r, 9px); font-size:16px; font-weight:900; } #gBuy{ flex:1; min-width:0; background:var(--accent); color:var(--onacc, #191400); border:0; border-bottom:4px solid #a87c00; padding:2px 10px; line-height:1.1; } #gBuy small{ display:block; font-size:13.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #gBuy.no{ background:var(--panel2); color:var(--dim); border-bottom-color:#0a0c10; } #gUndo{ background:var(--panel2); color:var(--ink); border:1px solid var(--line); padding:0 14px; }
 #gSay{ position:absolute; left:calc(var(--gr) + 8px); right:calc(var(--gp) + var(--sr) + 8px); bottom:calc(66px + var(--bo)); z-index:2; text-align:center; pointer-events:none; } #gSay b{ display:inline-block; background:rgba(16,19,25,.92); border-radius:var(--r, 9px); padding:7px 13px; font-size:15px; font-weight:700; } #gSay:empty{ display:none; }
+#gTabs button.ic{ min-height:52px; padding:2px 9px 5px; font-size:16px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:0; } #gTabs button.ic canvas{ width:38px; height:28.5px; margin-top:-1px; } #gTabs button.ic span{ line-height:1; } #gTabs button.ic[aria-pressed="true"] canvas{ animation:g-hop .42s cubic-bezier(.2,1.5,.4,1); }
+#gTools canvas{ width:34px; height:25.5px; margin:-1px 0; } #gUndoStep:active canvas{ transform:rotate(-50deg); } #gRedoStep:active canvas{ transform:rotate(50deg); } #gTools canvas{ transition:transform .18s cubic-bezier(.2,1.6,.4,1); } #gZoom[aria-pressed="true"] canvas{ transform:scale(1.14); }
 /* race look: slanted buttons, heavy slanted letters, a yellow edge under what is chosen. The slant is on a layer behind the words, so the words stay straight. */
 #gTop button,#gClose,#gTabs button,.g-chips button,#gPay button,.g-two .ui-btn,.g-slot .ui-btn{ --bg:var(--panel2); --edge:var(--line); position:relative; isolation:isolate; background:none !important; border:0 !important; box-shadow:none !important; font-family:var(--head, var(--sign)); font-weight:800; font-size:19px; line-height:1; }
 #gTop button::before,#gClose::before,#gTabs button::before,.g-chips button::before,#gPay button::before,.g-two .ui-btn::before,.g-slot .ui-btn::before{ content:""; position:absolute; inset:0; z-index:-1; transform:skewX(-8deg); background:var(--bg); border-bottom:3px solid var(--edge); border-radius:var(--r, 3px); }
@@ -2892,7 +2914,7 @@ body.ui-home #startBtn{ display:none !important; }
   <div id="gHead"><div id="gGroups"></div><div id="gTop"><button id="gPrev" aria-label="Previous car">‹</button><div class="gn"><b id="gName"></b><span id="gCash"></span></div><button id="gNext" aria-label="Next car">›</button></div><button id="gClose">Done</button></div>
   <div id="gRail" role="group" aria-label="What to change"></div>
   <div id="gSay" role="status"></div>
-  <div id="gTools"><button id="gUndoStep" aria-label="Undo the last change"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3.5 9.5 8 14M4 9.5h9.5a5.5 5.5 0 0 1 0 11H9"/></svg>Undo</button><button id="gRedoStep" aria-label="Do it again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 5 4.500 4.500L16 14M20 9.500h-9.500a5.500 5.500 0 0 0 0 11H15"/></svg>Redo</button><button id="gCompare" aria-label="Hold to see the car as it was"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4 7h5M4 12h5M4 17h5"/><rect x="14.500" y="6" width="6" height="12" rx="1"/></svg>Before</button><button id="gZoom" aria-pressed="true" aria-label="Go close to the part"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5M10.500 8v5M8 10.500h5"/></svg>Close up</button><button id="gRoll" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500"/><path d="M12 3v6.500M12 14.500V21M3 12h6.500M14.500 12H21"/></svg>Roll</button><button id="gNight" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4 7 7 0 0 0 20 14.500Z"/></svg>Night</button></div>
+  <div id="gTools"><button id="gUndoStep" aria-label="Undo the last change"><canvas data-ic="undo" aria-hidden="true"></canvas>Undo</button><button id="gRedoStep" aria-label="Do it again"><canvas data-ic="redo" aria-hidden="true"></canvas>Redo</button><button id="gCompare" aria-label="Hold to see the car as it was"><canvas data-ic="before" aria-hidden="true"></canvas>Before</button><button id="gZoom" aria-pressed="true" aria-label="Go close to the part"><canvas data-ic="zoom" aria-hidden="true"></canvas>Zoom</button><button id="gRoll" aria-pressed="false"><canvas data-ic="roll" aria-hidden="true"></canvas>Roll</button><button id="gNight" aria-pressed="false"><canvas data-ic="night" aria-hidden="true"></canvas>Night</button></div>
   <div id="gPanel">
     <div id="gTabs" role="group" aria-label="Part type"></div>
     <div id="gBody"></div>
@@ -2900,7 +2922,7 @@ body.ui-home #startBtn{ display:none !important; }
     <div id="gPay"><button id="gBuy"></button><button id="gUndo">Put back</button></div>
   </div>
 </div>
-<script src="js/09.js"></script>
+<script src="js/10.js"></script>
 <script>
 /* The list of engines for the parts store (96j), and the ways in to it. */
 (function(){
@@ -2927,7 +2949,7 @@ window.openEngines = function(){ PARTS_STORE.open("engine"); };
 <style>
 #uiManualBtn small,#uiAutoBtn small{ display:block; margin-top:2px; font-size:14px; font-weight:600; line-height:1.15; } #boxNote{ margin:0 0 8px; font-size:15px; line-height:1.3; color:var(--dim); }
 </style>
-<script src="js/10.js"></script>
+<script src="js/11.js"></script>
 <style>
 .pf-top{ display:flex; gap:10px; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:6px 9px; margin-bottom:8px; }
 .pf-top .cls{ flex:0 0 auto; min-width:62px; text-align:center; background:var(--accent); color:#191400; border-radius:6px; padding:3px 6px; font-weight:900; font-size:19px; line-height:1.1; white-space:nowrap; }
@@ -2947,7 +2969,7 @@ window.openEngines = function(){ PARTS_STORE.open("engine"); };
 .pf-pre{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:7px; } .pf-pre button{ text-align:left; min-height:62px; padding:8px 10px; border-radius:9px; border:1px solid var(--line); border-bottom:3px solid #0a0c10; background:var(--panel2); color:var(--ink); }
 .pf-pre b{ display:block; font-size:15.5px; } .pf-pre span{ font-size:13.5px; color:var(--dim); line-height:1.3; display:block; } .pf-pre button.on{ background:#2c2611; border-color:var(--accent); }
 </style>
-<script src="js/11.js"></script>
+<script src="js/12.js"></script>
 <style>
 .bk-go{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:2px 0 6px; } .bk-go button{ min-height:46px; border-radius:8px; border:1px solid var(--line); border-bottom:3px solid #0a0c10; background:var(--panel2); color:var(--ink); font-weight:800; font-size:14.5px; line-height:1.15; padding:4px; } .bk-go button.on{ background:#2c2611; border-color:var(--accent); }
 #gBody:has(.bk-now) .pf-top{ display:none; }
@@ -2955,7 +2977,7 @@ window.openEngines = function(){ PARTS_STORE.open("engine"); };
 .bk-out{ font-size:14.5px; line-height:1.4; color:var(--ink); min-height:42px; margin:7px 2px 2px; } .bk-out em{ font-style:normal; font-weight:800; color:var(--go); } .bk-out i{ font-style:normal; font-weight:800; color:var(--danger); }
 .bk-abs{ display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); } .bk-abs div{ flex:1; font-size:14px; line-height:1.35; color:var(--dim); } .bk-abs div b{ font-size:16.5px; color:var(--ink); display:block; } .bk-abs button{ min-width:72px; min-height:46px; border-radius:8px; border:1px solid var(--line); border-bottom:3px solid #0a0c10; background:var(--panel2); color:var(--ink); font-weight:900; font-size:15.5px; } .bk-abs button[aria-pressed="true"]{ background:#2c2611; border-color:var(--accent); color:var(--accent); }
 </style>
-<script src="js/12.js"></script>
+<script src="js/13.js"></script>
 <style>
 /* =====================================================================
    REALISTIC DRIVING. Pixel dials, a gear lever in a gate, and the logic
@@ -2983,7 +3005,7 @@ body.realism.rl-seq:not(.auto-box) #rlShift{ display:none; } body.rl-seq #rlShif
 body.realism.rl-seq .paddle{ height:56px !important; }
 body.realism .shifter,body.realism.rot .shifter,body.realism .left .shifter{ width:196px !important; }
 </style>
-<script src="js/13.js"></script>
+<script src="js/14.js"></script>
 <style>
 /* ---- Race style warnings: lamps and turn arrows on the dash, the banner under it ---- */
 #rlWarn{ position:fixed; z-index:23; top:calc(4px + var(--st)); left:50%; transform:translateX(-50%); pointer-events:none; image-rendering:pixelated; display:none; opacity:var(--hud-opacity,1); }
@@ -2997,7 +3019,7 @@ body.warned .stage .stage-msg{ opacity:0 !important; }                      /* t
 @media (max-width:820px) and (orientation:landscape){ #warnX{ transform:translateX(-50%) skewX(-8deg) scale(.82); transform-origin:50% 0; } } @media (max-height:820px) and (orientation:portrait){ body.rot #warnX{ transform:translateX(-50%) skewX(-8deg) scale(.82); transform-origin:50% 0; } }     /* small phones */
 @media (orientation:portrait){ body:not(.rot) #warnX{ top:calc(290px + var(--st)) !important; } }
 </style>
-<script src="js/14.js"></script>
+<script src="js/15.js"></script>
 <style>
 /* the start control: a key you turn in older cars, a push button in newer ones */
 body #startBtn:not(.on){ width:132px !important; min-width:0; height:132px !important; padding:0 !important; bottom:calc(10px + var(--bo)) !important; background:none !important; border:0 !important; color:#fff !important; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; animation:none !important; touch-action:none; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
@@ -3007,9 +3029,9 @@ body.rl-cock #startBtn:not(.on){ bottom:calc(140px + var(--bo)) !important; }
 /* nothing to turn on a blown engine, and the action button stays clear of the key */
 body.eng-dead #startBtn:not(.on){ display:none !important; } body.eng-off:not(.eng-dead):not(.rl-cock) #contextBtn{ bottom:calc(150px + var(--bo)) !important; top:auto !important; }
 </style>
-<script src="js/15.js"></script>
 <script src="js/16.js"></script>
 <script src="js/17.js"></script>
+<script src="js/18.js"></script>
 <style>
 #meetBar{ position:fixed; z-index:23; left:50%; bottom:calc(20px + var(--bo,0px)); transform:translateX(-50%); width:min(340px,46vw); display:none; pointer-events:none; background:var(--glass); border:1px solid var(--glass-line); border-radius:7px; padding:6px 9px 8px; color:var(--ink); }
 #meetBar.on{ display:block; } body.ui-home #meetBar{ display:none !important; }
@@ -3019,7 +3041,7 @@ body.eng-dead #startBtn:not(.on){ display:none !important; } body.eng-off:not(.e
 #meetBar u{ position:absolute; top:0; bottom:0; width:4px; margin-left:-2px; background:#fff; }
 @media (orientation:portrait){ body:not(.rot) #meetBar{ bottom:calc(236px + var(--bo,0px)); width:80vw; } }
 </style>
-<script src="js/18.js"></script>
+<script src="js/19.js"></script>
 <style>
 /* digital money numbers: sized in em, so each one follows the text around it */
 .mnyline{ display:inline; } .mny{ display:inline-block; position:relative; white-space:nowrap; line-height:1; } .mny .mt{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
@@ -3036,7 +3058,7 @@ body.eng-dead #startBtn:not(.on){ display:none !important; } body.eng-off:not(.e
 #cashTotal{ color:#ffb52e; } #cashTotal svg{ height:17px; } #cashChange{ color:#4df07a; } #cashChange.dn{ color:#ff5a4c; } #cashChange svg{ height:11px; }
 #cashDash.solo #cashTotal svg{ height:20px; } #cashDash.long #cashTotal svg{ height:14px; } #cashDash.long #cashChange svg{ height:10px; }
 </style>
-<script src="js/19.js"></script>
+<script src="js/20.js"></script>
 <style>
 /* =====================================================================
    DYNO SCREEN. Car on the rollers on the left, the measured curves on the
@@ -3078,8 +3100,17 @@ body.on-dyno #dyno{ display:block; } body.ui-home #dyno{ display:none !important
   </div>
   <div id="dyL"><button id="dyRun">Run</button><button id="dyGas">Gas<small>Hold</small></button><button id="dyNos" aria-pressed="false">N2O<small>Off</small></button></div>
 </div>
-<script src="js/20.js"></script>
 <script src="js/21.js"></script>
+<script src="js/22.js"></script>
+<style>
+/* The dyno's room view: the screen steps aside, the whole room shows and the numbers are on the light wall (61m). */
+#dyP.room{ background:none; border:0; box-shadow:none; pointer-events:none; left:auto; right:calc(8px + var(--sr)); top:auto; bottom:calc(10px + var(--bo,0px)); width:41%; padding:0; }
+#dyP.room #dyV, #dyP.room #dyD{ display:none; } #dyP.room #dyB{ order:2; } #dyP.room #dyB button{ min-height:54px; background:var(--glass); border:1px solid var(--glass-line); font-size:15px; }
+#dyP.room #dyW{ order:1; align-self:flex-end; max-width:100%; max-height:none; padding:6px 10px; border-radius:8px; background:rgba(8,10,14,.74); font-size:14px; } #dyP.room #dyW span{ color:#c4cad3; } #dyP.room #dyW:empty{ display:none; }
+#dyno.roomy #dyL{ right:auto; width:46%; } #dyno.roomy #dyOut{ right:calc(10px + var(--sr)); }
+@media (orientation:portrait){ body:not(.rot) #dyP.room{ left:calc(8px + var(--sl)); right:calc(8px + var(--sr)); width:auto; height:auto; top:calc(62px + var(--st)); bottom:calc(74px + var(--bo,0px)); } body:not(.rot) #dyP.room #dyD{ display:block; margin-bottom:auto; } body:not(.rot) #dyno.roomy #dyL{ width:auto; right:calc(12px + var(--sr)); } body:not(.rot) #dyP.room #dyB button{ min-height:46px; } }
+</style>
+<script src="js/23.js"></script>
 <style>
 .brand-logo{ vertical-align:-3px; margin-right:7px; flex:none; }
 #testChip{ position:fixed; left:50%; top:calc(6px + env(safe-area-inset-top)); transform:translateX(-50%); z-index:60; padding:5px 12px; background:#14181fe6; border:1px solid #f5c542; border-radius:4px; color:#fff; font:700 13px/1.2 system-ui; pointer-events:none; white-space:nowrap; }
@@ -3090,7 +3121,7 @@ body.rot #testChip{ position:absolute; } #testChip[hidden]{ display:none; }
 (function(){
   var chip = document.createElement("div"); chip.id = "testChip"; chip.hidden = true; ((document.getElementById("rlDash") || {}).parentNode || document.body).appendChild(chip);
   setInterval(function(){
-    var on = S.testDriveBody >= 0 && !S.workCar && !bodyOwned(S.testDriveBody), left = Math.max(0, Math.ceil((S.testDriveUntil - performance.now()) / 1000));
+    var on = S.testDriveBody >= 0 && !S.workCar && !bodyOwned(S.testDriveBody) && !(window.MY_SHOP && MY_SHOP.on), left = Math.max(0, Math.ceil((S.testDriveUntil - performance.now()) / 1000));
     if (chip.hidden === on) chip.hidden = !on; if (on){ var t = "Test drive, not saved: " + left + " s"; if (chip.textContent !== t) chip.textContent = t; }
   }, 250);
 })();
@@ -3165,12 +3196,12 @@ body.rot #testChip{ position:absolute; } #testChip[hidden]{ display:none; }
     <div id="dAsk" role="alertdialog" aria-labelledby="dAskT"></div>
   </div>
 </div>
-<script src="js/22.js"></script>
-<script src="js/23.js"></script>
 <script src="js/24.js"></script>
 <script src="js/25.js"></script>
 <script src="js/26.js"></script>
 <script src="js/27.js"></script>
+<script src="js/28.js"></script>
+<script src="js/29.js"></script>
 <style>
 /* ===== the player's own garage: their cars, one in front, the neighbors in the bays beside it. Repairs, fitting and the dyno are in the shop (96i) ===== */
 #uiMyGarage{ z-index:60; background:#0e1116; color:var(--ink); overflow:hidden; }
@@ -3199,8 +3230,10 @@ body.rot #mgCount{ z-index:4; left:46%; top:auto; bottom:calc(11px + var(--bo));
   <button class="mga" id="mgPrev" aria-label="Previous car"><i></i></button><button class="mga" id="mgNext" aria-label="Next car"><i></i></button>
   <div id="mgBar"><div id="mgCar"><b></b><span></span></div><button id="mgFix"></button><button id="mgGo">DRIVE</button></div>
 </div>
-<script src="js/28.js"></script>
-<script src="js/29.js"></script>
+<script src="js/30.js"></script>
+<script src="js/31.js"></script>
+<script src="js/32.js"></script>
+<script src="js/33.js"></script>
 <style>
 /* =====================================================================
    WORKSHOP. The car on the lift on the left, what is wrong on the right.
@@ -3238,7 +3271,7 @@ body.rot #mgCount{ z-index:4; left:46%; top:auto; bottom:calc(11px + var(--bo));
 #wAll{ position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:3px calc(12px + var(--sr)) calc(4px + var(--bo)) calc(16px + var(--sl)); background:rgba(10,13,18,.94); } #wAll b{ font-family:var(--head); font-weight:800; font-size:19px; } #wAll .w-go{ width:auto; min-width:min(330px,60%); min-height:44px; font-size:18px; padding:2px 14px; }
 #uiWorkshop .w-tag{ display:block; width:100%; min-height:44px; padding:5px 9px 8px 13px; margin-bottom:3px; text-align:left; font-size:16px; --bg:rgba(12,15,21,.92); --edge:transparent; } .w-tag i{ position:absolute; left:0; top:0; bottom:3px; width:4px; background:var(--c); } .w-tag u{ display:block; height:6px; margin-top:5px; background:#07090c; } .w-tag u::before{ content:""; display:block; height:100%; width:var(--w); background:var(--c); } #uiWorkshop .w-tag[aria-pressed="true"]{ color:var(--accent); --bg:#232a35; }
 #uiWorkshop.stand #wStage{ width:calc(var(--lw)*.625); } #uiWorkshop.stand #wPanel{ width:calc(var(--lw)*.375); } .w-see{ display:grid; grid-template-columns:46% 1fr; gap:4px 10px; align-items:center; } .w-see canvas{ width:100%; height:124px; } .w-see .w-meter{ margin:2px 0 6px; } .w-see b{ display:block; font-family:var(--head); font-weight:800; font-size:17px; line-height:1.15; } /* a hand game wants a bigger picture and a slimmer panel */
-#uiWorkshop.hand #wStage{ width:calc(var(--lw)*.70); } #uiWorkshop.hand #wPanel{ width:calc(var(--lw)*.30); } #uiWorkshop.hand #wTop, #uiWorkshop.hand #wStep{ display:none; } #uiWorkshop.hand .w-go{ min-height:46px; font-size:17px; padding:4px 12px; } #uiWorkshop.hand .w-go small{ font-size:13px; } #uiWorkshop.hand #wHead h2{ font-size:21px; } #uiWorkshop.hand #wClose{ height:40px; padding:0 12px; font-size:17px; } .w-tip{ font-family:var(--head); font-weight:800; font-size:19px; line-height:1.15; margin:6px 2px 8px; color:var(--accent); }
+#uiWorkshop.hand #wStage{ width:calc(var(--lw)*.70); } #uiWorkshop.hand #wPanel{ width:calc(var(--lw)*.30); } #uiWorkshop.hand #wTop, #uiWorkshop.hand #wStep{ display:none; } #uiWorkshop.hand .w-go{ min-height:46px; font-size:17px; padding:4px 12px; } #uiWorkshop.hand .w-go small{ font-size:13px; } #uiWorkshop.hand #wHead h2{ font-size:21px; } #uiWorkshop.hand #wClose{ height:40px; padding:0 12px; font-size:17px; } .w-bench{ display:grid; grid-template-columns:repeat(auto-fill,minmax(128px,1fr)); gap:6px; } #uiWorkshop .w-bench button{ min-height:66px; padding:6px 9px 10px; text-align:left; font-size:16.5px; } .w-bench b{ display:block; min-height:2.1em; } .w-bench small{ font-family:var(--sign); font-weight:600; font-size:13px; color:var(--dim); float:right; margin-top:3px; } .w-stars u{ text-decoration:none; color:#3a4350; font-size:17px; } .w-stars u.on{ color:var(--accent); } #uiWorkshop .w-bench button[aria-pressed="true"]{ --bg:#2c2611; --edge:var(--accent); } .w-tip{ font-family:var(--head); font-weight:800; font-size:19px; line-height:1.15; margin:6px 2px 8px; color:var(--accent); }
 .w-see p{ font-size:14.5px; line-height:1.3; margin:5px 0; color:var(--dim); }
 @media (orientation:portrait){ body:not(.rot) #wStage{ width:auto; right:0; bottom:auto; height:42%; } body:not(.rot) #wPanel{ width:auto; left:0; top:42%; border-left:0; border-top:2px solid #0a0c10; padding:8px 12px calc(10px + var(--bo)); }
   body:not(.rot) #uiWorkshop.stand #wStage, body:not(.rot) #uiWorkshop.stand #wPanel{ width:auto; } body:not(.rot) #uiWorkshop.room #wStage{ height:auto; bottom:0; } body:not(.rot) #uiWorkshop.room #wPanel{ top:var(--st); } body:not(.rot) #uiWorkshop.room #wTop{ top:calc(70px + var(--st)); } body:not(.rot) #uiWorkshop.stand #wTags{ width:118px; } }
@@ -3249,15 +3282,16 @@ body.rot #mgCount{ z-index:4; left:46%; top:auto; bottom:calc(11px + var(--bo));
   <div id="wStage"><canvas id="wCanvas" aria-label="Your car on the lift"></canvas><canvas id="wHi" aria-hidden="true"></canvas><div id="wRoom"></div><div id="wTags"></div><div id="wTop"><b id="wName"></b><span id="wCash"></span></div><div id="wStep" role="status"><b id="wStepT"></b><div id="wBar"><i></i></div></div></div>
   <div id="wPanel"><div id="wHead"><div id="wTabs"></div><h2 id="wTitle">Garage</h2><button id="wClose">Done</button></div><div id="wBody"></div><div id="wFoot"></div></div>
 </div>
-<script src="js/30.js"></script>
+<script src="js/34.js"></script>
 <style>
 /* =====================================================================
    GAS STATION. Your car at the pump on the left, the pump's buttons and
-   the shop on the right. Rules, prices and the trunk are in 58.
+   the shop on the right. Rules, prices and the trunk are in 58, what is
+   seen and heard is in 96j3 (pictures 96j0, sounds 96j1).
    Below it: the roadside help strip, shown over the running game.
    ===================================================================== */
 #uiGas{ z-index:61; background:#0e1116; color:var(--ink); }
-#gsStage{ position:absolute; left:0; top:0; bottom:0; width:calc(var(--lw)*.58); overflow:hidden; } #gsCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; image-rendering:pixelated; }
+#gsStage{ position:absolute; left:0; top:0; bottom:0; width:calc(var(--lw)*.58); overflow:hidden; } #gsCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:manipulation; }
 #gsPanel{ position:absolute; right:0; top:0; bottom:0; width:calc(var(--lw)*.42); background:var(--glass2); border-left:2px solid #0a0c10; display:flex; flex-direction:column; gap:8px; padding:calc(10px + var(--st)) calc(12px + var(--sr)) calc(10px + var(--bo)) 14px; }
 #gsHead{ display:flex; align-items:center; justify-content:space-between; gap:8px; } #gsHead h2{ margin:0; font-family:var(--head); font-weight:800; font-size:25px; line-height:1; } #gsHead span{ font-size:16px; font-weight:700; color:var(--accent); }
 #uiGas button,#rsHelp button{ position:relative; isolation:isolate; border:0; background:none; color:var(--ink); font-family:var(--head); font-weight:800; line-height:1.05; touch-action:none; user-select:none; -webkit-user-select:none; } #uiGas button::before,#rsHelp button::before{ content:""; position:absolute; inset:0; z-index:-1; background:var(--bg, var(--panel2)); border-bottom:3px solid var(--edge, var(--line)); border-radius:3px; }
@@ -3286,7 +3320,7 @@ body.rs-on :is(.right,.left,.pedals){ pointer-events:none !important; } #rsHelp 
   <div id="gsPanel"><div id="gsHead"><h2 id="gsTitle">Gas station</h2><span id="gsCash"></span></div>
     <div id="gsBody"></div><button id="gsGo">Drive off</button></div>
 </div>
-<script src="js/31.js"></script>
+<script src="js/35.js"></script>
 <style>
 /* =====================================================================
    PARTS STORE. The shop on the left, what it sells on the right.
@@ -3312,12 +3346,16 @@ body.rs-on :is(.right,.left,.pedals){ pointer-events:none !important; } #rsHelp 
   <div id="sStage"><canvas id="sCanvas" aria-label="Inside the parts store"></canvas><div id="sTv"></div><div id="sTop"><b>Parts store</b><span id="sCash"></span></div></div>
   <div id="sPanel"><div id="sHead"><h2 id="sTitle"></h2><button id="sClose">Done</button></div><div id="sBody"></div><div id="sFoot"></div></div>
 </div>
-<script src="js/32.js"></script>
+<script src="js/36.js"></script>
+<script src="js/37.js"></script>
+<script src="js/38.js"></script>
 <style>
 #glassX{ position:fixed; left:0; top:0; width:var(--lw,100vw); height:var(--lh,100vh); z-index:1; pointer-events:none; image-rendering:pixelated; display:none; }
 body.glass-on:not(.ui-home):not(.on-dyno) #glassX{ display:block; }
 </style>
-<script src="js/33.js"></script>
+<script src="js/39.js"></script>
+<script src="js/40.js"></script>
+<script src="js/41.js"></script>
 <style>
 /* =====================================================================
    DRIVING CONTROLS ART. Gear lever, pedals, handbrake, steering keys and
@@ -3341,7 +3379,7 @@ body.ctl-on .stage .objective{ font:italic 800 15px/1.2 "Barlow Race","Barlow Ga
 /* the lever and the pedals used to touch on short screens */
 @media (orientation:landscape) and (max-height:345px){ body.ctl-on:not(.rot) .shifter{ top:calc(52px + var(--st)) !important; } body.ctl-on:not(.rot) :is(.pedal,#pedalClutch){ height:120px !important; } }
 </style>
-<script src="js/34.js"></script>
+<script src="js/42.js"></script>
 <style>
 /* =====================================================================
    ENGINE YARD. Used and broken engines: look one over, test it, buy it,
@@ -3374,7 +3412,7 @@ body.ctl-on .stage .objective{ font:italic 800 15px/1.2 "Barlow Race","Barlow Ga
   <div id="yStage"><canvas id="yCanvas" aria-label="Used engines on a rack"></canvas><div id="yTags"></div><div id="yTop"><b id="yName"></b><span id="yCash"></span></div><div id="yStep" role="status"><b id="yStepT"></b><div id="yBar"><i></i></div></div></div>
   <div id="yPanel"><div id="yHead"><div id="yTabs"></div><h2 id="yTitle"></h2><button id="yClose">Back</button></div><div id="yBody"></div><div id="yFoot"></div></div>
 </div>
-<script src="js/35.js"></script>
+<script src="js/43.js"></script>
 <style>
 /* =====================================================================
    THE DASHBOARD. On a sideways screen every driving control is built into
@@ -3415,7 +3453,7 @@ body.cd-on #leftHud{ top:calc(58px + var(--st)); }
 /* upright: the start button used to cover the clutch */
 @media (orientation:portrait){ body.ctl-on:not(.rot):not(.ui-home) #startBtn:not(.on){ bottom:calc(230px + var(--bo,0px)) !important; } }
 </style>
-<script src="js/36.js"></script>
+<script src="js/44.js"></script>
 <style>
 /* =====================================================================
    ENGINE INFO. One sheet for any engine, on top of whatever opened it:
@@ -3441,7 +3479,7 @@ body.cd-on #leftHud{ top:calc(58px + var(--st)); }
   <div id="eiRight"><div id="eiTop"><button class="d-b" id="eiHear" data-hear="">Hear it rev</button><button class="d-b" id="eiClose">Back</button></div>
     <div id="eiBody"><p id="eiParts"></p><p id="eiStory"></p><div id="eiRows"></div><h3>Came in</h3><p id="eiCars"></p></div></div>
 </div>
-<script src="js/37.js"></script>
+<script src="js/45.js"></script>
 <script>
 /* Career chapter "Shop Owner": driving events on the new roads. Loaded before 97-career.html, which adds MORE_CHAPTERS.
    road: the first kind of road (97e3). The chapter is open from the start and pays like chapter 2. */
@@ -3501,7 +3539,7 @@ body.ui-home #leftHud{ display:none; } @media (orientation:portrait){ body:not(.
   <div class="ui-panel ui-sheet"><h2 id="ceName"></h2><div id="ceStars"></div><div id="ceVal"></div><p id="ceMore"></p>
     <div class="ui-row"><button class="ui-btn" id="ceMap">Career</button><button class="ui-btn" id="ceRetry">Try again</button><button class="ui-btn ui-primary" id="ceNext">Next event</button></div></div>
 </div>
-<script src="js/38.js"></script>
+<script src="js/46.js"></script>
 <style>
 /* Bangers, Black Ops One, Share Tech Mono and Tilt Neon are free fonts under the SIL Open Font License 1.1 */
 @font-face{ font-family:"Pop Comic"; src:url(data:font/woff2;base64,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) format("woff2"); }
@@ -3562,7 +3600,7 @@ body.warned .stage .stage-msg[class*="pop-"]:not(.msg-hide),body.warned.rot .sta
 @media (prefers-reduced-motion:reduce){ .stage-msg *,#phoneX,#chaseHud,#chaseHud *,#bigStamp b{ animation-duration:.01s !important; animation-delay:0s !important; animation-iteration-count:1 !important; } }
 @media (orientation:portrait){ body:not(.rot) #phoneX{ top:calc(420px + var(--st,0px)); } body:not(.rot) #bigStamp b{ font-size:62px; } }
 </style>
-<script src="js/39.js"></script>
+<script src="js/47.js"></script>
 <style>
 /* a tire bursting: torn black rubber on a white burst. Rules in 39-smash.js, drawing in 61o */
 .pop-blow .bx{ z-index:0; margin-top:-4px; padding:11px 62px 13px; text-align:center; animation:blowIn .5s cubic-bezier(.1,1.4,.4,1) both; }
@@ -3578,12 +3616,12 @@ if (window.__pop) __pop.LOOK.unshift(
   [/^BLOWOUT/, "blow"], [/^ROLLOVER/, "crash"], [/^Spinning out/, "crash", "", ["Spinning out!","It's gone!","Round she goes!"]],
   [/^Burnout/, "hit", "", ["Burnout!","Smoke show!","Light 'em up!"]], [/^Tires are cooking/, "sign", "works"], [/^Running on the rim/, "sign"]);
 </script>
-<script src="js/40.js"></script>
-<script src="js/41.js"></script>
-<script src="js/42.js"></script>
-<script src="js/43.js"></script>
-<script src="js/44.js"></script>
-<script src="js/45.js"></script>
+<script src="js/48.js"></script>
+<script src="js/49.js"></script>
+<script src="js/50.js"></script>
+<script src="js/51.js"></script>
+<script src="js/52.js"></script>
+<script src="js/53.js"></script>
 <style>
 /* ===== One cylinder in slow motion: pressure, heat, air, fuel, spark, and what a worn part does to it ===== */
 #uiCut{ z-index:72; background:#0b0e13; color:var(--ink); }
@@ -3607,9 +3645,9 @@ if (window.__pop) __pop.LOOK.unshift(
     <div id="cSet"><label for="cRev">Revs</label><input type="range" id="cRev" min="0" max="100"><output id="cRevO"></output><label for="cGas">Gas</label><input type="range" id="cGas" min="5" max="100"><output id="cGasO"></output><label for="cAdv" class="x" id="cAdvL">Spark</label><input type="range" id="cAdv" class="x" min="-20" max="20"><output id="cAdvO" class="x"></output><label for="cSlow">Slow motion</label><input type="range" id="cSlow" min="0" max="100"><output id="cSlowO"></output></div>
     <div id="cPick"></div></div>
 </div>
-<script src="js/46.js"></script>
-<script src="js/47.js"></script>
-<script src="js/48.js"></script>
+<script src="js/54.js"></script>
+<script src="js/55.js"></script>
+<script src="js/56.js"></script>
 <style>
 /* ===== Your own repair shop: customers, instruments, naming the fault, the test drive, and the junkyard ===== */
 #uiBiz{ z-index:58; background:#0b0e13; color:var(--ink); }
@@ -3626,6 +3664,8 @@ if (window.__pop) __pop.LOOK.unshift(
 #bizHud{ position:fixed; z-index:34; left:calc(12px + env(safe-area-inset-left, 0px)); top:calc(86px + env(safe-area-inset-top, 0px)); width:228px; background:rgba(12,14,19,.88); border-left:4px solid var(--accent); padding:8px 10px 9px; display:none; color:#fff; } body.biz-drive #bizHud{ display:block; } body.ui-home #bizHud{ display:none !important; } #bizHud h3{ margin:0 0 4px; font-family:var(--head); font-size:18px; line-height:1; color:var(--accent); }
 #bizHud p{ margin:3px 0; font-size:14.5px; line-height:1.2; display:grid; grid-template-columns:20px 1fr; } #bizHud p::before{ content:"\25CB"; color:var(--dim); } #bizHud p.ok::before{ content:"\2713"; color:var(--go); } #bizHud p.bad::before{ content:"\2715"; color:var(--danger); } #bizHud p.now{ font-weight:700; } #bizHud u{ display:block; grid-column:2; height:4px; background:#000; margin-top:3px; } #bizHud u i{ display:block; height:100%; background:var(--accent); width:0; } #bizHud button{ width:100%; min-height:44px; font-size:18px; margin-top:6px; } #bizHud button.go{ --bg:var(--accent); --edge:#b98f00; color:var(--onacc); }
 body.rot #bizHud{ position:absolute; }
+/* a customer's car in the workshop: only the repairs, not the ways to your own garage, the dyno drive or the parts store */
+body.biz-fix #uiWorkshop #wTabs, body.biz-fix #uiWorkshop [data-place="parts"], body.biz-fix #uiWorkshop [data-place="dyno"]{ visibility:hidden; }
 @media (orientation:portrait){ body:not(.rot) #bStage{ right:0; bottom:auto; height:40%; } body:not(.rot) #bPanel{ width:auto; left:0; top:40%; border-left:0; border-top:2px solid #0a0c10; } body:not(.rot) #bizHud{ top:150px; } }
 </style>
 <div class="ui-overlay" id="uiBiz" role="dialog" aria-label="Your repair shop">
@@ -3633,10 +3673,124 @@ body.rot #bizHud{ position:absolute; }
   <div id="bPanel"><div id="bHead"></div><div id="bBody"></div><div id="bFoot"></div></div>
 </div>
 <div id="bizHud" role="status"></div>
-<script src="js/49.js"></script>
+<script src="js/57.js"></script>
 <!-- pictures for the two wide cards on the Places screen (98n) -->
 <style>.pc.wide{ grid-column:1/-1; background-position:center 55%; }</style>
-<script src="js/50.js"></script>
+<script src="js/58.js"></script>
+<!-- the picture for the Repair Games card on the Places screen (98n): three shots of the games themselves -->
+<script src="js/59.js"></script>
+<!-- drag strip sounds, made by tools/strip_sounds.py. name:[loop seconds or 0, mp3] -->
+<script src="js/60.js"></script>
+<style>
+/* ===== DRAG STRIP: the card before the race, the gauge for the burnout, the time slip ===== */
+#stripCard,#stripHud,#stripSlip{ position:fixed; z-index:33; display:none; color:var(--ink); font-family:var(--sign); }
+#stripCard.on,#stripHud.on,#stripSlip.on{ display:block; } body.ui-home :is(#stripCard,#stripHud,#stripSlip){ display:none !important; } body.rot :is(#stripCard,#stripHud,#stripSlip){ position:absolute; }
+#stripCard{ left:50%; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom, 0px)); width:min(560px, calc(var(--lw, 100vw) - 24px)); background:rgba(12,14,19,.93); border-left:4px solid var(--accent); padding:10px 12px 12px; box-sizing:border-box; }
+#stripCard h3{ margin:0 0 2px; font-family:var(--head); font-weight:800; font-size:24px; line-height:1; } #stripCard p{ margin:0 0 8px; font-size:15px; line-height:1.3; color:var(--dim); } #stripCard p b{ color:var(--ink); }
+.st-foes{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:0 0 8px; } .st-foes div{ position:relative; background:var(--glass2); padding:6px 6px 6px 50px; min-height:56px; box-sizing:border-box; font-size:14px; line-height:1.15; overflow:hidden; } .st-foes canvas{ position:absolute; left:2px; bottom:0; width:46px; height:56px; } .st-foes b{ display:block; font-family:var(--head); font-size:17px; } .st-foes span{ color:var(--dim); } .st-foes .now{ box-shadow:inset 0 0 0 2px var(--accent); } .st-foes .out{ opacity:.42; }
+.st-row{ display:flex; gap:8px; } .st-row button,#stripHud button{ flex:1; min-height:48px; border:0; border-bottom:4px solid rgba(0,0,0,.45); border-radius:var(--radius,8px); background:var(--panel2); color:var(--ink); font-family:var(--head); font-weight:800; font-size:18px; line-height:1.05; padding:4px 8px; } .st-row button.hot,#stripHud button.hot{ background:var(--accent); color:var(--onacc,#191400); } .st-row small{ display:block; font-family:var(--sign); font-weight:600; font-size:13px; opacity:.8; }
+#stripHud{ left:50%; transform:translateX(-50%); top:calc(64px + env(safe-area-inset-top, 0px)); width:270px; background:rgba(12,14,19,.88); border-left:4px solid var(--accent); padding:8px 12px 10px; box-sizing:border-box; } #stripHud b{ display:block; font-family:var(--head); font-size:19px; line-height:1.05; } #stripHud span{ display:block; font-size:14px; color:var(--dim); margin:2px 0 6px; } #stripHud button{ width:100%; min-height:44px; margin-top:8px; }
+#stGauge{ position:relative; height:12px; background:#0b0d10; } #stGauge i,#stGauge u{ position:absolute; top:0; bottom:0; } #stGauge u{ background:rgba(63,209,122,.45); } #stGauge i{ width:4px; margin-left:-2px; background:#fff; box-shadow:0 0 0 1px #000; }
+#stripSlip{ right:calc(18px + env(safe-area-inset-right, 0px)); top:calc(10px + env(safe-area-inset-top, 0px)); bottom:calc(10px + env(safe-area-inset-bottom, 0px)); width:318px; overflow:hidden; }
+#stPaper{ background:#f3efe2; color:#23211c; font:700 13.5px/1.42 ui-monospace,"DejaVu Sans Mono",Menlo,monospace; padding:12px 14px 10px; box-shadow:0 8px 24px rgba(0,0,0,.6); transform:translateY(-102%); max-height:100%; overflow-y:auto; box-sizing:border-box; clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),96% 100%,92% calc(100% - 6px),88% 100%,84% calc(100% - 6px),80% 100%,76% calc(100% - 6px),72% 100%,68% calc(100% - 6px),64% 100%,60% calc(100% - 6px),56% 100%,52% calc(100% - 6px),48% 100%,44% calc(100% - 6px),40% 100%,36% calc(100% - 6px),32% 100%,28% calc(100% - 6px),24% 100%,20% calc(100% - 6px),16% 100%,12% calc(100% - 6px),8% 100%,4% calc(100% - 6px),0 100%); }
+#stripSlip.on #stPaper{ transform:none; transition:transform 1.5s steps(46); } #stPaper h4{ margin:0 0 4px; font:800 19px/1 var(--head); text-align:center; letter-spacing:.04em; } #stPaper .r{ display:grid; grid-template-columns:1fr 78px 78px; } #stPaper .r b{ text-align:right; } #stPaper .r.w b:nth-child(2){ background:#23211c; color:#f3efe2; } #stPaper hr{ border:0; border-top:2px dashed #8d8878; margin:6px 0; } #stPaper p{ margin:4px 0 8px; font:600 14.5px/1.28 var(--sign); } #stPaper .st-row button{ font-size:17px; min-height:46px; }
+#stPaper .win{ font:800 26px/1 var(--head); text-align:center; margin:4px 0; } #stPaper .win.no{ color:#b3261c; }
+@media (orientation:portrait){ body:not(.rot) #stripSlip{ right:12px; left:12px; width:auto; bottom:auto; max-height:64%; } }
+</style>
+<div id="stripCard"></div><div id="stripHud"><b></b><span></span><div id="stGauge"><u></u><i></i></div><button type="button" class="hot">To the line</button></div>
+<div id="stripSlip"><div id="stPaper"></div></div>
+<script src="js/61.js"></script>
+<script src="js/62.js"></script>
+<!-- rival crews: music and engines, made by tools/crew_sounds.py. name:[loop seconds or 0, mp3] -->
+<script src="js/63.js"></script>
+<style>
+/* ===== RIVAL CREWS: the meet and the race ===== */
+#uiCrews{ z-index:58; background:#0b0e13; color:var(--ink); }
+#cwStage{ position:absolute; left:0; top:0; bottom:0; right:calc(var(--lw)*.42); overflow:hidden; } #cwCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+#cwTop{ position:absolute; left:calc(14px + var(--sl)); right:10px; top:calc(9px + var(--st)); pointer-events:none; text-shadow:0 2px 0 rgba(0,0,0,.7); } #cwTop b{ display:block; font-family:var(--head); font-weight:800; font-size:28px; line-height:1; color:var(--cw,#fff); } #cwTop span{ font-size:15px; }
+#cwPanel{ position:absolute; right:0; top:0; bottom:0; width:calc(var(--lw)*.42); background:var(--glass2); border-left:2px solid #0a0c10; display:flex; flex-direction:column; padding:calc(8px + var(--st)) calc(10px + var(--sr)) calc(8px + var(--bo)) 12px; box-sizing:border-box; }
+#cwHead{ display:flex; gap:5px; } #uiCrews button{ border:0; border-bottom:4px solid rgba(0,0,0,.45); border-radius:var(--radius,6px); background:var(--panel2); color:var(--ink); font-family:var(--head); font-weight:800; line-height:1.05; } #cwHead button{ flex:1 1 0; min-width:0; height:46px; font-size:15.5px; padding:0 3px; border-bottom-color:var(--c); } #cwHead button[aria-pressed="true"]{ background:var(--c); color:#0c0e12; } #cwHead #cwClose{ flex:0 0 66px; background:var(--hot,#e8342b); border-bottom-color:#8c1812; }
+#cwBody{ flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin; padding:7px 4px 6px 0; font-size:15.5px; line-height:1.32; } .cw-m{ position:relative; display:block; width:100%; min-height:58px; margin:0 0 6px; padding:6px 8px 6px 56px; text-align:left; font-size:18px; box-sizing:border-box; } .cw-m canvas{ position:absolute; left:3px; bottom:0; width:48px; height:56px; } .cw-m small{ display:block; font-family:var(--sign); font-weight:600; font-size:13.5px; color:var(--dim); } .cw-m em{ position:absolute; right:9px; top:8px; font-style:normal; font-size:14px; color:var(--go); } #uiCrews .cw-m[aria-pressed="true"]{ box-shadow:inset 0 0 0 2px var(--cw); } #uiCrews .cw-m:disabled{ opacity:.5; }
+#cwFoot{ display:grid; gap:6px; padding:6px 4px 0 0; } #cwFoot.two{ grid-template-columns:1fr 1fr; } #cwFoot button{ min-height:54px; font-size:18px; padding:4px 8px; } #cwFoot button.hot{ background:var(--accent); color:var(--onacc,#191400); } #cwFoot small{ display:block; font-family:var(--sign); font-weight:600; font-size:13px; line-height:1.15; opacity:.85; } #cwFoot button:disabled{ opacity:.45; }
+.cw-won{ font-family:var(--head); font-weight:800; font-size:34px; line-height:1; color:var(--go); margin:4px 0 8px; } .cw-won.no{ color:var(--danger,#ff4b3e); }
+@media (orientation:portrait){ body:not(.rot) #cwStage{ right:0; bottom:auto; height:40%; } body:not(.rot) #cwPanel{ width:auto; left:0; top:40%; border-left:0; border-top:2px solid #0a0c10; } }
+</style>
+<div class="ui-overlay" id="uiCrews" role="dialog" aria-label="Rival crews"><div id="cwStage"><canvas id="cwCanvas" aria-label="The meet"></canvas><div id="cwTop"><b></b><span></span></div></div><div id="cwPanel"><div id="cwHead"></div><div id="cwBody"></div><div id="cwFoot"></div></div></div>
+<script src="js/64.js"></script>
+<!-- mountain pass sounds, made by tools/pass_sounds.py. name:[loop seconds or 0, mp3] -->
+<script src="js/65.js"></script>
+<style>
+#passHud{ position:fixed; z-index:33; left:calc(12px + env(safe-area-inset-left, 0px)); top:calc(84px + env(safe-area-inset-top, 0px)); width:236px; display:none; background:rgba(12,14,19,.86); border-left:4px solid var(--accent); padding:7px 9px 9px; box-sizing:border-box; color:var(--ink); font-family:var(--sign); } #passHud.on{ display:block; } body.ui-home #passHud{ display:none !important; } body.rot #passHud{ position:absolute; }
+#passHud canvas{ display:block; width:100%; height:52px; } #passHud .l{ display:flex; justify-content:space-between; font-size:14px; line-height:1.1; margin:3px 0 1px; } #passHud .l b{ font-family:var(--head); font-size:16px; } #passHud .b{ position:relative; height:8px; background:#0b0d10; } #passHud .b i{ display:block; height:100%; width:0; background:var(--go); } #passHud .b u{ position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff; opacity:.75; }
+#passHud .g{ display:flex; gap:6px; margin-top:8px; } #passHud button, #passEnd button{ flex:1; min-height:44px; border:0; border-bottom:4px solid rgba(0,0,0,.45); border-radius:var(--radius,6px); background:var(--panel2); color:var(--ink); font-family:var(--head); font-weight:800; font-size:16px; line-height:1.05; padding:3px 5px; } #passHud button[aria-pressed="true"], #passEnd button.hot{ background:var(--accent); color:var(--onacc,#191400); }
+#passEnd{ position:fixed; z-index:36; left:50%; top:50%; transform:translate(-50%,-50%); width:min(430px, calc(var(--lw,100vw) - 24px)); display:none; background:rgba(12,14,19,.95); border-left:5px solid var(--accent); padding:14px 16px; box-sizing:border-box; color:var(--ink); font-family:var(--sign); font-size:16px; line-height:1.3; } #passEnd.on{ display:block; } body.ui-home #passEnd{ display:none !important; } body.rot #passEnd{ position:absolute; } #passEnd h3{ margin:0; font-family:var(--head); font-weight:800; font-size:27px; line-height:1; } #passEnd p{ margin:5px 0; display:flex; justify-content:space-between; gap:12px; } #passEnd p b{ font-family:var(--head); font-size:18px; } #passEnd .s{ color:var(--accent); font-size:34px; line-height:1; letter-spacing:3px; margin:6px 0; } #passEnd .s i{ font-style:normal; color:#4a505c; } #passEnd .g{ display:flex; gap:8px; margin-top:10px; }
+@media (max-height:380px){ #passHud{ top:calc(66px + env(safe-area-inset-top, 0px)); } }
+</style>
+<div id="passHud" role="status"><canvas width="436" height="104"></canvas><div class="l"><span>Engine</span><b></b></div><div class="b"><i></i><u style="left:72%"></u></div><div class="l"><span>Brakes</span><b></b></div><div class="b"><i></i><u style="left:70%"></u></div><div class="g"><button type="button" aria-pressed="false">Heater</button><button type="button" aria-pressed="false">Low gear</button></div></div>
+<div id="passEnd" role="dialog" aria-label="Over the pass"></div>
+<script src="js/66.js"></script>
+<!-- sounds of the car auction: engines with and without faults, the auctioneer, the hall. name:[loop seconds or 0, mp3] -->
+<script src="js/67.js"></script>
+<style>
+/* ===== THE CAR AUCTION ===== */
+#uiAuction{ z-index:58; background:#0b0e13; color:var(--ink); }
+#auStage{ position:absolute; left:0; top:0; bottom:0; right:calc(var(--lw)*.38); overflow:hidden; } #auCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+#auPanel{ position:absolute; right:0; top:0; bottom:0; width:calc(var(--lw)*.38); background:var(--glass2); border-left:2px solid #0a0c10; display:flex; flex-direction:column; padding:calc(8px + var(--st)) calc(10px + var(--sr)) calc(8px + var(--bo)) 12px; box-sizing:border-box; }
+#auHead{ display:flex; align-items:center; gap:8px; } #auHead h2{ flex:1; min-width:0; margin:0; font-family:var(--head); font-weight:800; font-size:23px; line-height:1; } #uiAuction button{ border:0; border-bottom:4px solid rgba(0,0,0,.45); border-radius:var(--radius,6px); background:var(--panel2); color:var(--ink); font-family:var(--head); font-weight:800; line-height:1.05; } #auClose{ height:46px; padding:0 14px; font-size:17px; background:var(--hot,#e8342b) !important; border-bottom-color:#8c1812 !important; }
+#auBody{ flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin; padding:7px 4px 6px 0; font-size:15.5px; line-height:1.3; } #auBody p{ margin:0 0 7px; } .au-r{ display:flex; justify-content:space-between; gap:10px; padding:4px 1px; border-bottom:1px solid rgba(255,255,255,.09); } .au-r b{ font-family:var(--head); font-size:17px; text-align:right; } .au-r.sum b{ color:var(--accent); font-size:21px; }
+.au-n{ border-left:4px solid var(--c, var(--line)); padding:1px 0 2px 9px; margin:0 0 7px; font-size:15px; } .au-l{ display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:4px 0 8px; } .au-l button{ min-height:50px; font-size:16.5px; padding:4px 8px; text-align:left; } #uiAuction .au-l button.did{ border-bottom-color:var(--go); } #uiAuction button[aria-pressed="true"]{ background:#2c2611; color:var(--accent); border-bottom-color:var(--accent); } #uiAuction button small{ display:block; font-family:var(--sign); font-weight:600; font-size:13px; line-height:1.15; opacity:.85; } #uiAuction button:disabled{ opacity:.45; }
+#auFoot{ display:grid; gap:6px; padding:6px 4px 0 0; } #auFoot.two{ grid-template-columns:1fr 1fr; } #auFoot button{ min-height:54px; font-size:18px; padding:4px 8px; } #uiAuction #auFoot button.hot{ background:var(--accent); color:var(--onacc,#191400); } #auFoot.two button.hot{ grid-column:1/3; min-height:66px; font-size:25px; }
+.au-b{ font-family:var(--head); font-weight:800; font-size:31px; line-height:1; margin:3px 0 7px; } .au-b.no{ color:var(--danger,#ff4b3e); } .au-b.ok{ color:var(--go); }
+@media (orientation:portrait){ body:not(.rot) #auStage{ right:0; bottom:auto; height:42%; } body:not(.rot) #auPanel{ width:auto; left:0; top:42%; border-left:0; border-top:2px solid #0a0c10; } }
+</style>
+<div class="ui-overlay" id="uiAuction" role="dialog" aria-label="Car auction"><div id="auStage"><canvas id="auCanvas" aria-label="The auction hall"></canvas></div><div id="auPanel"><div id="auHead"><h2></h2><button type="button" id="auClose">Leave</button></div><div id="auBody"></div><div id="auFoot"></div></div></div>
+<script src="js/68.js"></script>
+<!-- pictures for the wide cards on the Places screen -->
+<script src="js/69.js"></script>
+<style>
+/* ===== real car functions: the one status line on the left, the extra dash lamps, frost and fog on the glass ===== */
+#realChip{ display:none; background:var(--glass); border:1px solid var(--glass-line); border-left:3px solid var(--rc,#6db7ff); border-radius:var(--radius,3px); padding:6px 10px; font-size:14.5px; font-weight:700; line-height:1.2; }
+#realChip.on{ display:block; } #realChip i{ display:block; height:5px; margin-top:5px; background:rgba(255,255,255,.14); } #realChip i u{ display:block; height:100%; width:0; background:var(--rc,#6db7ff); } #realChip.nobar i{ display:none; }
+.tell.real{ width:20px; height:20px; padding:0; display:none; align-items:center; justify-content:center; opacity:1; } .tell.real.on{ display:inline-flex; } .tell.real canvas{ width:20px; height:20px; image-rendering:pixelated; }
+</style>
+<script src="js/70.js"></script>
+<script src="js/71.js"></script>
+<script src="js/72.js"></script>
+<style>
+#frostX{ position:fixed; left:0; top:0; width:var(--lw,100vw); height:var(--lh,100vh); z-index:1; pointer-events:none; image-rendering:pixelated; display:none; }
+body.frost-on:not(.ui-home):not(.on-dyno) #frostX{ display:block; } body.rot #frostX{ position:absolute; }
+</style>
+<script src="js/73.js"></script>
+<script src="js/74.js"></script>
+<script src="js/75.js"></script>
+<script src="js/76.js"></script>
+<script src="js/77.js"></script>
+<script src="js/78.js"></script>
+<style>
+/* ===== Car check: look under the hood, at the wheels, underneath, read the codes, set the heater, keep the service book ===== */
+#uiCheck{ z-index:59; background:#0b0e13; color:var(--ink); }
+#kStage{ position:absolute; left:0; top:0; bottom:0; right:calc(var(--lw)*.44); overflow:hidden; touch-action:manipulation; } #kCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; image-rendering:pixelated; }
+#kName{ position:absolute; left:calc(14px + var(--sl)); right:10px; top:calc(9px + var(--st)); pointer-events:none; text-shadow:0 2px 0 rgba(0,0,0,.65); font-family:var(--head); font-weight:800; font-size:24px; line-height:1; } #kName span{ display:block; font-family:var(--sign); font-weight:600; font-size:15px; margin-top:4px; color:#dfe4ea; }
+#kBack{ position:absolute; left:calc(12px + var(--sl)); bottom:calc(12px + var(--bo)); min-height:48px; padding:0 18px; font-size:18px; display:none; }
+#kPanel{ position:absolute; right:0; top:0; bottom:0; width:calc(var(--lw)*.44); background:var(--glass2); border-left:2px solid #0a0c10; display:flex; flex-direction:column; padding:calc(8px + var(--st)) calc(10px + var(--sr)) calc(8px + var(--bo)) 12px; box-sizing:border-box; }
+#kTabs{ display:grid; grid-template-columns:repeat(6,minmax(0,1fr)) auto; gap:4px; } #uiCheck button{ position:relative; isolation:isolate; border:0; background:none; color:var(--ink); font-family:var(--head); font-weight:800; line-height:1.05; touch-action:manipulation; } #uiCheck button::before{ content:""; position:absolute; inset:0; z-index:-1; background:var(--bg,var(--panel2)); border-bottom:4px solid var(--edge,#0a0c10); border-radius:4px; } #uiCheck button:active::before{ border-bottom-width:1px; top:3px; } #uiCheck button:disabled{ opacity:.42; }
+.k-tab{ min-height:48px; padding:2px 1px 5px; font-size:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; } .k-tab canvas{ width:22px; height:22px; image-rendering:pixelated; } .k-tab[aria-pressed="true"]{ --bg:var(--accent); --edge:#b98f00; color:var(--onacc,#191400) !important; } .k-tab em{ position:absolute; right:2px; top:2px; min-width:16px; height:16px; border-radius:8px; background:var(--danger); color:#fff; font:700 12px/16px var(--sign); text-align:center; }
+#kClose{ --bg:var(--hot,#e8342b); --edge:#8c1812; padding:0 14px; font-size:18px; }
+#kBody{ flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin; padding:9px 4px 4px 0; } #kFoot{ display:grid; gap:6px; padding:6px 4px 0 0; } #kFoot.two{ grid-template-columns:1fr 1fr; } #kFoot button{ min-height:50px; font-size:18px; padding:2px 8px 5px; } #kFoot button small{ display:block; font:600 13px/1.1 var(--sign); opacity:.85; } #kFoot .hot{ --bg:var(--accent); --edge:#b98f00; color:var(--onacc,#191400) !important; }
+#kBody h3{ margin:2px 0 5px; font-family:var(--head); font-weight:800; font-size:22px; line-height:1.05; } #kBody p{ margin:0 0 8px; font-size:15.5px; line-height:1.36; color:var(--dim); } #kBody p b{ color:var(--ink); }
+.k-row{ display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid var(--line); font-size:15.5px; } .k-row span{ color:var(--dim); } .k-row b{ text-align:right; font-variant-numeric:tabular-nums; } .good{ color:var(--go) !important; } .warn{ color:var(--accent) !important; } .bad{ color:#ff7a6c !important; }
+.k-job{ display:grid !important; grid-template-columns:minmax(0,1fr) auto; gap:1px 10px; width:100%; text-align:left; min-height:54px; padding:6px 10px 9px; margin-bottom:6px; } .k-job b{ font-size:17px; } .k-job i{ font-style:normal; font-size:16px; color:var(--accent); } .k-job small{ grid-column:1/3; font:500 14px/1.25 var(--sign); color:var(--dim); } .k-job u{ grid-column:1/3; height:5px; background:#0b0d10; margin-top:3px; } .k-job u::after{ content:""; display:block; height:100%; width:var(--w); background:var(--c); }
+.k-job[aria-pressed="true"]{ --bg:#2c2611; --edge:#b98f00; }
+.k-grid{ display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:4px 0 9px; } .k-grid button{ min-height:48px; font-size:16.5px; padding:2px 6px 5px; } .k-grid button[aria-pressed="true"]{ --bg:var(--accent); --edge:#b98f00; color:var(--onacc,#191400) !important; } .k-grid.three{ grid-template-columns:repeat(3,1fr); } .k-grid.four{ grid-template-columns:repeat(4,1fr); }
+.k-sheet{ font:600 14.5px/1.3 var(--sign); display:grid; grid-template-columns:18px 1fr; gap:3px 7px; } .k-sheet i{ font-style:normal; font-weight:900; }
+@media (orientation:portrait){ body:not(.rot) #kStage{ right:0; bottom:auto; height:40%; } body:not(.rot) #kPanel{ width:auto; left:0; top:40%; border-left:0; border-top:2px solid #0a0c10; } }
+</style>
+<div class="ui-overlay" id="uiCheck" role="dialog" aria-label="Car check">
+  <div id="kStage"><canvas id="kCanvas" aria-label="Your car, tap a part to look at it"></canvas><div id="kName"></div><button id="kBack" type="button">Back</button></div>
+  <div id="kPanel"><div id="kTabs"></div><div id="kBody"></div><div id="kFoot"></div></div>
+</div>
+<script src="js/79.js"></script>
+<script src="js/80.js"></script>
 <style>
 /* ===== main screen: four setting tiles instead of rows, one list opens at a time ===== */
 body, button, select, input{ font-weight:500; } #uiHome button{ letter-spacing:0; }
@@ -3687,7 +3841,7 @@ h1,h2,h3,.carname b,.ui-primary,#uiCareerBtn,.brand,.ui-mode-card b,.shop-item b
 #uiModes h2{ --i:var(--i-place); } #uiLearn h2{ --i:var(--i-learn); } #uiSettings h2{ --i:var(--i-settings); } #carTop h2{ --i:var(--i-trophy); }
 
 </style>
-<script src="js/51.js"></script>
+<script src="js/81.js"></script>
 <style>
 /* =====================================================================
    MENUS. One way in to everything: home, places, career, money, settings,
@@ -3744,7 +3898,7 @@ h1,h2,h3,.carname b,.ui-primary,#uiCareerBtn,.brand,.ui-mode-card b,.shop-item b
 /* the garage strip */
 .washrow{ display:flex; gap:6px; margin:4px 0 0 !important; } .washrow button{ min-height:46px; flex:1; font-size:17px; }
 .gstrip{ display:flex; flex:1; min-width:0; gap:3px; } .gstrip button{ position:relative; isolation:isolate; flex:1 1 0; min-width:0; height:50px; border:0; background:none; padding:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; color:var(--dim); font-family:var(--head); font-weight:800; font-size:16px; line-height:1; white-space:nowrap; }
-.gstrip button::before{ content:""; position:absolute; inset:0; z-index:-1; transform:skewX(-8deg); background:#0c0e13; border-bottom:3px solid var(--line); border-radius:var(--radius); } .gstrip .pi{ width:32px; height:32px; margin:-3px 0; } .gstrip button[aria-pressed="true"]{ color:var(--accent) !important; } .gstrip button[data-gs="tune"] span{ font-size:12px; letter-spacing:-.02em; } #gTools #gZoom{ font-size:11.5px; } .gstrip button[aria-pressed="true"]::before{ background:#33290c !important; border-color:var(--accent) !important; } #gClose,#wClose{ padding:0 13px !important; height:50px !important; }
+.gstrip button::before{ content:""; position:absolute; inset:0; z-index:-1; transform:skewX(-8deg); background:#0c0e13; border-bottom:3px solid var(--line); border-radius:var(--radius); } .gstrip .pi{ width:32px; height:32px; margin:-3px 0; } .gstrip button[aria-pressed="true"]{ color:var(--accent) !important; } .gstrip button[aria-pressed="true"]::before{ background:#33290c !important; border-color:var(--accent) !important; } #gClose,#wClose{ padding:0 13px !important; height:50px !important; }
 @media (max-width:820px) and (orientation:landscape){ .mt{ font-size:16.5px; } .mt .pi{ width:40px; height:40px; } #mPlace b{ font-size:16.5px; } .mhd h2{ font-size:24px; } .mtabs .pi{ display:none; } .mtabs .mb{ font-size:18px; padding:0 11px; } .gstrip button{ font-size:14px; } .mrow .ct input[type=range]{ width:130px; } }
 @media (orientation:portrait){
   body:not(.rot) #mHome{ right:calc(14px + var(--sr)); width:auto; bottom:calc(96px + var(--bo)); grid-template-columns:repeat(4,minmax(0,1fr)); row-gap:30px; } body:not(.rot) #mPlace{ grid-column:1/5; } body:not(.rot) .mt{ font-size:18px; }
@@ -3754,7 +3908,7 @@ h1,h2,h3,.carname b,.ui-primary,#uiCareerBtn,.brand,.ui-mode-card b,.shop-item b
   body:not(.rot) #uiSettings ol.ui-learn-steps{ grid-template-columns:1fr; } body:not(.rot) #pauseG .big{ grid-template-columns:1fr 1fr; } body:not(.rot) #pauseG .big .go{ grid-column:1/3; } body:not(.rot) #pauseG .sm{ grid-template-columns:repeat(3,1fr); } body:not(.rot) #pauseG .top{ flex-wrap:wrap; }
 }
 </style>
-<script src="js/52.js"></script>
+<script src="js/82.js"></script>
 <style>
 /* ===== main screen: moving heading, car picker looks and menu motion. data-head, data-look and data-motion on <body> choose the style ===== */
 #uiHomeTop .brand{ visibility:hidden; } #hdLogo{ position:absolute; z-index:4; left:calc(12px + var(--sl)); top:calc(5px + var(--st)); width:190px; height:76px; pointer-events:none; }
@@ -3788,7 +3942,7 @@ h1,h2,h3,.carname b,.ui-primary,#uiCareerBtn,.brand,.ui-mode-card b,.shop-item b
 /* once you tap Drive the card fades out and must not catch taps meant for the driving buttons */
 body:not(.ui-home) #hcCard{ pointer-events:none !important; }
 </style>
-<script src="js/53.js"></script>
+<script src="js/83.js"></script>
 <style>
 /* ===== coming in from the start screen (HOMESCENE.enter) ===== */
 #hsFlash{ position:absolute; inset:0; z-index:88; pointer-events:none; display:none; } #hsFlash i{ position:absolute; width:26px; height:4px; background:var(--accent); transform-origin:0 50%; } #hsFlash i:nth-child(3n){ background:#fff; } #hsFlash i:nth-child(3n+1){ background:var(--hot); }
@@ -3796,12 +3950,11 @@ body:not(.ui-home) #hcCard{ pointer-events:none !important; }
 @keyframes hsShine{ 0%{ transform:none; } 14%,100%{ transform:translateX(420px); } }
 @media (prefers-reduced-motion:reduce){ #uiDrive .hsShine{ display:none; } }
 </style>
-<script src="js/54.js"></script>
+<script src="js/84.js"></script>
 <style>
 #title{ position:fixed; inset:0; z-index:200; background:#0a0b10; cursor:pointer; overflow:hidden; border:0; padding:0; width:100%; height:100%; display:block; border-radius:0; transition:opacity .28s; } #title.go{ background:none; pointer-events:none; } #title.out{ opacity:0; pointer-events:none; }
 #title canvas{ display:block; width:100%; height:100%; object-fit:cover; image-rendering:pixelated; }
 </style>
-<script src="js/55.js"></script>
-<script src="js/56.js"></script>
+<script src="js/85.js"></script>
 </body>
 </html>

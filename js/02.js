@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
-var overlays = ["uiHome","uiModes","uiLearn","uiSettings","uiPause","uiResults","uiDebug","uiCareer","uiCareerEnd","uiMyGarage","uiGarage","uiWorkshop","uiStore","uiYard","uiDealer","uiBank","uiGas"];
+var overlays = ["uiAuction","uiHome","uiModes","uiLearn","uiSettings","uiPause","uiResults","uiDebug","uiCareer","uiCareerEnd","uiMyGarage","uiGarage","uiWorkshop","uiStore","uiYard","uiDealer","uiBank","uiGas","uiBiz","uiCrews","uiCheck"];
 var driving = false, counting = false, coachOn = false;
 document.body.classList.add("ui-home");
 try{ S.uiPaused = true; }catch(e){}
@@ -252,6 +252,7 @@ function syncLabels(){
 var leaveDialog = $("uiLeaveConfirm"), leaveAction = null, leaving = false;
 var leaveChoices = {
   pGarage:["Head to the garage?", "You'll leave the driving screen to visit your garage.", "Go to garage"],
+  pCheck:["Check your car?", "You'll leave the driving screen to look under the hood, scan for faults and check the book.", "Car check"],
   uiPauseGarage:["Head to the garage?", "You'll leave the driving screen to visit your garage.", "Go to garage"],
   uiPauseCustom:["Customize your car?", "You'll leave the driving screen to customize your car.", "Customize"],
   pPlaces:["Choose another place?", "You'll leave the driving screen to choose where to go next.", "Choose a place"],
@@ -270,9 +271,18 @@ var leaveChoices = {
   uiPauseReplay:["Watch a replay?", "You'll switch from driving to a replay if one is available.", "Watch replay"]
 };
 document.addEventListener("click", function(e){
-  if (leaving || !driving || !$("uiPause").classList.contains("open")) return;
+  if (leaving || !$("uiPause").classList.contains("open")) return;
   var button = e.target.closest && e.target.closest("button"), choice = button && leaveChoices[button.id];
   if (!choice || !$("uiPause").contains(button)) return;
+  /* Only ask when a run is actually on the road: driving, not at home,
+     and the pause menu is the only screen open. In the shop, garage,
+     Places or any other menu, go straight there — and don't leave the
+     pause menu stacked open behind the destination. */
+  var onRoad = driving && !document.body.classList.contains("ui-home") &&
+    !leaveDialog.open &&
+    !($("drawer") && $("drawer").classList.contains("open")) &&
+    !overlays.some(function(id){ return id !== "uiPause" && $(id) && $(id).classList.contains("open"); });
+  if (!onRoad){ $("uiPause").classList.remove("open"); return; }
   e.preventDefault(); e.stopImmediatePropagation();
   leaveAction = button;
   $("uiLeaveTitle").textContent = choice[0];
@@ -283,12 +293,26 @@ document.addEventListener("click", function(e){
 document.addEventListener("keydown", function(e){ if (leaveDialog.open) e.stopPropagation(); }, true);
 leaveDialog.addEventListener("close", function(){ leaveAction = null; });
 $("uiLeaveCancel").addEventListener("click", function(){ leaveDialog.close(); });
+/* Destinations that take you off the road for good. "Go" must end the
+   run first (the same leave as Home: parked, saved, driving off),
+   then open the destination over the home screen. Opening it over a
+   live run left the road running underneath, so closing the garage
+   dumped you straight back into driving. Settings, Restart, Photo,
+   Replay and Results stay with the run, and Home ends it itself. */
+var leaveRoad = { pGarage:1, uiPauseGarage:1, pCheck:1, uiPauseCustom:1,
+  pPlaces:1, uiPauseModes:1, uiPauseLearn:1 };
 $("uiLeaveContinue").addEventListener("click", function(){
   var action = leaveAction;
   leaveDialog.close();
   if (!action || !action.isConnected) return;
+  $("uiPause").classList.remove("open"); /* never linger behind garage/shop/etc. */
   leaving = true;
-  try{ action.click(); } finally{ leaving = false; }
+  try{
+    if (leaveRoad[action.id]){
+      if (window.__ui && __ui.home) __ui.home(); else goHome();
+    }
+    action.click();
+  } finally{ leaving = false; }
 });
 
 /* ---------- wiring ---------- */
