@@ -62,6 +62,7 @@ Can't open pull requests? Give the changed files and the same notes to the owner
 - Real and logical first. Things are where they should be, and what you do has a result you can see.
 - A fix in one place is made everywhere in the game that has the same fault.
 - 2D pixel look. Nothing bland, nothing still.
+- It's a mobile game, so no keyboard hints anywhere. Word every tip for touch. The keys may keep working for tests.
 - An overhaul brings at least 1 MB of new content. Bug fixes don't need to.
 - No two buttons with the same picture. No colored outline on what's selected.
 - Pop-ups only when needed, one at a time, never over the road or the controls.
@@ -92,11 +93,12 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - Cars stand on the road up close
 - One power number per car, on the start screen and in the garage, Tune, engine panel, dealer, parts store, workshop and service book. Read it from `__tune.power()`, `__tune.inCar(id)` or `__tune.carHp(i)` in `92-tuning.html`, and never show `peakStats()`: it leaves out the turbo's full boost
 - The car leaves every place straight in its lane, also when the player steers during the drive out
+- Nothing covers the near lane any more, in any mode. The near side of the road only holds things under 0.9 m, far enough out that their top stays below the wheels in that lane. Anything taller goes on the far side, behind the cars, and so do road works (`SET` and `nearAt` in `99c-stuff.html`)
+- A turbo is only blamed on the player after they turn the key
 
 **Take these first, in this order**
-1. Things standing in the near lane (area 4)
-2. The feeling of speed, with a further view (areas 1 and 4)
-3. Messages that blame the player for things they didn't do (area 6)
+1. The feeling of speed, with a further view (areas 1 and 4)
+2. Messages that blame the player for things they didn't do (area 6)
 
 Before any new content, area 6 makes room.
 
@@ -121,11 +123,10 @@ Area 3, car art, light and damage
 5. Leave the car drawings alone, 8. They are the best part of the game.
 
 Area 4, world, navigation, traffic and weather
-1. Things in the near lane, 2: bins and a mailbox in Free Drive, fences in Mountain Duel, tire stacks in races, an umbrella that covers your car in Coast, benches and planters in City, people in Rush Hour. Move them off the lane in every place.
-2. Potholes, 4: in Mountain and Desert the steering is bent within 20 seconds. Make them rarer, or let only hard hits bend it.
-3. People, 5: some stand in the lane.
-4. Traffic lights, 6: in City, "light is red" comes seconds after the start.
-5. The guide says "on the left" for the far side of the road, which is the driver's left. Check that a player understands it.
+1. Potholes, 4: in Mountain and Desert the steering is bent within 20 seconds. Make them rarer, or let only hard hits bend it.
+2. People, 5: some stand in the lane.
+3. Traffic lights, 6: in City, "light is red" comes seconds after the start.
+4. The guide says "on the left" for the far side of the road, which is the driver's left. Check that a player understands it.
 
 Area 5, garage, shop, tuning and dealer
 1. One quarter mile time per car: the Pico shows 14.3 seconds in Tune and 13.7 at the strip. Use one source for both, as the power number now does. Also show how much power a hurt engine has lost.
