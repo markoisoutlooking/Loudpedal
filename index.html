@@ -20555,8 +20555,7 @@ function drawPixelRoad(){
       c.fillStyle = "rgba(226,196,150,.30)"; for (let i = 0; i < 22; i++) c.fillRect(Math.round(wrap(pxHash(i * 7) * VW - now * (60 + (i % 5) * 26 + airV * 0.8), VW + 20) - 10), Math.round(roadY0 - roadTopOff - 6 + pxHash(i * 13) * (VH - roadY0 + roadTopOff)), 4 + i % 7, 1); }
   }
   c.restore();
-  const glide = () => pxZoomGlide(RW, RH, PX.fitScale || 1, playerX, roadY0 + (S.lat || 0) * lanePx, geoNow, geoTo);
-  if (straight) return glide();                      /* already on the screen */
+  if (straight) return;                      /* already on the screen */
   const rctx2 = road.getContext("2d");
   rctx2.setTransform(1, 0, 0, 1, 0, 0);
   rctx2.imageSmoothingEnabled = false;
@@ -20565,7 +20564,6 @@ function drawPixelRoad(){
   const scale = PX.fitScale || Math.max(1, Math.round(Math.min(RW / VW, RH / VH)));
   const dw = VW * scale, dh = VH * scale;
   rctx2.drawImage(PX.hi, Math.round((RW - dw) / 2), Math.round((RH - dh) / 2), dw, dh);
-  glide();
 }
 drawRoad = drawPixelRoad;
 if (!S.traffic.length && S.mode === "drive"){

@@ -1,6 +1,5 @@
   c.restore();
-  const glide = () => pxZoomGlide(RW, RH, PX.fitScale || 1, playerX, roadY0 + (S.lat || 0) * lanePx, geoNow, geoTo);
-  if (straight) return glide();                      /* already on the screen */
+  if (straight) return;                      /* already on the screen */
   /* ---------- integer upscale to the real canvas ---------- */
   const rctx2 = road.getContext("2d");
   rctx2.setTransform(1, 0, 0, 1, 0, 0);
@@ -10,7 +9,6 @@
   const scale = PX.fitScale || Math.max(1, Math.round(Math.min(RW / VW, RH / VH)));
   const dw = VW * scale, dh = VH * scale;
   rctx2.drawImage(PX.hi, Math.round((RW - dw) / 2), Math.round((RH - dh) / 2), dw, dh);
-  glide();
 }
 drawRoad = drawPixelRoad;
 /* seed opening traffic so the first frame already has cars to chase */
