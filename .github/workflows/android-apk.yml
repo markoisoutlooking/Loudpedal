@@ -67,6 +67,7 @@ jobs:
               implementation 'androidx.webkit:webkit:1.12.1'
           }
           EOF
+          echo "android.useAndroidX=true" > gradle.properties
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <application android:theme="@android:style/Theme.Material.Light.NoActionBar"
