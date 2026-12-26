@@ -89,7 +89,7 @@ function gelled(r){ return eng().diesel && !(r.heater && X.home()) && S.fuel > 0
 
 /* ---------- it has just been switched off ---------- */
 function stopped(r, byKey){
-  var t = r.tOil; if (r.warmed !== 1 && r.ran > 25 && t < 62) { r.water = Math.min(1, r.water + .035); r.shorts = (r.shorts || 0) + 1; if (r.water > .35) tell("short", 240, "Only short trips lately. Water stays in the oil until it gets properly hot.", false); }
+  var t = r.tOil; if (r.warmed !== 1 && r.ran > 25 && t < 62) { r.water = Math.min(1, r.water + .035); r.shorts = (r.shorts || 0) + 1; if (byKey && r.water > .35) tell("short", 240, "Only short trips lately. Water stays in the oil until it gets properly hot.", false); }
   r.ran = 0; T0 = null; chip("warm"); chip("dry");
   /* a turbo that is still glowing loses its oil flow */
   if (byKey && eng().turbo && r.tTurbo > 640 && !eng().diesel){ var worse = clamp((r.tTurbo - 640) / 300, 0, 1); if (X.old() || worse > .55){ CARS.now().wTurbo = Math.min(100, (CARS.now().wTurbo || 0) + .5 * worse); S.engDmg = Math.min(100, S.engDmg + .001); tell("coke", 180, "The turbo was still glowing. Let it idle half a minute before you switch off.", false); } }

@@ -565,9 +565,10 @@ function autoShiftTo(g, isDown){
 function toggleEngine(){
   initAudio();
   if (S.engineOn || S.cranking > 0){
-    S.engineOn = false; S.cranking = 0; S.fuelCut = false;
+    S.engineOn = false; S.cranking = 0; S.fuelCut = false; S.keyOff = true;      /* by the key. Out of gas, a stall, a crash or another place is not the player switching off */
     say("Engine off.", true); refreshStartUI(); return;
   }
+  S.keyOff = false;
   const e = engagementFromPedal(S.clutchPedal);
   if (!S.auto && effGear() !== 0 && e > 0.3)
     say("Starting in gear — clutch in, or it will creep as it fires.", true);

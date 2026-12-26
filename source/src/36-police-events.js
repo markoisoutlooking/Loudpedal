@@ -233,12 +233,14 @@ function aheadScan(){
   const v = S.speed; if (v < 3 || S.airborne) return null;
   const front = S.distance + heroLenNow() / 2, lanes = lanesForMode(), all = [];
   const add = (o, len, ov, w, label) => { const gap = o.dist - len / 2 - front, close = v - ov; if (gap < -1 || gap > 260 || close < 0.8) return; all.push({ o, gap, ttc:Math.max(0, gap) / close, w, lat:o.lat, label, ov }); };
-  for (const t of S.traffic) add(t, t.len || 4.6, t.speed || 0, 0.42, t.speed < 2 ? "Stopped car" : t.style === "truck" || t.style === "bus" ? "Truck ahead" : "Car ahead");
+  for (const t of S.traffic) add(t, t.len || 4.6, t.speed || 0, 0.38, t.speed < 2 ? "Stopped car" : t.style === "truck" || t.style === "bus" ? "Truck ahead" : "Car ahead");
   for (const t of S.things) if ((t.solid || t.warn && t.lat > -1.9 && t.lat < 1.5) && !t.hit && !t.gone && t.kind !== "cone") add(t, t.len, t.mv || 0, 0.20 + t.w * 0.5, t.warn || { block:"Roadblock", spikes:"Spike strip", broken:"Broken-down car", barrier:"Lane closed", crate:"Crates on road", tyre:"Debris ahead", sheep:"Sheep on road" }[t.kind] || "Hazard");
   for (const p of S.peds || []) if (p.state === "cross") add(p, 0.6, 0, 0.36, "Person crossing");
   for (const c of S.cops) if (c.dist > S.distance) add(c, COP_LEN, c.speed, 0.42, "Police ahead");
   for (const o of S.opponents || []) add(o, 4.6, o.speed || 0, 0.42, "Rival ahead"); if (S.rival) add(S.rival, 4.6, S.rival.speed, 0.42, "Racer ahead");
-  const lead = S.lat + S.latVel * 0.24 * 0.25, inPath = h => Math.abs(h.lat - lead) < h.w || Math.abs(h.lat - S.lat) < h.w && Math.abs(h.lat - lead) < h.w + 0.12 || h.o.pendingLat !== undefined && Math.abs(h.o.pendingLat - S.lat) < 0.4 && h.gap < 45;
+  /* a car in the next lane is no warning, only one that is close, signals and is about to move in front of you. Then the banner says so */
+  const merging = h => { const to = h.o.pendingLat !== undefined ? h.o.pendingLat : h.o.targetLat; return to !== undefined && Math.abs(to - S.lat) < 0.38 && Math.abs(h.lat - S.lat) >= h.w && h.gap < 26 && h.ttc < 3.2; };
+  const lead = S.lat + S.latVel * 0.24 * 0.25, inPath = h => Math.abs(h.lat - lead) < h.w || Math.abs(h.lat - S.lat) < h.w && Math.abs(h.lat - lead) < h.w + 0.12 || merging(h);
   let hit = null; for (const h of all) if (inPath(h) && h.ttc < 5.2 && (!hit || h.ttc < hit.ttc)) hit = h;
   PX.tags = all.filter(h => h.gap < 170 && h.ttc < 7);
   if (!hit) return null;
@@ -246,5 +248,5 @@ function aheadScan(){
   const okLane = l => { for (const h of all) if (Math.abs(h.lat - l) < h.w + 0.05 && h.ttc < hit.ttc + 1.6) return false; for (const t of S.traffic) if (Math.abs(t.lat - l) < 0.44 && t.dist > S.distance - 9 && t.dist < S.distance + 7) return false; for (const c of S.cops) if (Math.abs(c.lat - l) < 0.44 && Math.abs(c.dist - S.distance) < 6) return false; return true; };
   let best = null, bd = 9; for (const l of lanes){ const d = Math.abs(l - S.lat); if (d > 0.22 && d < bd && okLane(l)){ bd = d; best = l; } }
   const level = hit.ttc < 1.5 ? 3 : hit.ttc < 2.9 ? 2 : 1;
-  return { level, label:hit.label, gap:Math.max(0, hit.gap), ttc:hit.ttc, dir:best === null ? 0 : Math.sign(best - S.lat), lat:hit.lat };
+  return { level:Math.abs(hit.lat - S.lat) >= hit.w && merging(hit) ? Math.min(2, level) : level, label:Math.abs(hit.lat - S.lat) >= hit.w && merging(hit) ? "Car moving over" : hit.label, gap:Math.max(0, hit.gap), ttc:hit.ttc, dir:best === null ? 0 : Math.sign(best - S.lat), lat:hit.lat };
 }

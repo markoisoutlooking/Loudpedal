@@ -34,7 +34,7 @@ function tick(){
   requestAnimationFrame(tick);
 }
 function start(i){ kind = i; var nw = document.getElementById("bkNow"); if (nw) nw.innerHTML = cells(["Speed", ""], ["Distance", ""], ["Front disc", ""], ["Pull", ""]); brakeTest(TESTS[i][1], TESTS[i][2]); document.querySelectorAll(".bk-go button").forEach(function(b, n){ b.classList.toggle("on", n === i); }); var o = document.getElementById("bkOut"); if (o) o.textContent = "Braking. Yours is the front car, the gray one has standard brakes."; if (!ticking){ ticking = true; requestAnimationFrame(tick); } }
-GARAGE.addTab({ id:"pf-brakes", group:"tune", after:"pf-grip", name:"Tune brakes", render:function(el, g){
+GARAGE.addTab({ id:"pf-brakes", group:"tune", after:"pf-grip", name:"Brakes", render:function(el, g){
   BRK_ART.run = null; el.innerHTML = ""; K.top(el); K.view(el, "cal"); var cv = el.querySelector(".pf-view"), t = K.now(), box = mk("div");
   var row = mk("div", "bk-go"); TESTS.forEach(function(q, i){ var b = mk("button", "", kmh() && i < 2 ? ["97 to 0", "161 to 0"][i] : q[0]); b.dataset.bk = i; b.addEventListener("click", function(){ start(i); cv.scrollIntoView({ block:"nearest" }); }); row.appendChild(b); });
   var now = mk("div", "bk-now", rest()); now.id = "bkNow";

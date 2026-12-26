@@ -143,9 +143,9 @@ if (document.readyState === "loading"){ var RAF = window.requestAnimationFrame, 
   document.addEventListener("DOMContentLoaded", function(){ var l = line0; line0 = null; l.forEach(function(q){ RAF.call(window, q[1]); }); clearInterval(boot); if (box) RAF.call(window, function(){ if (!cur) box.classList.remove("on"); }); }); }
 
 /* ---------- quietly, while nothing else goes on: what is likely next, first to the browser's storage; into memory only when it is needed ---------- */
-var going = false, began = 0, fresh = 0;
+var beat = 0, going = false, began = 0, fresh = 0;
 function budget(){ var n = navigator.connection || {}; return n.saveData ? 0 : n.type === "cellular" || /2g|3g/.test(n.effectiveType || "") ? 5e6 : 6e7; }
-function line(){ var h = here(), o = [], add = function(pl){ uses(pl).forEach(function(p){ if (o.indexOf(p) < 0) o.push(p); }); }; h.forEach(function(a){ add(a); (M.next[a] || []).forEach(add); }); Object.keys(seen).filter(function(k){ return M.places[k]; }).sort(function(a, b){ return seen[b] - seen[a]; }).forEach(add); (M.next["*"] || []).forEach(add); Object.keys(P).forEach(function(n){ if (o.indexOf(P[n]) < 0) o.push(P[n]); }); return o; }
+function line(){ var h = here(), o = [], add = function(pl){ uses(pl).forEach(function(p){ if (o.indexOf(p) < 0) o.push(p); }); }; h.forEach(function(a){ add(a); (M.next[a] || []).forEach(add); }); Object.keys(seen).filter(function(k){ return M.places[k]; }).sort(function(a, b){ return seen[b] - seen[a]; }).slice(0, 2).forEach(add); return o; }      /* only the doors you can open from here and the two places you use most. The rest comes when you go there, behind the loading picture */
 function ahead(){
   if (going || cur || document.hidden || navigator.onLine === false || Object.keys(P).some(function(n){ return P[n].st === 1; })) return;
   var h = here(), k; for (k in P) if (P[k].keep && P[k].st === 0 && now() > (P[k].again || 0)){ P[k].again = now() + 30000; load(P[k], true).catch(function(){}); return; }
@@ -156,7 +156,7 @@ function ahead(){
 var leave = [];
 function sweep(){ var h = here(), live = {}, t = now(); leave.forEach(function(q){ if (h.some(function(a){ return q.pl.indexOf(a) >= 0; }) || cur && q.pl.indexOf(cur.place) >= 0){ q.t = t; q.on = true; } else if (q.on && t - q.t > IDLE){ q.on = false; try{ q.f(); }catch(e){} } }); h.forEach(function(a){ uses(a).forEach(function(p){ live[p.n] = 1; p.used = t; }); }); if (cur) cur.miss.forEach(function(p){ p.used = t; }); var all = 0, old = []; for (var k in P){ var p = P[k]; if (p.st !== 2) continue; all += p.size; if (p.job || p.keep || live[k] || t - p.used <= IDLE) continue; old.push(p); if (p.snd.size || !p.quiet){ p.quiet = true; p.snd.clear(); p.drops.forEach(function(f){ try{ f(); }catch(e){} }); } }
   old.sort(function(a, b){ return a.used - b.used; }); while (all > CAP && old.length){ all -= old[0].size; drop(old.shift()); } }
-function start(){ tidy().then(function(){ setInterval(function(){ sweep(); if (now() - began > 5000) ahead(); }, 1000); }); began = now(); }
+function start(){ tidy().then(function(){ setInterval(function(){ sweep(); if (now() - began > 5000 && ++beat % 4 === 0) ahead(); }, 1000); }); began = now(); }
 if (document.readyState === "complete") start(); else window.addEventListener("load", function(){ setTimeout(start, 0); });
 
 window.LPK = { hold:hold, need:need, cancel:cancel, fetch:function(n){ return load(P[n]); }, onDrop:function(n, f){ if (P[n]) P[n].drops.push(f); }, onLeave:function(l, f){ leave.push({ pl:[].concat(l), f:f, on:false, t:0 }); }, packs:P, manifest:M, here:here, set idle(v){ IDLE = v; }, set cap(v){ CAP = v; }, set stall(v){ STALL = v; }, stats:stats, why:why, get held(){ return held; }, get waiting(){ return !!cur; }, paint:paint,

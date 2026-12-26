@@ -29,8 +29,8 @@ function back(){
   S.speed = 0; S.latVel = 0; S.yaw = 0; ["uiPause", "uiModes"].forEach(function(i){ var e = document.getElementById(i); if (e) e.classList.remove("open"); });
   if (window.OUT && OUT.can()){ OUT.play(where); if (S.uiPaused && !LEAVE.elsewhere()) s0(false); return; }      /* the car drives out of the place, with no countdown and no old spot: 99v1 */
   if (!free()){ go(); return; }
-  /* at the side of the road, clear of the traffic, until the engine runs */
-  S.lat = farLane() - .5; S.startGrace = 1; S.traffic = (S.traffic || []).filter(function(t){ var r = t.dist - S.distance; return r > 45 || r < -120; });
+  /* in the lane, clear of the traffic, until the engine runs */
+  S.lat = farLane(); S.startGrace = 1; S.traffic = (S.traffic || []).filter(function(t){ var r = t.dist - S.distance; return r > 45 || r < -120; });
   wait = { t:0, lat:S.lat }; go();
 }
 function go(){ if (eng().electric || S.engineOn || S.cranking > 0 || S.engBlown || S.fuel <= 0 || window.__engine && __engine.byHand()) return; try{ initAudio(); toggleEngine(); }catch(e){} }
@@ -38,7 +38,7 @@ function go(){ if (eng().electric || S.engineOn || S.cranking > 0 || S.engBlown 
 var step0 = physicsCore; physicsCore = function(dt){
   if (wait){
     if (S.pull || S.help || S.chase || Math.abs(S.speed) > 2.5 || S.wreck) wait = null;
-    else { wait.t += dt; S.lat = wait.lat; S.latVel = 0; S.yaw = 0; if ((S.engineOn || eng().electric) && !(S.cranking > 0) && !S.engBlown){ wait.r = (wait.r || 0) + dt; S.signal = 1; if (wait.r > .7 && (S.auto || Math.abs(S.speed) > .7)){ wait = null; if (S.auto) S.autoSel = 1; S.pull = { ph:"out", l0:S.lat, lat:farLane(), t:0 }; } } }
+    else { wait.t += dt; S.lat = wait.lat; S.latVel = 0; S.yaw = 0; if ((S.engineOn || eng().electric) && !(S.cranking > 0) && !S.engBlown){ wait.r = (wait.r || 0) + dt; S.signal = 1; if (wait.r > .7){ wait = null; if (S.auto) S.autoSel = 1; S.pull = { ph:"out", l0:S.lat, lat:farLane(), t:0 }; } } }
   }
   return step0(dt);
 };
@@ -53,8 +53,14 @@ var h0 = U.home; U.home = function(){ if (!home()) A.leave("home"); return h0.ap
 var s0 = U.start; U.start = function(count){ var was = home(); if (was && !A.on && !S.carGone){ A.on = true; A.where = "home"; A.last = ""; } var out = A.on && window.OUT && OUT.can(), r = s0.call(this, out ? false : count); back(); return r; };
 setInterval(function(){ if (!A.on) return; var l = document.querySelectorAll('[id^="ui"].open'), i; for (i = 0; i < l.length; i++) if (SEEN[l[i].id]) A.last = SEEN[l[i].id]; }, 200);
 if (window.WORK) WORK.snap(); else setTimeout(function(){ if (window.WORK && !A.parked) WORK.snap(); }, 0);
+/* it stands on its brake until you drive off: in neutral on a hill it would roll away before you touched anything */
+var brake = false, reset0 = resetMode; resetMode = function(){ var r = reset0.apply(this, arguments); brake = true; return r; };
+var phys0 = physicsCore; physicsCore = function(dt){
+  if (brake && (S.pull || S.wreck || S.airborne || S.handbrake || Math.abs(S.speed) > 1.2 || (S.auto ? S.autoSel !== 0 : S.gear !== 0 && (S.throttle > .06 || S.engagement > .3)))) brake = false;
+  if (brake){ S.speed = 0; } var r = phys0(dt); if (brake){ S.speed = 0; if (S.latVel) S.latVel = 0; } return r;
+};
 A.back = back; A.state = function(){ return wait; };
-/* it stands at the side and its engine isn't running yet: it pulls out by itself once it does (99v1) */
+/* it stands there and its engine isn't running yet: it pulls out by itself once it does (99v1) */
 A.stand = function(){ wait = { t:0, lat:S.lat }; };
 return A;
 })();

@@ -30,7 +30,8 @@ function stockUp(k){ if (!bodyOwned(S.bodyIdx)) return say("This is a test drive
 
 /* put the right gearbox in; true if it changed */
 function fit(){
-  var auto = fitted() === "auto"; if (S.auto === auto) return false;
+  /* Settings, Manual shifting, Lever: you shift yourself in every car that has gears */
+  var auto = fitted() === "auto" && !(eng().id !== "ev" && !eng().electric && window.__realism && __realism.isOn() && __realism.pick() === "lever"); if (S.auto === auto) return false;
   var talk = say; say = function(){}; try{ setAuto(auto); } finally{ say = talk; }
   return true;
 }
@@ -43,7 +44,7 @@ function swap(k){
   if (c && !spendMoney(c, "the " + word(k) + " gearbox")) return false;
   if (c){ if (!t.gb || typeof t.gb !== "object") t.gb = {}; t.gb[k] = 1; }
   if (k === comes(id)){ delete t.box; delete t.boxFor; } else { t.box = k; t.boxFor = id; }
-  delete __tune.waiting(t).gearbox; fit(); say((k === "auto" ? "Automatic" : "Manual") + " gearbox fitted. " + how(), true);
+  delete __tune.waiting(t).gearbox; if (k === "auto" && window.__realism && __realism.pick() === "lever") __realism.paddles("car"); fit(); say((k === "auto" ? "Automatic" : "Manual") + " gearbox fitted. " + how(), true);
   if (typeof chirp === "function") chirp(2); if (window.__saveGame) __saveGame(); return true;
 }
 
