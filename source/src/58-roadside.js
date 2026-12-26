@@ -44,6 +44,8 @@ const GAS = {
     S.pull = { ph:"out", l0:S.lat, lat:farLane(), t:0 }; if (!S.engineOn && !(S.cranking > 0)) toggleEngine();
   }
 };
+/* it just drove off under its own power, so a manual is in 1st with the clutch out, never rolling along in neutral */
+function inFirst(){ S.gear = S.engineOn ? 1 : 0; S.pendingGear = null; S.shiftTimer = 0; refreshGearUI(); }
 function neutral(){ if (S.auto) S.autoSel = 0; else { S.gear = 0; S.pendingGear = null; } S.throttle = 0; refreshGearUI(); }
 function hold(){ S.speed = 0; S.latVel = 0; S.yaw = 0; S.slip = 0; S.startGrace = 0.5; }
 
@@ -174,8 +176,10 @@ const ROADSIDE = window.ROADSIDE = (() => {
       const k = clamp(1 - Math.abs(gap) / all, 0, 1), e = k * k * (3 - 2 * k); S.lat = p.l0 + (p.lat - p.l0) * Math.min(1, e * 1.15);
       if (Math.abs(gap) < 0.12){ S.lat = p.lat; S.speed = 0; S.brake = 0; S.signal = 0; S.pull = null; S.engineOn = false; S.stalled = false; refreshStartUI(); hold(); if (window.GASUI) GASUI.open(); }
       return; }
+    /* it pulls out once the engine runs, not before */
+    if (!S.engineOn && !eng().electric && S.fuel > 0 && !S.engBlown && (p.w = (p.w || 0) + dt) < 20){ S.speed = 0; return; }
     p.t += dt; const k = clamp((p.t - 0.3) / 1.6, 0, 1), e = k * k * (3 - 2 * k); S.lat = p.l0 + (p.lat - p.l0) * e; if (p.t < 1.9) S.speed = Math.min(S.speed + dt * 4, 4.5 * e + 0.2);
-    if (p.t > 1.9){ S.pull = null; S.signal = 0; if (S.auto && S.engineOn) requestGear(1); if (!S.auto && S.fuel > 0) say("You're in neutral. Clutch in and pick 1st."); }
+    if (p.t > 1.9){ S.pull = null; S.signal = 0; if (S.auto && S.engineOn) requestGear(1); if (!S.auto && S.fuel > 0) inFirst(); }
   }
   const api = { LIST, fixed, towed, stopping:() => halt > 0, left(){ still = -2; S.hazard = false; }, add(c){ if (c.id === "piston" || c.id === "belt" && c.job === "belt") return; LIST.unshift(Object.assign({ dead:1 }, c)); }, cause, needed:() => free() && !S.help && !!cause(), options, start, cancel, step, say2,
     open(){ if (!api.needed()) return; if (Math.abs(S.speed) > 1.2){ if (!halt){ halt = .001; TAKE.letGo(); if (!S.auto) neutral(); } return; } halt = 0; if (window.ROADCALL && ROADCALL.open()) return; if (window.HELPUI) HELPUI.open(); },

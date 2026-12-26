@@ -590,11 +590,11 @@ function size(){
   cv.style.width = W * k + "px"; cv.style.height = H * k + "px"; document.documentElement.style.setProperty("--rl-h", (b.classList.contains("rl-cock") ? 0 : Math.round(H * k)) + "px");
 }
 function apply(){
-  var c = document.body.classList; c.toggle("realism", on); c.toggle("rl-seq", on && hasPaddles()); if (on && S.gear > gearsOf()) S.gear = gearsOf(); size(); lever = ""; faceKey = ""; refreshGearUI(); sync(); keep();
+  var c = document.body.classList; c.toggle("realism", on); c.toggle("rl-seq", on && hasPaddles()); if (on && S.gear > gearsOf()) S.gear = gearsOf(); size(); lever = ""; faceKey = ""; refreshGearUI(); sync(); keep(); if (window.__box && window.__realism) __box.fit();
 }
 var row = document.createElement("div");
 row.innerHTML = '<div class="ui-setting"><div class="lab"><b>Realistic driving</b><span>Real dials, a gear lever, and an engine that can stall. Off brings back the simple dash and shifting.</span></div><button class="ui-btn" id="rlOn"></button></div>' +
-  '<div class="ui-setting" id="rlHow"><div class="lab"><b>Manual shifting</b><span>By car: each car has its own, a lever or paddles. Lever: clutch in, move it, clutch out. Paddles: no clutch once you are moving.</span></div><button class="ui-btn" id="rlPad"></button></div>';
+  '<div class="ui-setting" id="rlHow"><div class="lab"><b>Manual shifting</b><span>By car: each car has its own gearbox, automatic or manual. Lever: you shift every car yourself, clutch in, move it, clutch out. Paddles: no clutch once you are moving.</span></div><button class="ui-btn" id="rlPad"></button></div>';
 var sheet = document.querySelector("#uiSettings .ui-sheet"), first = sheet && sheet.querySelector("h3"); if (first) first.parentNode.insertBefore(row, first); else if (sheet) sheet.appendChild(row);
 function sync(){ $("rlOn").textContent = on ? "On" : "Off"; $("rlOn").setAttribute("aria-pressed", String(on)); $("rlPad").textContent = ({ car:"By car", lever:"Lever", paddles:"Paddles" })[pick]; $("rlHow").style.display = on ? "" : "none"; }
 $("rlOn").addEventListener("click", function(){ on = !on; apply(); }); $("rlPad").addEventListener("click", function(){ pick = { car:"lever", lever:"paddles", paddles:"car" }[pick] || "car"; apply(); });
@@ -611,6 +611,7 @@ var fT = 0;
 })();
 apply();
 window.carGears = function(){ return on ? gearsOf() : 6; }; window.carShift = function(){ return on ? .6 * BOXES.time(spec()[8]) : 1; };
-window.__realism = { set:function(v){ on = v; apply(); }, paddles:function(v){ pick = v === "car" ? v : v ? "paddles" : "lever"; apply(); }, CAR:CAR, gears:gearsOf, redraw:function(){ lever = ""; }, isOn:function(){ return on; }, K:K, spin:spin };
+setTimeout(function(){ if (window.__box) __box.fit(); }, 0);
+window.__realism = { set:function(v){ on = v; apply(); }, paddles:function(v){ pick = v === "car" ? v : v ? "paddles" : "lever"; apply(); }, CAR:CAR, gears:gearsOf, redraw:function(){ lever = ""; }, isOn:function(){ return on; }, pick:function(){ return pick; }, K:K, spin:spin };
 })();
 </script>

@@ -138,8 +138,8 @@ const ENGINE_BUILD = window.ENGINE_BUILD = (() => {
   function step(dt){
     const E = eng(), c = rec(); if (last !== S.bodyIdx * 100 + S.engIdx){ last = S.bodyIdx * 100 + S.engIdx; acc = {}; wasOn = S.engineOn; } if (E.electric || DBG.god) return;
     const f = fx(), n = S.rpm / E.redline, on = S.engineOn && S.cranking <= 0, w = k => clamp((c[k] || 0) / 60, 0, 1), up = (k, rate, cool) => { acc[k] = Math.max(0, (acc[k] || 0) + (rate > 0 ? rate : -(cool || .6)) * dt); return acc[k]; };
-    /* switched off hot with boost still in it: the oil cooks in the turbo */
-    if (wasOn && !S.engineOn && !S.engBlown){ if (E.turbo && hotOff > 1.5 && S.oilTemp > 96){ put("wTurbo", Math.min(60, (c.wTurbo || 0) + 1.6)); tell("cook", 120, "You switched it off hot. Let a turbo idle for a moment, or the oil cooks in it."); } }
+    /* switched off by the key (S.keyOff, toggleEngine), hot, with boost still in it: the oil cooks in the turbo */
+    if (S.engineOn && S.keyOff) S.keyOff = false; if (wasOn && !S.engineOn && S.keyOff && !S.engBlown){ if (E.turbo && hotOff > 1.5 && S.oilTemp > 96){ put("wTurbo", Math.min(60, (c.wTurbo || 0) + 1.6)); tell("cook", 120, "You switched it off hot. Let a turbo idle for a moment, or the oil cooks in it."); } }
     wasOn = S.engineOn; hotOff = on && S.boost > .5 ? Math.min(6, hotOff + dt) : Math.max(0, hotOff - dt * .7);
     /* a cylinder full of coolant */
     if (S.cranking > 0 && c.fail === "gasket" && !acc.tried){ acc.tried = 1; if (S.temp < 62 && Math.random() < .45){ S.cranking = 0; S.stalled = true; fail("water", "piston", { wPiston:46 }, "It stopped dead with a clunk. There is water in a cylinder, and the rod bent.", c.failCyl); return; } }

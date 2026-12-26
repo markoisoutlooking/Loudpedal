@@ -97,9 +97,15 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - A turbo is only blamed on the player after they turn the key
 - The view pulls back with speed and shows at least 1.5 seconds of road up to 150 mph, with streaks on the road from about 55 mph. It has four fixed steps with whole pixels and glides between them (`PXZ` in `62-px-frame.js`). Sizes on the road must come from `ppm` and `lanePx`, which now change while you drive, and a radius must never go below zero
 - The dyno reads the same power as every other screen for a healthy car (`fair()` in `96g-dyno.html`)
+- The Pause menu has six buttons and More (`99z-select.html`). One banner at a time over the road, danger first, and other messages wait their turn (`98y-one-at-a-time.html`)
+- "You switched it off" only follows the player's own key (`S.keyOff`, set in `toggleEngine`)
+- A car in the next lane only warns when it is close and moving over. Parked cars in City stand in painted bays
+- A broken or empty car is pushed out of the garage into the lane. A manual leaves in 1st, not in neutral, and stands on its brake at a start on a hill. People wait beside the doorway (`99v0`, `99v1`, `58`, `99e`)
+- Settings, Manual shifting, Lever: the player shifts every car that has gears. By car: each car keeps its own gearbox (`92a-gearbox.html`)
+- No keyboard keys in any text. Write new text for thumbs
+- Home gets only the packs it needs next. A map marker without its picture shows a drawn one (`lpk.js`, `99v3-nav.html`)
 
-**Take these first, in this order**
-1. Messages that blame the player for things they didn't do (area 6)
+**Being built by the owner's team now, so don't take these:** crash damage that shows at each hit, the real cars in the rear camera and mini map, the countdown and old icons, the jump after the garage, the Car Meet panel.
 
 Before any new content, area 6 makes room.
 
@@ -135,10 +141,7 @@ Area 5, garage, shop, tuning and dealer
 
 Area 6, menus, pop-ups, settings and saving
 1. Make room: shrink and merge packs, and give `30z-brand-pics.js` a pack of its own.
-2. Wrong messages, 3: run out of gas and it tells you to let the engine idle before you switch off. Go to a new place and it says that you switched it off hot. Show them only after the player turns the key.
-3. Pause menu, 3: it has 14 buttons. Keep six and put the rest under More.
-4. Learn page, 4: it tells a phone player to press Shift, E and Q. Use phone words on a phone.
-5. Places list, 5: 35 places, weather and seasons share one window. Put favorites first.
+2. Places list, 5: 35 places, weather and seasons share one window. Put favorites first.
 
 Area 7, modes, police, career and money
 1. Taxi, 4: it says "pickup in 0 ft" and then nothing happens. That was before the new navigation, so play it first.

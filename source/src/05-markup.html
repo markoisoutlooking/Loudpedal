@@ -265,7 +265,7 @@
           <button class="paddle" id="shiftDown" aria-label="Shift down">− &nbsp;SHIFT DOWN</button>
           <button class="paddle" id="shiftUp" aria-label="Shift up">SHIFT UP&nbsp; +</button>
         </div>
-        <button class="handbrake" id="handbrakeBtn" aria-pressed="false">(!)&nbsp; HANDBRAKE · Space</button>
+        <button class="handbrake" id="handbrakeBtn" aria-pressed="false">(!)&nbsp; HANDBRAKE</button>
         <div class="mini-row" role="group" aria-label="Gearbox type">
           <button id="gearboxHBtn" aria-pressed="true">H-pattern</button>
           <button id="gearboxSeqBtn" aria-pressed="false">Sequential paddles</button>
@@ -308,7 +308,7 @@
             <span class="pkey">W / ↑</span><span class="plabel">GAS</span>
           </button>
         </div>
-        <p class="pedal-note" id="pedalNote"><b>Drag</b> each slider — up is more. The response is adaptive: fine control at low gas/brake, and the clutch’s blue <b>BITE</b> zone is stretched over most of the travel so launches are easy to feather. All three work at once (multi-touch) alongside steering, shifting and the keyboard. Curve + spring-back settings live in <b>Garage</b>.</p>
+        <p class="pedal-note" id="pedalNote"><b>Drag</b> each slider — up is more. The response is adaptive: fine control at low gas/brake, and the clutch’s blue <b>BITE</b> zone is stretched over most of the travel so launches are easy to feather. All three work at once (multi-touch) alongside steering and shifting. Curve + spring-back settings live in <b>Garage</b>.</p>
       </section>
 
       <!-- Engine specs -->
@@ -330,26 +330,12 @@
       <section class="card" aria-label="How to drive">
         <h2>How to drive</h2>
         <p class="howto">
-          <b>Launch:</b> drag the clutch slider up (or hold Shift), select <b>1</b>, add gas to ~2,500 rpm, then ease the clutch slider <b>down</b> through the blue BITE zone.
-          <b>Shift:</b> clutch in → <b>E</b> up / <b>Q</b> down → clutch out.
-          <b>Steer:</b> drag on the road, hold ◀ ▶, or A/D. <b>Downshift smoothly:</b> blip the gas while the clutch is in so revs match the lower gear.
-          Lift off in gear and the engine brakes you; floor it in 1st and the driven wheels break loose.
-          <b>On phone:</b> drag the clutch, brake and gas sliders for analog control — hold the clutch in its blue BITE zone while you feed in gas with another finger, and steer or shift with a third.
+          <b>Pull away:</b> push the clutch in, pick <b>1</b>, add gas to about 2,500 rpm, then let the clutch out slowly through the blue bite zone.
+          <b>Shift:</b> clutch in, tap or drag to the next gear, clutch out.
+          <b>Steer:</b> drag on the road, hold ◀ ▶, or tilt the phone if you turned that on. <b>Downshift smoothly:</b> blip the gas while the clutch is in so the revs match the lower gear.
+          Lift off in gear and the engine brakes you. Floor it in 1st and the driven wheels break loose.
+          Use two thumbs: one on the clutch or brake, one on the gas.
         </p>
-        <div class="keys">
-          <div><span>Gas</span><span><kbd>W</kbd> <kbd>↑</kbd></span></div>
-          <div><span>Brake</span><span><kbd>S</kbd> <kbd>↓</kbd></span></div>
-          <div><span>Clutch</span><span><kbd>Shift</kbd> <kbd>C</kbd></span></div>
-          <div><span>Shift up / down</span><span><kbd>E</kbd> <kbd>Q</kbd></span></div>
-          <div><span>Handbrake</span><kbd>Space</kbd></div>
-          <div><span>Start / stop</span><kbd>Enter</kbd></div>
-          <div><span>Next engine</span><kbd>F</kbd></div>
-          <div><span>Auto / manual</span><kbd>M</kbd></div>
-          <div><span>Steer</span><span><kbd>A</kbd> <kbd>D</kbd></span></div>
-          <div><span>Backfire</span><kbd>B</kbd></div>
-          <div><span>Camera</span><kbd>V</kbd></div>
-          <div><span>Launch control</span><kbd>L</kbd></div>
-        </div>
       </section>
     </div>
   </div>
@@ -507,7 +493,7 @@
       <button class="ui-btn" data-drivetrain="rwd" aria-pressed="true">RWD</button>
       <button class="ui-btn" data-drivetrain="awd" aria-pressed="false">AWD</button>
     </div>
-    <div class="ui-setting"><div class="lab"><b>Turn signals</b><span>Tap ◀ ▶ above the steering (or , . / [ ] keys; / = hazard). Front + rear lamps and the dash arrows blink together with a relay click, and they cancel after the lane change settles. Hazard is the amber triangle.</span></div></div>
+    <div class="ui-setting"><div class="lab"><b>Turn signals</b><span>Tap ◀ ▶ above the steering. Front + rear lamps and the dash arrows blink together with a relay click, and they cancel after the lane change settles. Hazard is the amber triangle.</span></div></div>
     <div class="ui-row" role="group" aria-label="Turn signal options" style="margin-bottom:8px">
       <button class="ui-btn" id="uiSigClickBtn" aria-pressed="true">Click sound: On</button>
       <button class="ui-btn" id="uiSigCancelBtn" aria-pressed="true">Auto-cancel: On</button>
@@ -727,7 +713,7 @@
       <button class="ui-btn ui-danger" id="dbgReset">Reset session</button>
       <button class="ui-btn" id="dbgClose2">Back to game</button>
     </div>
-    <p class="ui-sub">Tip: press the ` key any time to open or close this menu.</p>
+    <p class="ui-sub"></p>
   </div>
 </div>
 <div id="dbgFpsBox" hidden aria-hidden="true">-- FPS</div>

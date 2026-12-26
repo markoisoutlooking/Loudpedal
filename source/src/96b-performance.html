@@ -75,7 +75,7 @@ function canvas(el, h){ var c = mk("canvas", "pf-cv"), w = Math.max(280, Math.mi
 function stock(){ var t = JSON.parse(JSON.stringify(K.now())); t.fit = {}; t.set = {}; t.tire = "street"; return t; }
 
 K.sliders = sliders; K.show = show; K.view = view; K.top = top; K.diff = diff;      /* the dyno, the brakes page and the parts store (96j) use these too */
-GARAGE.addTab({ id:"pf-power", group:"tune", name:"Tune power", render:function(el, g){
+GARAGE.addTab({ id:"pf-power", group:"tune", name:"Power", render:function(el, g){
   el.innerHTML = ""; top(el); view(el, "pf-power"); var x = canvas(el, 120), base = K.curve(stock());
   el.appendChild(mk("div", "pf-key", '<span><i style="background:#ffc82e"></i>Power now</span><span><i style="background:#59b6ff"></i>Pull (torque) now</span><span><i style="background:#6b7280"></i>Power when standard</span>'));
   var kept = null, keptKey = "";
@@ -93,7 +93,7 @@ GARAGE.addTab({ id:"pf-power", group:"tune", name:"Tune power", render:function(
   var go = mk("button", "pf-go", "Run it on the dyno"); go.id = "pfDyno"; go.style.width = "100%"; go.addEventListener("click", function(){ GARAGE.close(); driveNow("dyno"); }); el.appendChild(go);
   draw(); sliders(el, g, ["boost","timing","mix","cam","rev","shot","launch","thr","tcs"], draw); colours(el, g);
 } });
-GARAGE.addTab({ id:"pf-gears", group:"tune", name:"Tune gears", render:function(el, g){
+GARAGE.addTab({ id:"pf-gears", group:"tune", name:"Gears", render:function(el, g){
   el.innerHTML = ""; top(el); view(el, "pf-gears"); var x = canvas(el, 118);
   function draw(){
     var v = K.gearSpeeds(), kmh = S.units === "kmh", m = kmh ? 3.6 : 2.23694, mx = Math.max.apply(null, v), n = v.length - 1, H = (x.h - 10) / Math.max(6, n); x.clearRect(0, 0, x.w, x.h);
@@ -101,8 +101,8 @@ GARAGE.addTab({ id:"pf-gears", group:"tune", name:"Tune gears", render:function(
   }
   draw(); el.appendChild(mk("p", "pf-lock", "Speed in each gear at the red line. Yellow is where you use it.")); var n = window.carGears ? carGears() : 6; sliders(el, g, ["final"].concat(n > 1 ? ["spacing"] : [], ["g1","g2","g3","g4","g5","g6","g7","g8"].slice(0, n)), draw);
 } });
-GARAGE.addTab({ id:"pf-grip", group:"tune", name:"Tune handling", render:function(el, g){ el.innerHTML = ""; top(el); view(el, "pf-grip"); sliders(el, g, ["psi","camber","toe","stiff","height","bal","wing","bias","lock"]); } });
-GARAGE.addTab({ id:"pf-setups", group:"tune", name:"Quick setups", render:function(el, g){
+GARAGE.addTab({ id:"pf-grip", group:"tune", name:"Handling", render:function(el, g){ el.innerHTML = ""; top(el); view(el, "pf-grip"); sliders(el, g, ["psi","camber","toe","stiff","height","bal","wing","bias","lock"]); } });
+GARAGE.addTab({ id:"pf-setups", group:"tune", name:"Setups", render:function(el, g){
   el.innerHTML = ""; top(el); view(el, "pf-setups"); var t = K.now(), same = function(p){ var a = p.set, b = t.set; return Object.keys(K.SET).every(function(k){ return (a[k] === undefined ? K.SET[k].def : a[k]) === (b[k] === undefined ? K.SET[k].def : b[k]); }); };
   el.appendChild(mk("p", "pf-lock", "One tap sets every slider for the job, as far as your parts allow.")); var grid = mk("div", "pf-pre"); grid.style.marginTop = "8px"; el.appendChild(grid);
   K.PRESETS.forEach(function(p){ var b = mk("button", same(p) ? "on" : "", "<b>" + p.name + "</b><span>" + p.note + "</span>"); b.dataset.preset = p.id; b.setAttribute("aria-pressed", String(same(p))); b.addEventListener("click", function(){ var a = K.stats(); K.preset(p.id); g.refresh(); var d = K.stats(); g.say(p.name + " set. Rating " + a.cls + a.pts + " to " + d.cls + d.pts + "."); }); grid.appendChild(b); });
