@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Flat tire visual checks</title>
+<pre id="result">Runningâ€¦</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const frame = document.createElement("iframe");
+frame.title = "Game under test";
+frame.style.cssText = "position:fixed;left:-3000px;top:0;width:420px;height:240px;border:0;opacity:0;pointer-events:none";
+const savedData = () => JSON.stringify(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)]));
+const originalData = savedData();
+frame.addEventListener("load", function(){
+  const game = this.contentWindow;
+  const result = document.getElementById("result");
+  const run = code => game.eval(code);
+  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  const settled = () => new Promise(resolve => {
+    let tries = 0;
+    const tick = () => {
+      let ready = false;
+      try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.ROADCALL && !!window.SHOP_ROOM && !!SHOP_ROOM.rig"); } catch (error) {}
+      if (ready || ++tries > 100) resolve(ready); else setTimeout(tick, 50);
+    };
+    tick();
+  });
+  settled().then(ready => {
+    assert(ready, "The game did not finish loading");
+    const res = run(`(() => {
+      const out = {};
+      /* a flat from a rear blowout on a normal road */
+      S.mode = "drive"; S.speed = 0; S.latVel = 0; S.yaw = 0; S.pull = null; S.help = null; S.wreck = null; S.chase = false;
+      S.replayActive = false; S.engineOn = true; S.fuel = 50; S.flatTire = true; S.blownWheel = "r"; S.rimWear = 0; S.spikeDamage = 0;
+      out.open = ROADCALL.open();
+      let st = ROADCALL.state();
+      out.flatAtOpen = st.G && st.G.flat;
+      out.wheelAtOpen = st.G && st.G.wheel;
+      ROADCALL.begin({ c: ROADSIDE.cause(), how: "call", name: "Call the tire van", paid: 140 });
+      /* record what hero() passes to wheel() while the car is up on the jack */
+      const seen = [];
+      for (let i = 0; i < 180; i++){ if (ROADCALL.state().G){ ROADCALL.frame(0.1); seen.push(ROADCALL.state().G.wheelFlat); } }
+      st = ROADCALL.state();
+      out.lift = st.G && st.G.lift;
+      out.flatDuringJack = st.G && st.G.flat;
+      out.wheelFlat = st.G && st.G.wheelFlat;
+      out.jacked = seen.filter(v => v !== undefined).slice(-8);
+      out.allJackedFlat = out.jacked.length > 0 && out.jacked.every(v => v === 1);
+      ROADCALL.close();
+
+      /* the road car's flat option reaches the solid-car kit */
+      const a = pxSolidAsk(BODIES[S.bodyIdx].style, S.look.paint, 300, { flat:{ at:"r", wear:0 } });
+      out.kitFlat = a.o.kit.flat;
+      return out;
+    })()`);
+    try {
+      assert(res.open, "The flat tire event did not open");
+      assert(res.flatAtOpen === 1, "The event did not start in the flat state: " + res.flatAtOpen);
+      assert(res.wheelAtOpen === 0, "The rear wheel was not chosen for a rear blowout: " + res.wheelAtOpen);
+      assert(res.flatDuringJack === 1, "The flat state was cleared before the new wheel went on");
+      assert(res.lift > 0.1, "Test did not reach the jacking-up phase: lift=" + res.lift);
+      assert(res.allJackedFlat, "The tire on a jacked-up car was not drawn fully flat: " + JSON.stringify(res.jacked.slice(0, 8)));
+      assert(res.kitFlat === "r", "The road car did not get the flat rear wheel kit: " + res.kitFlat);
+      assert(savedData() === originalData, "Test changed stored progress");
+      result.textContent = "PASS: the blown tire stays clearly flat during the event and on the road";
+    } catch (error) {
+      result.textContent = "FAIL: " + error.message;
+    }
+  }).catch(error => { result.textContent = "FAIL: " + error.message; });
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});' +
+    'window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error) => { document.getElementById("result").textContent = "FAIMÚ " + error.message; });
+</script>
