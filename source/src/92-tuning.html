@@ -222,7 +222,7 @@ function migrate(){
 }
 function sync(){                                          /* keep the record in step with what is on the car */
   if (S.replayActive || cur !== S.bodyIdx || !last) return;
-  absorb(); var t = now(); t.eng = eng().id; t.drv = S.drivetrain;
+  absorb(); var t = now(); t.eng = eng().id; t.drv = S.drivetrain; t.hp = power().pp;      /* so the dealer can still name it when you drive another car */
 }
 var baseEquip = window.equipBody;
 window.equipBody = function(i, quiet){
@@ -271,6 +271,34 @@ function pullAt(E, rpm, boost){
 function hp(t){ var m = 0; curve(t).forEach(function(q){ if (q[2] > m) m = q[2]; }); return Math.round(m); }
 function curve(t){
   return sandbox(t || now(), function(){ var E = eng(), o = []; for (var i = 0; i <= 40; i++){ var r = Math.max(600, E.redline * i / 40), n = pullAt(E, r, boostAt(E, r)); o.push([r, n, n * r / 9549 * 1.341]); } return o; });
+}
+/* ---------- the figures every screen shows: { pp, ppRpm, pt, ptRpm, curve:[[rpm, Nm, hp]...], at(rpm) in Nm } ----------
+   power(E)     an engine as it leaves the factory, in good shape, with its turbo at full boost
+   power()      the engine in the car you drive, with its parts and its tune: the same number as hp()
+   inCar(id)    what an engine would make in this car, with the parts that are on it
+   carHp(i)     a car: what yours make as they stand, and the factory figure for the rest
+   Never show peakStats() to the player: it knows no boost, so one car would get two numbers. */
+function figures(c){
+  var o = { pp:0, ppRpm:0, pt:0, ptRpm:0, curve:c }, r50 = function(v){ return Math.round(v / 50) * 50; };
+  c.forEach(function(q){ if (q[2] > o.pp){ o.pp = q[2]; o.ppRpm = r50(q[0]); } if (q[1] > o.pt){ o.pt = q[1]; o.ptRpm = r50(q[0]); } }); o.pp = Math.round(o.pp); o.pt = Math.round(o.pt);
+  o.at = function(r){ if (r <= c[0][0]) return c[0][1] * clamp(r / c[0][0], .25, 1); for (var i = 1; i < c.length; i++) if (r <= c[i][0]){ var a = c[i - 1], b = c[i]; return b[0] > a[0] ? lerp(a[1], b[1], (r - a[0]) / (b[0] - a[0])) : b[1]; } return c[c.length - 1][1]; };
+  return o;
+}
+var plain = {}, mineK = "", mineP = null;
+function power(E){
+  if (E){ if (!plain[E.id]) plain[E.id] = figures(factory(ENGINES.find(function(e){ return e.id === E.id; }) || E)); return plain[E.id]; }
+  var t = now(), k = [S.bodyIdx, S.engIdx, JSON.stringify(t.fit), JSON.stringify(t.set), S.pipeFit ? S.pipeFit.id : "", S.build, S.handBuilt].join("|"); if (k !== mineK || !mineP){ mineP = figures(curve(t)); mineK = k; } return mineP;
+}
+function factory(E){
+  var T = E.turbo, o = []; for (var i = 0; i <= 40; i++){ var r = Math.max(600, E.redline * i / 40), b = !T ? 0 : E.id === "scv8" ? T.maxBoost * clamp(r / 2600, .25, 1) : T.maxBoost * clamp((r - T.spoolStart) / (T.spoolFull - T.spoolStart), 0, 1) * clamp(.35 + r / E.redline * 1.38, .35, 1.12), n = torqueAt(E, r) * boostF(E, b) * (E.id === "i4t" && r > 5200 ? 1.085 : E.id === "flat6" && r > 6200 ? 1.05 : 1); o.push([r, n, n * r / 9549 * 1.341]); } return o;
+}
+function inCar(id){
+  if (id === eng().id) return power(); var n = ENGINES.findIndex(function(e){ return e.id === id; }), t = now(), was = S.engIdx, old = CARS.shelf("eng", id) || {}; if (n < 0) return power();
+  return sandbox(t, function(){ try{ S.engIdx = n; S.build = old.build || ""; S.handBuilt = old.handBuilt || 0; fitTune(t); var E = eng(), o = []; for (var i = 0; i <= 40; i++){ var r = Math.max(600, E.redline * i / 40), v = pullAt(E, r, boostAt(E, r)); o.push([r, v, v * r / 9549 * 1.341]); } return figures(o); } finally { S.engIdx = was; } });
+}
+function carHp(i){
+  if (i === S.bodyIdx) return power().pp; var b = BODIES[i], t = bodyOwned(i) && S.carTune ? S.carTune[i] : null; if (t && t.hp > 0) return t.hp;
+  var id = t && t.eng || b.sig; return power(ENGINES.find(function(e){ return e.id === id; }) || eng()).pp;
 }
 var count = function(){ return window.carGears ? carGears() : 6; };       /* some cars have 4 or 5, electric ones 1 */
 function gearSpeeds(t){ return sandbox(t || now(), function(){ var o = [0]; S.speed = 60; for (var g = 1; g <= count(); g++) o.push(eng().redline * 2 * Math.PI / 60 * WHEEL_R / effRatio(g)); return o; }); }
@@ -335,7 +363,7 @@ function max(){ var t = now(); Object.keys(PARTS).forEach(function(p){ var n = P
 /* before a save is loaded: what the game started with is not this car's record, so sync must not write it over the save.
    While the page is still loading a timer can already have run apply() for the starter car. */
 function forget(){ last = null; }
-window.__tune = { hp:hp, forget:forget, PARTS:PARTS, TIRES:TIRES, SET:SET, PRESETS:PRESETS, now:now, rec:rec, range:range, val:val, owns:owns, useful:useful, usefulSet:usefulSet, costTo:costTo, buy:buy, stock:stock, waiting:waiting, price:price, fit:fitPart, withPart:withPart, set:setTo, preset:preset, engine:function(t){ return sandbox(t, eng); }, inside:sandbox,  stats:stats, curve:curve, gearSpeeds:gearSpeeds, partsBack:partsBack, sync:sync, apply:apply, max:max };
+window.__tune = { hp:hp, power:power, inCar:inCar, carHp:carHp, forget:forget, PARTS:PARTS, TIRES:TIRES, SET:SET, PRESETS:PRESETS, now:now, rec:rec, range:range, val:val, owns:owns, useful:useful, usefulSet:usefulSet, costTo:costTo, buy:buy, stock:stock, waiting:waiting, price:price, fit:fitPart, withPart:withPart, set:setTo, preset:preset, engine:function(t){ return sandbox(t, eng); }, inside:sandbox,  stats:stats, curve:curve, gearSpeeds:gearSpeeds, partsBack:partsBack, sync:sync, apply:apply, max:max };
 
 /* ---------- the nitrous button, next to the indicators ---------- */
 var nb = document.createElement("button"); nb.className = "sig-btn"; nb.id = "hudNos"; nb.setAttribute("aria-label", "Nitrous, hold"); nb.innerHTML = "<i></i><b>N2O</b>"; $("signalPad").appendChild(nb);

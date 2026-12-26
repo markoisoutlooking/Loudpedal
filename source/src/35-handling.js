@@ -18,6 +18,10 @@ function physics(dt){
            :                         { curve:1.35, dead:0.030, lockHi:0.42, tauIn:0.085, tauOut:0.058, grip:1.05, lane:0.55 };
   S._assist = AS;
   if (Math.abs(steerTarget) < AS.dead) steerTarget = 0;            // deadzone: no twitch
+  /* the car drives itself out of a place or into one (S.pull). What the wheel gets in that time must not
+     carry on into the drive: after a short moment it counts again once it is let go, moved, or held for 2.5 s more */
+  if (S.pull){ S._hands = { v:steerTarget, t:0 }; steerTarget = 0; S.steer = 0; S.steerDrag = 0; }
+  else if (S._hands){ S._hands.t += dt; if (S._hands.t < 0.4){ S._hands.v = steerTarget; steerTarget = 0; S.steerDrag = 0; } else if (steerTarget === 0 || Math.abs(steerTarget - S._hands.v) > 0.25 || S._hands.t > 2.5) S._hands = null; else steerTarget = 0; }
   /* fine centre, full lock at the edges */
   steerTarget = Math.sign(steerTarget) * Math.pow(Math.abs(steerTarget), AS.curve);
   /* speed-sensitive lock: ~32deg parking, ~9deg at highway speed */

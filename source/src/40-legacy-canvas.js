@@ -3032,7 +3032,7 @@ function chartArea(cv){
 }
 /* torque + power curve on the specs card, with a dot where the engine is now */
 function drawTorqueCurve(){
-  const A = chartArea($("torqueCanvas")); if (!A) return; const { x, w, h } = A, E = eng(), kmh = S.units === "kmh", tk = kmh ? 1 : .7376, l = 38, b = h - 22, t0 = 24, hpAt = r => Math.max(0, torqueAt(E, r) * r / 9549 * 1.341), tqAt = r => torqueAt(E, r) * tk;
+  const A = chartArea($("torqueCanvas")); if (!A) return; const { x, w, h } = A, E = eng(), kmh = S.units === "kmh", tk = kmh ? 1 : .7376, l = 38, b = h - 22, t0 = 24, P = window.__tune ? __tune.power() : { at:r => torqueAt(E, r) }, hpAt = r => Math.max(0, P.at(r) * r / 9549 * 1.341), tqAt = r => P.at(r) * tk;
   let top = 60; for (let r = 500; r <= E.redline; r += 100) top = Math.max(top, hpAt(r), tqAt(r)); const st = [50, 100, 200, 250, 500, 1000].find(q => top / q <= 4) || 2000; top *= 1.06;
   const X = r => l + r / E.redline * (w - l - 10), Y = v => b - v / top * (b - t0); x.font = "600 13px " + A.font; x.lineWidth = 1; x.strokeStyle = "#232a34"; x.fillStyle = "#97a0ac"; x.textAlign = "right";
   for (let v = 0; v <= top; v += st){ x.beginPath(); x.moveTo(l, Y(v)); x.lineTo(w - 8, Y(v)); x.stroke(); x.fillText(v, l - 5, Y(v) + 4); } x.textAlign = "center"; for (let r = 2000; r <= E.redline; r += E.redline > 12000 ? 4000 : 2000) x.fillText(r / 1000 + "k", X(r), h - 6);

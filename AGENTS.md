@@ -81,7 +81,7 @@ Can't open pull requests? Give the changed files and the same notes to the owner
 - One ring road: every place has one fixed spot on a 9.7 km loop, kept in `36d-ring.js`. Ask `RING` where a place is, and never keep distances of your own. `99v3-nav.html` and `source/tools/mapgen.js` share the points of the loop, so change both.
 
 ## To-do list
-From an inspection on December 26, 2026, of the build just before this one. Overall score: 5 out of 10. It looks like an 8 and behaves like a 4. The scores are out of 10. Not judged: sound, and touch and frame rate on a real phone.
+From an inspection on December 26, 2026, made two builds ago. Overall score: 5 out of 10. It looks like an 8 and behaves like a 4. The scores are out of 10. Not judged: sound, and touch and frame rate on a real phone.
 
 **Done in this build, so don't take these.** The inspection was made before it, so these have no new score yet.
 - Strong engines move the car, and an engine warns before it breaks
@@ -90,12 +90,13 @@ From an inspection on December 26, 2026, of the build just before this one. Over
 - A guide sign, a map, and one fixed spot for each place
 - Settings for how much traffic there is and how wild it drives, and none in the speed test
 - Cars stand on the road up close
+- One power number per car, on the start screen and in the garage, Tune, engine panel, dealer, parts store, workshop and service book. Read it from `__tune.power()`, `__tune.inCar(id)` or `__tune.carHp(i)` in `92-tuning.html`, and never show `peakStats()`: it leaves out the turbo's full boost
+- The car leaves every place straight in its lane, also when the player steers during the drive out
 
 **Take these first, in this order**
 1. Things standing in the near lane (area 4)
 2. The feeling of speed, with a further view (areas 1 and 4)
-3. One power number per car, everywhere (area 5)
-4. Messages that blame the player for things they didn't do (area 6)
+3. Messages that blame the player for things they didn't do (area 6)
 
 Before any new content, area 6 makes room.
 
@@ -127,7 +128,7 @@ Area 4, world, navigation, traffic and weather
 5. The guide says "on the left" for the far side of the road, which is the driver's left. Check that a player understands it.
 
 Area 5, garage, shop, tuning and dealer
-1. One car, one number, 3: the Pico shows 337 hp in the garage and 301 at the dealer, and its quarter mile is 14.3 seconds in Tune and 13.7 at the strip. Use one source everywhere, and lower it when the car is hurt.
+1. One quarter mile time per car: the Pico shows 14.3 seconds in Tune and 13.7 at the strip. Use one source for both, as the power number now does. Also show how much power a hurt engine has lost.
 2. Car check, 5: with a dead piston it lists 2 faults where the workshop lists 8. Both should show the same list.
 3. Parts store, 5: the owner doesn't like its layout. Only the look of the selected item has changed so far.
 4. Tune, 6: show before and after.

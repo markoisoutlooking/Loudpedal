@@ -54,6 +54,8 @@ var s0 = U.start; U.start = function(count){ var was = home(); if (was && !A.on 
 setInterval(function(){ if (!A.on) return; var l = document.querySelectorAll('[id^="ui"].open'), i; for (i = 0; i < l.length; i++) if (SEEN[l[i].id]) A.last = SEEN[l[i].id]; }, 200);
 if (window.WORK) WORK.snap(); else setTimeout(function(){ if (window.WORK && !A.parked) WORK.snap(); }, 0);
 A.back = back; A.state = function(){ return wait; };
+/* it stands at the side and its engine isn't running yet: it pulls out by itself once it does (99v1) */
+A.stand = function(){ wait = { t:0, lat:S.lat }; };
 return A;
 })();
 </script>

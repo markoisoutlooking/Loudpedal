@@ -92,9 +92,11 @@ function applyHudSize(v){
 /* ================================================================
    UI build / refresh
    ================================================================ */
+/* the one source of power figures (92-tuning). The first drawing of the page happens before that file is read */
+function enginePower(E, mine){ return window.__tune ? __tune.power(mine || E.id === eng().id ? null : E) : peakStats(E); }
 function buildEnginePicker(){
   $("enginePicker").innerHTML = ENGINES.map((e,i)=>{
-    const p = peakStats(e);
+    const p = enginePower(e);
     return `<button class="engine-btn" data-eng="${i}" aria-pressed="${i===S.engIdx}">
       <b>${e.name}</b><span>${e.short} · ${p.pp} hp · ${p.pt} Nm</span></button>`;
   }).join("");
@@ -135,7 +137,8 @@ function refreshStartUI(){
   $("startLabel").textContent = S.cranking>0 ? "···" : S.engineOn ? "STOP" : "START";
 }
 function refreshSpecs(){
-  const E = eng(), p = peakStats(E);
+  const E = eng(), p = enginePower(E, true);
+  document.querySelectorAll("#enginePicker [data-eng]").forEach(b => { const s = b.querySelector("span"), q = enginePower(ENGINES[+b.dataset.eng]), w = s && s.textContent.replace(/\d+ hp · \d+ Nm/, q.pp + " hp · " + q.pt + " Nm"); if (s && w !== s.textContent) s.textContent = w; });
   $("specName").textContent = E.name;
   $("specSub").textContent = E.desc;
   const rows = [
