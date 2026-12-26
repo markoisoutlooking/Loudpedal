@@ -127,9 +127,10 @@ var SMASH = (() => {
   function hit(impact, side){
     const car = S.hitCar; S.hitCar = null; if (busy()) return;
     const v = Math.max(Math.abs(S.speed), Math.abs(S.prevSpeedExt || 0)), odds = side ? clamp((impact - 5) / 14, 0, 1) * clamp((v - 14) / 26, 0, 1) * 0.42 : clamp((impact - 9) / 20, 0, 0.85);
-    if (window.smFx) smFx.hit(impact, side);
-    if (impact > 7) play("crunch", { gain:clamp(impact / 22, 0.35, 1) }); if (impact > 13) play("glass", { delay:0.06 });
-    if (impact > 20 && !side && !S.flatTire && Math.random() < 0.3) blow("f", "crash");
+    const rear = !side && CARS.last() === "rear";
+    if (window.smFx) smFx.hit(impact, side, rear);
+    if (impact > 7) play("crunch", { gain:clamp(impact / 22, 0.35, 1) });      /* glass is heard when glass breaks: smFx.scrap in 61o */
+    if (impact > 20 && !side && !S.flatTire && Math.random() < 0.3) blow(rear ? "r" : "f", "crash");
     if (v < 9 || Math.random() > odds * care()) return;
     const lean = S.latVel || (car ? S.lat - car.lat : 0) || (Math.random() - 0.5);
     wreck(Math.random() < (side ? 0.6 : 1) * rollOdds(v) * clamp(impact / 16, 0.4, 1.5) ? "roll" : "spin", side ? v * 0.92 : lerp(Math.abs(S.speed), v, 0.62), Math.sign(lean) || 1, true);
@@ -157,15 +158,17 @@ var SMASH = (() => {
     if (w.kind === "roll"){
       /* it lands on its side, roof, side and wheels: every quarter turn is a blow */
       const q = Math.abs(p.roll) / (Math.PI / 2), n = Math.floor(q + 0.5); w.hop = Math.abs(Math.sin(q * Math.PI / 2)) * 0.30 * (1 - u) * clamp(w.v0 / 30, 0.4, 1.2);
-      if (n > w.beat){ w.beat = n; const f = 1 - u * 0.7; S.shake = Math.max(S.shake, f); audioClunk(0.9 + f * 0.7, "crash"); play(n % 2 ? "crunch" : "glass", { gain:f });
-        if (!DBG.god){ CARS.hit(n % 2 ? "side" : "front"); S.damage = Math.min(100, S.damage + 4.4 * f * (S.rollCage ? 0.55 : 1)); if (n % 4 === 2) S.hurtRoof = Math.min(100, (S.hurtRoof || 0) + 34 * f * (S.rollCage ? 0.4 : 1)); } if (window.smFx) smFx.slam(n % 4, f);
+      if (n > w.beat){ w.beat = n; const f = 1 - u * 0.7; S.shake = Math.max(S.shake, f); audioClunk(0.9 + f * 0.7, "crash"); play("crunch", { gain:f });
+        if (!DBG.god){ if (!S.headlightOut && Math.random() < 1 - Math.pow(0.4, 1 / (w.turns * 4))) S.headlightOut = true;      /* 6 in 10 rollovers cost a lamp, at the blow that does it */
+          if (n % 4 === 2 && S.engineOn && !E.electric){ S.engineOn = false; S.stalled = true; refreshStartUI(); }      /* on its roof the engine dies */
+          CARS.hit(n % 2 ? "side" : "front"); S.damage = Math.min(100, S.damage + 4.4 * f * (S.rollCage ? 0.55 : 1)); if (n % 4 === 2) S.hurtRoof = Math.min(100, (S.hurtRoof || 0) + 34 * f * (S.rollCage ? 0.4 : 1)); } if (window.smFx) smFx.slam(n % 4, f);
         if (n % 4 === 0 && !S.flatTire && Math.random() < 0.3){ blow(Math.random() < 0.5 ? "f" : "r", "crash", true); S.latVel = 0; S.yawVel = 0; } }
     } else if (typeof addSkidMark === "function") addSkidMark();
     if (u >= 1) settle(w);
   }
   function settle(w){
     S.wreck = null; S.speed = 0; S.latVel = 0; S.yaw = 0; S.slideA = 0; S.yawVel = 0; S._attitude = 0; S.prevSpeedExt = 0; S._accelSm = 0; S.pitch = 0; S.pitchVel = 0; S.startGrace = 1.4;
-    if (w.kind === "roll" && !DBG.god){ if (!S.headlightOut && Math.random() < 0.6) S.headlightOut = true; if (S.engineOn && !eng().electric){ S.engineOn = false; S.stalled = true; } refreshStartUI(); }
+    if (w.kind === "roll" && !DBG.god){ if (S.engineOn && !eng().electric){ S.engineOn = false; S.stalled = true; } refreshStartUI(); }
     if (!S.auto){ S.gear = 0; S.pendingGear = null; } else if (S.autoSel === 1) S.gear = 1;
     refreshGearUI(); if (window.__saveGame) __saveGame();
     say(S.damage >= 60 ? "You're OK. The car isn't. Damage " + Math.round(S.damage) + "%." : w.kind === "roll" ? "Back on its wheels. Damage " + Math.round(S.damage) + "%." : "It came to a stop. Damage " + Math.round(S.damage) + "%.");

@@ -102,5 +102,6 @@ function dress(s, h, px, skin, isPane, kit){
 }
 /* how a car of the player's really is right now, to add to what pxCar is given; nothing for a car that is not theirs */
 function real(i){ const me = i === S.bodyIdx, c = me ? CARS.now() : S.ownedBodies && S.ownedBodies[i] && (S.carCond && S.carCond[i] || {}); if (!c || me && !(S.ownedBodies && S.ownedBodies[i])) return {}; return { dirt:S.carDirt && +S.carDirt[i] || 0, damage:+c.damage || 0, hurt:car(c), flat:c.flatTire ? { at:c.blownWheel || "f", wear:+c.rimWear || 0 } : null }; }
-return { of, code, car, real, dark, mine:() => dark(car(CARS.now())), some, zones, bend, warp, dress, clear:() => KEEP.clear() };
+return { of, code, car, real, dark, mine:() => dark(car(CARS.now())), screen:() => { const h = car(CARS.now()); return !!h && (h[0] > 2 || h[3] > 0); },      /* is the windshield of your car cracked */
+   some, zones, bend, warp, dress, clear:() => KEEP.clear() };
 })();

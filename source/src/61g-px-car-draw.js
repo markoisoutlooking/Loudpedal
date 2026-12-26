@@ -10,10 +10,12 @@ function pxSolidAsk(style, color, L, o){
 }
 function pxSolidKeep(a, r){ r.L = a.L; r.id = a.id; r.turn = a.o.turn; r.dirt = a.o.dirt; r.dmg = a.o.damage; P3_PIC.set(a.key, r); if (P3_PIC.size > P3_VIEW.size) P3_PIC.delete(P3_PIC.keys().next().value); return r; }
 function pxSolidPic(a, live){
-  let r = P3_PIC.get(a.key); if (r){ P3_PIC.delete(a.key); P3_PIC.set(a.key, r); return r; }
+  let r = P3_PIC.get(a.key); if (r){ P3_PIC.delete(a.key); P3_PIC.set(a.key, r); if (r.draft && live) pxSolidQueue(a); return r; }
   if (live){
     /* the picture closest in size, angle and dirt stands in, stretched to the exact size by pxCarSolid */
     let best = null, low = 9; for (const p of P3_PIC.values()) if (p.id === a.id && Math.abs(p.L / a.L - 1) < .3){ const n = Math.abs(p.L / a.L - 1) + Math.abs(p.turn - a.o.turn) * 1.5 + Math.abs(p.dirt - a.o.dirt) * .3 + (p.dmg === a.o.damage ? 0 : .5 + pxDmgFar(p.dmg, a.o.damage)); if (n < low){ low = n; best = p; } }
+    /* just been hit (or mended): the car as it was may not stand in. A quick picture of it now, the good one over the next frames */
+    if (best ? best.dmg !== a.o.damage && (P3_QUICK !== PX.lastT || live === S) : a.o.damage){ P3_QUICK = PX.lastT; r = pxSolidKeep(a, P3.render(a.s, a.color, a.L, Object.assign({ draft:1 }, a.o))); r.draft = 1; pxSolidQueue(a); return r; }
     if (best){
       /* while the size is still changing, a new picture is only worth painting once this one is 3% off */
       const who = typeof live === "object" ? live : a, now = performance.now(); let h = P3_HOLD.get(who); if (!h || h.L !== a.L) P3_HOLD.set(who, h = { L:a.L, t:now });
@@ -22,13 +24,15 @@ function pxSolidPic(a, live){
   }
   return pxSolidKeep(a, P3.render(a.s, a.color, a.L, a.o));
 }
+let P3_QUICK = 0;      /* one quick picture a frame: with two cars in the crash the other one follows a frame later */
+const pxSolidQueue = a => { if (!P3_JOBS.has(a.key) && !(P3_NOW && P3_NOW.a.key === a.key)) P3_JOBS.set(a.key, a); };
 /* how far apart two kinds of damage look, digit by digit */
 function pxDmgFar(a, b){ let n = 0; a = +a || 0; b = +b || 0; for (let i = 0; i < 7; i++){ n += Math.abs(a % 10 - b % 10); a = Math.floor(a / 10); b = Math.floor(b / 10); } return Math.min(.45, n * .03); }
 /* a car about to come into view: paint it before it is needed */
 function pxSolidAhead(L, style, color, o){ const a = pxSolidAsk(style, color, pxFineL(L), Object.assign({ px:PX.fine }, o)); if (!P3_PIC.has(a.key) && !P3_JOBS.has(a.key) && P3_JOBS.size < 12) P3_JOBS.set(a.key, a); }
 function pxSolidTick(){
   const end = performance.now() + P3_VIEW.ms;
-  while (performance.now() < end){ if (!P3_NOW){ const k = [...P3_JOBS.keys()].pop(); if (!k) return; const a = P3_JOBS.get(k); P3_JOBS.delete(k); if (P3_PIC.has(k)) continue; P3_NOW = { a, g:P3.slices(a.s, a.color, a.L, a.o) }; if (P3_JOBS.size > 12) P3_JOBS.delete(P3_JOBS.keys().next().value); }
+  while (performance.now() < end){ if (!P3_NOW){ const k = [...P3_JOBS.keys()].pop(); if (!k) return; const a = P3_JOBS.get(k); P3_JOBS.delete(k); if (P3_PIC.has(k) && !P3_PIC.get(k).draft) continue; P3_NOW = { a, g:P3.slices(a.s, a.color, a.L, a.o) }; if (P3_JOBS.size > 12) P3_JOBS.delete(P3_JOBS.keys().next().value); }
     const r = P3_NOW.g.next(); if (r.done){ pxSolidKeep(P3_NOW.a, r.value); P3_NOW = null; } }
 }
 /* light that stays put while the wheel turns: shade from the arch, a deep barrel and a glint on the lip */
@@ -100,7 +104,7 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   fire(2); c.restore();
   const nose = at(1000, B[1], 0), tail = at(0, s.sill, hT), roofU = s.cab ? (s.cab.rs + s.cab.ws) / 2 : 400;
   const out = { noseX:nose[0], tailX:tail[0], roofY:at(roofU, P3.surf(s, roofU), 0)[1] + bob, beltY:gy - (gy - nose[1]) / .72, exY:tail[1], wxF:px + r.wheels[1][0], wxR:px + r.wheels[0][0], wy:gy - wr,
-    lamps:[at(B[0], B[1], B[2]), at(B[0], B[1], -B[2])].slice(0, front ? 2 : 0).filter((p, i) => !dead[i]).map(p => [p[0], p[1] + bob]), ex:tips.filter(q => !q.off).map(q => [q.p[0], q.p[1] + bob, q.u[0], q.u[1]]), stops:stop.slice(0, back ? 2 : 1).map(p => [p[0], p[1] + bob]), cab:(p => [p[0], p[1] + bob])(at(s.cab ? (s.cab.rs + s.cab.ws) / 2 : 450, s.cab ? s.cab.belt + 26 : B[1] + 40, hw * .5)), ind:{ right:ind.right.map(p => [p[0], p[1] + bob]), left:ind.left.map(p => [p[0], p[1] + bob]) }, rev:[rev[0], rev[1] + bob], tail:[at(6, tY, hT)[0], at(6, tY, hT)[1] + bob], bar:s.police && o.police !== 0 ? [56, -56].map(Z => { const p = at(411, s.police[1] + 10, Z); return [p[0], p[1] + bob]; }) : [] };
+    lamps:[at(B[0], B[1], B[2]), at(B[0], B[1], -B[2])].slice(0, front ? 2 : 0).filter((p, i) => !dead[i]).map(p => [p[0], p[1] + bob]), ex:tips.filter(q => !q.off).map(q => [q.p[0], q.p[1] + bob, q.u[0], q.u[1]]), stops:stop.slice(0, back ? 2 : 1).filter((p, i) => !deadT[i]).map(p => [p[0], p[1] + bob]), cab:(p => [p[0], p[1] + bob])(at(s.cab ? (s.cab.rs + s.cab.ws) / 2 : 450, s.cab ? s.cab.belt + 26 : B[1] + 40, hw * .5)), ind:{ right:ind.right.map(p => [p[0], p[1] + bob]), left:ind.left.map(p => [p[0], p[1] + bob]) }, rev:[rev[0], rev[1] + bob], tail:[at(6, tY, hT)[0], at(6, tY, hT)[1] + bob], bar:s.police && o.police !== 0 ? [56, -56].map(Z => { const p = at(411, s.police[1] + 10, Z); return [p[0], p[1] + bob]; }) : [] };
   if (o.bare) out.side = Array.from({ length:11 }, (_, i) => [0, 1].map(h => { const X = i * 100, p = at(X, s.sill + h * (P3.T(s, "sh", X) - s.sill), P3.T(s, "hw", X)); return [p[0], p[1] + bob]; }));   /* where the side of the body is: every 100 units, at the sill and at the window line */
   if (o.bare) out.wheels = r.wheels.map((w, i) => ({ x:px + Math.round(w[0]), y:py + Math.round(w[1]), r:wr * (w[2] || 1), sq:Math.max(.2, r.sq), sl:r.slope * r.sq, kind:wk, rim, cal, size:o.rimSize || 1, brk:o.brk, front:i, rr:(PX_RIMS[wk] || PX_RIMS.five).rr * (o.rimSize || 1), pro:s.pro, dirt, flat:sag && sag.i === i ? o.flat : null }));
   if (fit === 1) return out;

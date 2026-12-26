@@ -81,6 +81,34 @@ Can't open pull requests? Give the changed files and the same notes to the owner
 - Size: the game is 65 MB in 260 files, and there is no room left. Make room first (area 6), then add new content. `source/split/README.md` explains packs.
 - One ring road: every place has one fixed spot on a 9.7 km loop, kept in `36d-ring.js`. Ask `RING` where a place is, and never keep distances of your own. `99v3-nav.html` and `source/tools/mapgen.js` share the points of the loop, so change both.
 
+## How to write code and draw screens
+The owner picked these two sets of rules on December 26, 2026. They are in our own words, fitted to a phone game.
+Based on Ponytail by Dietrich Gebert (MIT) and Unslop by Damir Sokolovsky, @heydamir (CC BY 4.0). Nothing of theirs is installed.
+The owner's own words always win over this page: realism first, 2D pixel, nothing bland, at least 1 MB of new content per overhaul, and what is asked in one place is done everywhere.
+
+### Code: the smallest change that fully works
+1. Before you write, list every place the change must reach. That is the job. Extras nobody asked for are not.
+2. Look first for a helper, drawing or pattern the game already has, then a browser feature. New code comes last. Add no library.
+3. Fix the cause once, in the shared code, not the same patch in five places. Check everyone who calls what you change.
+4. Prefer deleting to adding. No options, wrappers or "for later" code.
+5. Short, but readable in one look. A comment only says why.
+6. New logic leaves one small test. A shortcut gets a comment with its limit.
+7. Never cut: saves (`carsim.*`), error handling, readable text, big enough buttons, anything the owner asked for.
+This is about code only. It is no reason for less content, less detail or less animation.
+To save usage: read only the files you need, test what you changed, keep reports short.
+
+### Screens: looks made for this game, not by a machine
+1. One bright thing a screen, usually the car or the road. Everything around it is quiet.
+2. Spacing on a 4 px grid. Same kind of thing, same size. Icons and labels line up.
+3. One accent color. Green, red and yellow only when they mean something. No purple or rainbow gradients, glows, gradient text or colored outlines.
+4. One icon family: drawn in our pixel style, one size and line weight, no emoji, no two buttons with the same picture. Drop icons that say nothing.
+5. Short, plain labels that name the thing. No hype words, no exclamation marks.
+6. Few text sizes. Size and place show what matters, not capitals everywhere.
+7. Real materials: gauges, keys, switches and signs look like parts from a car or a road.
+8. Not every card the same size in a grid. The most important one is clearly the biggest.
+9. Motion explains something: a needle, a lever, a door. Nothing pulses or floats for show.
+Keep what the owner likes: the yellow Race poster start screen, the car designs, the dash. Improve a good screen, don't replace it to be different.
+
 ## To-do list
 From an inspection on December 26, 2026, made two builds ago. Overall score: 5 out of 10. It looks like an 8 and behaves like a 4. The scores are out of 10. Not judged: sound, and touch and frame rate on a real phone.
 
@@ -95,7 +123,8 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - The car leaves every place straight in its lane, also when the player steers during the drive out
 - Nothing covers the near lane any more, in any mode. The near side of the road only holds things under 0.9 m, far enough out that their top stays below the wheels in that lane. Anything taller goes on the far side, behind the cars, and so do road works (`SET` and `nearAt` in `99c-stuff.html`)
 - A turbo is only blamed on the player after they turn the key
-- The view pulls back with speed and shows at least 1.5 seconds of road up to 150 mph, with streaks on the road from about 55 mph. It has four fixed steps with whole pixels and glides between them (`PXZ` in `62-px-frame.js`). Sizes on the road must come from `ppm` and `lanePx`, which now change while you drive, and a radius must never go below zero
+- The camera stays close. At high speed it pulls back one small step and the car keeps 88% of its size (`PXZ` in `62-px-frame.js`). The owner tried a wide view and doesn't want it, so don't bring it back. What is further ahead shows as signs at the edge. A radius on the road must never go below zero
+- Crash damage shows at the hit, on your car and on everyone else's, and a bent car drives worse until it is mended (`99a1-dents.html`, `61o`, `50a`, `39`). No tire smoke in a crash
 - The dyno reads the same power as every other screen for a healthy car (`fair()` in `96g-dyno.html`)
 - The Pause menu has six buttons and More (`99z-select.html`). One banner at a time over the road, danger first, and other messages wait their turn (`98y-one-at-a-time.html`)
 - "You switched it off" only follows the player's own key (`S.keyOff`, set in `toggleEngine`)
@@ -105,7 +134,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - No keyboard keys in any text. Write new text for thumbs
 - Home gets only the packs it needs next. A map marker without its picture shows a drawn one (`lpk.js`, `99v3-nav.html`)
 
-**Being built by the owner's team now, so don't take these:** crash damage that shows at each hit, the real cars in the rear camera and mini map, the countdown and old icons, the jump after the garage, the Car Meet panel.
+**Being built by the owner's team now, so don't take these:** the real cars in the rear camera and mini map, the countdown and old icons, the jump after the garage, the Car Meet panel.
 
 Before any new content, area 6 makes room.
 

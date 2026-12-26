@@ -13,7 +13,7 @@
       const Lc = COP_LEN * ppm * (1 + o.lat * 0.10), xc = onX(o.dist) - Lc / 2; if (xc + Lc < -30 || xc > VW + 30) continue;
       const yc = yOf(o.dist, o.lat), w = o.wreck, A = PXA.of(o, COP_LEN);
       const un = COP_UNITS[o.unit] || COP_UNITS.patrol, cr = pxCarFine(c, xc, yc, Lc, un.style, un.color, { fade:A.fade, grow:A.grow, spin:o.ref || o, wheelRot:o.dist / 0.33, brake:o.brake, time:(S.time || now) + o.phase, night, lights:!w, speed:o.speed, seed:5, lenM:COP_LEN, police:w ? 0 : 1,
-        yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100, hurt:(o.ref || o)._burnt ? [4, 1, 0, 0, 1, 3] : (o.ref || o)._burn ? BURN.soon(o.ref || o, Lc, un.style, un.color, { yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100 }, [4, 1, 0, 0, 1, 3]) : undefined, wheelKind:"steelie", rim:"#8b95a2" });
+        yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100, hurt:(o.ref || o)._burnt ? [4, 1, 0, 0, 1, 3] : (o.ref || o)._burn ? BURN.soon(o.ref || o, Lc, un.style, un.color, { yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100 }, [4, 1, 0, 0, 1, 3]) : window.DENT ? DENT.by(o.ref || o, 100 - o.hp / (o.hpMax || 100) * 100) : undefined, wheelKind:"steelie", rim:"#8b95a2" });
       if (un.style !== "police" && A.fade > .6) rlLightbar(c, cr, Lc, now + o.phase, !w, un.style === "muscle");
       if (!w && S.chase && A.fade > .6){ const fl = Math.floor(now * 5 + o.phase) % 2; c.globalAlpha = night ? 0.20 : 0.10; pxDisc(c, xc + Lc * 0.41, yc - Lc * 0.30, Math.round(15 * zoom), fl ? "#ff3a30" : "#3c78ff"); c.globalAlpha = 1; }
       if (w && !(window.BURN && (o.ref || o)._burn) && Math.random() < 0.4) PX.parts.push({ x:xc + Lc * 0.8, y:yc - Lc * 0.2, vx:-6, vy:-22, life:1.1, max:1.1, col:"rgba(70,72,80,", size:5 });
@@ -27,8 +27,8 @@
       if (o.gone || (o.lat > (S.lat || 0) + 0.05) !== nearSide) continue;
       const x = onX(o.dist); if (x < -120 || x > VW + 120) continue;
       const g = yOf(o.dist, o.lat), y = g - (o.y || 0) * ppm * 0.5, k = o.kind, Lp = Math.round(4.8 * ppm * (1 + o.lat * 0.10)), A = PXA.of(o, 4.8);
-      if (k === "block" || k === "copside"){ pxCarFine(c, Math.round(x - Lp / 2), Math.round(y), Lp, "police", "#20242c", { spin:o, fade:A.fade, grow:A.grow, time:(S.time || now) + o.dist, night, lights:true, speed:0, seed:5, lenM:4.9, yaw:o.yaw || 0, police:k === "block" || S.chase ? 1 : 0, wheelKind:"steelie", rim:"#8b95a2" }); }
-      else if (k === "broken"){ pxCarFine(c, Math.round(x - Lp / 2), Math.round(y), Lp, o.style, o.color, { spin:o, fade:A.fade, grow:A.grow, time:S.time || now, hazard:true, night, speed:0, seed:9, lenM:4.7 }); if (!o.hit && Math.random() < 0.25) PX.parts.push({ x:x + Lp * 0.36, y:y - Lp * 0.18, vx:-2, vy:-20, life:1.2, max:1.2, col:"rgba(210,214,220,", size:4 }); }
+      if (k === "block" || k === "copside"){ pxCarFine(c, Math.round(x - Lp / 2), Math.round(y), Lp, "police", "#20242c", { spin:o, fade:A.fade, grow:A.grow, time:(S.time || now) + o.dist, night, lights:true, speed:0, seed:5, lenM:4.9, yaw:o.yaw || 0, police:k === "block" || S.chase ? 1 : 0, hurt:o._hurt, wheelKind:"steelie", rim:"#8b95a2" }); }
+      else if (k === "broken"){ pxCarFine(c, Math.round(x - Lp / 2), Math.round(y), Lp, o.style, o.color, { spin:o, hurt:o._hurt, fade:A.fade, grow:A.grow, time:S.time || now, hazard:true, night, speed:0, seed:9, lenM:4.7 }); if (!o.hit && Math.random() < 0.25) PX.parts.push({ x:x + Lp * 0.36, y:y - Lp * 0.18, vx:-2, vy:-20, life:1.2, max:1.2, col:"rgba(210,214,220,", size:4 }); }
       else if (k === "cone"){ R(x - 6*u, y - 2*u, 12*u, 2*u, "#22252b"); for (let q = 0; q < 14; q++) R(x - (4.6 - q * 0.29) * u, y - (3 + q) * u, (9.2 - q * 0.58) * u, u + 1, q > 4 && q < 8 ? "#f4f2ec" : q < 2 ? "#c9521a" : "#f2691f"); }
       else if (k === "barrier"){ const w = 40*u; R(x - w/2 + 3*u, y - 22*u, 3*u, 22*u, "#5b6470"); R(x + w/2 - 6*u, y - 22*u, 3*u, 22*u, "#5b6470"); R(x - w/2, y - 24*u, w, 10*u, "#f4f2ec"); for (let q = 0; q < 5; q++) R(x - w/2 + q * 8*u, y - 24*u, 4*u, 10*u, "#e2382c"); if (Math.floor(now * 3) % 2){ R(x - w/2, y - 29*u, 5*u, 5*u, "#ffc82e"); } }
       else if (k === "crate"){ const w = 24*u; R(x - w/2, y - w*0.86, w, w*0.86, "#a4713d"); R(x - w/2, y - w*0.86, w, 2*u, "#c9925a"); R(x - w/2, y - 2*u, w, 2*u, "#6d4722"); R(x - w/2, y - w*0.5, w, 2*u, "#7d5329"); R(x - w/2, y - w*0.86, 2*u, w*0.86, "#7d5329"); R(x + w/2 - 2*u, y - w*0.86, 2*u, w*0.86, "#7d5329"); }
@@ -83,7 +83,7 @@
       signal: t.signal || 0, hazard: !!t.hazard, time: blinkT, night,
       lights: night || cond === "rain" || cond === "storm" || cond === "fog" || cond === "sunset",
       finish: t.finish, dirt: t.dirt, spoiler: t.spoiler, roofCargo: t.roofCargo,
-      yaw: (t.yaw || 0) * 1.1, lenM, hurt: (t.ref || t)._burnt ? [3, 0, 0, 0, 1, 3] : (t.ref || t)._burn ? BURN.soon(t.ref || t, L, t.style || "sedan", t.color || "#94a3b8", Object.assign({ yaw:(t.yaw || 0) * 1.1 }, look), [3, 0, 0, 0, 1, 3]) : undefined, speed: t.speed, seed: (t.phase || 0) * 10, wet: cond === "rain" || cond === "storm",
+      yaw: (t.yaw || 0) * 1.1, lenM, hurt: (t.ref || t)._burnt ? [3, 0, 0, 0, 1, 3] : (t.ref || t)._burn ? BURN.soon(t.ref || t, L, t.style || "sedan", t.color || "#94a3b8", Object.assign({ yaw:(t.yaw || 0) * 1.1 }, look), [3, 0, 0, 0, 1, 3]) : (t.ref || t)._hurt, speed: t.speed, seed: (t.phase || 0) * 10, wet: cond === "rain" || cond === "storm",
       brakeHeat: pxCarHeat(t.ref || t, !!t.brakeLight, Math.abs(t.speed || 0))
     });
   }
@@ -97,7 +97,7 @@
     if (xo + Lo < -20 || xo > VW + 20) continue;
     const gyo = yOf(o.dist, o.lat || 0), A = PXA.of(o, lenO);
     pxCarFine(c, xo, gyo, Lo, o.style || o.body || "jdm", o.color || "#e5e7eb", { fade:A.fade, grow:A.grow,
-      spin: o.ref || o, wheelRot: o.dist / 0.33, time: blinkT, night, lights: night, speed: o.speed, seed: 3, lenM: lenO,
+      spin: o.ref || o, wheelRot: o.dist / 0.33, time: blinkT, night, lights: night, speed: o.speed, seed: 3, lenM: lenO, hurt:(o.ref || o)._hurt,
       yaw: S.mode === "tandem" ? Math.sin(o.dist * 0.03) * 0.55 : (o.yaw || 0) });
     const tag = o.name || ""; if (tag){ c.font = "bold 9px sans-serif"; c.textBaseline = "alphabetic"; const tw = c.measureText(tag).width;
       c.fillStyle = "rgba(16,19,25,.8)"; c.fillRect(Math.round(xo + Lo / 2 - tw / 2) - 4, gyo - Math.round(Lo * 0.42) - 11, Math.round(tw) + 8, 12);

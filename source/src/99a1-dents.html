@@ -1,0 +1,61 @@
+<script>
+/* =====================================================================
+   DENTS on everybody else. What you hit, or what hits you, is bent at the
+   moment of the knock and where it was hit, by the same scale as your car
+   (P3D.zones, 61d2): the light one of two cars comes off worse.
+     o._z     [front, side, rear] 0..100     o._hurt  what 65 draws
+     DENT.by(o, total)   cars that count their own damage (police, a getaway
+                         car): what was added goes to the side facing you
+     DENT.park[i]        parked cars, { hurt, n } for 64
+   ===================================================================== */
+window.DENT = (function(){
+"use strict";
+var A = { park:{} }, n = 0, K = [.86, .42, .6];
+function book(o, zone, pts){
+  if (!(pts > .3)) return; var z = o._z || (o._z = [0, 0, 0]), was = o._hurt || [0, 0, 0, 0, 0]; z[zone] = Math.min(100, z[zone] + pts);
+  var h = o._hurt = P3D.zones(z[0], z[1], z[2], 0, z[0] >= 30 ? 1 : 0); if (P3D.code(h) === P3D.code(was)) return;
+  if (o.idx !== undefined && o.home !== undefined) A.park[o.idx] = { hurt:h, n:++n };
+  if (Math.abs(o.dist - S.distance) < 70 && window.smFx) smFx.scrap(o.dist, (o.lat || 0) + .04, Math.abs(o.speed || 0), o.color || "#8a939e", was, h, o.len || 4.6); }
+SOLID.on(function(kind, b, u, x){
+  if (!b || b.fixed || b.k === "post") return;
+  if (kind === "between"){ var m = b.m + x.m; if (!x.fixed) book(x.o, 0, u * 1.6 * b.m / m * K[0]); book(b.o, 2, u * 1.6 * x.m / m * K[2]); return; }      /* x drove into the back of b */
+  if (kind === "end"){ var e = x.front ? 2 : 0; if (x.imp > 1.6) book(b.o, e, Math.min(38, x.imp * effMass() / b.m) * K[e]); }
+  else if (kind === "side" && u > 1.6) book(b.o, 1, Math.min(14, u * effMass() / b.m) * K[1]); });
+A.by = function(o, total){
+  var d = total - (o._was || 0); if (d > .5){ o._was = total; var r = o.dist - S.distance, near = Math.abs(r) < 9; book(o, !near ? 0 : Math.abs((o.lat || 0) - S.lat) > .24 ? 1 : r > 0 ? 2 : 0, d); }
+  return o._hurt; };
+var r0 = resetMode; resetMode = function(){ A.park = {}; return r0.apply(this, arguments); };
+return A; })();
+</script>
+<script>
+/* =====================================================================
+   BENT: a wrecked car drives like one, and it comes from what is bent on
+   the car you see (the same places and points as the picture, 50a and 61d2),
+   so every hit adds to it and mending that place ends it.
+     front   catches the air, pulls to one side, less grip in front, the
+             radiator gets less air; from 30 points metal rubs on the wheel
+     side    pulls at the axles, catches some air     rear  the tail holds less, rubs
+     roof    catches the air
+     BENT.now() -> { drag, rub, gripF, gripR, pull, hot }, all 0 when whole
+     drag: effCdA in 30.  grip and pull: SMASH.axle and SMASH.pull, which 34 and 35 ask.
+   Lights, coolant, steering angle (S.align) and the crawl at 100% have their own rules.
+   ===================================================================== */
+window.BENT = (function(){
+"use strict";
+var A = {}, Z = { drag:0, rub:0, gripF:0, gripR:0, pull:0, hot:0 }, k = function(v, a, b){ return clamp((v - a) / (b - a), 0, 1); }, said = { c:null, at:0 };
+A.now = function(){
+  if (DBG.god || !(S.damage > 4) || S.mode === "dyno") return Z; var s = S.hurtSide, r = S.hurtRear, f = Math.max(0, S.damage - s - r), top = +S.hurtRoof || 0;
+  return { drag:.04 * k(f, 4, 14) + .42 * k(f, 14, 80) + .14 * k(s, 14, 70) + .10 * k(r, 14, 70) + .22 * k(top, 5, 70), rub:k(f, 26, 85) + .4 * k(s, 50, 100) + .5 * k(r, 34, 90), gripF:.16 * k(f, 14, 80) + .07 * k(s, 20, 70), gripR:.14 * k(r, 14, 70) + .07 * k(s, 20, 70), pull:k(f, 14, 80) + .35 * k(s, 20, 70), hot:24 * k(f, 20, 80) }; };
+var care = function(){ return S.assist === "casual" ? .6 : 1; };
+A.drag = function(){ return 1 + A.now().drag; };
+var ax0 = SMASH.axle; SMASH.axle = function(front){ var b = A.now(); return ax0(front) * (1 - (front ? b.gripF : b.gripR) * care()); };
+var pull0 = SMASH.pull; SMASH.pull = function(){ var b = A.now(), v = Math.abs(S.speed); return pull0() + (b.pull && !S.wreck ? (S.align < 0 ? -1 : 1) * .55 * b.pull * clamp(v / 18, 0, 1.2) * care() : 0); };
+var core0 = physicsCore; physicsCore = function(dt){
+  core0(dt); var b = A.now(), v = Math.abs(S.speed); if (b === Z || S.wreck || S.pull || S.airborne || S.help || S.carGone) return;
+  if (b.hot && S.engineOn && !eng().electric && S.temp > 60) S.temp = Math.min(138, S.temp + b.hot * (.35 + .65 * S.load) * dt / 13);      /* 13 s is about how fast 10 brings the needle to where it belongs */
+  if (b.rub && v > .5){ S.speed -= Math.sign(S.speed) * Math.min(v, dt * b.rub * care() * (.35 + .035 * v + 1.1 * Math.abs(S.steer || 0)) * Math.min(1, v / 5));
+    if (b.rub > .35 && v > 8 && Math.random() < dt * 5 * b.rub && typeof railSpark === "function") railSpark(1);
+    if (v > 6 && S.damage < 99 && said.c !== CARS.now()){ if (!said.at) said.at = S.time + 2.5; else if (S.time > said.at){ said.c = CARS.now(); said.at = 0; say("Bent metal rubs on a wheel. It's slower and pulls until you mend it."); } } }
+  else if (said.c === CARS.now() && !b.rub) said.c = null; };
+return A; })();
+</script>

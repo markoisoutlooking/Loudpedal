@@ -65,11 +65,12 @@ const CARS = (() => {
     if (c.engBlown){ if (c.wPiston > 0 || c.wBearing > 0){ c.opened = true; return; } c.engBlown = false; }
     c.opened = false; if (sum(c) < 1){ INNER.forEach(q => { c[q] = 0; }); if (c.beltBroken) c.wBearing = 1; } c.engDmg = Math.min(100, sum(c)); }
   /* bodywork: what is added goes to the place that was hit, a repair of the total shrinks every place alike */
-  let zone = "";
+  let zone = "", last = "front";
   Object.defineProperty(S, "damage", { enumerable:true, configurable:true,
     get:() => { const v = now().damage; return good("damage", v) ? v : 0; },
     set:v => { v = clamp(+v || 0, 0, 100); const c = now(), was = S.damage, side = S.hurtSide, rear = S.hurtRear;
-      if (v > was){ if (zone === "side") c.hurtSide = side + v - was; else if (zone === "rear") c.hurtRear = rear + v - was; }
+      if (v > was){ last = zone || "front"; if (last === "front" && v - side - rear >= 30) c.headlightOut = true;      /* the picture shows this lamp smashed from here on (61d2), so the light, the warnings and the repair list say so too */
+        if (zone === "side") c.hurtSide = side + v - was; else if (zone === "rear") c.hurtRear = rear + v - was; }
       else if (v < was){ c.hurtRoof = (+c.hurtRoof || 0) * v / was; c.hurtSide = side * v / was; c.hurtRear = rear * v / was; }
       c.damage = v; zone = ""; } });
   const front = () => Math.max(0, S.damage - S.hurtSide - S.hurtRear);
@@ -112,11 +113,11 @@ const CARS = (() => {
   /* a hard knock does more than dent */
   function knock(impact, side){
     if (impact > 9) S.align = clamp(S.align + (Math.random() < .5 ? -1 : 1) * impact / 38 * (side ? .45 : .3), -1, 1);
-    if (!side && impact > 17 && front() > 25 && !S.coolantLow && Math.random() < .3){ S.coolantLow = true; say("The radiator is leaking. Watch the temperature."); }
+    if (!side && last !== "rear" && impact > 17 && front() > 25 && !S.coolantLow && Math.random() < .3){ S.coolantLow = true; say("The radiator is leaking. Watch the temperature."); }
   }
   window.carCond = () => ({ damage:S.damage, front:front(), side:S.hurtSide, rear:S.hurtRear, engine:S.engDmg / 100, gearbox:S.gearboxDmg, clutch:S.clutchWear, pads:S.pads, discs:S.discs, brakesOut:S.brakesOut, tires:S.tireWear, oil:1 - S.oilLevel, plugs:S.plugFoul, align:S.align });
   window.carWear = wear;
-  return { NEW, ENGINE_OWN, BOX_OWN, settleParts, fixInner, fitted, shelf, renew, now, rec, settle, front, fixZone, drive, knock, hit(z){ zone = z; },
+  return { NEW, ENGINE_OWN, BOX_OWN, settleParts, fixInner, fitted, shelf, renew, now, rec, settle, front, fixZone, drive, knock, hit(z){ zone = z; }, last:() => last,
     fresh(i){ if (S.carCond) delete S.carCond[i]; if (guest && guest.i === i) guest = null; },
     lend(){ lent = lent || Object.assign({}, NEW); }, giveBack(){ lent = null; } };
 })();

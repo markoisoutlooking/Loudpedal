@@ -55,7 +55,7 @@ const smFx = window.smFx = (() => {
   const paint = () => (S.look && S.look.paint) || "#8a939e", half = () => heroLenNow() / 2;
 
   function blow(end, v){ kick.push({ kind:"blow", end, v }); }
-  function hit(impact, side){ kick.push({ kind:"hit", n:clamp(impact / 22, .1, 1.3), side }); }
+  function hit(impact, side, rear){ kick.push({ kind:"hit", n:clamp(impact / 22, .1, 1.3), side, rear }); }
   function slam(q, f){ kick.push({ kind:"slam", q, n:f }); }
   function fire(k, hero, e, heroGY){
     const v = Math.abs(S.speed), lat = S.lat + .04, X = x => S.distance + (x - e.playerX) / e.ppm;
@@ -67,29 +67,38 @@ const smFx = window.smFx = (() => {
       for (let i = 0; i < 26; i++){ const a = rnd(.1, 3.0), s = rnd(2, 9), big = i < 9; bit(at, .32, lat, v * rnd(.55, .95) + Math.cos(a) * s, Math.sin(a) * s * .8 + 1, big ? rnd(.10, .16) : rnd(.04, .08), big ? rnd(.28, .62) : rnd(.06, .15), big ? "#1b1e24" : "#2a2e36", { edge:"#454c58", life:big ? 14 : 6, bow:big ? rnd(.25, .6) : 0 }); }
       for (let i = 0; i < 6; i++) bit(at, .3, lat, v * .7 + rnd(-6, 6), rnd(1, 6), .02, .16, "#9aa4b1", { life:4 });
     } else if (k.kind === "hit"){
-      const at = S.distance + (k.side ? rnd(-.3, .6) : half() * .92), n = k.n;
-      if (n > .3) for (let i = 0; i < 26 * n; i++) bit(at + rnd(-.2, .2), rnd(.5, 1.0), lat, v * rnd(.5, 1.1) + rnd(-3, 3), rnd(.5, 5), .035, .035, R() < .5 ? "#dcecf4" : "#8fb2c4", { life:7, glass:1 });
+      const at = S.distance + (k.side ? rnd(-.3, .6) : half() * (k.rear ? -.92 : .92)), n = k.n;      /* glass, chips and bumpers: scrap, when they really come off */
       for (let i = 0; i < 10 * n; i++) spark(at, rnd(.2, .7), lat, v * rnd(.4, 1), rnd(0, 4.5));
-      if (n > .45){ for (let i = 0; i < 5 * n; i++) bit(at, rnd(.3, .8), lat, v * rnd(.5, 1.0) + rnd(-3, 3), rnd(1.5, 5), rnd(.06, .16), rnd(.12, .4), i % 3 ? paint() : "#23272f", { edge:"#0d0f14", life:16 });
-        bit(at, .35, lat, v * .8, rnd(2, 4), .13, rnd(1.0, 1.4), i4(), { edge:"#0d0f14", life:20 }); }
       for (let i = 0; i < 9 * n; i++) puff(at + rnd(-.3, .3), rnd(.1, .7), lat, v * .5 + rnd(-1, 1), rnd(.2, 1.2), .15, rnd(.5, .9), rnd(.6, 1.3), .5, i % 2, R() < .5);
     } else {
       const roof = k.q === 2; for (let i = 0; i < 14 * k.n; i++) puff(S.distance + rnd(-1, 1) * half(), .1, lat, v * .45, rnd(.3, 1.4), .2, rnd(.7, 1.3), rnd(.8, 1.7), .6, 1, R() < .6);
       for (let i = 0; i < (roof ? 26 : 14) * k.n; i++) spark(S.distance + rnd(-.8, .8) * half(), .06, lat, v * rnd(.3, .9), rnd(.5, 4));
-      for (let i = 0; i < 12 * k.n; i++) bit(S.distance + rnd(-.6, .4) * half(), rnd(.3, 1), lat, v * rnd(.4, 1) + rnd(-2, 2), rnd(1, 5), .035, .035, R() < .5 ? "#dcecf4" : "#8fb2c4", { life:7, glass:1 });
-      if (R() < .8) bit(S.distance + rnd(-.8, .8) * half(), .6, lat, v * .8 + rnd(-2, 2), rnd(2.5, 6), rnd(.10, .2), rnd(.3, .75), R() < .7 ? paint() : "#23272f", { edge:"#0d0f14", life:20 });
+      const q = P3D.car(CARS.now()); if (q[0] > 2 || q[1] > 2 || q[2] > 2 || q[3]) for (let i = 0; i < 12 * k.n; i++) bit(S.distance + rnd(-.6, .4) * half(), rnd(.3, 1), lat, v * rnd(.4, 1) + rnd(-2, 2), rnd(1, 5), .035, .035, R() < .5 ? "#dcecf4" : "#8fb2c4", { life:7, glass:1 });
+      if (R() < .8) bit(S.distance + rnd(-.8, .8) * half(), .6, lat, v * .8 + rnd(-2, 2), rnd(2.5, 6), rnd(.06, .12), rnd(.12, .34), R() < .5 ? paint() : "#23272f", { edge:"#0d0f14", life:20 });
     }
   }
-  const i4 = () => R() < .5 ? "#23272f" : paint();
+  /* what came off a car just now: was and h are its hurt before and after (61d2). Lamps and windows throw glass when the picture shows them broken, paint chips where a panel bends,
+     and a bumper is on the road only once it is gone from the car. For your car and for anybody else's (99a1) */
+  function scrap(at, lat, v, col, was, h, len){
+    let g = 0; [[0, .46], [1, 0], [2, -.46], [3, 0]].forEach(([e, x]) => { if (!(h[e] > was[e])) return; const X = at + x * len, m = e === 3 ? 22 : h[e] > 2 ? 8 + 5 * h[e] : e === 0 && h[0] === 2 ? 6 : 0; g = Math.max(g, m / 28);
+      for (let i = 0; i < m; i++) bit(X + (e === 1 || e === 3 ? rnd(-.9, .9) : rnd(-.2, .2)), e === 3 ? rnd(.8, 1.3) : rnd(.5, 1.0), lat, v * rnd(.5, 1.1) + rnd(-3, 3), rnd(.5, 5), .035, .035, R() < .5 ? "#dcecf4" : "#8fb2c4", { life:7, glass:1 });
+      if (h[e] > 1 && e < 3) for (let i = 0; i < 2 * h[e]; i++) bit(X + rnd(-.35, .35), rnd(.15, .95), lat, v * rnd(.5, 1.0) + rnd(-3, 3), rnd(1.5, 5), rnd(.05, .11), rnd(.08, .26), i % 3 ? col : "#23272f", { edge:"#0d0f14", life:16 });
+      if (h[e] > 3 && e !== 1 && e < 3) bit(X, .35, lat, v * .8, rnd(2, 4), .13, rnd(1.0, 1.4), R() < .5 ? "#23272f" : col, { edge:"#0d0f14", life:20 }); });
+    if (h[4] & 1 && !(was[4] & 1) && !(h[0] > was[0])){ g = Math.max(g, .4); for (let i = 0; i < 8; i++) bit(at + len * .46, rnd(.5, .8), lat, v * rnd(.5, 1.1) + rnd(-2, 2), rnd(.5, 4), .035, .035, "#dcecf4", { life:7, glass:1 }); }
+    if (g && window.sfx) sfx("glass", { gain:clamp(g, .3, 1) * clamp(1.15 - Math.abs(at - S.distance) / 70, 0, 1), delay:.03 }); }
+  let seen = null, steam = 0, cost = 14, paid = 0;      /* cost: milliseconds a quick picture of the car takes on this phone */
 
   /* what the car gives off right now. Called once per drawn frame with where its wheels are on screen */
   function car(hero, e, heroGY, dt){
     if (S.uiPaused || S.replayActive) { kick.length = 0; return; }
     for (const k of kick) fire(k, hero, e, heroGY); kick.length = 0;
+    { const c = CARS.now(), h = P3D.car(c), d = S.damage; if (seen && seen.c === c && d >= seen.d && !DBG.god) scrap(S.distance, S.lat + .04, Math.abs(S.speed), paint(), seen.h, h, heroLenNow()); seen = { c, h, d };
+      /* a holed radiator in a bent nose: it steams there while the engine is warm */
+      if (S.coolantLow && h[0] > 1 && !eng().electric && (S.temp || 0) > 70 && (steam += dt * (S.engineOn ? 7 : 3)) >= 1){ steam = 0; puff((hero.noseX - e.playerX) / e.ppm + S.distance - .35, .75, S.lat + .04, Math.abs(S.speed) * .55, rnd(.7, 1.2), .10, rnd(.35, .6), rnd(.7, 1.2), .5, 0, 1); } }
     const v = Math.abs(S.speed), X = x => S.distance + (x - e.playerX) / e.ppm, lat = S.lat + .03, wet = S.cond === "rain" || S.cond === "storm", snow = S.cond === "snow", dirt = S.offroad || S.mode === "offroad" || S.mode === "rally";
     const w = S.wreck, fwd = S.drivetrain === "fwd", awd = S.drivetrain === "awd", peel = S.time < S.peelUntil && S.throttle > .4;
     let rate = 0, size = 1, life = 1, ends = [fwd ? hero.wxF : hero.wxR]; if (awd) ends = [hero.wxR, hero.wxF];
-    if (w){ if (w.kind === "spin"){ rate = 85 * Math.sqrt(1 - w.t / w.dur); size = 1.25; life = 1.2; ends = [hero.wxR, hero.wxF]; } }
+    if (w){ if (w.kind === "spin"){ ends = [hero.wxR, hero.wxF]; if (dirt) rate = 40 * Math.sqrt(1 - w.t / w.dur); } }      /* no tire smoke in a crash (the owner, Dec 26): only black marks on the road, and dust off it */
     else if (S.burnout){ const k = clamp(S.burnT / 1.4, .25, 1); rate = (30 + 14 * S.throttle) * k; size = 1 + 1.0 * k + S.burnHeat * .6; life = 1.6 + 1.5 * k; }
     else if (peel){ rate = 34; size = 1.3; life = 1.5; }
     else if (S.lockF > .5 || S.lockR > .5){ rate = 20; size = .8; ends = S.lockF > .5 ? S.lockR > .5 ? [hero.wxF, hero.wxR] : [hero.wxF] : [hero.wxR]; }
@@ -149,29 +158,37 @@ const smFx = window.smFx = (() => {
       c.fillStyle = "rgba(10,10,13," + (m.k * .72).toFixed(2) + ")"; for (const off of [0, -gap]) for (let i = 0; i < n; i++) c.fillRect(Math.round(x0 * D + W * i), Math.round(lerp(y0, y1, (i + .5) / n)) + off - w, Math.ceil(W), w); }
     c.restore();
   }
-  return { puff, blow, hit, slam, car, draw, marks:drawMarks, clear(){ smoke = []; bits = []; marks = []; kick = []; lastMark = scr = null; }, count:() => [smoke.length, bits.length, marks.length], ahead:work, pic };
+  return { puff, blow, hit, slam, car, draw, marks:drawMarks, scrap, clear(){ seen = null; smoke = []; bits = []; marks = []; kick = []; lastMark = scr = null; }, count:() => [smoke.length, bits.length, marks.length], ahead:work, pic, paid:() => paid };
 
   /* ---- the car out of control: real pictures of it from every side, painted a little at a time while you drive ---- */
   var set, job;
-  /* the car as it is right now: its mud and dents too. A picture painted before the last hit is out of date (ver) and is painted again, the old one stands in until then */
-  function own(i){ return Object.assign({ px:PX.fine }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0 }); }
+  /* the car as it is right now: its mud, dents and burst tire too. A picture painted before the last hit is out of date and never stands in: a quick one (draft) is painted on the spot,
+     and the good ones follow, the last angles first, because the car is slow there and you look longest */
+  function own(i){ return Object.assign({ px:PX.fine }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:S.flatTire && S.blownWheel ? { at:S.blownWheel, wear:1 } : null }); }
   function want(){ const i = S.bodyIdx, a = pxSolidAsk(BODIES[i].style, S.look.paint, set && set.L || 200, own(i)); return { a, i }; }
-  function ver(s, key){ return key[0] === "r" ? "d" + s.a.o.dirt + "|" + s.a.o.damage : s.a.o.dirt + "|" + s.a.o.damage; }
-  function old(s, key){ return !s.pic[key] || s.pic[key].ver !== ver(s, key); }
-  function sized(L){ const LF = pxFineL(L), w = want(), id = w.a.id + "|" + LF; if (!set || set.id !== id){ set = { id, car:w.a.id, L:LF, a:pxSolidAsk(BODIES[w.i].style, S.look.paint, LF, own(w.i)), pic:{}, need:"" }; job = null; } else if (set.a.o.dirt !== w.a.o.dirt || set.a.o.damage !== w.a.o.damage){ set.a.o = Object.assign({}, set.a.o, { dirt:w.a.o.dirt, damage:w.a.o.damage }); job = null; set.full = 0; } return set; }
-  function opt(s, key){ const [k, n] = [key[0], +key.slice(1)], t = s.a.s.turn || P3_VIEW.turn, o = Object.assign({}, s.a.o, { level:0, near:0, pers:0, tilt:.13 }); return k === "r" ? Object.assign(o, { damage:70, turn:t, roll:n * Math.PI / 8 || 1e-4 }) : Object.assign(o, { turn:t + n * Math.PI / (k === "o" ? 24 : 12) }); }
+  function ver(s, key){ return s.a.o.dirt + "|" + s.a.o.damage; }
+  function old(s, key){ return !s.pic[key] || s.pic[key].draft || s.pic[key].ver !== ver(s, key); }
+  function fresh(s, key){ return s.pic[key] && s.pic[key].dmg === s.a.o.damage; }
+  function sized(L){ const LF = pxFineL(L), w = want(), id = w.a.id + "|" + LF; if (!set || set.id !== id){ set = { id, car:w.a.id, L:LF, a:pxSolidAsk(BODIES[w.i].style, S.look.paint, LF, own(w.i)), pic:{}, need:"" }; job = null; } else if (set.a.o.dirt !== w.a.o.dirt || set.a.o.damage !== w.a.o.damage){ set.a.o = Object.assign({}, set.a.o, { dirt:w.a.o.dirt, damage:w.a.o.damage, hurt:w.a.o.hurt }); job = null; set.full = 0; } return set; }
+  function opt(s, key){ const [k, n] = [key[0], +key.slice(1)], t = s.a.s.turn || P3_VIEW.turn, o = Object.assign({}, s.a.o, { level:0, near:0, pers:0, tilt:.13 }); return k === "r" ? Object.assign(o, { turn:t, roll:n * Math.PI / 8 || 1e-4 }) : Object.assign(o, { turn:t + n * Math.PI / (k === "o" ? 24 : 12) }); }
   var ORDER = null;
   function order(){ if (ORDER) return ORDER; const o = [0, 12, 6, 18, 3, 9, 15, 21].map(n => "s" + n).concat([4, 8, 12, 2, 6, 10, 14, 0].map(n => "r" + n)); for (let n = 0; n < 24; n++) if (!o.includes("s" + n)) o.push("s" + n); for (let n = 0; n < 16; n++) if (!o.includes("r" + n)) o.push("r" + n); return ORDER = o; }
   function work(L, ms){
     const s = sized(L); if (s.full) return; const end = performance.now() + ms;
-    while (performance.now() < end){ if (!job){ const key = S.wreck && s.need && old(s, s.need) ? s.need : order().find(k => old(s, k)); if (!key){ s.full = 1; return; } job = { key, v:ver(s, key), g:P3.slices(s.a.s, s.a.color, s.L, opt(s, key)) }; } const r = job.g.next(); if (r.done){ r.value.ver = job.v; s.pic[job.key] = r.value; job = null; } }
+    while (performance.now() < end){ if (!job){ const n = S.wreck && next(s), key = n ? n[0] : order().find(k => old(s, k)); if (!key){ s.full = 1; return; } const o = opt(s, key); if (n && n[1]) o.draft = 1; job = { key, v:ver(s, key), d:s.a.o.damage, q:o.draft, g:P3.slices(s.a.s, s.a.color, s.L, o) }; } const r = job.g.next(); if (r.done){ keep(s, job.key, r.value, job.v, job.d, job.q); job = null; } }
   }
-  /* the picture nearest to an angle; paints the first one if there is none yet */
+  function keep(s, key, r, v, d, q){ r.ver = v; r.dmg = d; r.draft = q || 0; return s.pic[key] = r; }
+  /* out of control: quick pictures of the next few angles, then good ones from the angle it ends at backwards. [key, quick] */
+  function next(s){ const w = S.wreck, N = w.kind === "roll" ? 16 : 24, k = w.kind === "roll" ? "r" : "s", at = +(s.need || "s0").slice(1), dir = w.dir < 0 ? -1 : 1, m = i => k + ((i % N) + N) % N;
+    for (let i = 0; i < 4; i++) if (!fresh(s, m(at + i * dir))) return [m(at + i * dir), 1];
+    for (let i = 0; i < N; i++) if (old(s, m(-i * dir))) return [m(-i * dir), 0]; return null; }
+  /* the picture nearest to an angle, with the damage the car has now; paints it if there is none. A slow phone may be an angle or two off */
   function pic(L, kind, ang){
     const s = sized(L), N = kind === "r" ? 16 : kind === "o" ? 48 : 24, n = ((Math.round(ang / (Math.PI * 2) * N) % N) + N) % N;
     s.need = kind + n;
-    for (const most of kind === "o" ? [0.5] : [2, 0]) for (let d = 0; d <= (most || N / 2); d++) for (const q of [n + d, n - d]){ const m = (q + N) % N, r = s.pic[kind + m]; if (r && !(most && old(s, kind + m))) return { r, n:m, s, o:opt(s, kind + m) }; }
-    const key = kind + n, r = P3.render(s.a.s, s.a.color, s.L, opt(s, key)); r.ver = ver(s, key); s.pic[key] = r; return { r, n, s, o:opt(s, key) };
+    const o = kind === "o", most = o || cost < 9 ? 0 : cost < 18 ? 1 : 2; paid = 0;
+    for (let d = 0; d <= most; d++) for (const q of [n - d, n + d]){ const m = (q + N) % N, r = s.pic[kind + m]; if (r && (o ? !old(s, kind + m) : fresh(s, kind + m))) return { r, n:m, s, o:opt(s, kind + m) }; }
+    const key = kind + n, t = performance.now(), r = keep(s, key, P3.render(s.a.s, s.a.color, s.L, Object.assign(opt(s, key), o ? null : { draft:1 })), ver(s, key), s.a.o.damage, o ? 0 : 1); if (!o){ paid = performance.now() - t; cost += (paid - cost) * .35; job = null; } return { r, n, s, o:opt(s, key) };
   }
 })();
 const smMarks = smFx.marks;
@@ -179,7 +196,7 @@ const smMarks = smFx.marks;
 /* the car while S.wreck runs. Gives back the same places as pxCarFine */
 function smWreck(c, cx, gy, L, w, e){ return pxlWreck(smWreckRaw, c, cx, gy, L, w, e); }      /* in the dark: 61j */
 function smWreckRaw(c, cx, gy, L, w, e){
-  const roll = w.kind === "roll", D = PX.fine || 1; if (w.kind !== "out") smFx.ahead(L, 9); const P = smFx.pic(L, roll ? "r" : w.kind === "out" ? "o" : "s", roll ? w.ang : w.yaw || 0), r = P.r, s = P.s.a.s, o = P.o, k = r.k, mid = r.at(500, 0, 0);
+  const roll = w.kind === "roll", D = PX.fine || 1, P = smFx.pic(L, roll ? "r" : w.kind === "out" ? "o" : "s", roll ? w.ang : w.yaw || 0); if (w.kind !== "out" && !smFx.paid()) smFx.ahead(L, 9); const r = P.r, s = P.s.a.s, o = P.o, k = r.k, mid = r.at(500, 0, 0);
   c.save(); c.scale(1 / D, 1 / D); const X = cx * D, Yg = gy * D, hop = (w.hop || 0) * e.ppm * D, px = Math.round(X - mid[0]), py = roll ? Math.round(Yg - r.cv.height + 4 * D - hop) : Math.round(Yg - mid[1]);
   const at = (x, y, z) => { const p = r.at(x, y, z); return [px + p[0], py + p[1]]; }, hw = P3.T(s, "hw", 500) + (s.wz || 0), ca = Math.cos(o.turn), sa = Math.sin(o.turn), ct = Math.cos(o.tilt), st = Math.sin(o.tilt), cr = Math.cos(o.roll || 0), sr = Math.sin(o.roll || 0);
   if (roll){ const W = Math.round(P.s.L * .47), h = Math.max(3, Math.round(P.s.L * .055)); for (let y = -h; y <= h; y++){ const q = Math.round(W * Math.sqrt(1 - y * y / (h * h + 1))); c.fillStyle = "rgba(6,8,12," + (.42 - Math.min(.2, hop / (P.s.L * 2))).toFixed(2) + ")"; c.fillRect(Math.round(X) - q, Math.round(Yg) - Math.round(h * .5) + y, q * 2, 1); } }
