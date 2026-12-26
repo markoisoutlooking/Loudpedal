@@ -1,0 +1,117 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Turbo key-off message checks</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+const savedData = () => JSON.stringify(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)]));
+const originalData = savedData();
+frame.addEventListener("load", function(){
+  const game = this.contentWindow;
+  const result = document.getElementById("result");
+  const run = code => game.eval(code);
+  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  const has = (list, re) => list.some(t => re.test(t));
+  const settled = () => new Promise(resolve => {
+    let tries = 0;
+    const tick = () => {
+      let ready = false;
+      try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.ENGINE_BUILD"); } catch (error) {}
+      if (ready || ++tries > 100) resolve(ready); else setTimeout(tick, 50);
+    };
+    tick();
+  });
+  settled().then(ready => {
+    assert(ready, "The game did not finish loading");
+    const res = run(`(() => {
+      const msgs = [];
+      const origSay = window.say;
+      window.say = t => { msgs.push(String(t)); };
+      const reset = () => {
+        S.engineOn = false; S.cranking = 0; S.engBlown = false; S.pistonBroken = false; S.beltBroken = false;
+        S.engDmg = 0; S.boxBroken = false; S.engineFire = false;
+        S.keyOff = false; S.keyPos = 2; S.time = 100; S.mode = "drive";
+        S.gear = 0; S.pendingGear = null; S.autoSel = 0; S.speed = 0; S.throttle = 0; S.brake = 0; S.clutchPedal = 1;
+        S.rpm = 0; S.boost = 0; S.load = 0; S.shake = 0; S.oilTemp = 100; S.temp = 90;
+        S.oilPressure = 4; S.oilLevel = 1; S.fuel = 50; S.stalled = false; S.fuelCut = false;
+        S.engIdx = 0; /* Inline-4 Turbo */
+        if (REAL && REAL.R){ REAL.R.tTurbo = 950; REAL.R.ran = 0; }
+      };
+      try {
+        REAL.sit();
+        const out = { turbo: !!(eng() && eng().turbo), engine: eng() && eng().id };
+
+        /* 50b: the turbo cook message. The engine stops without the key. */
+        reset();
+        S.engineOn = true; S.rpm = 800; S.boost = 1; S.oilTemp = 100; S.keyOff = false;
+        for (let i = 0; i < 20; i++) ENGINE_BUILD.step(0.1);
+        msgs.length = 0;
+        S.engineOn = false;
+        ENGINE_BUILD.step(0.1);
+        out.noKeyHot = msgs.slice();
+
+        /* 50b: same hot turbo, but the player turns the key off. */
+        reset();
+        S.engineOn = true; S.rpm = 800; S.boost = 1; S.oilTemp = 100; S.keyOff = false;
+        for (let i = 0; i < 20; i++) ENGINE_BUILD.step(0.1);
+        msgs.length = 0;
+        toggleEngine();
+        ENGINE_BUILD.step(0.1);
+        out.keyHot = msgs.slice();
+        out.keyOffFlag = S.keyOff;
+
+        /* 97r1 stopped(): real physics ticks build up the "just stopped" state. */
+        reset();
+        S.engineOn = true; S.rpm = 800; S.oilTemp = 70; S.temp = 80;
+        for (let i = 0; i < 38; i++) physicsCore(0.1);
+        if (REAL && REAL.R) REAL.R.tTurbo = 950;
+        msgs.length = 0;
+        S.engineOn = false; /* out of gas: the engine stops, the key stays on */
+        physicsCore(0.1);
+        out.noKeyIdle = msgs.slice();
+
+        reset();
+        S.engineOn = true; S.rpm = 800; S.oilTemp = 70; S.temp = 80;
+        for (let i = 0; i < 38; i++) physicsCore(0.1);
+        if (REAL && REAL.R) REAL.R.tTurbo = 950;
+        S.time = 1000; /* skip the 7 s gap between spoken warnings */
+        msgs.length = 0;
+        toggleEngine();
+        physicsCore(0.1);
+        out.keyIdle = msgs.slice();
+        return out;
+      } finally {
+        window.say = origSay;
+      }
+    })()`);
+    try {
+      assert(res.turbo, "The test car needs a turbo engine");
+      assert(!has(res.noKeyHot, /switched it off hot/i),
+        "A hot turbo that stopped on its own blamed the player: " + JSON.stringify(res.noKeyHot));
+      assert(has(res.keyHot, /switched it off hot/i),
+        "Turning the key off on a hot turbo did not show the message: " + JSON.stringify(res.keyHot));
+      assert(!has(res.noKeyIdle, /Let it idle half a minute before you switch off/i),
+        "Running out of gas blamed the player for switching off: " + JSON.stringify(res.noKeyIdle));
+      assert(has(res.keyIdle, /Let it idle half a minute before you switch off/i),
+        "Turning the key off on a hot turbo did not show the idle message: " + JSON.stringify(res.keyIdle));
+      assert(savedData() === originalData, "Test changed stored progress");
+      result.textContent = "PASS: turbo shutdown messages appear only after the key is turned off";
+    } catch (error) {
+      result.textContent = "FAIL: " + error.message;
+    }
+  }).catch(error => { result.textContent = "FAIL: " + error.message; });
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});' +
+    'window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>
