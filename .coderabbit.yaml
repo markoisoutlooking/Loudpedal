@@ -14,12 +14,18 @@ reviews:
   path_filters:
     - "!**/*.min.js"
   path_instructions:
-    - path: "index.html"
+    - path: "source/src/**"
       instructions: |
-        This is a single-file browser game (HTML/CSS/JS with embedded assets).
-        Focus on real bugs: broken state, controls that can stick, crash/damage
+        This is the source of a browser game: numbered files that are joined in
+        name order and share one global scope. AGENTS.md has the rules, and the
+        area that owns each file. Focus on real bugs: broken state, controls that can stick, crash/damage
         rendering that loses the car's dirt/damage state, audio nodes not being
-        cleaned up, and mobile touch handling. Ignore style nits and the size
-        of the file. Do not suggest splitting the file or adding a build step.
+        cleaned up, and mobile touch handling. Ignore style nits and the
+        size of files that hold pictures or sounds. Say so if a pull request
+        changes files of more than one area.
+    - path: "{index.html,voice.js,files.json,packs/**,img/**}"
+      instructions: |
+        Built from source/ by source/split. Do not review the contents. Only the
+        builder changes these files, so say so if another pull request does.
 chat:
   auto_reply: true

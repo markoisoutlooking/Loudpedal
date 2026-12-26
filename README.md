@@ -13,6 +13,10 @@ python3 -m http.server 8000
 
 The game loads its pictures and sounds in parts (`packs/`, `img/`) when a place needs them, so it has to be served over http; opening `index.html` straight from disk may not load every part.
 
+## Work on it
+
+Read [AGENTS.md](AGENTS.md) first, whether you're a person or an AI agent. It splits the game into seven areas, with the rules and one to-do list. [PROMPT.md](PROMPT.md) holds the text to paste to a new agent.
+
 ## What's in it
 
 - **Driving**: manual clutch with bite point and stall, H-pattern and sequential shifting, rev-matching, launch control, drift, burnouts, handbrake
@@ -37,4 +41,4 @@ python3 split/split.py src out/
 node split/build-voice.mjs src out/
 ```
 
-`out/` then holds the same files as the top of this repo. `./build.sh` joins everything into one big HTML file for quick tests.
+`out/` then holds the same files as the top of this repo. `mkdir -p dist && ./build.sh` joins everything into one big HTML file for quick tests.
