@@ -135,7 +135,7 @@ X.sys("cold", {
       var max = safeRevs(), over = S.rpm > max + 200 && S.throttle > .2; r.strain = clamp((r.strain || 0) + (over ? d : -d * .6), 0, 6);
       /* the harm itself is in 96c2. An automatic picks its own revs, so it takes much less of it */
       if (S.auto && S.oilTemp < 45 && rev > .68) S.engDmg = Math.max(0, S.engDmg - d * .24);
-      chip("warm", over ? 8 : 3, over ? "Too hard, the oil is cold" : "Oil " + X.tempText(S.oilTemp) + ", stay under " + max.toLocaleString("en-US"), w, over ? "#ff5a4a" : "#6db7ff");
+      chip("warm", over ? 8 : 3, over ? "Too hard, the oil is cold" : "Cold oil: under " + max.toLocaleString("en-US"), w, over ? "#ff5a4a" : "#6db7ff");
     } else chip("warm");
   },
   /* while it stood: thin fuel evaporates, old fuel goes stale, condensation settles in the oil */

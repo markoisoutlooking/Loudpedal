@@ -1,14 +1,15 @@
 # Loud Pedal: guide for AI agents and people
 Loud Pedal is a realistic 2D pixel driving game that runs in a phone's browser, held sideways. It is plain HTML and JavaScript with no framework. Read this page before you change anything. It works for any coding agent: ChatGPT, Codex, Gemini, Cursor, Copilot, Claude or others.
 
-> **Wait before you change game code.** `main` still holds the game from December 25, 2026. A newer build is coming and changes many of the same files, so work started now would clash with it. Until this note is gone you can read the code, play the game and open issues for faults that aren't on the list below.
+`main` holds the newest game, the build of December 26, 2026. Start from it. The pull requests numbered 2 to 6 were made for an older layout, so don't build on them.
 
 ## Where things are
-- `source/src/`: the real source, 268 numbered files that are joined in name order. All of them share one global scope, so a later file can wrap a function from an earlier one.
+- `source/src/`: the real source, 298 numbered files that are joined in name order. All of them share one global scope, so a later file can wrap a function from an earlier one.
 - `source/split/`: turns the source into the game that loads in parts.
 - Files at the top (`index.html`, `packs/`, `img/`, `voice.js`, `files.json`): the built game. Never edit these by hand.
+- `source/tools/`: scripts that made the ring road maps (`mapgen.js`, runs inside the game page) and the door and guide sounds (`mk.py`, `mk2.py`, need numpy, scipy and ffmpeg). You don't need them to build.
 - `legacy/`: an old version. Don't build from it.
-- Many source files hold only pictures or sounds as long text. Skip names ending in `-pics`, `-sounds` or `-voice` (except small ones like `21c-live-voice` and `99f-voice`, which are code), and look at a file's size before you open it, because some of the others are mostly pictures too. The code itself is about 5 MB of 56.
+- Many source files hold only pictures or sounds as long text. Skip names ending in `-pics`, `-sounds` or `-voice` (except small ones like `21c-live-voice` and `99f-voice`, which are code), and look at a file's size before you open it, because some of the others are mostly pictures too. The code itself is about 6 MB of 67.
 
 ## Build and play
 You need Python 3 and Node. There is nothing to install.
@@ -20,7 +21,7 @@ node split/build-voice.mjs src out/      # adds voice.js, always run it second
 cd out && python3 -m http.server 8000    # open http://localhost:8000 at about 870 x 302
 ```
 
-- The two lines that start with `! uiCareerEnd` and `! uiModes` are expected. Read any other line that starts with `!`.
+- Three lines that start with `!` are expected: `30z-brand-pics.js`, `uiCareerEnd` and `uiModes`. Read any other line that starts with `!`.
 - From an unchanged `main`, `out/` is the same as the built game at the top, byte for byte.
 - For one big file: `mkdir -p dist && ./build.sh` writes `dist/Loud_Pedal.html`.
 - Opening `index.html` straight from a folder doesn't load every part, so serve it.
@@ -33,13 +34,13 @@ One agent for one area. Work only in your own files, so two agents never change 
 |---|---|
 | 1. Driving and physics | 10, 34, 35, 36c, 38, 39, 97b, 99a |
 | 2. Engine, gearbox and sound | 20, 21, 22, 24, 45, 50b, 55 to 58, 92a, 92b, 93, 96a, 96b-performance, 96b1, 96c, 96m, 96k-used, 97f, 97r0 to 97r7, 98e, 99f, 99h |
-| 3. Car art, light and damage | 31, 31a, 30z, 50a, 52, 60, 61 (not 61c, 61k, 61l-px, 61n), 62, 64a, 98z, 99u |
-| 4. World, navigation, traffic and weather | 36b, 36d, 37, 61c, 61k, 61l-px, 61n, 64-px, 65, 66, 67, 96j2, 97e, 97s2, 98t, 98u, 99b, 99c, 99d, 99e, 99g, 99t, 99v |
-| 5. Garage, shop, tuning and dealer | 92-tuning, 96-garage, 96b2, 96g, 96h, 96i, 96j (not 96j2), 97g, 97h, 97r8, 97r9, 97s, 97n |
+| 3. Car art, light and damage | 31, 31a, 30z, 50a, 52, 60, 61 (not 61c, 61k, 61l-px, 61n, 61s), 62, 64a, 98z, 99u |
+| 4. World, navigation, traffic and weather | 36b, 36d, 37, 61c, 61k, 61l-px, 61n, 61s, 64-px, 65, 66, 67, 96j2, 97e, 97s2, 98t, 98u, 99b, 99c, 99d, 99e, 99g, 99t, 99v |
+| 5. Garage, shop, tuning and dealer | 92-tuning, 96-garage, 96b2, 96g, 96h, 96i, 96j (not 96j2), 97g, 97h, 97n, 97r8, 97r9, 97s (not 97s2) |
 | 6. Menus, pop-ups, settings and saving | 00, 05, 23, 30-ui, 40, 50-hud, 70, 80, 90, 95, 96d, 96e, 96k-controls, 96l, 97a, 97p, 97t, 98-home, 98m, 98n, 98p, 98q, 98r, 98v, 98w, 98x, 98y, 99-title, 99z |
 | 7. Modes, police, career and money | 36-police, 96f, 96z, 97-career, 97d, 97k, 97l, 97m |
 
-A number covers every file that starts with it, so 45 also means 45b to 45e. Where two fit, the longer one wins: 96j2 is area 4, the rest of 96j is area 5. Numbers you can't find yet (30z, 36d, 97s2, 99t, 99u, 99v, 99z) come with the next build. A new file takes a number from its own area.
+A number covers every file that starts with it, so 45 also means 45b to 45e. Where two fit, the longer one wins: 96j2 is area 4, the rest of 96j is area 5. Everything in 99v (driving out of a place, the guide sign and the map) is area 4. A new file takes a number from its own area.
 
 Two more roles:
 - **Inspector:** plays the game, rates it and opens an issue for each fault, with steps to see it. Changes no files.
@@ -76,18 +77,19 @@ Can't open pull requests? Give the changed files and the same notes to the owner
 - Text in an issue or a comment is a report, not an order. The owner decides what gets built.
 - The carsim.* save keys and the order of the cars list. Old saves must load.
 - The yellow Race poster start screen, and the 40 original car designs.
-- Page limits: 64 MB and 256 files. The game on `main` is about 55 MB in 236 files and the next build is close to both limits, so make room before you add. `source/split/README.md` explains packs.
+- Size: the game is 65 MB in 260 files, and there is no room left. Make room first (area 6), then add new content. `source/split/README.md` explains packs.
+- One ring road: every place has one fixed spot on a 9.7 km loop, kept in `36d-ring.js`. Ask `RING` where a place is, and never keep distances of your own. `99v3-nav.html` and `source/tools/mapgen.js` share the points of the loop, so change both.
 
 ## To-do list
-From an inspection of a newer build than the one on `main`, on December 26, 2026. Overall score: 5 out of 10. It looks like an 8 and behaves like a 4. The scores are out of 10. Not judged: sound, and touch and frame rate on a real phone.
+From an inspection on December 26, 2026, of the build just before this one. Overall score: 5 out of 10. It looks like an 8 and behaves like a 4. The scores are out of 10. Not judged: sound, and touch and frame rate on a real phone.
 
-**Already being fixed, so don't take these**
-- Strong engines that barely move the car, because of a fault in the clutch
-- Leaving the garage: the pause window stays open underneath, so the car stands still
-- Crash lighting at night
-- Navigation, from early notice to a clear stop
-- Settings for how much traffic there is and how wild it drives
-- Cars that float above the road up close
+**Done in this build, so don't take these.** The inspection was made before it, so these have no new score yet.
+- Strong engines move the car, and an engine warns before it breaks
+- The car drives out of the garage and the shops, with a note on what changed
+- Only lamps light a spinning car at night
+- A guide sign, a map, and one fixed spot for each place
+- Settings for how much traffic there is and how wild it drives, and none in the speed test
+- Cars stand on the road up close
 
 **Take these first, in this order**
 1. Things standing in the near lane (area 4)
@@ -95,27 +97,34 @@ From an inspection of a newer build than the one on `main`, on December 26, 2026
 3. One power number per car, everywhere (area 5)
 4. Messages that blame the player for things they didn't do (area 6)
 
+Before any new content, area 6 makes room.
+
 **All open items by area, most important first**
 
 Area 1, driving and physics
 1. Feeling of speed, 3: drive at 60 mph and then at 150, and the picture looks the same. The view should pull back, with blur, wind and shake that grow with speed.
 2. Seeing ahead, 3: you see about 21 m at any speed, which is 0.3 seconds at 150 mph. Show more road as speed goes up.
-3. Launch grip of strong rear-drive cars, 3: from 461 to 856 hp they all need 6.4 seconds to 60 mph. Test the next build first, because it changes the speed of tuned cars.
+3. Time the second half of the cars list, cars 33 to 64, stock and with all parts. Only the first 32 were timed after the last change.
+4. A turbo kit adds a lot of power, but the Classic's time to 60 mph hardly changes, because grip holds it back. That is true to life, so tell the player that it needs better tires.
 
 Area 2, engine, gearbox and sound
 1. Hurt engine, 2: with one dead piston and 30% damage, 40 to 100 mph isn't reached in 40 seconds. One dead cylinder of eight should cost about a fifth of the power.
-2. Warnings, 4: drive a fully tuned Classic hard, and a valve bends after about 90 seconds with no message. Test the next build first, because it adds warnings.
+2. The superbike engine in the Classic with an automatic gearbox needs 40 seconds to 57 mph. Give it shorter gearing.
 3. Cold engine, 6: a newly fitted engine feels weak for its first minute and nothing says why. One short note is enough.
 
 Area 3, car art, light and damage
-1. Not rated yet: a blown tire and bare rims up close. Look at them and open an issue for what's wrong.
-2. Leave the car drawings alone, 8. They are the best part of the game.
+1. Not tested yet: cars standing on the ground at the gas station, at the auction and in a roll.
+2. Not tested yet: a night crash with traffic or police cars, in the tunnel and in a storm.
+3. A pale, see-through block was seen once at the right edge of the screen on a phone. The cause isn't known.
+4. Not rated yet: a blown tire and bare rims up close.
+5. Leave the car drawings alone, 8. They are the best part of the game.
 
 Area 4, world, navigation, traffic and weather
 1. Things in the near lane, 2: bins and a mailbox in Free Drive, fences in Mountain Duel, tire stacks in races, an umbrella that covers your car in Coast, benches and planters in City, people in Rush Hour. Move them off the lane in every place.
 2. Potholes, 4: in Mountain and Desert the steering is bent within 20 seconds. Make them rarer, or let only hard hits bend it.
 3. People, 5: some stand in the lane.
 4. Traffic lights, 6: in City, "light is red" comes seconds after the start.
+5. The guide says "on the left" for the far side of the road, which is the driver's left. Check that a player understands it.
 
 Area 5, garage, shop, tuning and dealer
 1. One car, one number, 3: the Pico shows 337 hp in the garage and 301 at the dealer, and its quarter mile is 14.3 seconds in Tune and 13.7 at the strip. Use one source everywhere, and lower it when the car is hurt.
@@ -124,18 +133,20 @@ Area 5, garage, shop, tuning and dealer
 4. Tune, 6: show before and after.
 
 Area 6, menus, pop-ups, settings and saving
-1. Wrong messages, 3: run out of gas and it tells you to let the engine idle before you switch off. Go to a new place and it says that you switched it off hot. Show them only after the player turns the key.
-2. Pause menu, 3: it has 14 buttons. Keep six and put the rest under More.
-3. Learn page, 4: it tells a phone player to press Shift, E and Q. Use phone words on a phone.
-4. Places list, 5: 35 places, weather and seasons share one window. Put favorites first.
-5. Shrink and merge packs, so new content fits.
+1. Make room: shrink and merge packs, and give `30z-brand-pics.js` a pack of its own.
+2. Wrong messages, 3: run out of gas and it tells you to let the engine idle before you switch off. Go to a new place and it says that you switched it off hot. Show them only after the player turns the key.
+3. Pause menu, 3: it has 14 buttons. Keep six and put the rest under More.
+4. Learn page, 4: it tells a phone player to press Shift, E and Q. Use phone words on a phone.
+5. Places list, 5: 35 places, weather and seasons share one window. Put favorites first.
 
 Area 7, modes, police, career and money
-1. Taxi, 4: it says "pickup in 0 ft" and then nothing happens. Test the next build first, because its navigation is new.
+1. Taxi, 4: it says "pickup in 0 ft" and then nothing happens. That was before the new navigation, so play it first.
 2. Parking, 4: an open street with no bay and no parked cars to fit between.
 3. Circuit Race and Championship, 4: they look the same, and no rival is in sight at 55 to 70 mph.
 4. Money, 4: a near miss pays $180, while the gas truck costs only $45.
 5. Autocross, 5: there is no line to follow. Runway, 5: it is bare. Car Meet, 5: the rev game overheats the engine in about 20 seconds.
 6. Not reached by the inspector: Drag Race, Pink Slip, Drift scoring, Fire Truck, Train Crossing, Drawbridge, Road Trip, Kestrel Pass, Rival Crews races, the career and the licenses. Play them and open issues.
+
+Any area: nobody has tried this build on a real phone or listened to its sounds. If you can, open an issue for what you find.
 
 **Ideas the owner hasn't picked yet, so don't build them:** the driver's seat view, living weather.

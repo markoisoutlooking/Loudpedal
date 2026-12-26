@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
-var overlays = ["uiAuction","uiHome","uiModes","uiLearn","uiSettings","uiPause","uiResults","uiDebug","uiCareer","uiCareerEnd","uiMyGarage","uiGarage","uiWorkshop","uiStore","uiYard","uiDealer","uiBank","uiGas","uiBiz","uiCrews","uiCheck","uiRoad","uiLeave","uiEngRoom","uiEngIn","uiEngFail","uiEngInfo","uiCut"];      /* a drive waits while one of these is open */
+var overlays = ["uiAuction","uiHome","uiModes","uiLearn","uiSettings","uiPause","uiResults","uiDebug","uiCareer","uiCareerEnd","uiMyGarage","uiGarage","uiWorkshop","uiStore","uiYard","uiDealer","uiBank","uiGas","uiBiz","uiCrews","uiCheck","uiRoad","uiLeave","uiEngRoom","uiEngIn","uiEngFail","uiEngInfo","uiCut","uiUpClose","uiMap"];      /* a drive waits while one of these is open */
 var driving = false, counting = false, coachOn = false;
 document.body.classList.add("ui-home");
 try{ S.uiPaused = true; }catch(e){}
@@ -248,8 +248,8 @@ function syncLabels(){
 }
 
 /* ---------- wiring ---------- */
-$("uiDrive").addEventListener("click", function(){ startDriving(false); });
-$("uiModesDrive").addEventListener("click", function(){ startDriving(false); });
+$("uiDrive").addEventListener("click", function(){ window.__ui.start(false); });
+$("uiModesDrive").addEventListener("click", function(){ window.__ui.start(false); });
 $("uiMoreModesBtn").addEventListener("click", function(){ open("uiModes"); });
 $("uiLearnBtn").addEventListener("click", function(){ open("uiLearn"); });
 $("uiGarageBtn").addEventListener("click", function(){ openDrawer("garage"); });
@@ -266,7 +266,7 @@ $("uiMenuBtn").addEventListener("click", function(){ open("uiPause"); });
 $("uiCameraBtn").addEventListener("click", function(){ proxy("cameraBtn"); syncLabels(); });
 $("uiSoundBtn").addEventListener("click", function(){ proxy("soundBtn"); syncLabels(); });
 $("uiResumeBtn").addEventListener("click", function(){
-  $("uiPause").classList.remove("open"); startDriving(true);
+  $("uiPause").classList.remove("open"); window.__ui.start(true);
 });
 $("uiPauseModes").addEventListener("click", function(){
   $("uiPause").classList.remove("open"); open("uiModes"); });
@@ -274,8 +274,10 @@ $("uiPauseGarage").addEventListener("click", function(){ openDrawer("garage"); }
 $("uiPauseSettings").addEventListener("click", function(){
   $("uiPause").classList.remove("open"); open("uiSettings"); });
 $("uiPauseRestart").addEventListener("click", function(){
-  proxy("resetBtn"); $("uiPause").classList.remove("open"); startDriving(true); });
-$("uiPauseHome").addEventListener("click", goHome);
+  $("uiPause").classList.remove("open");
+  if (RING.on() && window.OUT && OUT.can()){ window.__ui.start(false); OUT.play(OUT.last0 || "garage"); return; }      /* a new drive: out of the garage or the shop again, no countdown in the middle of the road */
+  proxy("resetBtn"); window.__ui.start(true); });
+$("uiPauseHome").addEventListener("click", function(){ window.__ui.home(); });
 $("uiPauseLearn").addEventListener("click", function(){
   $("uiPause").classList.remove("open"); open("uiLearn"); });
 $("uiPausePhoto").addEventListener("click", function(){
@@ -287,14 +289,14 @@ $("uiPauseReplay").addEventListener("click", function(){
   closeAll(); driving = true; document.body.classList.remove("ui-home"); setPaused(false); });
 $("uiPauseResults").addEventListener("click", showResults);
 $("uiResAgain").addEventListener("click", function(){
-  $("uiResults").classList.remove("open"); startDriving(true); });
-$("uiResHome").addEventListener("click", goHome);
+  $("uiResults").classList.remove("open"); window.__ui.start(true); });
+$("uiResHome").addEventListener("click", function(){ window.__ui.home(); });
 function showResults(){
   try{
     var kmh = $("speedUnit") && $("speedUnit").textContent === "KM/H";
     var top = Math.abs(S.topSpeed || 0) * (kmh ? 1.60934 : 1);   /* S.topSpeed is kept in mph */
     $("uiResSpeed").textContent = Math.round(top) + (kmh ? " km/h" : " mph");
-    var dist = Math.abs(S.distance || 0);
+    var dist = Math.abs((S.distance || 0) - (S.d0 || 0));
     $("uiResDist").textContent = dist >= 1000 ?
       (dist/1000).toFixed(2) + " km" : Math.round(dist) + " m";
     $("uiResCash").textContent = "$" + Math.round(Math.max(0, (S.earned || 0) - (S.runEarnedFrom || 0))).toLocaleString("en-US");
@@ -374,7 +376,7 @@ $("uiPracticeBtn") && $("uiPracticeBtn").addEventListener("click", function(){
   proxy("modeManual");
   setMode("parking"); proxy("resetBtn");
   coachStep = 0; coachOn = true;
-  startDriving(false);
+  window.__ui.start(false);
   $("uiCoach").classList.add("open"); coachShow();
 });
 $("uiCoachSkip").addEventListener("click", function(){

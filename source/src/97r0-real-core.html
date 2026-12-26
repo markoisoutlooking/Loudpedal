@@ -78,7 +78,7 @@ function clean(q, old){
   r.fuse = Array.isArray(q.fuse) ? q.fuse.filter(function(x){ return typeof x === "string" && x.length < 12; }).slice(0, 12) : [];
   r.codes = Array.isArray(q.codes) ? q.codes.filter(function(c){ return c && /^[PBCU]\d{4}$/.test(c.id); }).slice(0, 14).map(function(c){ return { id:c.id, km:num(c.km, 0, 0, 1e7), live:!!c.live, f:c.f && typeof c.f === "object" ? c.f : {} }; }) : [];
   r.log = Array.isArray(q.log) ? q.log.filter(function(e){ return e && typeof e.t === "string"; }).slice(-80).map(function(e){ return { t:e.t.slice(0, 60), km:num(e.km, 0, 0, 1e7), at:num(e.at, 0, 0, 9e15), cost:num(e.cost, 0, 0, 1e6) }; }) : [];
-  r.trip = q.trip && typeof q.trip === "object" ? q.trip : null; r.sticker = num(q.sticker, 0, 0, 1e7); r.lightsLeft = !!q.lightsLeft; return r;
+  r.engs = q.engs && typeof q.engs === "object" ? q.engs : {}; r.trip = q.trip && typeof q.trip === "object" ? q.trip : null; r.sticker = num(q.sticker, 0, 0, 1e7); r.lightsLeft = !!q.lightsLeft; return r;
 }
 
 /* ---------- saved ---------- */
@@ -117,7 +117,7 @@ var SOAK = { tBlock:75, tOil:95, tBox:110, tBrake:22, tTire:28, tCabin:30, tPack
 function soak(r, minutes){
   var o = air(); Object.keys(SOAK).forEach(function(k){ var to = k === "tCabin" ? o + 9 * sun() : k === "tBlock" && r.heater && home() ? Math.max(o, 46) : o; r[k] = to + (r[k] - to) * Math.exp(-minutes / SOAK[k]); });
 }
-var home = function(){ return document.body.classList.contains("ui-home"); };
+var home = function(){ return document.body.classList.contains("ui-home") || !!(window.AWAY && AWAY.on); }, parked = false;      /* the car stands in the garage: on the start screen, or while you visit a place */
 
 /* ---------- effects ---------- */
 var CH = { torque:{}, grip:{}, brake:{}, drag:{}, load:{}, shift:{} }, K = { torque:1, grip:1, brake:1, drag:0, load:0, shift:1 }, ADD = { drag:1, load:1 };
@@ -171,8 +171,8 @@ function each(f, a, b){ for (var i = 0; i < SYS.length; i++) if (SYS[i][f]) SYS[
 /* sitting down in a car: it has been standing since r.at */
 var ready = false;
 function sitIn(){
-  if (!ready) return;   var b = borrowed(), i = S.bodyIdx; if (i === cur && b === lent) return; if (R){ stow(); each("park", R); }
-  cur = i; lent = b; neutral(); chips = {}; queue = []; for (var k in lampEl) lamp(k, false); R = b ? null : rec(i); API.R = R; if (!R) return;
+  if (!ready) return;   var b = borrowed(), i = S.bodyIdx; if (i === cur && b === lent) return; if (R){ if (!parked) each("park", R); }  /* its temperatures and the time are already in the record (slow, stow). S.temp may belong to the next car by now */
+  cur = i; lent = b; parked = home(); neutral(); chips = {}; queue = []; for (var k in lampEl) lamp(k, false); R = b ? null : rec(i); API.R = R; if (!R) return;
   var m = Math.max(0, (Date.now() - R.at) / 6e4) * FAST; soak(R, m); if (m > 1) each("back", R, m); R.at = Date.now(); wear0(); warmFrom();
 }
 /* the engine's own numbers follow the record when you get in. Races start warm: it was driven to the line */
@@ -210,15 +210,26 @@ var settle = CARS.settle; CARS.settle = function(){ settle(); if (cur !== S.body
 addEventListener("load", function(){ setTimeout(function(){ ready = true; cur = -1; sitIn(); frame(); }, 0); });
 addEventListener("pagehide", function(){ stow(); save(); }); document.addEventListener("visibilitychange", function(){ if (document.hidden){ stow(); save(); } });
 /* leaving the road is parking the car; Drive is getting back in */
-var U = window.__ui, h0 = U.home, s0 = U.start; U.home = function(){ if (R && !home()){ each("park", R); stow(); save(); } return h0.apply(this, arguments); };
-U.start = function(){ if (home() && R){ var m = (Date.now() - R.at) / 6e4 * FAST; if (m > 4 && S.engineOn && !R.idling){ S.engineOn = false; S.cranking = 0; S.rpm = 0; } if (m > 1 && !S.engineOn && !R.idling){ soak(R, m); each("back", R, m); R.at = Date.now(); warmFrom(); } } wear0(); return s0.apply(this, arguments); };
+var U = window.__ui, h0 = U.home, s0 = U.start; U.home = function(){ if (!home()) parkIt(); return h0.apply(this, arguments); };
+/* the engine is switched off when you leave the car. It keeps its heat and loses it at its own pace */
+function parkIt(){ if (!R || parked) return; stow(); parked = true; each("park", R); if (S.temp !== R.tBlock) R.tBlock = S.temp; save(); }
+function standing(){ if (!R || S.engineOn || R.idling || !home()) return; var m = (Date.now() - R.at) / 6e4 * FAST; if (m < .4) return; soak(R, m); if (m > 1) each("back", R, m); R.at = Date.now(); warmFrom(); }
+setInterval(standing, 7000);
+/* another engine goes in: a new one is cold, with clean oil and new plugs. One from the shelf brings its own state back */
+var ENG_KEYS = ["oilAge", "oilGrade", "water", "sludge", "filter", "air", "plugAge", "belt", "thermo", "coolAge", "level", "mix", "alt", "starter", "mounts"], isNum = function(v){ return typeof v === "number" && isFinite(v); };
+function engineIn(id, was, shelf){
+  if (!R) return; if (!R.engs || typeof R.engs !== "object") R.engs = {}; if (was && was !== id){ var o = R.engs[was] = {}; ENG_KEYS.forEach(function(k){ o[k] = R[k]; }); }
+  var q = shelf && R.engs[id]; ENG_KEYS.forEach(function(k){ R[k] = q && isNum(q[k]) ? num(q[k], F[k][0], F[k][2], F[k][3]) : F[k][0]; }); delete R.engs[id]; R.tTurbo = 20; R.runOn = 0; R.idling = 0; R.tBlock = R.tOil = indoor(); R.at = Date.now(); wear0(); save();
+}
+var indoor = function(){ return Math.max(R ? air() : baseAir(), 14); };       /* parts wait on a shelf in the shop, not in the snow */
+U.start = function(){ if (home() && R){ var m = (Date.now() - R.at) / 6e4 * FAST; if (m > 4 && S.engineOn && !R.idling){ S.engineOn = false; S.cranking = 0; S.rpm = 0; } standing(); } parked = false; wear0(); return s0.apply(this, arguments); };
 
 /* ---------- small helpers for the others ---------- */
 var tempText = function(t){ return S.tempUnit === "F" ? Math.round(t * 1.8 + 32) + "°F" : Math.round(t) + "°C"; };
 var farText = function(km){ var m = S.units === "mph"; km *= m ? .6214 : 1; return (km < 10 ? km.toFixed(1) : Math.round(km).toLocaleString("en-US")) + (m ? " mi" : " km"); };
 var old = function(){ return !carHasAids(); };
 var API = { R:null, D:D, K:K, F:F, CH:CH, put:put, sys:sys, byName:byName, tell:tell, chip:chip, chips:function(){ return chips; }, lamp:lamp, lampOn:function(k){ return !!(lampEl[k] && lampEl[k].on); }, ART:ART, rec:rec, save:save, air:air, hum:hum, sun:sun, dew:dew, dewOf:dewOf, frosty:frosty, street:street, home:home, old:old, mk:mk, num:num,
-  tempText:tempText, farText:farText, FAST:FAST, soak:soak, sit:function(){ cur = -1; sitIn(); }, warmFrom:warmFrom, slowNow:slow, wear0:wear0, blank:blank, did:function(){}, topUp:function(was){ if (!R) return; R.oilAge *= clamp(was, 0, 1); R.water *= clamp(was, 0, 1); wear0(); },
+  tempText:tempText, farText:farText, FAST:FAST, soak:soak, sit:function(){ cur = -1; sitIn(); }, warmFrom:warmFrom, slowNow:slow, park:parkIt, standing:standing, unpark:function(){ parked = false; wear0(); }, engineIn:engineIn, indoor:indoor, wear0:wear0, blank:blank, did:function(){}, topUp:function(was){ if (!R) return; R.oilAge *= clamp(was, 0, 1); R.water *= clamp(was, 0, 1); wear0(); },
   log:function(t, cost){ if (!R) return; R.log.push({ t:t, km:R.km, at:Date.now(), cost:cost || 0 }); while (R.log.length > 80) R.log.shift(); } };
 return API;
 })();

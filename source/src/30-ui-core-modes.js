@@ -1181,11 +1181,11 @@ const MODE_INFO = {
   drawbridge:"The bridge is up. Hit the ramp fast and fly."
 };
 function resetMode(announce){
-  S.speed = 0; S.distance = 0; S.lat = S.mode === "drag" || S.mode === "pinkslip" ? 0.42 : 0;
+  S.speed = 0; S.distance = S.d0 = RING.begin(); S.lat = S.mode === "drag" || S.mode === "pinkslip" ? 0.42 : 0;
   S.latVel = 0; S.steer = 0; S.yaw = 0; S.slip = 0;
   S.gear = 0; S.pendingGear = null; if (S.auto) S.autoSel = 0;
   S.traffic = []; S.trafficTimer = 0.6; S.runStart = null; S.quarterDone = false;
-  try{ const w0 = Math.min(trafficWanted(), 7);
+  try{ const w0 = Math.min(trafficWanted(), window.ROADS_SET && ROADS_SET.get.much === "heavy" ? 12 : 7);
     for (let i = 0; i < w0; i++) spawnTraffic(78 + i * 30 + Math.random() * 22);
   }catch(e){}
   S.runEarnedFrom = S.earned || 0; S.bridgeJump = false;
@@ -1285,7 +1285,7 @@ function nextCityLight(dist){
 function parkedSlot(idx){
   const h = Math.sin(idx * 127.1 + 311.7) * 43758.5453;
   const frac = h - Math.floor(h);
-  if (frac < 0.45 || Math.abs(idx * 41 + 24 - (S.fuelStationAt || -99)) < 17) return null;      /* nobody parks across a gas station */
+  if (frac < 0.45 || Math.abs(idx * 41 + 24 - (S.fuelStationAt || -99)) < 17 || RING.near(idx * 41 + 24, 13)) return null;      /* nobody parks across a gas station or the drive of a place */
   return { dist: idx * 41 + 20 + frac * 9, lat: -1.14,
            style: frac > 0.8 ? "hatch" : frac > 0.62 ? "crossover" : "sedan",
            color: ["#8a939e","#7f1d1d","#1e3a5f","#c8ccd2","#365314","#5b6470"][idx % 6 < 0 ? (idx % 6) + 6 : idx % 6] };
@@ -1350,7 +1350,7 @@ function spawnTraffic(distOverride){
     lane = lanes[laneIdx];
   }
   for (const c of S.traffic)
-    if (Math.abs(c.lat - lane) < 0.34 && Math.abs(c.dist - dist) < 50) return;
+    if (Math.abs(c.lat - lane) < 0.34 && Math.abs(c.dist - dist) < (window.ROADS_SET && ROADS_SET.get.much === "heavy" ? 30 : 50)) return;
   /* no three-abreast wall at the same distance */
   let abreast = 0;
   for (const c of S.traffic) if (Math.abs(c.dist - dist) < 16) abreast++;

@@ -1,0 +1,126 @@
+<script>
+/* ===== YOUR CAR UP CLOSE, part 1: the picture =====
+   Every car is a full solid shape already (61d). Here it is drawn from wherever you stand: a z-buffer on the game's own pixels.
+   What a spot of the car looks like (paint, stripes, stickers, dirt, dents) comes from the same painter as on the road and is worked out once per spot, only when you see it.
+   Units: x 0 (tail) to 1000 (nose), y up, z + on the driver's near side. UPC.car makes a car ready, UPC.draw paints one frame into a buffer. */
+window.UPC = (function(){
+"use strict";
+var TX = 2.1, BIG = 1e9, cl = function(v, a, b){ return v < a ? a : v > b ? b : v; };
+/* ---- a thing: triangles with a small grid of spots on each ---- */
+function thing(M, paint, o){
+  o = o || {}; var n = M.length, P = new Float32Array(n * 9), N = new Float32Array(n * 9), nu = new Uint16Array(n), nv = new Uint16Array(n), off = new Int32Array(n + 1), i, j, q, tot = 0, tx = o.tx || TX;
+  for (i = 0; i < n; i++){ var t = M[i]; for (j = 0; j < 3; j++) for (q = 0; q < 3; q++){ P[i*9 + j*3 + q] = t[j][q]; N[i*9 + j*3 + q] = t[3 + j][q]; }
+    var a = t[0], b = t[1], c = t[2]; nu[i] = Math.min(400, Math.max(1, Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]) / tx))); nv[i] = Math.min(400, Math.max(1, Math.ceil(Math.hypot(c[0]-a[0], c[1]-a[1], c[2]-a[2]) / tx))); off[i] = tot; tot += nu[i] * nv[i]; }
+  off[n] = tot; return { n:n, M:M, P:P, P0:P, N:N, nu:nu, nv:nv, off:off, tex:new Uint8Array(tot * 4), base:new Uint8Array(n * 4), mask:null, may:null, paint:paint, C:new Float32Array(n * 9), two:!!o.two, line:o.line, fx:0 };
+}
+/* ---- the frame ---- */
+var W = 0, H = 0, Z, ID, U, V, GZ, GI, GU, GV, D, im, cv, cx, T2I = [], BASE = [], FA = new Uint8Array(60000);
+function size(w, h){ if (w === W && h === H) return; W = w; H = h; var n = w * h; Z = new Float32Array(n); ID = new Int32Array(n); U = new Float32Array(n); V = new Float32Array(n); GZ = new Float32Array(n); GI = new Int32Array(n); GU = new Float32Array(n); GV = new Float32Array(n); cv = document.createElement("canvas"); cv.width = w; cv.height = h; cx = cv.getContext("2d"); im = cx.createImageData(w, h); D = im.data; bgKey = ""; }
+var CAM = { p:[0,0,0], R:[1,0,0], U:[0,1,0], F:[0,0,-1], f:900, cx:0, cy:0 };
+/* a = the way round (0 looks at the near side, 90 degrees at the nose), p = how high, d = how far, t = the point you look at */
+function camera(a, p, d, t, f, ox, oy){ var ca = Math.cos(a), sa = Math.sin(a), cp = Math.cos(p), sp = Math.sin(p), C = CAM; C.p = [t[0] + d*sa*cp, t[1] + d*sp, t[2] + d*ca*cp]; if (C.p[1] < 40) C.p[1] = 40; var F = [t[0]-C.p[0], t[1]-C.p[1], t[2]-C.p[2]], l = Math.hypot(F[0], F[1], F[2]); C.F = F = F.map(function(q){ return q/l; }); l = Math.hypot(F[0], F[2]) || 1; C.R = [-F[2]/l, 0, F[0]/l]; var R = C.R; C.U = [R[1]*F[2]-R[2]*F[1], R[2]*F[0]-R[0]*F[2], R[0]*F[1]-R[1]*F[0]]; C.f = f; C.cx = W/2 + (ox || 0); C.cy = H/2 + (oy || 0); return C; }
+function spot(x, y, z){ var C = CAM, a = x-C.p[0], b = y-C.p[1], c = z-C.p[2], q = C.F[0]*a + C.F[1]*b + C.F[2]*c; return q < 20 ? null : [C.cx + C.f*(C.R[0]*a + C.R[2]*c)/q, C.cy - C.f*(C.U[0]*a + C.U[1]*b + C.U[2]*c)/q, q, C.f/q]; }
+/* one placed thing: { o:thing, x:[3x4 matrix] or null, only:list of triangles or null, take:bits of the pieces shown, hide:… } */
+function put(I, k){
+  var o = I.o, n = o.n, P = o.P, C = CAM, X = I.x, Q = o.C, c0 = C.p[0], c1 = C.p[1], c2 = C.p[2], R = C.R, Up = C.U, F = C.F, f = C.f, ox = C.cx, oy = C.cy, take = I.take, list = I.only, m = list ? list.length : n, base = BASE[k], N = o.N, may = o.may, cu = o.cull, e0 = c0, e1 = c1, e2 = c2; if (cu && X){ var s2 = X[0]*X[0]+X[4]*X[4]+X[8]*X[8], h0 = c0-X[3], h1 = c1-X[7], h2 = c2-X[11]; e0 = (X[0]*h0+X[4]*h1+X[8]*h2)/s2; e1 = (X[1]*h0+X[5]*h1+X[9]*h2)/s2; e2 = (X[2]*h0+X[6]*h1+X[10]*h2)/s2; }
+  for (var li = 0; li < m; li++){
+    var i = list ? list[li] : li, q = i*9; if (may && !may[i] && take !== undefined && !(take & 1)) continue;
+    if (cu){ var nx = N[q]+N[q+3]+N[q+6], ny = N[q+1]+N[q+4]+N[q+7], nz = N[q+2]+N[q+5]+N[q+8]; if (nx*(P[q]-e0) + ny*(P[q+1]-e1) + nz*(P[q+2]-e2) >= 0) continue; }
+    var ax = P[q], ay = P[q+1], az = P[q+2], bx = P[q+3], by = P[q+4], bz = P[q+5], dx = P[q+6], dy = P[q+7], dz = P[q+8]; if (ay === 0 && by === 0 && dy === 0 && o.warped) continue;
+    if (X){ var x_ = ax, y_ = ay, z_ = az; ax = X[0]*x_+X[1]*y_+X[2]*z_+X[3]; ay = X[4]*x_+X[5]*y_+X[6]*z_+X[7]; az = X[8]*x_+X[9]*y_+X[10]*z_+X[11]; x_ = bx; y_ = by; z_ = bz; bx = X[0]*x_+X[1]*y_+X[2]*z_+X[3]; by = X[4]*x_+X[5]*y_+X[6]*z_+X[7]; bz = X[8]*x_+X[9]*y_+X[10]*z_+X[11]; x_ = dx; y_ = dy; z_ = dz; dx = X[0]*x_+X[1]*y_+X[2]*z_+X[3]; dy = X[4]*x_+X[5]*y_+X[6]*z_+X[7]; dz = X[8]*x_+X[9]*y_+X[10]*z_+X[11]; }
+    ax -= c0; ay -= c1; az -= c2; bx -= c0; by -= c1; bz -= c2; dx -= c0; dy -= c1; dz -= c2;
+    var wa = F[0]*ax+F[1]*ay+F[2]*az, wb = F[0]*bx+F[1]*by+F[2]*bz, wd = F[0]*dx+F[1]*dy+F[2]*dz; if (wa < 14 || wb < 14 || wd < 14) continue; wa = 1/wa; wb = 1/wb; wd = 1/wd;
+    var X0 = ox+f*(R[0]*ax+R[2]*az)*wa, Y0 = oy-f*(Up[0]*ax+Up[1]*ay+Up[2]*az)*wa, X1 = ox+f*(R[0]*bx+R[2]*bz)*wb, Y1 = oy-f*(Up[0]*bx+Up[1]*by+Up[2]*bz)*wb, X2 = ox+f*(R[0]*dx+R[2]*dz)*wd, Y2 = oy-f*(Up[0]*dx+Up[1]*dy+Up[2]*dz)*wd;
+    var mx = X0 < X1 ? X0 : X1, Mx = X0 > X1 ? X0 : X1, my = Y0 < Y1 ? Y0 : Y1, My = Y0 > Y1 ? Y0 : Y1; if (X2 < mx) mx = X2; if (X2 > Mx) Mx = X2; if (Y2 < my) my = Y2; if (Y2 > My) My = Y2; if (Mx < 0 || My < 0 || mx > W || my > H) continue;
+    var ar = (X1-X0)*(Y2-Y0) - (X2-X0)*(Y1-Y0); if (ar < 1e-5 && ar > -1e-5) continue;
+    /* seen from the front or from behind */
+    nx = N[q]+N[q+3]+N[q+6]; ny = N[q+1]+N[q+4]+N[q+7]; nz = N[q+2]+N[q+5]+N[q+8]; if (X){ var u_ = nx, v_ = ny, w_ = nz; nx = X[0]*u_+X[1]*v_+X[2]*w_; ny = X[4]*u_+X[5]*v_+X[6]*w_; nz = X[8]*u_+X[9]*v_+X[10]*w_; } var fr = nx*(ax+bx+dx) + ny*(ay+by+dy) + nz*(az+bz+dz) < 0; FA[base+i] = fr ? 1 : 0;
+    var sx = mx < 0 ? 0 : Math.ceil(mx - .5), ex = Mx > W-1 ? W-1 : Math.floor(Mx - .5), sy = my < 0 ? 0 : Math.ceil(my - .5), ey = My > H-1 ? H-1 : Math.floor(My - .5); if (sx > ex || sy > ey) continue;
+    var ia = 1/ar, du = (Y2-Y0)*ia, dv = -(Y1-Y0)*ia, eu = -(X2-X0)*ia, ev = (X1-X0)*ia, u0 = (sx+.5-X0)*du + (sy+.5-Y0)*eu, v0 = (sx+.5-X0)*dv + (sy+.5-Y0)*ev, wu = wb-wa, wv = wd-wa, g = base + i, mm = may && may[i], ck = mm && take !== undefined, nu = o.nu[i], nv = o.nv[i], of = o.off[i], mk = o.mask, bias = I.bias || 1;
+    for (var y = sy; y <= ey; y++, u0 += eu, v0 += ev){ var u = u0, v = v0, r = y*W + sx;
+      for (var x = sx; x <= ex; x++, r++, u += du, v += dv){ if (u < -1e-5 || v < -1e-5 || u+v > 1.00001) continue; var w = (wa + u*wu + v*wv) * bias; if (w <= Z[r]) continue;
+        var pu = u*wb*bias/w, pv = v*wd*bias/w;
+        if (ck){ var iu = pu*nu | 0, iv = pv*nv | 0; if (iu >= nu) iu = nu-1; if (iv >= nv) iv = nv-1; var t = of + iv*nu + iu, b = mk[t]; if (b === 255) b = mk[t] = o.piece(o, i, iu, iv, t); if (!(take >> (b & 15) & 1)) continue; if (b & 16){ if (I.down) continue; if (fr && w > GZ[r]){ GZ[r] = w; GI[r] = g; GU[r] = pu; GV[r] = pv; } continue; } }
+        Z[r] = w; ID[r] = g; U[r] = pu; V[r] = pv; } } }
+}
+/* ---- one spot of a thing, painted when it is first seen ---- */
+var pP = [0,0,0], pN = [0,0,0];
+function lay(o, i, iu, iv, t){
+  var q = i*9, u = (iu+.5)/o.nu[i], v = (iv+.5)/o.nv[i]; if (u+v > 1){ var e = 1/(u+v); u *= e; v *= e; } var w = 1-u-v, P = o.P0, N = o.N;
+  for (var j = 0; j < 3; j++){ pP[j] = P[q+j]*w + P[q+3+j]*u + P[q+6+j]*v; pN[j] = N[q+j]*w + N[q+3+j]*u + N[q+6+j]*v; } var l = Math.hypot(pN[0], pN[1], pN[2]) || 1; pN[0] /= l; pN[1] /= l; pN[2] /= l;
+  var c = o.paint(o.M[i][6], pP, pN, i) || [8,9,12], g = c[3] === undefined ? o.gl : c[3]; t *= 4; var X = o.tex; X[t] = cl(c[0], 0, 255); X[t+1] = cl(c[1], 0, 255); X[t+2] = cl(c[2], 0, 255); X[t+3] = 1 + cl(Math.round((g || 0) * 80), 0, 250); if (!o.base[i*4+3]){ o.base[i*4] = X[t]; o.base[i*4+1] = X[t+1]; o.base[i*4+2] = X[t+2]; o.base[i*4+3] = X[t+3]; }
+}
+/* ---- the place you stand in: a floor, and a wall all round with the picture of the place on it ---- */
+var PL = { floor:null, fs:1024, fm:24, pan:null, pw:0, ph:0, up:.5, dn:.3, eye:1.4, box:null, R:16, turn:0, env:null, ew:64, eh:32, tint:[1,1,1], amb:.86, key:.3, dir:[.3,.8,.5], far:"#8aa" }, bgKey = "", BG = null, m1 = .0046, SH = null;
+var AT = new Float32Array(1025); for (var ai = 0; ai <= 1024; ai++) AT[ai] = Math.atan(ai/1024) / 6.283185307;
+/* the angle of a direction as 0..1 */
+function turnOf(x, z){ var a = x < 0 ? -x : x, b = z < 0 ? -z : z, r = a > b ? .25 - AT[b/a*1024 | 0] : a === 0 && b === 0 ? 0 : AT[a/b*1024 | 0]; if (z < 0) r = .5 - r; return x < 0 ? 1 - r : r; }
+function shadow(X, Z){ var s = SH; if (!s) return 1; var k = lump(X, Z, s[0] - .02, s[1] - .02, .30, .26, s[2]), i, w, dx, dz, d, f = s[4];
+  /* what the sun or the lamps throw to the side */
+  if (s[5]){ var q = s[5]; k *= lump(X - q[0], Z - q[1], s[0] - .05, s[1] - .05, .24, .24, q[2]); }
+  /* under each tire it is black: that is what makes a car stand */
+  if (s[3] > .02 && f) for (i = 0; i < f.length; i++){ w = f[i]; dx = (X - w[0])/w[2]; dz = (Z - w[1])/w[3]; d = dx*dx + dz*dz; if (d < 1){ d = 1 - d; k *= 1 - s[3]*.94*Math.min(1, d*1.7); } } return k; }
+function lump(X, Z, hx, hz, fx, fz, p){ var a = X < 0 ? -X : X, b = Z < 0 ? -Z : Z, dx = (a - hx)/fx, dz = (b - hz)/fz; if (dx > 1 || dz > 1) return 1; var u = dx < -1 ? 1 : (1-dx)*.5, v = dz < -1 ? 1 : (1-dz)*.5; u = u*u*(3-2*u); v = v*v*(3-2*v); return 1 - p*u*v; }
+function shadowWas(X, Z){ var a = X < 0 ? -X : X, b = Z < 0 ? -Z : Z, s = SH; if (!s) return 1; var dx = (a - s[0]) / .42, dz = (b - s[1]) / .36; if (dx > 1 || dz > 1) return 1; var u = dx < -1 ? 1 : (1-dx)*.5, v = dz < -1 ? 1 : (1-dz)*.5; u = u*u*(3-2*u); v = v*v*(3-2*v); return 1 - s[2]*u*v; }
+function backdrop(beam){      /* only where the car does not cover it; what was worked out for this very view is kept */
+  var C = CAM, k = [C.p, C.F, C.f, C.cx, C.cy, W, H, PL.id, beam ? beam.id : 0, SH].join(), n = W*H, i; if (!BG || BG.length !== n*4){ BG = new Uint8ClampedArray(n*4); bgKey = ""; } if (k !== bgKey){ bgKey = k; BG.fill(0); }
+  var px = (C.p[0]-500)*m1, py = C.p[1]*m1, pz = C.p[2]*m1, F = C.F, R = C.R, Up = C.U, q = 0, fl = PL.floor, fs = PL.fs, fm = PL.fm, pan = PL.pan, pw = PL.pw, ph = PL.ph, bx = PL.box, b0 = bx ? bx[0] : 0, b1 = bx ? bx[1] : 0, R2 = PL.R*PL.R, hf = fm/2, fk = fs/fm, c0 = Math.cos(PL.turn), s0 = Math.sin(PL.turn), cz = PL.ceil || 0, eye = PL.eye, up = PL.up, sp = ph/(PL.up + PL.dn), inv = 1/C.f, s1 = SH, W1 = W, a, b, kx, ky, d1, dx, dz, t, X, Zz, r, g, bl, o, u, v, sh, e, pu, pv, tx, tz;
+  var ox = px*c0 - pz*s0, oz = px*s0 + pz*c0, Cc = ox*ox + oz*oz - R2; i = 0;
+  for (var y = 0; y < H; y++){ ky = (C.cy - y - .5)*inv; d1 = F[1] + Up[1]*ky; for (var x = 0; x < W1; x++, q += 4, i++){
+    if (ID[i] >= 0) continue; if (BG[q+3]){ D[q] = BG[q]; D[q+1] = BG[q+1]; D[q+2] = BG[q+2]; D[q+3] = 255; continue; }
+    kx = (x + .5 - C.cx)*inv; a = F[0] + R[0]*kx + Up[0]*ky; b = F[2] + R[2]*kx + Up[2]*ky; dx = a*c0 - b*s0; dz = a*s0 + b*c0; t = -1;
+    if (d1 < -1e-4){ t = -py/d1; X = ox + dx*t; Zz = oz + dz*t; if (!(bx ? X < b0 && X > -b0 && Zz < b1 && Zz > -b1 : X*X + Zz*Zz < R2)) t = -1; }
+    if (t > 0){ u = (X + hf)*fk | 0; v = (Zz + hf)*fk | 0; u = u < 0 ? 0 : u >= fs ? fs-1 : u; v = v < 0 ? 0 : v >= fs ? fs-1 : v; o = (v*fs + u)*4; sh = s1 ? shadow(px + a*t, pz + b*t) : 1; r = fl[o]*sh; g = fl[o+1]*sh; bl = fl[o+2]*sh; if (beam){ var lt = beam(px + a*t, pz + b*t); if (lt){ r += (fl[o] + 26)*lt[0]; g += (fl[o+1] + 24)*lt[1]; bl += (fl[o+2] + 22)*lt[2]; } } }
+    else { if (bx){ tx = dx > 0 ? (b0-ox)/dx : dx < 0 ? (-b0-ox)/dx : 1e9; tz = dz > 0 ? (b1-oz)/dz : dz < 0 ? (-b1-oz)/dz : 1e9; t = tx < tz ? tx : tz; if (cz && d1 > 0 && (cz-py)/d1 < t) t = (cz-py)/d1; }
+      else { var A = dx*dx + dz*dz, B = ox*dx + oz*dz, di = B*B - A*Cc; t = di > 0 ? (-B + Math.sqrt(di))/A : 0; }
+      X = ox + dx*t; Zz = oz + dz*t; e = (py + d1*t - eye) / Math.sqrt(X*X + Zz*Zz + 1e-6); pv = (up - e)*sp | 0; pu = turnOf(X, Zz)*pw | 0; pv = pv < 0 ? 0 : pv >= ph ? ph-1 : pv; if (pu >= pw) pu -= pw; o = (pv*pw + pu)*4; r = pan[o]; g = pan[o+1]; bl = pan[o+2]; }
+    BG[q] = D[q] = r; BG[q+1] = D[q+1] = g; BG[q+2] = D[q+2] = bl; BG[q+3] = D[q+3] = 255; } }
+}
+/* what a shiny spot mirrors */
+function mirror(x, y, z){ var c0 = PL.c0, s0 = PL.s0, a = x*c0 - z*s0, b = x*s0 + z*c0, u = turnOf(a, b)*PL.ew | 0, v = (1 - y)*.5*PL.eh | 0; if (v >= PL.eh) v = PL.eh-1; if (u >= PL.ew) u = 0; return (v*PL.ew + u)*3; }
+function draw(list, o){
+  var i, B = 0; o = o || {}; PL.c0 = Math.cos(PL.turn); PL.s0 = Math.sin(PL.turn);
+  Z.fill(0); GZ.fill(0); ID.fill(-1); GI.fill(-1); BASE.length = 0; T2I = list; for (i = 0; i < list.length; i++){ BASE.push(B); B += list[i].o.n; } BASE.push(B); if (FA.length < B) FA = new Uint8Array(B + 9000);
+  for (i = 0; i < list.length; i++) put(list[i], i); if (o.stop1) return 0; if (o.noBg) D.fill(0); else backdrop(o.beam); LATE.n = 0; LATE.stop = performance.now() + (o.ms || 9); solid(); panes(o.glass === undefined ? .35 : o.glass, o.glassCol || [10,13,17], o.crack); if (!o.noInk) ink(); cx.putImageData(im, 0, 0); return LATE.n;
+}
+var LATE = { n:0, stop:0, c:0, b:0 };
+/* the color of every spot you see. One long loop with nothing shared, because phones run that fastest */
+function solid(){
+  var C = CAM, E = PL.env, tr = PL.tint[0], tg = PL.tint[1], tb = PL.tint[2], k0 = PL.dir[0], k1 = PL.dir[1], k2 = PL.dir[2], amb = PL.amb, key = PL.key, lo = 0, hi = 0, li = 0, I, O, X = null, N, T, U0, nn, id, t, u, v, w, nu, nv, iu, iv, a, q, z, n0, n1, n2, l, e0, e1, e2, gl, L, r, g, b, d0, d1, d2, dn, f, m, i = 0, j = 0, x, y, F0 = C.F[0], F1 = C.F[1], F2 = C.F[2], R0 = C.R[0], R2 = C.R[2], u0 = C.U[0], u1 = C.U[1], u2 = C.U[2], inv = 1/C.f, vx, vy, c0 = PL.c0, s0 = PL.s0, ew = PL.ew, eh = PL.eh, line = null, lit = 1, glow = 0, two = 0, cnt = 0, late = 0, stop = LATE.stop, W1 = W, H1 = H, face, y0, y1, y2;
+  for (y = 0; y < H1; y++){ vy = (C.cy - y - .5)*inv; y0 = F0 + u0*vy; y1 = F1 + u1*vy; y2 = F2 + u2*vy; for (x = 0; x < W1; x++, i++, j += 4){
+    id = ID[i]; if (id < 0) continue;
+    if (id < lo || id >= hi){ li = 0; while (BASE[li+1] <= id) li++; I = T2I[li]; O = I.o; lo = BASE[li]; hi = BASE[li+1]; X = I.x; N = O.N; T = O.tex; line = O.line; lit = I.lit || O.lit || 1; glow = O.glow || 0; two = O.two; }
+    t = id - lo; u = U[i]; v = V[i]; w = 1-u-v; z = t*9; face = FA[id]; n0 = N[z]*w + N[z+3]*u + N[z+6]*v; n1 = N[z+1]*w + N[z+4]*u + N[z+7]*v; n2 = N[z+2]*w + N[z+5]*u + N[z+8]*v;
+    if (X !== null){ e0 = n0; e1 = n1; e2 = n2; n0 = X[0]*e0+X[1]*e1+X[2]*e2; n1 = X[4]*e0+X[5]*e1+X[6]*e2; n2 = X[8]*e0+X[9]*e1+X[10]*e2; } l = 1/(Math.sqrt(n0*n0+n1*n1+n2*n2) + 1e-9); if (face === 0 && two) l = -l; n0 *= l; n1 *= l; n2 *= l;
+    if (face === 0 && line){ var P = O.P0, c = line(O.M[t][6], P[z]*w+P[z+3]*u+P[z+6]*v, P[z+1]*w+P[z+4]*u+P[z+7]*v, P[z+2]*w+P[z+5]*u+P[z+8]*v, I); r = c[0]; g = c[1]; b = c[2]; gl = 0; L = (amb*.8 + key*.4*(n1 < 0 ? -n1 : 0))*lit; }
+    else { nu = O.nu[t]; nv = O.nv[t]; iu = u*nu | 0; iv = v*nv | 0; if (iu >= nu) iu = nu-1; if (iv >= nv) iv = nv-1; a = O.off[t] + iv*nu + iu; q = a*4;
+      if (T[q+3] === 0){ if (O.base[t*4+3] === 0 || late === 0){ lay(O, t, iu, iv, a); if ((++cnt & 31) === 0 && performance.now() > stop) late = 1; r = T[q]; g = T[q+1]; b = T[q+2]; gl = (T[q+3]-1)*.0125; } else { q = t*4; r = O.base[q]; g = O.base[q+1]; b = O.base[q+2]; gl = (O.base[q+3]-1)*.0125; late++; } }
+      else { r = T[q]; g = T[q+1]; b = T[q+2]; gl = (T[q+3]-1)*.0125; }
+      if (glow !== 0){ D[j] = r*glow; D[j+1] = g*glow; D[j+2] = b*glow; D[j+3] = 255; continue; } L = n0*k0+n1*k1+n2*k2; L = (amb + key*(L > 0 ? L : L*.35))*lit; }
+    r *= tr*L; g *= tg*L; b *= tb*L;
+    if (gl > .02){ vx = (x + .5 - C.cx)*inv; d0 = y0 + R0*vx; d1 = y1; d2 = y2 + R2*vx; l = 1/Math.sqrt(d0*d0+d1*d1+d2*d2); d0 *= l; d1 *= l; d2 *= l; dn = d0*n0+d1*n1+d2*n2; if (dn < 0){ e0 = d0-2*dn*n0; e1 = d1-2*dn*n1; e2 = d2-2*dn*n2; q = turnOf(e0*c0 - e2*s0, e0*s0 + e2*c0)*ew | 0; if (q >= ew) q = 0; m = (1-e1)*.5*eh | 0; if (m >= eh) m = eh-1; m = (m*ew + q)*3; f = 1+dn; f = gl*(.07 + .55*f*f*f); if (f > .9) f = .9; r += (E[m]-r*.55)*f; g += (E[m+1]-g*.55)*f; b += (E[m+2]-b*.55)*f; } }
+    D[j] = r; D[j+1] = g; D[j+2] = b; D[j+3] = 255; } }
+  LATE.n = late;
+}
+/* glass: you look through it, and it mirrors */
+function panes(ga, gc, crack){
+  var C = CAM, E = PL.env, n = W*H, i, j, inv = 1/C.f, lo = 0, hi = 0, li, I, O, X, N, T, tr = PL.tint[0], tg = PL.tint[1], tb = PL.tint[2];
+  for (i = 0, j = 0; i < n; i++, j += 4){ var gi = GI[i]; if (gi < 0 || GZ[i] <= Z[i]) continue; if (gi < lo || gi >= hi){ li = 0; while (BASE[li+1] <= gi) li++; I = T2I[li]; O = I.o; lo = BASE[li]; hi = BASE[li+1]; X = I.x; N = O.N; T = O.tex; }
+    var t = gi-lo, u = GU[i], v = GV[i], w = 1-u-v, z = t*9, n0 = N[z]*w + N[z+3]*u + N[z+6]*v, n1 = N[z+1]*w + N[z+4]*u + N[z+7]*v, n2 = N[z+2]*w + N[z+5]*u + N[z+8]*v, e0, e1, e2; if (X){ e0 = n0; e1 = n1; e2 = n2; n0 = X[0]*e0+X[1]*e1+X[2]*e2; n1 = X[4]*e0+X[5]*e1+X[6]*e2; n2 = X[8]*e0+X[9]*e1+X[10]*e2; } var l = 1/(Math.sqrt(n0*n0+n1*n1+n2*n2) + 1e-9); n0 *= l; n1 *= l; n2 *= l;
+    var r = D[j], g = D[j+1], b = D[j+2]; r += (gc[0]*tr-r)*ga; g += (gc[1]*tg-g)*ga; b += (gc[2]*tb-b)*ga;
+    if (crack){ var nu = O.nu[t], nv = O.nv[t], iu = u*nu | 0, iv = v*nv | 0; if (iu >= nu) iu = nu-1; if (iv >= nv) iv = nv-1; var q = (O.off[t] + iv*nu + iu)*4; if (T[q+3]){ var lum = T[q]+T[q+1]+T[q+2]; if (lum > 330){ r += (T[q]-r)*.62; g += (T[q+1]-g)*.62; b += (T[q+2]-b)*.62; } } }
+    var x = i % W, vx = (x+.5-C.cx)*inv, vy = (C.cy - (i/W | 0) - .5)*inv, d0 = C.F[0]+C.R[0]*vx+C.U[0]*vy, d1 = C.F[1]+C.U[1]*vy, d2 = C.F[2]+C.R[2]*vx+C.U[2]*vy; l = 1/Math.sqrt(d0*d0+d1*d1+d2*d2); d0 *= l; d1 *= l; d2 *= l; var dn = d0*n0+d1*n1+d2*n2; if (dn < 0){ var m = mirror(d0-2*dn*n0, d1-2*dn*n1, d2-2*dn*n2), f = 1+dn; f = .10 + .62*f*f*f; r += (E[m]-r)*f; g += (E[m+1]-g)*f; b += (E[m+2]-b)*f; }
+    D[j] = r; D[j+1] = g; D[j+2] = b; }
+}
+/* dark ink where one thing stands in front of another */
+function ink(){
+  for (var y = 1; y < H-1; y++) for (var i = y*W+1, k = i+W-2; i < k; i++){ if (ID[i] < 0) continue; var z0 = Z[i], lim = z0*.965, a0 = Z[i-1], a1 = Z[i+1], a2 = Z[i-W], a3 = Z[i+W]; if (a0 < lim || a1 < lim || a2 < lim || a3 < lim){ var s1 = a0+a1-2*z0, s2 = a2+a3-2*z0; if (s1 < -z0*.02 || s2 < -z0*.02){ var mm = a0 === 0 || a1 === 0 || a2 === 0 || a3 === 0 ? .32 : .5, j = i*4; D[j] *= mm; D[j+1] *= mm; D[j+2] *= mm; } } }
+}
+/* what is under a finger: the thing, its part, and the place on it before it was swung open */
+function pick(x, y){ x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return null; var i = y*W+x, id = ID[i], u = U[i], v = V[i]; if (GI[i] >= 0 && GZ[i] > Z[i]){ id = GI[i]; u = GU[i]; v = GV[i]; } if (id < 0) return null; var k = 0; while (BASE[k+1] <= id) k++; var I = T2I[k], O = I.o, t = id - BASE[k], q = t*9, w = 1-u-v, P = O.P0, N = O.N, p = [0,1,2].map(function(j){ return P[q+j]*w + P[q+3+j]*u + P[q+6+j]*v; }), n = [0,1,2].map(function(j){ return N[q+j]*w + N[q+3+j]*u + N[q+6+j]*v; }), l = Math.hypot(n[0], n[1], n[2]) || 1; return { I:I, part:O.M[t][6], p:p, n:n.map(function(a){ return a/l; }) }; }
+/* turning about a line: a = point on it, axis x y or z, angle; then moved by m */
+function hinge(ax, p, ang, mv){ var c = Math.cos(ang), s = Math.sin(ang), M = ax === "y" ? [c,0,s,0, 0,1,0,0, -s,0,c,0] : ax === "z" ? [c,-s,0,0, s,c,0,0, 0,0,1,0] : [1,0,0,0, 0,c,-s,0, 0,s,c,0]; for (var i = 0; i < 3; i++) M[i*4+3] = p[i] - (M[i*4]*p[0] + M[i*4+1]*p[1] + M[i*4+2]*p[2]) + (mv ? mv[i] : 0); return M; }
+function mul(A, B){ var o = [], i, j; for (i = 0; i < 3; i++) for (j = 0; j < 4; j++) o[i*4+j] = A[i*4]*B[j] + A[i*4+1]*B[4+j] + A[i*4+2]*B[8+j] + (j === 3 ? A[i*4+3] : 0); return o; }
+return { thing:thing, size:size, camera:camera, spot:spot, pick:pick, draw:draw, hinge:hinge, mul:mul, lay:lay, CAM:CAM, PL:PL, get W(){ return W; }, get H(){ return H; }, get cv(){ return cv; }, get cx(){ return cx; }, scale:function(v){ m1 = v; }, shade:function(v){ SH = v; }, depth:function(x, y){ x |= 0; y |= 0; return x < 0 || y < 0 || x >= W || y >= H ? 0 : Z[y*W+x]; }, stale:function(){ bgKey = ""; }, free:function(){ W = H = 0; Z = ID = U = V = GZ = GI = GU = GV = D = im = cv = cx = BG = null; T2I = []; } };
+})();
+</script>

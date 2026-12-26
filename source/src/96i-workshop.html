@@ -96,7 +96,7 @@ var toStore = function(cat, id){ close(); PARTS_STORE.open(cat, id); };
 
 /* ---------- the shelf: parts that are yours but not in the car. A job here looks like a repair, but costs only labour ---------- */
 var T = window.__tune, BOX = window.__box;
-var LABOUR = { engine:450, gearbox:260, ecu:60, air:50, exh:120, cams:180, forged:300, kit:220, turbo:160, cool:110, e85:60, meth:80, nos:90, box:240, clutch:200, diff:170, cal:120, disc:90, pads:60, duct:50, susp:160, aero:90, weight:120, cage:250, tire:40 };
+var LABOUR = { engine:450, gearbox:260, ecu:60, air:50, exh:120, cams:180, forged:300, kit:220, turbo:160, cool:110, e85:60, meth:80, nos:90, box:240, clutch:200, diff:170, cal:120, disc:90, pads:60, duct:50, susp:160, aero:90, weight:120, cage:250, tire:40, ign:60, fuel:140, mounts:180, brace:90, rims:80, drv:200 };
 var SPOT = { engine:[.76, .42, 0], gearbox:[.50, .84, 1], box:[.50, .84, 1], clutch:[.58, .84, 1], diff:[.2, .84, 1], exh:[.66, .8, 1], cal:[.8, .8, .6], disc:[.8, .8, .6], pads:[.8, .8, .6], duct:[.8, .8, .6], susp:[.8, .72, .6], tire:[.22, .8, .6], nos:[.12, .5, 0], meth:[.12, .5, 0], e85:[.12, .5, 0], aero:[.08, .3, 0], weight:[.45, .4, 0], cage:[.45, .3, 0] };
 var KINDS = function(){ return ["engine","gearbox"].concat(Object.keys(T.PARTS).filter(T.useful), ["tire"]); };
 function kindName(k){ return k === "engine" ? "Engine" : k === "gearbox" ? "Gearbox type" : k === "tire" ? "Tires" : T.PARTS[k].name; }

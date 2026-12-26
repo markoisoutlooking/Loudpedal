@@ -49,7 +49,7 @@ var css = document.createElement("style"); document.head.appendChild(css); var b
 var step = function(v, to, up, down){ return v < to ? Math.min(to, v + up) : Math.max(to, v - (down || up)); };
 
 /* ---------------------------------------------------------------------
-   1. Where everything sits, in design units (918 wide on merk's phone size)
+   1. Where everything sits, in design units (918 wide on the owner's phone size)
    --------------------------------------------------------------------- */
 var IDS = ["steerLeft", "steerRight", "pedalClutch", "sigLeftBtn", "hazardPadBtn", "sigRightBtn", "hudLights", "hudWipe", "hudHorn", "hudNos", "uiCameraBtn", "uiSoundBtn", "uiMenuBtn", "startBtn", "stageBrake"], homes = [], place = {}, was = "";
 function plan(){

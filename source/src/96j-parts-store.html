@@ -50,20 +50,21 @@ var $ = function(id){ return document.getElementById(id); }, U = window.__ui, W 
 var mk = function(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }, hit = function(n, g, w){ if (window.SHOP_SND) SHOP_SND.hit(n, g, w); };
 var isOpen = function(){ return UI.classList.contains("open"); };
 var CATS = [
-  { id:"engine", name:"Engines", pic:["engine", "v8"] }, { id:"gearbox", name:"Gearboxes", pic:["gearbox", "manual"] }, { id:"power", name:"Engine parts", pic:["forged", 1], list:["ecu","air","exh","cams","forged","cool","e85"] },
-  { id:"boost", name:"Turbo and nitrous", pic:["turbo", 2], list:["kit","turbo","nos","meth"] }, { id:"drive", name:"Gears and clutch", pic:["box", 2], list:["box","clutch","diff"] }, { id:"brakes", name:"Brakes", pic:["cal", 1], list:["cal","disc","pads","duct"] },
-  { id:"tire", name:"Tires", pic:["tire", "sport"] }, { id:"body", name:"Body and springs", pic:["susp", 3], list:["susp","weight","aero","cage"] }, { id:"used", name:"Used and extras", pic:["nav", 5] } ];
+  { id:"engine", name:"Engines", pic:["engine", "v8"] }, { id:"gearbox", name:"Gearboxes", pic:["gearbox", "manual"] }, { id:"power", name:"Engine parts", pic:["forged", 1], list:["ecu","air","exh","cams","forged","ign","fuel","cool","e85"] },
+  { id:"boost", name:"Turbo and nitrous", pic:["turbo", 2], list:["kit","turbo","nos","meth"] }, { id:"drive", name:"Gears and clutch", pic:["box", 2], list:["box","clutch","diff","mounts","drv"] }, { id:"brakes", name:"Brakes", pic:["cal", 1], list:["cal","disc","pads","duct"] },
+  { id:"tire", name:"Tires", pic:["tire", "sport"] }, { id:"body", name:"Body and springs", pic:["susp", 3], list:["susp","brace","rims","weight","aero","cage"] }, { id:"used", name:"Used and extras", pic:["nav", 5] } ];
 var cat = null, part = null, sel = null, note = "", sold = 0, boxed = "", tv = null, see = false, clerk = { x:0, to:0 }, zoom = null, came = 0, swap = null, base = {};
 function catOf(k){ return CATS.find(function(c){ return c.id === k || c.list && c.list.indexOf(k) >= 0; }); }
 function sells(c){ return c.id === "engine" ? ENGINE_LIST.order() : c.id === "gearbox" ? eng().electric ? [] : ["manual","auto"] : c.id === "tire" ? Object.keys(T.TIRES) : (c.list || []).filter(T.useful); }
 /* engines, gearboxes and tires are things of one kind; the other pages hold parts that come in stages */
 function flat(c){ return c && !c.list; }
-function has(k, n){ return W.yours(k).indexOf(n) >= 0; }
+function has(k, n){ if (k === "pipe") return TUNE_MORE.ownsN(n); return W.yours(k).indexOf(n) >= 0; }
 function tired(k, n){                                      /* yours, but worn enough that a brand new one makes sense */
   if (k === "engine"){ if (n === eng().id) return S.engBlown || S.engDmg > 30 || S.pistonBroken; var e = CARS.shelf("eng", n); return !!e && (e.engBlown || e.engDmg > 30 || e.pistonBroken); }
   if (k === "gearbox") return n === BOX.fitted() && (S.boxBroken || S.gearboxDmg > .3); return false; }
 function waitsNew(k, n){ return T.waiting()["new_" + k] === n; }
 function price(k, n){
+  if (k === "pipe") return TUNE_MORE.ownsN(n) ? 0 : TUNE_MORE.costN(n);
   if (k === "engine") return has(k, n) ? tired(k, n) && !waitsNew(k, n) ? engPrice(n) : 0 : engPrice(n);
   if (k === "gearbox") return has(k, n) ? tired(k, n) && !waitsNew(k, n) ? BOX.price(n) : 0 : BOX.cost(n);
   return T.costTo(k, n); }
@@ -92,8 +93,8 @@ function sizes(){                                             /* how tall one sh
 function render(){
   if (!isOpen()) return; var B = $("sBody"), F = $("sFoot"), key = [cat && cat.id, part].join(), same = B.dataset.at === key, sx = same ? B.scrollLeft : cat && !part ? cat.sx || 0 : 0, sy = same ? B.scrollTop : cat && !part ? cat.sy || 0 : 0; B.dataset.at = key; B.innerHTML = F.innerHTML = ""; $("sCash").textContent = fmtMoney(S.money); $("sClose").textContent = cat ? "Back" : "Done";
   UI.classList.toggle("home", !cat); UI.classList.toggle("shelf", !!cat && !part); UI.classList.toggle("part", !!part); tvFor(); sizes();
-  $("sTitle").textContent = part ? isExtra(part) ? part === "junk" ? "Used part" : extra(part).name : flat(cat) ? W.choiceName(cat.id, sel) : W.kindName(part) : cat ? cat.name : "Parts store";
-  if (part) isExtra(part) ? detailExtra(B) : detail(B); else if (cat) shelf(B); else home();
+  $("sTitle").textContent = part === "pipe" ? "Exhaust and muffler" : part ? isExtra(part) ? part === "junk" ? "Used part" : extra(part).name : flat(cat) ? W.choiceName(cat.id, sel) : W.kindName(part) : cat ? cat.name : "Parts store";
+  if (part) part === "pipe" ? window.TUNE_MORE.detail(B, sel, api) : isExtra(part) ? detailExtra(B) : detail(B); else if (cat){ shelf(B); if (cat.id === "power" && window.TUNE_MORE) TUNE_MORE.shelf(B, api); } else home();
   if (note){ var q = mk("p", "w-text", note); q.id = "sNote"; q.setAttribute("role", "status"); q.style.color = "var(--accent)"; if (part) B.insertBefore(q, B.firstChild); note = ""; }
   B.scrollLeft = sx; B.scrollTop = sy;
 }
@@ -113,7 +114,8 @@ function shelf(B){
   if (flat(c)) l.forEach(function(n){ var e = c.id === "engine" && ENGINES.find(function(x){ return x.id === n; }), own = has(c.id, n); item(B, c.id, n, W.choiceName(c.id, n), e ? peakStats(e).pp + " hp" : c.id === "tire" ? { street:"All round", sport:"+10% grip", slick:"+16% dry", rain:"+24% wet", winter:"For snow", offroad:"For dirt" }[n] || "" : n === "auto" ? "Shifts itself" : "You shift", own ? n === W.inCar(c.id) ? "In car" : "Yours" : fmtMoney(price(c.id, n)), own, null, function(){ show(c.id, n); }); });
   else l.forEach(function(k){ var P = T.PARTS[k], n = W.inCar(k), max = P.pick ? 0 : P.stages.length, have = T.now().own[k] || 0, next = P.pick ? [1, 2].find(function(x){ return !T.owns(T.now(), k, x); }) : have < max ? have + 1 : 0, dots = P.pick ? [1, 2].filter(function(x){ return T.owns(T.now(), k, x); }).length : have; item(B, k, next || n || 1, W.kindName(k), "", next ? fmtMoney(T.costTo(k, next)) : "Yours", !next, [dots, P.stages.length], function(){ show(k, next || n); }); });
 }
-function show(k, n){ var was = part; if (!(k === "junk" || cat && cat.id === "used" && extra(k))) cat = catOf(k) || cat; else cat = cat || CATS[8]; if (!was || was !== k || sel !== n){ swap = { from:was ? sprite(was, sel) : null, t:0 }; } if (was !== k) see = false; part = k; sel = n; sold = 0; boxed = ""; if (!was) hit("sh_turn", .8); hit("sh_place", .9, .12); render(); }
+var api = { go:function(){ return go.apply(null, arguments); }, tell:function(t){ tell(t); }, paid:function(){ paid(); }, bar:function(){ return bar.apply(null, arguments); }, show:function(k, n){ show(k, n); }, hit:hit, snd:snd, item:function(){ return item.apply(null, arguments); }, shut:function(){ shut(); } };
+function show(k, n){ var was = part; if (k === "pipe"){ if (part !== "pipe" || sel !== n) swap = { from:part ? sprite(part, sel) : null, t:0 }; cat = CATS[2]; part = k; sel = n; sold = 0; boxed = ""; see = false; hit("sh_place", .9, .12); render(); return; } if (!(k === "junk" || cat && cat.id === "used" && extra(k))) cat = catOf(k) || cat; else cat = cat || CATS[8]; if (!was || was !== k || sel !== n){ swap = { from:was ? sprite(was, sel) : null, t:0 }; } if (was !== k) see = false; part = k; sel = n; sold = 0; boxed = ""; if (!was) hit("sh_turn", .8); hit("sh_place", .9, .12); render(); }
 /* what it does, in bars: how it is now and how it would be */
 function now(){ var t = T.now(), k = [S.bodyIdx, eng().id, JSON.stringify(t.fit), t.tire, JSON.stringify(t.set || "")].join(); if (base.k !== k) base = { k:k, s:T.stats(), c:{} }; return base; }
 function after(k, n){ var b = now(), q = k + ":" + n; return b.c[q] || (b.c[q] = T.stats(T.withPart(k, n))); }
@@ -131,7 +133,7 @@ function detail(B){
   var c = price(k, sel), lab = W.labour(k);
   if (c){
     if (has(k, sel)) B.appendChild(mk("p", "w-text dim", "Yours is worn out. This is a brand new one."));
-    go("hot", "Buy", "Goes on your shelf", c, function(){ if (buy(k, sel)) tell("Bought. It's on your shelf, ready to go in."); });
+    go("hot", "Buy", "For your shelf", c, function(){ if (buy(k, sel)) tell("Bought. It's on your shelf, ready to go in."); });
     go("", "Buy and fit", fmtMoney(lab) + " labour", c + lab, function(){ if (S.money < c + lab){ snd("no"); return tell("You need " + fmtMoney(c + lab - S.money) + " more."); } var key = k, n = sel; if (buy(key, n)){ shut(); W.fitNow(key, n); } });
   } else if (sel !== cur || waitsNew(k, sel)) go("hot", "Fit it in the garage", "It's on your shelf", 0, function(){ var n = sel; hit("sh_fit"); close(); W.open("fit", k, n); }); else go("", "It's in your car", "", 0, function(){ part = sel = null; render(); });
 }
@@ -189,8 +191,8 @@ function rack(c, w, h, t){                                     /* the shelf of o
   if (!z.up && B.scrollWidth > B.clientWidth + 8){ var m = B.scrollWidth - B.clientWidth, p = B.scrollLeft / m; [[0, p > .01], [1, p < .99]].forEach(function(q){ if (!q[1]) return; var X = q[0] ? w - 16 - Math.sin(t * 4) * 3 : 16 + Math.sin(t * 4) * 3, d = q[0] ? 1 : -1, G = c.createLinearGradient(q[0] ? w : 0, 0, q[0] ? w - 60 : 60, 0); G.addColorStop(0, "rgba(6,8,12,.75)"); G.addColorStop(1, "rgba(6,8,12,0)"); c.fillStyle = G; c.fillRect(q[0] ? w - 60 : 0, 50, 60, h); c.strokeStyle = "#ffd21f"; c.lineWidth = 4; c.lineCap = c.lineJoin = "round"; c.beginPath(); c.moveTo(X - 6 * d, h * .5 - 11); c.lineTo(X + 5 * d, h * .5); c.lineTo(X - 6 * d, h * .5 + 11); c.stroke(); }); }
 }
 function podium(c, w, h, t, dt){                               /* one part on the lit stand */
-  var im = RM.img("stand"), s = Math.max(w / 1380, h / 920), ox = (w - 1380 * s) / 2, oy = h - 920 * s + Math.min(0, 0), P = 300 * s, base_ = oy + (2.62 - 1.35 + (1.35 - .235) * 6.5 / 6.82) * P, cx = w / 2, i; c.fillStyle = "#0a0c10"; c.fillRect(0, 0, w, h); if (!im) return; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(im, ox, oy, 1380 * s, 920 * s);
-  var k = part, junk = isExtra(k), own = !junk && (has(k, sel) || !price(k, sel)), col = sold || own ? "#58ff9a" : "#ffc437", rg = tint("stand_ring", col); sold = Math.max(0, sold - dt / 1.75); if (swap) { swap.t += dt / .5; if (swap.t >= 1) swap = null; }
+  var im = window.TUNE_MORE ? TUNE_MORE.stand(RM.img("stand")) : RM.img("stand"), s = Math.max(w / 1380, h / 920), ox = (w - 1380 * s) / 2, oy = h - 920 * s + Math.min(0, 0), P = 300 * s, base_ = oy + (2.62 - 1.35 + (1.35 - .235) * 6.5 / 6.82) * P, cx = w / 2, i; c.fillStyle = "#0a0c10"; c.fillRect(0, 0, w, h); if (!im) return; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(im, ox, oy, 1380 * s, 920 * s);
+  var k = part, junk = isExtra(k), own = !junk && (has(k, sel) || !price(k, sel)), col = sold || own ? "#58ff9a" : "#f2ead8", rg = tint("stand_ring", col); sold = Math.max(0, sold - dt / 1.75); if (swap) { swap.t += dt / .5; if (swap.t >= 1) swap = null; }
   if (rg) add(c, function(){ c.globalAlpha = sold ? .75 + .25 * Math.sin(t * 22) : .62 + .10 * Math.sin(t * 2.2); c.drawImage(rg, ox, oy, 1380 * s, 920 * s); });
   add(c, function(){ var g = c.createLinearGradient(0, 0, 0, base_); g.addColorStop(0, "rgba(255,248,230,.20)"); g.addColorStop(1, "rgba(255,248,230,.02)"); c.fillStyle = g; c.beginPath(); c.moveTo(cx - w * .10, 0); c.lineTo(cx + w * .10, 0); c.lineTo(cx + P * 1.1, base_); c.lineTo(cx - P * 1.1, base_); c.fill();
     /* light runs round the edge of the stand */ for (i = 0; i < 2; i++){ var a = t * 1.3 + i * Math.PI, x = cx + Math.cos(a) * 1.16 * P * .953, y = base_ + P * .10 + Math.sin(a) * P * .175; if (Math.sin(a) < -.1) continue; g = c.createRadialGradient(x, y, .5, x, y, 26 * s * 2); g.addColorStop(0, "rgba(255,255,255,.75)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(x - 60 * s, y - 60 * s, 120 * s, 120 * s); } });

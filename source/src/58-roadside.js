@@ -151,7 +151,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
     const v = S.speed, k = S.brakesOut ? 2.4 : 4.6; S.hazard = true; S.throttle = 0; S.speed = Math.sign(v) * Math.max(0, Math.abs(v) - k * dt); S.brake = Math.max(S.brake, S.brakesOut ? 0 : .35); S.lat += clamp(nearLane() - S.lat, -dt * .34, dt * .34) * Math.min(1, Math.abs(v) / 4); S.latVel = 0; S.yaw = 0;
     if (Math.abs(S.speed) < .6){ S.speed = 0; S.brake = 0; halt = 0; api.open(); }
   }
-  function towed(job){ paidTow = { d:S.odometer, b:S.bodyIdx }; S.help = null; S.hazard = false; S.speed = 0; S.lat = nearLane(); still = -3; shut = (cause() || {}).id || ""; say("Towed to the workshop."); if (window.__saveGame) __saveGame(); window.LEAVE ? LEAVE.free(() => WORKSHOP.open(job)) : WORKSHOP.open(job); }
+  function towed(job){ paidTow = { d:S.odometer, b:S.bodyIdx }; S.help = null; S.hazard = false; S.speed = 0; S.lat = nearLane(); still = -3; shut = (cause() || {}).id || ""; say("Towed to the workshop."); if (window.__saveGame) __saveGame(); if (window.AWAY) AWAY.leave("shop"); window.LEAVE ? LEAVE.free(() => WORKSHOP.open(job)) : WORKSHOP.open(job); }
   function step(dt){
     if (halt) slow(dt);
     const l = S.leaver; if (l){ l.brake = false; l.speed = Math.min(20, l.speed + dt * 5); l.dist += l.speed * dt; l.lat += clamp(S.lat - 0.62 - l.lat, -dt * 0.6, dt * 0.6); if (Math.abs(l.dist - S.distance) > 90) S.leaver = null; }
@@ -167,7 +167,8 @@ const ROADSIDE = window.ROADSIDE = (() => {
     if (GAS.on() && S.fuel < 22 && told !== S.fuelStationAt && GAS.gap() > 60 && GAS.gap() < 900){ told = S.fuelStationAt; say((gas() ? "Low on gas. Station in " : "Low charge. Charger in ") + roadFar(GAS.gap()) + "."); }
   }
   function pull(dt){
-    const p = S.pull; S.latVel = 0; S.yaw = 0; S.startGrace = 0.5;
+    const p = S.pull; if (p.step) return p.step(dt);       /* out of, or into, a place: 99v1 */
+    S.latVel = 0; S.yaw = 0; S.startGrace = 0.5;
     if (p.ph === "in"){
       const gap = p.to - S.distance, all = Math.max(1, Math.abs(p.to - p.d0)), v = Math.max(0.6, Math.min(p.v, Math.sqrt(7 * Math.abs(gap)))); S.speed = Math.sign(gap) * v; S.brake = Math.max(S.brake, 0.12);
       const k = clamp(1 - Math.abs(gap) / all, 0, 1), e = k * k * (3 - 2 * k); S.lat = p.l0 + (p.lat - p.l0) * Math.min(1, e * 1.15);

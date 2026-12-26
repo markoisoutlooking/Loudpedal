@@ -584,7 +584,7 @@ function selectEngine(i){
   S.accelStart = null;
   if (AC && A) preloadSamples(eng().id);
   buildEnginePicker(); buildTach(); refreshSpecs(); refreshGearUI(); refreshStartUI();
-  say(eng().name + " fitted" + (eng().electric ? " — silent. Pick 1st and floor it." : " — idling."), true);
+  if (!window.__inCar) say(eng().name + " fitted. It has never run, so it starts cold.", true);
   onEngineChanged();
 }
 bindTap($("startBtn"), ()=>toggleEngine());   /* later files wrap toggleEngine */
@@ -604,7 +604,7 @@ function physicsCore(dt){
   /* pedal travel rates — keyboard clutch release is slow so the bite point is usable;
      a dragged slider tracks the finger closely (the curve does the fine control) */
   const rate = (cur, target, up, down) => clamp(cur + clamp(target-cur, -down*dt, up*dt), 0, 1);
-  S.throttle = rate(S.throttle, tgt.throttle, sliderLive("gas") ? 11 : 5.5, sliderLive("gas") ? 11 : 9);
+  S.throttle = rate(S.throttle, tgt.throttle, (sliderLive("gas") ? 11 : 5.5) * (S.mod.thr || 1), sliderLive("gas") ? 11 : 9);   /* the throttle map in Tune power */
   S.brake    = rate(S.brake,    tgt.brake,    sliderLive("brake") ? 12 : 7,   sliderLive("brake") ? 12 : 9);
   if (!S.auto) S.clutchPedal = rate(S.clutchPedal, tgt.clutch,
     sliderLive("clutch") ? 16 : 4.2, sliderLive("clutch") ? 14 : 1.2);
@@ -718,7 +718,7 @@ function physicsCore(dt){
     let boostFactor = 1;
     if (E.turbo) boostFactor = 1 - E.turbo.share * 0.55 * (1 - clamp(S.boost/E.turbo.maxBoost, 0, 1.6));
     const cold = S.cold = E.electric ? 0 : clamp((66 - S.temp) / 46, 0, 1);
-    const coldFactor = (1 - 0.24*cold) * (cold > 0.35 && autoThrottle > 0.55 && Math.random() < cold*0.22 ? 0.4 : 1);   // weak, and it stumbles on full gas
+    const coldFactor = (1 - 0.16*cold) * (cold > 0.35 && autoThrottle > 0.55 && Math.random() < cold*0.10 ? 0.5 : 1);   // weak, and it stumbles on full gas
     /* power fades from 97 to 128 degrees; nothing stops you from cooking it (96c2) */
     const hot = S.hot = E.electric ? 0 : clamp((S.temp - 97) / 31, 0, 1);
     const hotFactor  = (1 - 0.5*Math.pow(hot, 1.15));   // fades as it heats; very hot it also misfires
@@ -732,8 +732,8 @@ function physicsCore(dt){
     /* a damaged engine stays damaged: it misfires, will not rev right out and shakes at idle until it is repaired */
     const hurt = S.hurt = E.electric ? 0 : clamp((S.engDmg - 12) / 70, 0, 1);
     const hurtF = (S.time < (S.missUntil || 0) ? 0.2 : 1)      /* a misfire, see 96c2 */
-      * clamp(1 - (S.rpm / E.redline - (1 - 0.3*hurt)) * 7 * Math.min(1, hurt*4), 0.05, 1);
-    const deadF = hurtF * (S.pistonBroken ? 0.80 * (1 - 1/Math.max(2, E.cyl || 4)) : 1);
+      * clamp(1 - (S.rpm / E.redline - (1 - 0.3*hurt)) * 7 * Math.min(1, hurt*4), 0.30, 1);
+    const deadF = hurtF * (S.pistonBroken ? 0.94 * (1 - 1/Math.max(2, E.cyl || 4)) : 1);
     const worn = (1 - 0.26 * wRing * (1 - 0.7 * clamp(rpmNorm, 0, 1))) * (1 - 0.34 * wValv * smooth(clamp((rpmNorm - 0.40) / 0.45, 0, 1))) * (1 - 0.08 * wGask);
     /* knock: under high pressure the mixture goes off before the flame gets there. Labouring at low revs, heat, boost and early
        ignition bring it on; revs, better fuel and cool air keep it away. A diesel is built for it. Newer cars hear it and pull
@@ -797,12 +797,12 @@ function physicsCore(dt){
     const kSlip = dt * 9.5493 * (1 / inertia +
       (ratio * ratio) / (WHEEL_R * WHEEL_R * effMass()));
     const slipBase = slipRpm + dt * 9.5493 * (engTorque - friction) / inertia;
-    clutchTorque = capacity * Math.tanh(slipRpm / denom);
-    for (let it = 0; it < 5; it++){
-      const th = Math.tanh((slipBase - kSlip * clutchTorque) / denom);
-      const f = clutchTorque - capacity * th;
-      const df = 1 + capacity * (1 - th * th) * kSlip / denom;
-      clutchTorque -= f / df;
+    /* solved by halving: Newton steps overshot on a strong clutch with light parts behind it, and the push
+       flipped between full forward and full backward, so a tuned car stood shaking at 2 mph */
+    let lo = -capacity, hi = capacity;
+    for (let it = 0; it < 16; it++){
+      clutchTorque = (lo + hi) / 2;
+      if (clutchTorque > capacity * Math.tanh((slipBase - kSlip * clutchTorque) / denom)) hi = clutchTorque; else lo = clutchTorque;
     }
 
     /* jerk / rev-match judgement as the clutch clamps after a shift */
@@ -870,10 +870,10 @@ function physicsCore(dt){
   if (S.auto && S.brake > 0.15 && S.throttle < 0.05 && driveForce * S.speed > 0) driveForce *= 0.12;
   /* what the driven wheels can hold follows from the weight on them (34-chassis.js):
      rear drive gains as the car squats, front drive loses, all four share it */
-  const tractionCap = CHASSIS.driveCap(S.shiftW || 0) * effMass() * 9.81 * gripFactor() * S.mod.trac * (S.slip > 0.55 ? 0.82 : 1);
+  const holds = CHASSIS.driveCap(S.shiftW || 0) * effMass() * 9.81 * gripFactor() * S.mod.trac * CHASSIS.rolling(S.speed), tractionCap = holds * (S.slip > 0.55 ? CHASSIS.spinPush(Math.abs(driveForce) / Math.max(1, holds) - 1, S.speed) : 1);
   const slideNow = Math.abs(S.slideA || 0);
   /* traction control also keeps some grip back for the corner, but lets a slide you started run */
-  const tcRoom = S.drivetrain !== "fwd" && (slideNow > 0.26 || S.time < S.looseUntil) ? 0.96 : 0.96 - 0.30 * clamp(Math.abs(S.steer) / (S._lock || 1), 0, 1) * clamp(Math.abs(S.speed) / 9, 0, 1);
+  const tcRoom = (S.mod.tcs || 1) * (S.drivetrain !== "fwd" && (slideNow > 0.26 || S.time < S.looseUntil) ? 0.96 : 0.96 - 0.30 * clamp(Math.abs(S.steer) / (S._lock || 1), 0, 1) * clamp(Math.abs(S.speed) / 9, 0, 1));
   if (tcNow() && !(S.brake > 0.3 && S.throttle > 0.5 && Math.abs(S.speed) < 6) && Math.abs(driveForce) > tractionCap * tcRoom && Math.abs(S.speed) > 1.5){
     driveForce = Math.sign(driveForce) * tractionCap * tcRoom;   // TC trims torque before big spin
     if (Math.random() < dt*8) S.tcFlashUntil = S.time + 0.25;

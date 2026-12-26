@@ -19,12 +19,15 @@ function smSag(r, px, wr, wk, o){
   const xa = px + a[0], xb = px + b[0], left = 1 - clamp(o.flat.wear / SMASH.RIM, 0, 1);
   return { i, rr, x:xb, m:w * (1 - rr) * (1 - left * .22) / (xa - xb) };
 }
-/* what is left of the tire, flailing round the rim until it is gone */
+/* what is left of a burst tire: a torn, folded band on the rim that sheds pieces until the rim is bare, and loose strips that flail while it turns */
 function smRags(c, wr, rr, rot, wear, speed, U){
-  const left = 1 - wear / SMASH.RIM; if (left <= 0) return; const n = Math.ceil(left * 5), fast = Math.abs(speed || 0) > 7, t = fast ? Math.floor(performance.now() / 45) * 2.4 : rot;
-  for (let k = 0; k < n; k++){ const a0 = t + k * 1.27 + pxHash(k * 3.1), span = .35 + pxHash(k * 5.7) * .55;
-    for (let a = 0; a < span; a += 1.1 / wr){ const e = a / span, r1 = wr * (rr + (1 - rr) * (fast ? .5 + .75 * e : .9 - .3 * e)), ca = Math.cos(a0 + a), sa = Math.sin(a0 + a); if (sa * r1 > wr * (rr + .14)) continue;
-      c.fillStyle = e > .8 ? "#3a404a" : "#17191f"; const m = Math.max(U, Math.round(wr * (.13 - .06 * e))); c.fillRect(Math.round(ca * r1 - m / 2), Math.round(sa * r1 - m / 2), m, m); if (k < 2 && !e) { c.fillStyle = "#4c535f"; c.fillRect(Math.round(ca * wr * rr), Math.round(sa * wr * rr), U, U); } } }
+  const left = 1 - wear / SMASH.RIM; if (left <= 0) return; const fast = Math.abs(speed || 0) > 7, t = fast ? Math.floor(performance.now() / 45) * 2.4 : rot, gap = 1 - rr, n = Math.max(24, Math.round(wr * 6.3 / U)), dot = (ca, sa, q, col, m) => { c.fillStyle = col; c.fillRect(Math.round(ca * q - m / 2), Math.round(sa * q - m / 2), m, m); };
+  for (let i = 0; i < n; i++){ const a = i / n * 6.2832, l = a - rot, h = .5 + .5 * Math.sin(l * 3 + 1.1) * Math.cos(l * 5 + .4), torn = pxHash(Math.floor(((l % 6.2832) + 6.2832) % 6.2832 * 4.2) * 3.7); if (torn > .30 + left * .52) continue;
+    const ca = Math.cos(a), sa = Math.sin(a), th = gap * (.16 + .34 * h) * (.35 + .65 * left) * (sa > .75 ? .55 : 1); for (let q = wr * (rr - .01); q <= wr * (rr + th); q += U) if (sa * q <= wr * (rr + .02)) dot(ca, sa, q, q > wr * (rr + th) - U * 1.5 ? "#3b4049" : (i + Math.round(q)) % 5 ? "#15171c" : "#23262d", U + (U > 1 ? 1 : 0)); }
+  for (let k = 0, m = Math.ceil(left * 4); k < m; k++){ const a0 = t + k * 1.57 + pxHash(k * 3.1), span = .30 + pxHash(k * 5.7) * .45;
+    for (let a = 0; a < span; a += 1.1 / wr){ const e = a / span, r1 = wr * (rr + gap * (fast ? .5 + .75 * e : .55 - .2 * e)), ca = Math.cos(a0 + a), sa = Math.sin(a0 + a); if (sa * r1 > wr * (rr + .04)) continue; dot(ca, sa, r1, e > .8 ? "#3a404a" : "#17191f", Math.max(U, Math.round(wr * (.09 - .04 * e)))); } }
+  /* the wire of the bead, bent out of it */
+  if (left > .3){ c.strokeStyle = "#8b929c"; c.lineWidth = Math.max(1, U * .8); c.beginPath(); c.arc(0, 0, wr * (rr + gap * .30), rot + 3.6, rot + 4.5); c.stroke(); }
 }
 
 /* ---- smoke: a few billows painted once per size, then only copied. Lit from above, hard pixel edge ---- */
@@ -156,7 +159,7 @@ const smFx = window.smFx = (() => {
   function ver(s, key){ return key[0] === "r" ? "d" + s.a.o.dirt + "|" + s.a.o.damage : s.a.o.dirt + "|" + s.a.o.damage; }
   function old(s, key){ return !s.pic[key] || s.pic[key].ver !== ver(s, key); }
   function sized(L){ const LF = pxFineL(L), w = want(), id = w.a.id + "|" + LF; if (!set || set.id !== id){ set = { id, car:w.a.id, L:LF, a:pxSolidAsk(BODIES[w.i].style, S.look.paint, LF, own(w.i)), pic:{}, need:"" }; job = null; } else if (set.a.o.dirt !== w.a.o.dirt || set.a.o.damage !== w.a.o.damage){ set.a.o = Object.assign({}, set.a.o, { dirt:w.a.o.dirt, damage:w.a.o.damage }); job = null; set.full = 0; } return set; }
-  function opt(s, key){ const [k, n] = [key[0], +key.slice(1)], t = s.a.s.turn || P3_VIEW.turn, o = Object.assign({}, s.a.o, { level:0, near:0, pers:0, tilt:.13 }); return k === "r" ? Object.assign(o, { damage:70, turn:t, roll:n * Math.PI / 8 || 1e-4 }) : Object.assign(o, { turn:t + n * Math.PI / 12 }); }
+  function opt(s, key){ const [k, n] = [key[0], +key.slice(1)], t = s.a.s.turn || P3_VIEW.turn, o = Object.assign({}, s.a.o, { level:0, near:0, pers:0, tilt:.13 }); return k === "r" ? Object.assign(o, { damage:70, turn:t, roll:n * Math.PI / 8 || 1e-4 }) : Object.assign(o, { turn:t + n * Math.PI / (k === "o" ? 24 : 12) }); }
   var ORDER = null;
   function order(){ if (ORDER) return ORDER; const o = [0, 12, 6, 18, 3, 9, 15, 21].map(n => "s" + n).concat([4, 8, 12, 2, 6, 10, 14, 0].map(n => "r" + n)); for (let n = 0; n < 24; n++) if (!o.includes("s" + n)) o.push("s" + n); for (let n = 0; n < 16; n++) if (!o.includes("r" + n)) o.push("r" + n); return ORDER = o; }
   function work(L, ms){
@@ -165,21 +168,22 @@ const smFx = window.smFx = (() => {
   }
   /* the picture nearest to an angle; paints the first one if there is none yet */
   function pic(L, kind, ang){
-    const s = sized(L), N = kind === "r" ? 16 : 24, n = ((Math.round(ang / (Math.PI * 2) * N) % N) + N) % N;
+    const s = sized(L), N = kind === "r" ? 16 : kind === "o" ? 48 : 24, n = ((Math.round(ang / (Math.PI * 2) * N) % N) + N) % N;
     s.need = kind + n;
-    for (const most of [2, 0]) for (let d = 0; d <= (most || N / 2); d++) for (const q of [n + d, n - d]){ const m = (q + N) % N, r = s.pic[kind + m]; if (r && !(most && old(s, kind + m))) return { r, n:m, s, o:opt(s, kind + m) }; }
+    for (const most of kind === "o" ? [0.5] : [2, 0]) for (let d = 0; d <= (most || N / 2); d++) for (const q of [n + d, n - d]){ const m = (q + N) % N, r = s.pic[kind + m]; if (r && !(most && old(s, kind + m))) return { r, n:m, s, o:opt(s, kind + m) }; }
     const key = kind + n, r = P3.render(s.a.s, s.a.color, s.L, opt(s, key)); r.ver = ver(s, key); s.pic[key] = r; return { r, n, s, o:opt(s, key) };
   }
 })();
 const smMarks = smFx.marks;
 
 /* the car while S.wreck runs. Gives back the same places as pxCarFine */
-function smWreck(c, cx, gy, L, w, e){
-  const roll = w.kind === "roll", D = PX.fine || 1; smFx.ahead(L, 9); const P = smFx.pic(L, roll ? "r" : "s", roll ? w.ang : w.yaw || 0), r = P.r, s = P.s.a.s, o = P.o, k = r.k, mid = r.at(500, 0, 0);
+function smWreck(c, cx, gy, L, w, e){ return pxlWreck(smWreckRaw, c, cx, gy, L, w, e); }      /* in the dark: 61j */
+function smWreckRaw(c, cx, gy, L, w, e){
+  const roll = w.kind === "roll", D = PX.fine || 1; if (w.kind !== "out") smFx.ahead(L, 9); const P = smFx.pic(L, roll ? "r" : w.kind === "out" ? "o" : "s", roll ? w.ang : w.yaw || 0), r = P.r, s = P.s.a.s, o = P.o, k = r.k, mid = r.at(500, 0, 0);
   c.save(); c.scale(1 / D, 1 / D); const X = cx * D, Yg = gy * D, hop = (w.hop || 0) * e.ppm * D, px = Math.round(X - mid[0]), py = roll ? Math.round(Yg - r.cv.height + 4 * D - hop) : Math.round(Yg - mid[1]);
   const at = (x, y, z) => { const p = r.at(x, y, z); return [px + p[0], py + p[1]]; }, hw = P3.T(s, "hw", 500) + (s.wz || 0), ca = Math.cos(o.turn), sa = Math.sin(o.turn), ct = Math.cos(o.tilt), st = Math.sin(o.tilt), cr = Math.cos(o.roll || 0), sr = Math.sin(o.roll || 0);
   if (roll){ const W = Math.round(P.s.L * .47), h = Math.max(3, Math.round(P.s.L * .055)); for (let y = -h; y <= h; y++){ const q = Math.round(W * Math.sqrt(1 - y * y / (h * h + 1))); c.fillStyle = "rgba(6,8,12," + (.42 - Math.min(.2, hop / (P.s.L * 2))).toFixed(2) + ")"; c.fillRect(Math.round(X) - q, Math.round(Yg) - Math.round(h * .5) + y, q * 2, 1); } }
-  else [[16, .22], [-14, .40]].forEach(q => pxPoly(c, [at(10 - q[0], 0, hw + q[0]), at(990 + q[0], 0, hw + q[0]), at(990 + q[0], 0, -hw - q[0]), at(10 - q[0], 0, -hw - q[0])], () => "rgba(6,8,12," + q[1] + ")"));
+  else pxPlant(c, s, at, D, clamp(1 - hop / (P.s.L * .25), .15, 1));
   c.drawImage(r.cv, px, py);
   const side = cr * ca * ct - sr * st;                                            /* how squarely a side of the car faces us */
   /* underneath: sills, floor, exhaust, drive shaft, tank and engine sump */
@@ -189,7 +193,7 @@ function smWreck(c, cx, gy, L, w, e){
   /* wheels on the side we see */
   if (Math.abs(side) > .10) s.ax.forEach((ax, i) => { const R = p3R(s, ax), d0 = side > 0 ? 1 : -1, z = d0 * (P3.T(s, "hw", ax) - 8 + (s.wz || 0) + p3Poke(s, P.s.a.o.kit)), m = at(ax, R, z), a = at(ax - R, R, z), b = at(ax + R, R, z), d = at(ax, 0, z), u = at(ax, R * 2, z), q = 2 * R * k, wr = Math.max(2, Math.round(R * k)), art = CAR_ART[BODIES[S.bodyIdx].style] || {}, O = LOOKS.opts(S.look, S.bodyIdx), own = O.wheelKind && !art.lifted && !art.cage && !art.box, wk = own ? O.wheelKind : s.wheel, gone = S.flatTire && S.blownWheel && (S.blownWheel === "f") === (i === 1) && side > 0;
     c.save(); c.translate(m[0], m[1]); c.transform((b[0] - a[0]) / q, (b[1] - a[1]) / q, (d[0] - u[0]) / q, (d[1] - u[1]) / q, 0, 0); if (gone) PX_BARE = 1;
-    pxDrawWheel(c, 0, 0, wr, roll ? S.time * 9 : 0, wk, O.rim || !own && s.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), O.caliper || s.caliper || "#b3231b", 0, 0, 1, i, O.rimSize, O.brk); if (s.pro && wr > 7) pxWheelDepth(c, wr, (PX_RIMS[wk] || PX_RIMS.five).rr * (O.rimSize || 1)); PX_BARE = 0; if (P.s.a.o.dirt > .1){ c.globalAlpha = P.s.a.o.dirt * .55; pxDisc(c, 0, 0, Math.round(wr * (gone ? (PX_RIMS[wk] || PX_RIMS.five).rr : .96)), "#5f4a31"); c.globalAlpha = 1; } c.restore(); });
+    pxDrawWheel(c, 0, 0, wr, roll ? S.time * 9 : w.rot || 0, wk, O.rim || !own && s.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), O.caliper || s.caliper || "#b3231b", 0, 0, 1, i, O.rimSize, O.brk); if (s.pro && wr > 7) pxWheelDepth(c, wr, (PX_RIMS[wk] || PX_RIMS.five).rr * (O.rimSize || 1)); PX_BARE = 0; if (P.s.a.o.dirt > .1){ c.globalAlpha = P.s.a.o.dirt * .55; pxDisc(c, 0, 0, Math.round(wr * (gone ? (PX_RIMS[wk] || PX_RIMS.five).rr : .96)), "#5f4a31"); c.globalAlpha = 1; } c.restore(); });
   c.restore(); const f = p => [p[0] / D, p[1] / D], nose = f(at(1000, s.beam[1], 0)), tail = f(at(0, s.sill, 0)), wF = f(at(s.ax[1], 0, hw)), wR = f(at(s.ax[0], 0, hw));
-  return { noseX:nose[0], tailX:tail[0], roofY:gy - L * .28, beltY:gy - L * .17, exY:tail[1], wxF:wF[0], wxR:wR[0], wy:gy - 4, lamps:[], ex:[], ind:{ right:[], left:[] }, rev:tail, tail, bar:[] };
+  return { noseX:nose[0], tailX:tail[0], roofY:gy - L * .28, beltY:gy - L * .17, exY:tail[1], wxF:wF[0], wxR:wR[0], wy:gy - 4, lamps:[], ex:[], ind:{ right:[], left:[] }, rev:tail, tail, bar:[], front:sa * ct, heads:[.70, -.70].map(q => f(at(990, s.beam[1], hw * q))), tails:[.74, -.74].map(q => f(at(8, s.beam[1], hw * q))) };
 }

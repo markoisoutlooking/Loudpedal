@@ -1,0 +1,101 @@
+<style>
+/* the exhaust page of the parts store: a row of the six kinds, then what it does */
+#uiStore .tm-hear{ display:flex; gap:8px; margin:6px 0 8px; }
+#uiStore .tm-hear button{ flex:1; min-height:44px; border-radius:8px; border:2px solid #2b3442; background:linear-gradient(180deg,#1b2230,#121821); color:#f4f2ec; font:800 16px/1.1 var(--race,"Barlow Condensed"),sans-serif; letter-spacing:.02em; display:flex; align-items:center; justify-content:center; gap:8px; }
+#uiStore .tm-hear button i{ width:22px; height:16px; display:inline-block; background:
+  linear-gradient(#8fd3ff,#8fd3ff) 0 60%/3px 40% no-repeat, linear-gradient(#8fd3ff,#8fd3ff) 6px 35%/3px 65% no-repeat,
+  linear-gradient(#8fd3ff,#8fd3ff) 12px 10%/3px 90% no-repeat, linear-gradient(#8fd3ff,#8fd3ff) 18px 50%/3px 50% no-repeat; }
+#uiStore .tm-hear button.on i{ animation:tmEq .5s steps(4) infinite; }
+@keyframes tmEq{ 0%{ background-size:3px 40%,3px 65%,3px 90%,3px 50%; } 25%{ background-size:3px 90%,3px 30%,3px 60%,3px 80%; } 50%{ background-size:3px 55%,3px 95%,3px 35%,3px 65%; } 75%{ background-size:3px 75%,3px 50%,3px 85%,3px 30%; } }
+#uiStore #sStg.six button{ min-width:0; flex:1 1 0; }
+#uiStore #sStg.six button span, #uiStore #sStg.six button small{ font-size:.8em; letter-spacing:0; }
+#uiStore .tm-tags{ display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 6px; }
+#uiStore .tm-tags span{ font:700 13px/1 var(--ui,"Barlow Semi Condensed"),sans-serif; padding:5px 8px; border-radius:5px; background:#1a212c; color:#cfd6e0; border:1px solid #2b3442; }
+#uiStore .tm-tags span.warn{ color:#ffb4a8; border-color:#6b2a22; background:#2a1512; }
+#uiStore .tm-tags span.good{ color:#a8f0c4; border-color:#1f5a37; background:#11241a; }
+</style>
+<script>
+/* =====================================================================
+   DEEPER TUNING, Dec 26
+   - The exhaust and muffler on the Engine parts shelf of the parts store:
+     the six kinds of EXHAUST (52b), the same choice and the same price as
+     in Looks, with a "Hear it" that runs this car's own engine through it.
+   - Sounds when a new part goes in, and the fuel pump priming at the key.
+   The new parts and settings themselves are in 92-tuning.html.
+   ===================================================================== */
+window.TUNE_MORE = (function(){
+"use strict";
+var IDS = ["", "quiet", "sport", "titan", "straight", "none"];
+var mk = function(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+function idOf(n){ return IDS[n] || ""; }
+function fitted(){ return EXHAUST.of(S.look, S.bodyIdx); }
+function owns(id){ return LOOKS.owns("pipe", id); }
+function cost(id){ return LOOKS.price("pipe", id); }
+function can(){ return LOOKS.fits(S.bodyIdx, "pipe") && !eng().electric; }
+function name(id){ return EXHAUST.LIST[id].name; }
+function state(id){ return id === fitted() ? "In the car" : !cost(id) ? "Free" : owns(id) ? "Yours" : fmtMoney(cost(id)); }
+var SHORT = { "":"Factory", quiet:"Quiet", sport:"Sport", titan:"Titanium", straight:"Straight", none:"Open" };
+/* what the exhaust lets through: pops and flames need the sport map too, except on the old V8s and rotaries */
+function pops(id){ return id === "straight" || id === "none" ? "Cracks and spits on lift" : id === "titan" || id === "sport" ? "Some pops get through" : "Swallows the pops"; }
+
+function shelf(B, api){
+  if (!can()) return;
+  IDS.forEach(function(id, n){ var b = api.item(B, "pipe", n, id === "none" ? "No exhaust" : name(id) + " exhaust", EXHAUST.LIST[id].db + " dB", state(id), id === fitted() || owns(id) && !!cost(id), null, function(){ api.show("pipe", n); }); b.dataset.pipe = id; });
+}
+
+var listening = null;
+function hear(id, btn){
+  try{ initAudio(); }catch(e){}
+  if (listening) stop();
+  listening = { before:window.__lookTry, id:id, btn:btn, t0:performance.now() };
+  window.__lookTry = Object.assign({}, S.look, { pipe:id }); if (window.__carSets) __carSets();
+  if (window.ENGINE_LIST) ENGINE_LIST.hear(eng().id); if (btn) btn.classList.add("on");
+  var tick = function(){ if (!listening) return; var age = performance.now() - listening.t0; if (age < 9000 && (S.hearRevAt || age < 600)) return setTimeout(tick, 120); stop(); }; setTimeout(tick, 200);
+}
+function stop(){ if (!listening) return; window.__lookTry = listening.before; if (window.__carSets) __carSets(); if (listening.btn) listening.btn.classList.remove("on"); listening = null; }
+
+function detail(B, n, api){
+  var id = idOf(n), q = EXHAUST.LIST[id], cur = fitted(), Q = EXHAUST.LIST[cur], W = window.WORKSHOP;
+  var g = mk("div", "six"); g.id = "sStg";
+  IDS.forEach(function(x, i){ var b = mk("button"); b.type = "button"; b.dataset.stage = i; b.setAttribute("aria-pressed", String(i === n)); b.title = name(x); if (W && W.pic) b.appendChild(W.pic("pipe", i, 66, 46)); b.appendChild(mk("span", "", SHORT[x])); b.appendChild(mk("small", "", state(x))); b.addEventListener("click", function(){ api.show("pipe", i); }); g.appendChild(b); });
+  B.appendChild(g);
+  var row = mk("div", "tm-hear"), h = mk("button"); h.type = "button"; h.dataset.hear = id; h.appendChild(mk("i")); h.appendChild(document.createTextNode(id === cur ? "Hear yours rev" : "Hear it on your car")); h.addEventListener("click", function(){ hear(id, h); }); row.appendChild(h); B.appendChild(row);
+  var pct = function(v){ return (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%"; };
+  api.bar(B, "Low revs", Q.lo, q.lo, -.09, .06, pct); api.bar(B, "High revs", Q.hi, q.hi, -.04, .06, pct);
+  api.bar(B, "Weight", Q.kg, q.kg, -30, 10, function(v){ return (v > 0 ? "+" : "") + v + " kg"; }, true);
+  api.bar(B, "Loudness", Q.db, q.db, 78, 122, function(v){ return v + " dB"; }, true);
+  var tags = mk("div", "tm-tags"), tag = function(t, c){ tags.appendChild(mk("span", c || "", t)); };
+  tag(pops(id), id === "straight" || id === "none" ? "good" : ""); if (id === "none" || id === "straight") tag("Patrol cars can write a noise ticket", "warn"); if (id === "quiet") tag("Calm on long trips", "good"); B.appendChild(tags);
+  B.appendChild(mk("p", "w-text", (id === cur ? "This is what is on the car now. " : "") + q.text));
+  B.appendChild(mk("p", "w-text dim", "Flames and big pops also need the sport map from the engine computer, except on old V8s and rotaries. The pipe ends you see are picked in Looks."));
+  var c = cost(id);
+  if (id === cur) api.go("", "It's on your car", "", 0, function(){ api.show("pipe", n); });
+  else if (!owns(id)) api.go("hot", "Buy and fit", "Fitted at the counter", c, function(){
+    if (!bodyOwned(S.bodyIdx)) return api.tell("This is a test drive. Buy the car first.");
+    if (S.money < c){ api.snd("no"); return api.tell("You need " + fmtMoney(c - S.money) + " more."); }
+    if (!spendMoney(c, name(id) + " exhaust")) return; S.ownedLooks["pipe:" + id] = true; put(id); api.paid(); api.tell("Fitted. Start the engine and listen."); });
+  else api.go("hot", "Fit it", c ? "It's yours, no charge" : "Free", 0, function(){ put(id); api.tell("Fitted. Start the engine and listen."); });
+}
+function put(id){ stop(); LOOKS.set({ pipe:id }); if (window.__carSets) __carSets(); if (window.TUNE_SND) TUNE_SND.hit(id === "titan" ? "tu_ticlank" : "tu_clank", .55, .5); if (window.__saveGame) __saveGame(); try{ refreshSpecs(); }catch(e){} }
+
+/* a part going into the car has its own sound */
+var FIT = { rims:"tu_impact", mounts:"tu_torque", brace:"tu_torque", drv:"tu_thunk", ign:"tu_snap", fuel:"tu_ratchet", susp:"tu_impact", aero:"tu_ratchet", cage:"tu_torque", diff:"tu_thunk", box:"tu_thunk", exh:"tu_clank" };
+if (window.__tune && __tune.fit){ var fit0 = __tune.fit; __tune.fit = function(p, n){ var ok = fit0.apply(this, arguments); if (ok && n && FIT[p] && window.TUNE_SND) TUNE_SND.hit(FIT[p], .5); return ok; }; }
+
+/* the fuel pump primes when the key turns: a bigger pump is a louder, higher whine */
+if (typeof toggleEngine === "function"){ var key0 = toggleEngine; window.toggleEngine = toggleEngine = function(){ var was = S.engineOn || S.cranking > 0; var r = key0.apply(this, arguments);
+  try{ if (!was && S.cranking > 0 && !eng().electric && window.TUNE_SND){ var f = (__tune.now().fit || {}).fuel || 0; TUNE_SND.hit(f ? "pump_race" : "pump_stock", f ? .34 : .2); } }catch(e){}
+  return r; }; }
+
+/* the stand in the parts store had a yellow ring baked into its picture: the same blue as every other pick now */
+var standCv = null, standSrc = null;
+function stand(im){ if (!im) return im; if (standSrc === im && standCv) return standCv; try{
+  var c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; var x = c.getContext("2d"); x.drawImage(im, 0, 0); var d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (var i = 0; i < p.length; i += 4){ var r = p[i], g = p[i + 1], b = p[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx < 60 || mx - mn < 40 || !(r >= g && g > b)) continue;
+    var h = (g - b) / (r - b + 1e-6); if (h < .35) continue;                 /* yellow and amber only, not reds or skin */
+    var s = (mx - mn) / mx, v = mx, k = s * Math.min(1, (h - .35) / .25); var nr = v * (1 - s * .78), ng = v * (1 - s * .22), nb = v;   /* the same light, blue */
+    p[i] = r + (nr - r) * k; p[i + 1] = g + (ng - g) * k; p[i + 2] = b + (nb - b) * k; }
+  x.putImageData(d, 0, 0); standCv = c; standSrc = im; return c; }catch(e){ return im; } }
+return { stand:stand, shelf:shelf, detail:detail, hear:hear, IDS:IDS, ownsN:function(n){ return owns(idOf(n)); }, costN:function(n){ return cost(idOf(n)); } };
+})();
+</script>

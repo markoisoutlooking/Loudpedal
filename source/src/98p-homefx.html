@@ -42,20 +42,9 @@ var mk = function(t, id, html){ var e = document.createElement(t); if (id) e.id 
 var secs = function(){ return performance.now() / 1000; }, cl = function(v){ return v < 0 ? 0 : v > 1 ? 1 : v; }, out3 = function(u){ return 1 - Math.pow(1 - cl(u), 3); }, out5 = function(u){ return 1 - Math.pow(1 - cl(u), 5); }, snd = function(n, o){ if (window.uiSnd) uiSnd(n, o); };
 var MO = function(){ return body.dataset.motion || "glide"; };
 
-/* ---------- metal brand badges ---------- */
-var arts = {}, badges = {}, art = function(id){ if (!arts[id]){ var im = arts[id] = new Image(); im.onload = function(){ badges = {}; stamp = ""; }; im.src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 24 24">' + BRAND_ART[id] + "</svg>"); } return arts[id]; };
-Object.keys(BRANDS).forEach(art);
-function badge(id, px){
-  px = Math.max(16, Math.round(px)); var k = id + px; if (badges[k]) return badges[k];
-  var cv = document.createElement("canvas"), c = cv.getContext("2d"), r = px / 2, g, i; cv.width = cv.height = px; c.translate(r, r);
-  g = c.createConicGradient(-2.2, 0, 0); [["#f7f9fb",0],["#8d97a3",.12],["#e6ebf0",.25],["#5a636e",.42],["#c6ced6",.55],["#737d88",.68],["#fbfdff",.82],["#98a2ad",.92],["#f7f9fb",1]].forEach(function(s){ g.addColorStop(s[1], s[0]); });
-  c.fillStyle = "#0b0d11"; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * .965, 0, 7); c.fill();
-  c.fillStyle = "#0b0d11"; c.beginPath(); c.arc(0, 0, r * .85, 0, 7); c.fill(); g = c.createRadialGradient(-r * .2, -r * .35, r * .05, 0, 0, r * .84); g.addColorStop(0, "#4a5260"); g.addColorStop(.6, "#232833"); g.addColorStop(1, "#12151b"); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * .81, 0, 7); c.fill();
-  c.strokeStyle = BRANDS[id].col; c.lineWidth = Math.max(1, r * .035); c.beginPath(); c.arc(0, 0, r * .78, 0, 7); c.stroke();
-  var a = art(id), s = r * 1.06; if (a.complete && a.naturalWidth){ c.save(); c.shadowColor = "rgba(0,0,0,.85)"; c.shadowBlur = r * .08; c.shadowOffsetY = r * .05; c.drawImage(a, -s / 2, -s / 2, s, s); c.restore(); }
-  c.save(); c.beginPath(); c.arc(0, 0, r * .81, 0, 7); c.clip(); g = c.createLinearGradient(0, -r * .8, 0, 0); g.addColorStop(0, "rgba(255,255,255,.30)"); g.addColorStop(1, "rgba(255,255,255,.02)"); c.fillStyle = g; c.beginPath(); c.ellipse(0, -r * .55, r * .85, r * .5, 0, 0, 7); c.fill(); c.restore();
-  return badges[k] = cv;
-}
+/* ---------- the brand emblems ---------- */
+var blankBadge = null; function badge(id, px){ return EMBLEMS.at(id, px) || blankBadge || (blankBadge = document.createElement("canvas")); }
+var waitArt = setInterval(function(){ if (EMBLEMS.loaded >= Object.keys(BRANDS).length){ clearInterval(waitArt); stamp = ""; } }, 120);
 
 /* ---------- which car, and how it gets there ---------- */
 var A = null, drag = 0, hold = false, SPAN = .8;                         /* A: the change that is playing */

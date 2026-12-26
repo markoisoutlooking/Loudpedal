@@ -182,25 +182,30 @@ window.MY_GARAGE = (function(){
 "use strict";
 var $ = function(id){ return document.getElementById(id); }, U = window.__ui, RM = SHOP_ROOM, isOpen = function(){ return $("uiMyGarage").classList.contains("open"); };
 var raf = 0, last = 0, at = 0, vel = 0, side = 1, fine = 1, slow = 0, eased = 0, pics = {}, jobs = [], lastJob = 0, woke = { i:-1, t:0 }, drag = null, queued = 0, cam = null, hits = [], man = { x:0, to:0 }, order = [], looks = {}, still = HOME_ROOM.still;
-/* at is how far the cars are from their bays, in bays: a finger moves it, a spring brings it back to 0 */
+/* EVERY CAR HAS ITS OWN PLACE and stays there: three bays, the first car on the left, more cars in the next room of three. Picking a car
+   moves you and the light, never the cars. at is how far a whole room is from its place, in rooms: only a change of room moves it */
 /* the cars you own, in the order of the catalogue */
 function cars(){ return BODIES.map(function(_, i){ return i; }).filter(function(i){ return bodyOwned(i) || i === S.bodyIdx; }); }
 function faults(){ try{ return WORKSHOP.faults().length; }catch(e){ return 0; } }
-/* which car stands how many bays from the middle. While they move, the car that comes in from outside is there too */
-function bays(){ var n = order.length, i = order.indexOf(S.bodyIdx), o = [[S.bodyIdx, 0]]; if (n === 2) o.push([order[1 - i], side]); else if (n > 2){ o.push([order[(i + 1) % n], 1], [order[(i - 1 + n) % n], -1]); if (at){ var d = at > 0 ? -2 : 2; o.push([order[(i + d + n * 2) % n], d]); } } return o; }
-function step(d){
-  if (order.length < 2) return; if (!drag && Math.abs(at) > .6){ queued = d; return; } if (order.length === 2) d = side; var i = order.indexOf(S.bodyIdx), n = order.length, was = S.bodyIdx; equipBody(order[(i + d + n) % n], true); if (S.bodyIdx === was) return;
-  at = clamp(at + d, -1.4, 1.4); if (n === 2) side = -d; looks = {}; try{ uiSnd("flip", { dir:d }); }catch(e){} if (window.__saveGame) __saveGame(); render();
+/* which car stands in which bay (0 left, 1 middle, 2 right). While the room changes, the one before is still going out */
+var room = 0, gone = null;
+function roomOf(i){ return Math.floor(Math.max(0, order.indexOf(i)) / 3); }
+function bays(){ var o = [], k; for (k = 0; k < 3; k++) if (order[room * 3 + k] !== undefined) o.push([order[room * 3 + k], k + at * 3]); if (at && gone) for (k = 0; k < 3; k++) if (order[gone.r * 3 + k] !== undefined) o.push([order[gone.r * 3 + k], k + (at - gone.d) * 3]); return o; }
+function take(i, d){
+  if (i === S.bodyIdx || i === undefined) return; var was = S.bodyIdx, r0 = roomOf(was); equipBody(i, true); if (S.bodyIdx === was) return; room = roomOf(i); if (room !== r0){ gone = { r:r0, d:d }; at = still ? 0 : d; vel = 0; }
+  looks = {}; try{ uiSnd("flip", { dir:d }); }catch(e){} if (window.__saveGame) __saveGame(); render();
 }
+function step(d){ if (order.length < 2) return; if (Math.abs(at) > .6){ queued = d; return; } var n = order.length; take(order[(order.indexOf(S.bodyIdx) + d + n) % n], d); }
 function put(e, t){ if (e.textContent !== t) e.textContent = t; }
 function render(){
   if (!isOpen()) return; looks = {}; order = cars(); var b = BODIES[S.bodyIdx], n = faults(), eng = ENGINES[S.engIdx], st = MENUS.strip("cars"); st.id = "mgStrip"; $("mgStrip").replaceWith(st); $("mgCash").textContent = fmtMoney(S.money);
   put($("mgCount").firstChild, order.length > 1 ? "Your garage, " + order.length + " cars" : "Your garage"); $("mgCar").firstChild.innerHTML = brandLogo(b.brand, 22) + "<span></span>"; var nm = $("mgCar").firstChild.lastChild; nm.textContent = b.name; nm.style.cssText = "font:inherit;color:inherit"; put($("mgCar").lastChild, b.year + ", " + __tune.hp() + " hp" + (n ? "" : ", in good shape"));
   $("mgFix").hidden = !n; $("mgFix").style.display = n ? "" : "none"; put($("mgFix"), n === 1 ? "1 thing to fix" : n + " things to fix"); $("mgGo").style.display = document.body.classList.contains("ui-home") ? "" : "none"; ["mgPrev", "mgNext"].forEach(function(k){ $(k).style.display = order.length > 1 ? "" : "none"; });
 }
-/* where a bay is on the picture: middle, feet, length. Between two bays it slides */
-var BAY = [[-2, -420, 500, 430], [-1, 352, 500, 440], [0, 958, 566, 650], [1, 1548, 500, 440], [2, 2330, 500, 430]];
-function spot(p){ p = clamp(p, -2, 2); var i = Math.min(3, Math.floor(p + 2)), u = p + 2 - i; return [1, 2, 3].map(function(k){ return BAY[i][k] + (BAY[i + 1][k] - BAY[i][k]) * u; }); }
+/* where a bay is on the picture: middle and feet. A long car is longer than a short one */
+var BX = [384, 944, 1504], BY = 548, BL = 500;
+function longOf(i){ return BL * clamp((BODIES[i].len || 4.6) / 4.7, .84, 1.08); }
+function spot(p, i){ return [BX[1] + (p - 1) * (BX[1] - BX[0]), BY, longOf(i === undefined ? S.bodyIdx : i)]; }
 /* ---------- pictures of the cars. They are drawn while nothing moves, one at a time, so a slide only copies them ---------- */
 function look(i){ if (!looks[i]){ var own = i === S.bodyIdx, lk = own ? S.look : LOOKS.lookOf ? LOOKS.lookOf(i) : S.carCustom[i], lamp = null; try{ lamp = LOOKS.opts(lk, i).lampCol; }catch(e){} looks[i] = { lk:lk, own:own, lamp:lamp && /^#/.test(lamp) ? parseInt(lamp.slice(1, 3), 16) + "," + parseInt(lamp.slice(3, 5), 16) + "," + parseInt(lamp.slice(5, 7), 16) : "255,240,205", k:JSON.stringify(lk) + (function(r){ return "|" + P3D.code(r.hurt || null) + "|" + Math.round((r.dirt || 0) * 8) + (r.flat ? r.flat.at : ""); })(P3D.real(i)) }; } return looks[i]; }
 function pic(i, size){ var k = [look(i).k, RM.sky(), size].join(), had = pics[i]; if (!had || had.k !== k) jobs.push({ i:i, k:k, size:size, must:!had }); return had; }
@@ -212,13 +217,16 @@ function work(t, calm){
 }
 /* the light of the headlamps, painted once: a cone that opens to the right */
 var cones = {}; function cone(col){ if (cones[col]) return cones[col]; var q = cones[col] = document.createElement("canvas"), c, x, y, d; q.width = 128; q.height = 48; c = q.getContext("2d"); for (x = 0; x < 128; x++) for (y = 0; y < 48; y++){ d = Math.abs(y - 18 - x * .05) / (3 + x * .15); if (d >= 1) continue; d = Math.pow(1 - x / 128, 1.5) * (1 - d * d) * (1 - d * d); c.fillStyle = "rgba(" + col + "," + d.toFixed(3) + ")"; c.fillRect(x, y, 1, 1); } return q; }
+function shade(cv){ var q = document.createElement("canvas"), c; q.width = cv.width; q.height = cv.height; c = q.getContext("2d"); c.drawImage(cv, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = "#07090f"; c.fillRect(0, 0, q.width, q.height); return q; }
 /* does its engine turn over, and is there exhaust to see */
 function runs(){ return !(S.engBlown || S.beltBroken || S.fuel !== undefined && S.fuel <= 0); }
 var LITE = [0, .9, .1, 0, 1, .4, 1];
-function car(c, q, o, s, t, size){
-  var a = spot(q.p), L = a[2] * s, G2 = window.GARAGE2 || { dark:0, shadow:function(){} }, x = o.x + a[0] * s, y = o.y + a[1] * s, own = q.i === S.bodyIdx && Math.abs(q.p - at) < .01, w = o.w; if (x + L * .7 < 0 || x - L * .7 > w) return;
+function car(c, q, o, s, t, d){
+  var a = spot(q.p, q.i), size = Math.round(a[2] * s * d), L = a[2] * s, G2 = window.GARAGE2 || { dark:0, shadow:function(){} }, x = o.x + a[0] * s, y = o.y + a[1] * s, own = q.i === S.bodyIdx, w = o.w; if (x + L * .7 < 0 || x - L * .7 > w) return;
   var had = pic(q.i, size); if (!had) return; var awake = own && woke.i === q.i ? t - woke.t : -1, on = awake < .30 ? 0 : awake < .72 && !still ? LITE[Math.floor((awake - .30) / .06)] : 1; if (!own) on = 0;
-  var e = had.q, z = L / (e.cv.width - e.m * 2), W = e.cv.width * z, H = e.cv.height * z, l = x - W / 2, top = y - e.h * z, E = ENGINES[S.engIdx], fuel = own && awake > .55 && !E.electric && runs() && !still, r = (e.h - e.at.wy) * z, wx = [e.at.wxR, e.at.wxF], roll = (x - (o.x + spot(Math.round(q.p - at))[0] * s)) / Math.max(4, r), dark = Math.max(RM.light().lamp, G2.dark);
+  var e = had.q, z = L / (e.cv.width - e.m * 2), W = e.cv.width * z, H = e.cv.height * z, l = x - W / 2, top = y - e.h * z, E = ENGINES[S.engIdx], fuel = own && awake > .55 && !E.electric && runs() && !still, r = (e.h - e.at.wy) * z, wx = [e.at.wxR, e.at.wxF], roll = (q.p - Math.round(q.p)) * (BX[1] - BX[0]) * s / Math.max(4, r), dark = Math.max(RM.light().lamp, G2.dark);
+  /* the lamp above the car you picked is on */
+  if (own){ var lit = clamp(awake * 2.2, 0, 1); c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = (.26 + dark * .22) * lit; c.drawImage(HOME_ROOM.spot("255,226,170"), x - L * .72, y - 52 * s, L * 1.44, 92 * s); c.restore(); }
   /* shadow: wide and soft, then dark where the tires stand */
   c.globalAlpha = .62; c.drawImage(HOME_ROOM.spot("4,5,8"), x - L * .56, y - 19 * s, L * 1.12, 34 * s); c.globalAlpha = 1; c.fillStyle = "rgba(3,4,7,.5)"; wx.forEach(function(q){ c.beginPath(); c.ellipse(l + q * z, y - 1.5 * s, r * .95, 4.5 * s, 0, 0, 7); c.fill(); });
   c.globalAlpha = 1 - G2.dark * .6; c.drawImage(had.r, l, y - 3 * s, W, had.r.height * z); c.globalAlpha = 1;
@@ -234,37 +242,38 @@ function car(c, q, o, s, t, size){
   }
   /* what comes out of the pipes: thin, warm, thicker when it is cold outside and just after the start */
   if (fuel){ var pipe = e.at.ex[0], cold = /snow|night|rain|storm|fog/.test(RM.sky()) ? 1.5 : 1, px = pipe ? l + pipe[0] * z : l + W * .06, py = pipe ? top + pipe[1] * z : y - r * .5; for (var i = 0; i < 9; i++){ var b = (t * .62 + i / 9) % 1, pr = (3 + b * 17) * s * 1.7; c.globalAlpha = .34 * cold * Math.sin(Math.min(1, b * 3) * 1.5708) * (1 - b) * (awake < 2 ? 1.8 : 1); c.drawImage(HOME_ROOM.spot("206,212,220"), px - b * 62 * s - Math.sin(b * 5 + i) * 5 * s - pr, py - b * b * 46 * s - pr * .8, pr * 2, pr * 1.6); } c.globalAlpha = 1; }
+  if (!own && G2.dark < .1){ c.save(); c.globalAlpha = .26; c.drawImage(had.dim || (had.dim = shade(e.cv)), l, top, W, H); c.restore(); }      /* the others stand a little in the shade */
   hits.push({ x0:x - L / 2, x1:x + L / 2, y0:top - L * .06, y1:y + 6 * s, p:q.p, i:q.i });
 }
 function frame(t, dt){
   var cv = $("mgCanvas"), w = cv.clientWidth, h = cv.clientHeight; if (!w) return; if (dt > 0){ slow = lerp(slow, dt, .05); eased += dt; if (slow > .034 && fine > .7 && eased > 1.5){ eased = 0; fine *= .82; } } var d = Math.min(2, window.devicePixelRatio || 1) * fine, W = Math.round(w * d), H = Math.round(h * d); if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
   /* a spring, exact for any frame rate, so the cars keep the speed of the finger and settle without a jerk */
-  if (!drag && (at || vel)){ if (still){ at = vel = 0; } else { var K = 9.5, f = Math.exp(-K * dt), u = (vel + K * at) * dt; vel = (vel - K * u) * f; at = (at + u) * f; if (Math.abs(at) < .002 && Math.abs(vel) < .03) at = vel = 0; } if (queued && Math.abs(at) < .5){ var nx = queued; queued = 0; step(nx); } }
-  var c = cv.getContext("2d"), bar = $("mgBar").offsetHeight, up = h > w, s = Math.max(w / 1920, Math.min((h - bar) / 560, w / 760)), free = up ? w : $("mgTop").offsetLeft, B = HOME_ROOM.board, mid = w / 2 - 958 * s, n = order.length, i = order.indexOf(S.bodyIdx);
-  /* the view: each car has its own place in the garage, and the camera walks along with you. The name stays clear of the buttons */
-  var lo = w - 1920 * s, low = (up ? h * .68 : h - bar - 8) - 574 * s, clear = up || low + 138 * s > 54, wide = (mid - lo) * .86, want = mid + (up ? .25 : 1) * wide * (n > 1 ? 1 - i / (n - 1) * 2 : 0); if (!clear) want = Math.min(want, Math.max(lo, free - 10 - (B[0] + B[2] + 14) * s)); var came = HOME_ROOM.since(t); if (came < 1.55 && !drag && !at) want = lo;      /* you come in by the street door: first it rolls up, then the view goes over to the car */
+  if (at || vel){ if (still){ at = vel = 0; } else { var K = 9.5, f = Math.exp(-K * dt), u = (vel + K * at) * dt; vel = (vel - K * u) * f; at = (at + u) * f; if (Math.abs(at) < .002 && Math.abs(vel) < .03) at = vel = 0; } if (!at) gone = null; if (queued && Math.abs(at) < .5){ var nx = queued; queued = 0; step(nx); } }
+  var c = cv.getContext("2d"), bar = $("mgBar").offsetHeight, up = h > w, s = Math.max(w / 1920, Math.min((h - bar) / 560, w / 760)), free = up ? w : $("mgTop").offsetLeft, B = HOME_ROOM.board, sel = order.indexOf(S.bodyIdx) % 3, front = spot(Math.max(0, sel)), n = order.length, i = order.indexOf(S.bodyIdx);
+  /* the view: the whole room where it fits, else it goes along with you to the car you picked. The name stays clear of the buttons */
+  var lo = w - 1920 * s, low = (up ? h * .68 : h - bar - 8) - 574 * s, clear = up || low + 138 * s > 54, want = clamp(w / 2 - front[0] * s, lo, 0); if (!clear) want = Math.min(want, Math.max(lo, free - 10 - (B[0] + B[2] + 14) * s)); var came = HOME_ROOM.since(t); if (came < 1.55 && !drag && !at) want = lo;      /* you come in by the street door: first it rolls up, then the view goes over to the car */
   cam = cam === null || still ? want : cam + (want - cam) * (1 - Math.exp(-dt * (came < 3.4 ? 3 : 5)));
-  var o = { s:s, x:cam, y:low, sign:true, w:w, free:!bays().some(function(q){ return q[1] + at > .3; }), fit:clear ? 0 : Math.max(150, free - 8 - want - B[0] * s) }; c.setTransform(d, 0, 0, d, 0, 0); c.globalAlpha = 1; if (!HOME_ROOM.back(c, w, h, o, t)) return; hits = [];
-  var calm = !at && !drag, front = spot(0), size = Math.round(front[2] * s * d); if (calm && woke.i !== S.bodyIdx){ woke = { i:S.bodyIdx, t:t }; if (window.GARAGE2) GARAGE2.pet(); } if (Math.abs(at) > .5 && woke.i !== -1) woke.i = -1; if (woke.i === -1 && Math.abs(at) < .12 && !drag) woke = { i:S.bodyIdx, t:t };
-  var list = bays().map(function(q){ return { i:q[0], p:q[1] + at }; }).sort(function(a, b){ return Math.abs(b.p) - Math.abs(a.p); });
+  var o = { s:s, x:cam, y:low, sign:true, w:w, free:!bays().some(function(q){ return q[1] > 1.3; }), fit:clear ? 0 : Math.max(150, free - 8 - want - B[0] * s) }; c.setTransform(d, 0, 0, d, 0, 0); c.globalAlpha = 1; if (!HOME_ROOM.back(c, w, h, o, t)) return; hits = [];
+  var calm = !at && !drag; if (woke.i !== S.bodyIdx){ woke = { i:S.bodyIdx, t:t + (at ? .5 : 0) }; if (window.GARAGE2) GARAGE2.pet(); }
+  var list = bays().map(function(q){ return { i:q[0], p:q[1] }; }).sort(function(a, b){ return (a.i === S.bodyIdx) - (b.i === S.bodyIdx) || a.p - b.p; });
   /* you, walking to the car that just came forward */
-  var m = 2.05 * s, wait = o.x + (front[0] - front[2] * .60) * s; man.to = wait + Math.sin(Math.floor(t / 9) * 2.1) * 26 * s; if (!man.x || Math.abs(man.x - man.to) > w) man.x = man.to; var go = man.to - man.x, wk = Math.abs(go) > 2; man.x += clamp(go, -dt * 60, dt * 60);
-  var me = function(){ var was = RM.wear(), y = o.y + 520 * s, f = wk ? Math.sign(go) : 1; RM.wear("driver"); c.save(); c.beginPath(); c.rect(0, y, w, 90 * s); c.clip(); c.globalAlpha = .16; c.translate(0, y * 2); c.scale(1, -1); RM.man(c, man.x, y, m, t, f, wk, false); c.restore(); if (window.GARAGE2 && GARAGE2.dark > .02){ c.save(); c.filter = "brightness(" + (1 - .64 * GARAGE2.dark).toFixed(2) + ")"; RM.man(c, man.x, y, m, t, f, wk, false); c.restore(); } else RM.man(c, man.x, y, m, t, f, wk, false); RM.wear(was); };
-  list.forEach(function(q, n){ if (n === list.length - 1) me(); car(c, q, o, s, t, size); });
-  if (calm && n > 2){ pic(order[(i + 2) % n], size); pic(order[(i - 2 + n * 2) % n], size); }      /* the cars that come next are ready before they are asked for */
-  HOME_ROOM.front(c, w, h, o, t); work(t, calm && t - woke.t > .15);
+  var m = 2.05 * s, wait = o.x + (sel > 1 ? BX[1] + BX[2] : BX[0] + BX[1]) / 2 * s; man.to = wait + Math.sin(Math.floor(t / 9) * 2.1) * 9 * s; if (!man.x || Math.abs(man.x - man.to) > w) man.x = man.to; var go = man.to - man.x, wk = Math.abs(go) > 2; man.x += clamp(go, -dt * 150 * s, dt * 150 * s);
+  var me = function(){ var was = RM.wear(), y = o.y + 512 * s, f = wk ? Math.sign(go) : sel ? 1 : -1; RM.wear("driver"); c.save(); c.beginPath(); c.rect(0, y, w, 90 * s); c.clip(); c.globalAlpha = .16; c.translate(0, y * 2); c.scale(1, -1); RM.man(c, man.x, y, m, t, f, wk, false); c.restore(); if (window.GARAGE2 && GARAGE2.dark > .02){ c.save(); c.filter = "brightness(" + (1 - .64 * GARAGE2.dark).toFixed(2) + ")"; RM.man(c, man.x, y, m, t, f, wk, false); c.restore(); } else RM.man(c, man.x, y, m, t, f, wk, false); RM.wear(was); };
+  me(); list.forEach(function(q){ car(c, q, o, s, t, d); });
+  if (calm && n > 3) [-1, 1].forEach(function(k){ var r = (room + k + Math.ceil(n / 3)) % Math.ceil(n / 3), m; for (m = 0; m < 3; m++) if (order[r * 3 + m] !== undefined) pic(order[r * 3 + m], Math.round(longOf(order[r * 3 + m]) * s * d)); });      /* the cars that come next are ready before they are asked for */
+  if (window.GARAGE2 && GARAGE2.near) GARAGE2.near(c, o); HOME_ROOM.front(c, w, h, o, t); work(t, calm && t - woke.t > .15);
   /* the name can be tapped, and an empty bay leads to the dealer */
-  var z = $("mgSign").style; z.left = o.x + B[0] * s + "px"; z.top = o.y + B[1] * s + "px"; z.width = Math.min(B[2] * s, o.fit || 1e9) + "px"; z.height = Math.max(44, B[3] * s) + "px"; var f = $("mgFree"), e1 = spot(n === 2 ? -side : 1), fx = clamp(o.x + e1[0] * s, 80, w - 80), show = n < 3 && calm && !up; f.style.display = show ? "block" : "none"; f.style.left = fx + "px"; f.style.top = o.y + 520 * s + "px";
+  var z = $("mgSign").style; z.left = o.x + B[0] * s + "px"; z.top = o.y + B[1] * s + "px"; z.width = Math.min(B[2] * s, o.fit || 1e9) + "px"; z.height = Math.max(44, B[3] * s) + "px"; var f = $("mgFree"), here = Math.min(3, n - room * 3), e1 = spot(Math.min(2, here)), fx = clamp(o.x + e1[0] * s, 80, w - 80), show = here < 3 && calm && Math.abs(fx - (o.x + e1[0] * s)) < 40; f.style.display = show ? "block" : "none"; f.style.left = fx + "px"; f.style.top = o.y + 520 * s + "px";
 }
 function loop(t){ raf = isOpen() ? requestAnimationFrame(loop) : 0; if (!raf) return; t = (t || performance.now()) / 1000; var dt = Math.min(.05, Math.max(0, t - last)); last = t; frame(t, dt); }
-function open(){ $("mgSign").blur(); at = vel = queued = 0; drag = cam = null; looks = {}; U.open("uiMyGarage"); render(); woke = { i:S.bodyIdx, t:performance.now() / 1000 + (HOME_ROOM.arrive() ? .9 : .15) }; if (!raf) loop(); }
+function open(){ $("mgSign").blur(); at = vel = queued = 0; drag = cam = null; looks = {}; U.open("uiMyGarage"); render(); room = roomOf(S.bodyIdx); gone = null; woke = { i:S.bodyIdx, t:performance.now() / 1000 + (HOME_ROOM.arrive() ? .9 : .15) }; if (!raf) loop(); }
 function close(){ U.close("uiMyGarage"); pics = {}; if (window.renderShowroom) renderShowroom(); U.sync(); }
-/* a finger holds the cars: they follow it, a flick or a third of the way brings the next one, and a short touch is a tap */
+/* a swipe goes to the next car, a short touch on a car picks it */
 var cv = $("mgCanvas"); cv.addEventListener("pointerdown", function(e){ if (drag) return; drag = { id:e.pointerId, x:e.offsetX, y:e.offsetY, from:at, moved:false, px:e.offsetX, pt:e.timeStamp, v:0 }; vel = 0; queued = 0; try{ cv.setPointerCapture(e.pointerId); }catch(q){} });
-cv.addEventListener("pointermove", function(e){ if (!drag || e.pointerId !== drag.id) return; var dx = e.offsetX - drag.x, bay = Math.max(120, cv.clientWidth * .36), n = order.length, a; if (!drag.moved && Math.abs(dx) < 9) return; if (!drag.moved){ drag.moved = true; drag.x += dx; dx = 0; } a = drag.from + dx / bay; var can = function(d){ return n > 2 || n === 2 && d === side; }; if (a < 0 && !can(1) || a > 0 && !can(-1)) a = a / (1 + Math.abs(a) * 6); at = clamp(a, -1.1, 1.1); var q = e.timeStamp - drag.pt; if (q > 0){ drag.v = lerp(drag.v, (e.offsetX - drag.px) / bay / q * 1000, .5); drag.px = e.offsetX; drag.pt = e.timeStamp; } });
+cv.addEventListener("pointermove", function(e){ if (!drag || e.pointerId !== drag.id) return; var dx = e.offsetX - drag.x, bay = Math.max(120, cv.clientWidth * .36), n = order.length; drag.dx = dx / bay; if (!drag.moved && Math.abs(dx) < 9) return; if (!drag.moved) drag.moved = true; var q = e.timeStamp - drag.pt; if (q > 0){ drag.v = lerp(drag.v, (e.offsetX - drag.px) / bay / q * 1000, .5); drag.px = e.offsetX; drag.pt = e.timeStamp; } });
 var let_go = function(e, off){
-  if (!drag || e.pointerId !== drag.id) return; var g = drag, v = e.timeStamp - g.pt > 90 ? 0 : clamp(g.v, -7, 7); if (g.moved){ var d = at + v * .12 < -.30 ? 1 : at + v * .12 > .30 ? -1 : 0, n = order.length; if (off || n === 2 && d !== side) d = 0; vel = v; if (d) step(d); drag = null; return; }
-  drag = null; if (off) return; var h = hits.slice().reverse().find(function(q){ return e.offsetX > q.x0 && e.offsetX < q.x1 && e.offsetY > q.y0 && e.offsetY < q.y1; }); if (Math.abs(at) < .2 && window.GARAGE2 && GARAGE2.tap(e.offsetX, e.offsetY, !!h)) return; if (!h || Math.abs(at) > .4) return; if (Math.abs(h.p) < .4) MENUS.go("look"); else step(h.p > 0 ? 1 : -1); };
+  if (!drag || e.pointerId !== drag.id) return; var g = drag, v = e.timeStamp - g.pt > 90 ? 0 : clamp(g.v, -7, 7); if (g.moved){ drag = null; var u = g.dx + v * .12, d = u < -.30 ? 1 : u > .30 ? -1 : 0; if (d && !off) step(d); return; }
+  drag = null; if (off) return; var h = hits.slice().reverse().find(function(q){ return e.offsetX > q.x0 && e.offsetX < q.x1 && e.offsetY > q.y0 && e.offsetY < q.y1; }); if (Math.abs(at) < .2 && window.GARAGE2 && GARAGE2.tap(e.offsetX, e.offsetY, !!h)) return; if (!h || Math.abs(at) > .4) return; if (h.i === S.bodyIdx) MENUS.go("look"); else take(h.i, order.indexOf(h.i) > order.indexOf(S.bodyIdx) ? 1 : -1); };
 cv.addEventListener("pointerup", function(e){ let_go(e); }); cv.addEventListener("pointercancel", function(e){ let_go(e, true); });
 $("mgPrev").addEventListener("click", function(){ step(-1); }); $("mgNext").addEventListener("click", function(){ step(1); }); $("mgClose").addEventListener("click", close); $("mgFix").addEventListener("click", function(){ MENUS.go("shop"); });
 $("mgGo").addEventListener("click", function(){ close(); $("uiDrive").click(); }); $("mgFree").addEventListener("click", function(){ close(); DEALER.open(); }); $("mgSign").addEventListener("click", function(){ close(); GARAGE.open("look", "saved"); GARAGE.name(); });

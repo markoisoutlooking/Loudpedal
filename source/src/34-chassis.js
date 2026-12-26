@@ -48,8 +48,12 @@ const CHASSIS = (function(){
   /* ---- how hard the driven wheels can push, in g ---- */
   function driveCap(shift, i, layout){                 /* shift: share of the weight that has moved back */
     const c = spec(i === undefined ? S.bodyIdx : i), d = layout || S.drivetrain, f = clamp(c.nose - shift, .12, .92), r = 1 - f;
-    return MU * .90 * (d === "awd" ? .84 * (hold(f, c.nose) * tyre(true) + hold(r, 1 - c.nose) * tyre(false)) : d === "fwd" ? hold(f, c.nose) * 1.02 * tyre(true) : hold(r, 1 - c.nose) * tyre(false));
+    return MU * .90 * (d === "awd" ? .84 * (hold(f, c.nose) * tyre(true) + hold(r, 1 - c.nose) * tyre(false)) : d === "fwd" ? hold(f, c.nose) * 1.02 * tyre(true) : 1.15 * hold(r, 1 - c.nose) * tyre(false));          /* a rear-drive car squats on its driven tires and they bite wider */
   }
+  /* tires that spin still push. A little spin costs grip; a lot of power behind it wins most of that back. over: how far the engine is past what they hold */
+  const spinPush = (over, v) => lerp(lerp(.86, 1.05, clamp(over / 3, 0, 1)), 1, clamp((Math.abs(v || 0) - 7) / 8, 0, 1));
+  /* once it rolls the rubber is warm and hooks up better than from a standstill */
+  const rolling = v => lerp(1, 1.16, clamp((Math.abs(v) - 7) / 14, 0, 1));
 
   /* ---- brakes ---- */
   const FACT = [{ fade:430 }, { fade:450 }, { fade:490 }, { fade:560 }];        /* by tier: quick cars leave the factory with better ones */
@@ -137,6 +141,6 @@ const CHASSIS = (function(){
     const got = Math.min(a, F);
     return { got:Math.sign(need) * Math.min(got, R * 1.25), F, R, overF:F > 0 ? a / F : 9, overR:R > 0 ? got / R : 9 };
   }
-  return { G, MU, spec, loads, front, rear, driveCap, brakes, brakeStep, sim, corner, kit, bite, heat, fail, THIN };
+  return { G, MU, spec, loads, front, rear, driveCap, spinPush, rolling, brakes, brakeStep, sim, corner, kit, bite, heat, fail, THIN };
 })();
 Object.assign(S, { brakeTempR:40, brakeFadeAt:430, brakeHeat:0, brakeFade:0, shiftW:0, loadF:0, loadR:0, slideF:0, slideR:0, lockF:0, lockR:0, spinW:0, absPulse:false, looseUntil:-9 });

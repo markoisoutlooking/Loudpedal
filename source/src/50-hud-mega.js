@@ -11,7 +11,7 @@ const ACHIEVEMENTS = [
   ["zero60",  "Launch artist",    () => { const r = rec(); return r.zero60 && r.zero60 < 5; }, "0-60 under 5 s"],
   ["licB",    "Licensed B",       () => S.license && S.license.B,        "Pass License B"],
   ["licS",    "Licensed S",       () => S.license && S.license.S,        "Pass License S"],
-  ["clean5k", "Clean hands",      () => S.distance > 5000 && S.crashes === 0, "5 km without a crash"],
+  ["clean5k", "Clean hands",      () => S.distance - (S.d0 || 0) > 5000 && S.crashes === 0, "5 km without a crash"],
   ["signal",  "Polite driver",    () => (S._sigUsed || 0) >= 5,          "Use turn signals 5 times"],
   ["rich",    "Cash up",          () => S.money >= 8000,                 "Hold $8,000"]
 ];
@@ -1398,10 +1398,10 @@ function resetMegaMode(){
   S.raceDone = false; S.conesHit = 0; S.autocrossTime = 0; S.lastGate = 0; S.cleanGates = 0; S.bendHitAt = -9; S.tandemScore = 0;
   S.meetScore = 0; S.meetRound = 0; S.meetTimer = 0; S.hype = 50;
   if (window.RIDE) RIDE.reset(); if (window.RESCUE) RESCUE.reset();
-  S.taxiState = "pickup"; S.taxiDist = 420; S.taxiFare = 0; S.taxiTimer = 0;
-  S.incidentDist = 700; S.fireOut = 0; callOut(); S.sprayLeft = 100; S.planeDist = 30; S.planeAlt = 0;
+  S.taxiState = "pickup"; S.taxiDist = (S.d0 || 0) + 420; S.taxiFare = 0; S.taxiTimer = 0;
+  S.incidentDist = (S.d0 || 0) + 700; S.fireOut = 0; callOut(); S.sprayLeft = 100; S.planeDist = 30; S.planeAlt = 0;
   S.trainTimer = 12; S.trainPassing = 0; S.bridgeGapAt = 520; S.bridgeDone = false;
-  S.fuelStationAt = 850; S.tollAt = 1400; S.tollPaid = false; S.cameraAt = 650;
+  S.fuelStationAt = 850; S.tollAt = 1400; S.tollPaid = false; S.cameraAt = (S.d0 || 0) + 650; RING.sync();
   S.weaveScore = 0; S.weaveCombo = 1; S.weaveTimer = 0; S.weaveContacts = 0; S.weaveBest = S.weaveBest||0;
   const mkOpp = (name, dist, lat, speed, color, style)=>({ name, dist, lat, speed, cruise:speed, color, style, braking:false, steer:0, yaw:0, phase:Math.random()*9 });
   if (S.mode === "airace" || S.mode === "championship"){
@@ -1432,7 +1432,7 @@ function megaObjective(){
     case "highway": return "Highway" + (S.tollAt > S.distance ? " · toll in " + roadFar(S.tollAt-S.distance) : "") + (S.fuelStationAt > S.distance ? " · gas in " + roadFar(S.fuelStationAt-S.distance) : "");
     case "weave": return "Highway Weave · score " + Math.round(S.weaveScore||0) + " · combo ×" + (S.weaveCombo||1).toFixed(1) +
       " · best " + Math.round(S.weaveBest||0);
-    case "mountain": return "Mountain · " + roadFar(S.distance)+ " driven";
+    case "mountain": return "Mountain · " + roadFar(S.distance - (S.d0 || 0))+ " driven";
     case "coast": return "Beach coast";
     case "runway": return "Runway · plane " + (S.planeDist>=S.distance?"ahead ":"behind ") + roadFar(Math.abs(S.planeDist-S.distance));
     case "stunt": return "Stunt park";
@@ -1537,7 +1537,7 @@ function megaPhysics(dt){
       say((pay > 420 ? "There in " + took + " s, that saved them! +" : "Patient stable after " + took + " s. +") + fmtMoney(payOf(pay)) + ". Next call ahead.");
       S.incidentDist = S.distance + 800 + Math.random()*500; callOut();
     };
-  } else if (!S.barnFound && (S.mode==="freeroam"||S.mode==="coast") && S.distance > S.barnAt && stopped){
+  } else if (!S.barnFound && (S.mode==="freeroam"||S.mode==="coast") && Math.abs(S.distance - S.barnAt) < 34 && stopped){
     ctxLabel = "Check the barn";
     ctxFn = ()=>{
       S.barnFound = true; $("barnText").textContent = "You found it. The barn is empty now.";
@@ -1548,6 +1548,7 @@ function megaPhysics(dt){
     };
   }
   if ((!ctxLabel || /barn/.test(ctxLabel)) && GAS.near() && S.fuel < 99){ ctxLabel = eng().electric ? "Pull in to charge" : "Pull in for gas"; ctxFn = GAS.pullIn; }
+  if (!ctxLabel && window.OUT){ const q = OUT.near(); if (q){ ctxLabel = "Pull in to " + q.say; ctxFn = () => OUT.enter(q.id); } }
   S.contextLabel = ctxLabel; S.contextAction = ctxFn;
   /* fire spraying (hold) */
   if (S.mode === "fire" && S.spraying && Math.abs(S.distance-S.incidentDist) < 40 && stopped && S.sprayLeft > 0){
@@ -1594,10 +1595,10 @@ function megaPhysics(dt){
       say("Ran the toll at " + roadPace(mph) + ". Fine " + fmtMoney(fine) + "!", true); crime(0.5, "Ran the toll");
       S.tollPaid = true;
     }
-    setTimeout(()=>{ S.tollAt = S.distance + 1600; S.tollPaid = false; }, 4000);
+    if (!RING.on()) setTimeout(()=>{ S.tollAt = S.distance + 1600; S.tollPaid = false; }, 4000);
   }
   /* fuel station / camera markers recycle */
-  if (S.distance > S.fuelStationAt + 220) S.fuelStationAt = S.distance + 1300 + Math.random()*900;
+  if (RING.on()) RING.sync(); else if (S.distance > S.fuelStationAt + 220) S.fuelStationAt = S.distance + 1300 + Math.random()*900;
   /* pedestrians */
   if (window.PEOPLE) PEOPLE.step(dt);
   else if (["city","coast","rushhour","taxi"].includes(S.mode)){
