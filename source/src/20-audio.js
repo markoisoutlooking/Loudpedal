@@ -834,14 +834,11 @@ function sndTone(freq, dur, gain, type, delay, freqEnd, pan, bus){
 }
 function beep(freq, dur, gain){ sndTone(freq||880, dur||0.09, gain||0.05, "sine", 0, null, 0, "ui"); }
 /* one click on each blink edge, a little higher when the lamp comes on. The car's year decides what clicks
-   (BLINK, 31a): a metal strip snapping, a relay, or the soft tock a computer plays through a speaker */
+   (BLINK, 31a): a metal strip snapping, a relay, or the tock a computer plays through a speaker. Sounds and levels: 24-sfx.
+   Measured 5 dB or more over the car's own engine, idling and flat out: any quieter and a phone hides it */
 function relayClick(on, kind){
-  if (!AC || !A || !S.sound) return;
-  const f = BLINK.of(BLINK.mine()), p = .9 + f.hz * .07; if (kind === undefined) kind = f.kind;
-  if (kind === 0){ burst({type:"bandpass", freq:(on ? 1350 : 900)*p, q:3, gain:0.045, dur:0.034}); sndTone((on ? 560 : 400)*p, 0.040, 0.013, "triangle", 0, null, 0, "ui"); return; }
-  if (kind === 2){ burst({type:"bandpass", freq:3100*p, q:4, gain:0.012, dur:0.010}); sndTone((on ? 960 : 760)*p, 0.030, 0.020, "sine", 0, null, 0, "ui"); return; }
-  burst({type:"bandpass", freq:on ? 2400 : 1750, q:5, gain:0.030, dur:0.022});
-  sndTone(on ? 1560 : 1180, 0.020, 0.010, "square", 0, null, 0, "ui");
+  const f = BLINK.of(BLINK.mine()); if (kind === undefined) kind = f.kind;
+  sfx(["blink_strip", "relay_click", "blink_chip"][kind], { rate:(.9 + f.hz * .07) * (on ? 1.06 : .84), gain:kind === 1 ? 1.6 : 1 });
 }
 function honk(dur, truck, opt){
   if (!AC || !A || !S.sound) return;

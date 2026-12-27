@@ -30,6 +30,7 @@ Read it before you start and once more before you hand over. When the owner poin
 - The same picture on two buttons, and old speedometer and key icons left in some places. Search the whole game for the old one.
 - White tire smoke hid the crash. None in crashes. Burnouts and skids may smoke.
 - Flames that looked like stickers. Fire and fumes are one cloud, from the pipe, by muffler and condition.
+- The blinker clicks played but nobody could hear them on the phone: 40 dB under the engine. Measure a new sound against the running engine, idling and flat out, before you call it done.
 - The same startup rev on every engine. Each engine starts, idles and pulls its own way.
 
 ## How we work
