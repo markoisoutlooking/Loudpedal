@@ -12,7 +12,7 @@
 const wetFx = window.wetFx = (() => {
   const R = Math.random, rnd = (a, b) => a + R() * (b - a), G = 9.81;
   let air = [], mist = [], level = 0, last = 0, seenMode = "", owed = new WeakMap(), heroPool = null, mudAt = -9;
-  const raining = () => (S.cond === "rain" || S.cond === "storm") && !["tunnel", "dyno", "mechanic", "meet"].includes(S.mode);
+  const raining = () => (S.cond === "rain" || S.cond === "storm") && !S.inTunnel && !["dyno", "mechanic", "meet"].includes(S.mode);
   const busy = () => PX.low || PX.coarse > 1 || (window.__fpsNow || 60) < 42;
   const dirtMode = () => S.mode === "offroad" || S.mode === "rally";
   /* what the ground beside the road is made of */
@@ -69,7 +69,9 @@ const wetFx = window.wetFx = (() => {
 
   /* one car. o: { ref, at, lat, v, axles:[rear, front] in metres from the middle, size, me } */
   function throwUp(o, dt, wet, near){
-    const v = Math.abs(o.v), run = v * dt; let d = owed.get(o.ref); if (!d) owed.set(o.ref, d = { s:0, p:0, m:0, h:0 });
+    const v = Math.abs(o.v), run = v * dt; let d = owed.get(o.ref); if (!d) owed.set(o.ref, d = { s:0, p:0, m:0, h:0, w:0 });
+    /* rain on a dirty car: brown water runs off the sills (50-hud takes the dirt off) */
+    if (o.dirt > .08 && raining()){ d.w = Math.min(4, d.w + dt * 26 * Math.min(1, .3 + o.dirt)); while (d.w >= 1){ d.w--; drop(o.at + rnd(o.axles[0] - .6, o.axles[1] + .5), rnd(.22, .34), o.lat + .06, v * rnd(.93, 1), 0, .04, rnd(.03, .06), 1); } }
     if (v < 2 && !(o.me && S.slip > .4)) return;
     const edge = tarmacEdge(), out = Math.abs(o.lat) > edge - .14, dirt = dirtMode() || S.mode !== "monster" && out && soft(o.at), few = busy() ? .5 : 1, cut = o.me ? 1 : .55;
     let pool = null, ax = 0; if (level > .25) for (const p of near) for (const a of o.axles) if (Math.abs(o.at + a - p.at) < p.len * .44 && Math.abs(o.lat - p.lat) < p.w / 2 + .16){ pool = p; ax = a; }
@@ -91,7 +93,7 @@ const wetFx = window.wetFx = (() => {
       while (d.m >= 1){ d.m--; const a = o.axles[R() < .72 ? 0 : 1], big = R() < .22;
         drop(o.at + a - rnd(.1, .34), rnd(.05, .3), o.lat + rnd(-.03, .10), v * rnd(.05, .62) - spin * rnd(1, 6), (R() < .4 ? rnd(2.6, 5.2) : rnd(.8, 3)) + spin * 1.8 + v * .07, rnd(-.12, .34), big ? rnd(.14, .25) : rnd(.06, .13), snow ? 3 : sand ? 2 : 1, 3);
         if (R() < .10) haze(o.at + a - .3, .2, o.lat, v * .4, rnd(.4, 1.2), .2, rnd(.8, 1.5), rnd(.5, .9), snow ? .5 : mud ? .85 : .6, R() < .6, snow ? 0 : sand ? 2 : 1); }
-      if (o.me && mud && !DBG.god){ S.dirtLevel = Math.min(1, (S.dirtLevel || 0) + dt * .008 * clamp(v / 10, 0, 1.5)); }
+      if (o.me && mud && !DBG.god && !raining()){ S.dirtLevel = Math.min(1, (S.dirtLevel || 0) + dt * .008 * clamp(v / 10, 0, 1.5)); }
       if (o.me && mud && v > 8 && S.time - mudAt > 1.1 && R() < dt * (.35 + spin)){ mudAt = S.time; if (window.WIPERS && WIPERS.splash) WIPERS.splash(1 + (R() * 3 | 0), "mud"); }
       return;
     }
@@ -110,8 +112,8 @@ const wetFx = window.wetFx = (() => {
     const wet = raining(); level = clamp(level + dt * (wet ? S.cond === "storm" ? .3 : .2 : -.03), 0, 1);      /* puddles fill in a few seconds and take half a minute to dry */
     if (!S.wreck && !S.airborne && !S.help){
       const X = x => (x - e.playerX) / e.ppm, near = poolsIn(S.distance - 14, S.distance + (e.VW - e.playerX) / e.ppm + 8);
-      throwUp({ ref:S, me:1, at:S.distance, lat:S.lat, v:S.speed, axles:[X(hero.wxR), X(hero.wxF)] }, dt, wet, near);
-      for (const t of S.opponents && S.opponents.length ? S.traffic.concat(S.opponents) : S.traffic){ const rel = (t.dist - S.distance) * e.ppm + e.playerX; if (rel < -60 || rel > e.VW + 90) continue; const l = t.len || 4.6; throwUp({ ref:t.ref || t, at:t.dist, lat:t.lat || 0, v:t.speed || 0, axles:[-l * .31, l * .31], size:l > 7 ? 1.7 : 1 }, dt, wet, near); }
+      throwUp({ ref:S, me:1, dirt:S.dirtLevel || 0, at:S.distance, lat:S.lat, v:S.speed, axles:[X(hero.wxR), X(hero.wxF)] }, dt, wet, near);
+      for (const t of S.opponents && S.opponents.length ? S.traffic.concat(S.opponents) : S.traffic){ const rel = (t.dist - S.distance) * e.ppm + e.playerX; if (rel < -60 || rel > e.VW + 90) continue; const l = t.len || 4.6; throwUp({ ref:t.ref || t, dirt:t.dirt || 0, at:t.dist, lat:t.lat || 0, v:t.speed || 0, axles:[-l * .31, l * .31], size:l > 7 ? 1.7 : 1 }, dt, wet, near); }
     }
   }
   function move(dt){
@@ -147,5 +149,5 @@ const wetFx = window.wetFx = (() => {
       if (any) c.fill(); }
     c.restore();
   }
-  return { pools, poolsIn, step, draw, level:() => level, count:() => [air.length, mist.length], kinds:() => air.reduce((n, p) => (n[p.kind]++, n), [0, 0, 0, 0]), clear(){ air = []; mist = []; } };
+  return { raining, pools, poolsIn, step, draw, level:() => level, count:() => [air.length, mist.length], kinds:() => air.reduce((n, p) => (n[p.kind]++, n), [0, 0, 0, 0]), clear(){ air = []; mist = []; } };
 })();

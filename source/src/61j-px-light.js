@@ -50,19 +50,18 @@ function pxlTick(cond, now){
 /* the one answer to "are the player's headlights on": S.headlights is "auto", "on" or "off" */
 /* a colored lamp still throws mostly light: half white, so the road stays easy to read */
 const PXL_WARM = {}, pxlWarm = h => PXL_WARM[h] || (PXL_WARM[h] = "#" + pxRGB(h).map(v => Math.round(v + (255 - v) * .55).toString(16).padStart(2, "0")).join(""));
-const pxlBlink = (time, hyper) => Math.floor((time || 0) * (hyper ? 6 : 3)) % 2 === 0;      /* same beat as the lamps, dash and relay click */
 const pxlInTunnel = d => S.mode === "tunnel" && d > 60 && ((d % 700) + 700) % 700 < 430;
 
 /* every car on the road this frame, where 65 is about to draw it */
 function pxlCars(q){
   const out = PXL.cars; out.length = 0;
   const add = (o, len, k) => { const A = PXA.of(o, len), L = len * q.ppm * (1 + (o.lat || 0) * .10) * A.grow, x = q.playerX + (o.dist - q.dist) * q.ppm; if (x + L < -260 || x - L > q.VW + 40) return; out.push(Object.assign({ x, L, gy:q.ground(o.dist) + (o.lat || 0) * q.lanePx, lat:o.lat || 0, yaw:0, fade:A.fade }, k)); };
-  for (const t of PXA.all("traffic")) add(t, t.len || 4.6, { brake:!!t.brakeLight, amber:!!t.hazard, sig:t.signal || 0, yaw:t.yaw || 0 });
+  for (const t of PXA.all("traffic")) add(t, t.len || 4.6, { brake:!!t.brakeLight, amber:!!t.hazard, sig:t.signal || 0, blink:BLINK.car(t), yaw:t.yaw || 0 });
   for (const o of S.rival ? [...(S.opponents || []), S.rival] : S.opponents || []) add(o, o.len || 4.6, {});
-  for (const o of S.movers || []) add(o, o.len, { cop:!!o.siren, brake:!!o.wreck, dead:o.wreck, amber:o.wreck, ph:o.phase, yaw:o.wreck ? 0 : o.yaw || 0 });
+  for (const o of S.movers || []) add(o, o.len, { cop:!!o.siren, brake:!!o.wreck, dead:o.wreck, amber:o.wreck, blink:BLINK.car(o), ph:o.phase, yaw:o.wreck ? 0 : o.yaw || 0 });
   for (const o of PXA.all("cops")) add(o, COP_LEN, { cop:!o.wreck, dead:o.wreck, brake:o.brake, ph:o.phase });
-  for (const o of S.things) if (!o.gone && (o.kind === "block" || o.kind === "copside")) add(o, 4.9, { cop:o.kind === "block" || !!S.chase, ph:o.dist }); else if (!o.gone && o.kind === "broken") add(o, 4.8, { dead:true, amber:true });
-  const b = BODIES[S.bodyIdx]; const hdx = window.HOMEFX && document.body.classList.contains("ui-home") ? HOMEFX.hero.dx * q.VW : 0; out.push({ hero:1, x:q.playerX + hdx, L:b.len * q.ppm * (1 + (S.lat || 0) * .10), gy:q.roadY0 + (S.lat || 0) * q.lanePx, air:(S.airY || 0) * q.ppm * .7, lat:S.lat || 0, yaw:S.wreck ? S.wreck.yaw || 0 : S.pull && S.pull.big ? S.pull.big.dir : S.airborne ? 0 : S.yaw || 0, rolls:!!(S.wreck && S.wreck.kind === "roll"), brake:(S.brake || 0) > .08, amber:!!S.hazard, sig:S.signal || 0, rev:effGear() < 0, hyper:!!(S.headlightOut || (S.damage || 0) > 55), off:!headlightsOn(true) || !!(S.wreck && S.wreck.kind === "roll") || !!(S.pull && S.pull.dark), one:P3D.mine(), lamp:S.look.lampCol, tailC:S.look.tailCol, far:S.look.lampFx === "far" });
+  for (const o of S.things) if (!o.gone && (o.kind === "block" || o.kind === "copside")) add(o, 4.9, { cop:o.kind === "block" || !!S.chase, ph:o.dist }); else if (!o.gone && o.kind === "broken") add(o, 4.8, { dead:true, amber:true, blink:BLINK.car(o) });
+  const b = BODIES[S.bodyIdx]; const hdx = window.HOMEFX && document.body.classList.contains("ui-home") ? HOMEFX.hero.dx * q.VW : 0; out.push({ hero:1, x:q.playerX + hdx, L:b.len * q.ppm * (1 + (S.lat || 0) * .10), gy:q.roadY0 + (S.lat || 0) * q.lanePx, air:(S.airY || 0) * q.ppm * .7, lat:S.lat || 0, yaw:S.wreck ? S.wreck.yaw || 0 : S.pull && S.pull.big ? S.pull.big.dir : S.airborne ? 0 : S.yaw || 0, rolls:!!(S.wreck && S.wreck.kind === "roll"), brake:(S.brake || 0) > .08, amber:!!S.hazard, sig:S.signal || 0, rev:effGear() < 0, blink:BLINK.me(), off:!headlightsOn(true) || !!(S.wreck && S.wreck.kind === "roll") || !!(S.pull && S.pull.dark), one:P3D.mine(), lamp:S.look.lampCol, tailC:S.look.tailCol, far:S.look.lampFx === "far" });
   return out;
 }
 
@@ -133,8 +132,8 @@ function pxLightWorld(c, q){
   for (const o of cars){ const a = pxlInTunnel(q.dist + (o.x - q.playerX) / ppm) ? .7 : n, big = Math.abs(o.yaw || 0) > .5, cw = big ? Math.cos(o.yaw) : 1, sw = big ? Math.sin(o.yaw) * .3 : 0; if (o.rolls) continue;
     if (!o.dead && (!o.off || o.brake)) disc(o.x - o.L * .56 * cw, o.gy - 1 - o.L * .56 * sw, o.L * (o.brake ? .42 : .26), o.tailC || "#ff3a28", (o.brake ? .80 : .42) * a, .42);
     if (o.rev) disc(o.x - o.L * .62, o.gy + 1, o.L * .44, "#f0f4ff", .62 * a, .42);
-    if ((o.amber || o.sig) && pxlBlink(S.time || now, o.hyper)) for (const side of o.amber ? [-1, 1] : [o.sig]) for (const e of [-.50, .50])   /* right = the side nearest you */
-      disc(o.x + o.L * e * cw, o.gy + o.L * e * sw + (side > 0 ? lanePx * .22 : -lanePx * .34), o.L * .26, "#ff9a28", (side > 0 ? .85 : .55) * a, .46);
+    if ((o.amber || o.sig) && o.blink) for (const side of o.amber ? [-1, 1] : [o.sig]) for (const e of [-.50, .50])   /* right = the side nearest you */
+      disc(o.x + o.L * e * cw, o.gy + o.L * e * sw + (side > 0 ? lanePx * .22 : -lanePx * .34), o.L * .26, "#ff9a28", (side > 0 ? .85 : .55) * a * o.blink, .46);
     if (o.cop){ const col = o.fl ? "#ff3428" : "#3a70ff", s = o.fl ? -1 : 1; disc(o.x + s * 34 * z, o.gy - 34 * z, 150 * z, col, .62 * Math.max(.45, a), .8); disc(o.x - s * 40 * z, o.gy + 4, 90 * z, o.fl ? "#3a70ff" : "#ff3428", .30 * a, .4); } }
   /* chasing police still out of view light the edge of the picture they come from */
   if (S.chase) for (const o of S.cops){ if (o.wreck) continue; const x = q.playerX + (o.dist - q.dist) * ppm; if (x > -10 || x < -900) continue; const f = Math.floor(now * 5 + o.phase) % 2; disc(-20, roadY0 - 26 * z, 150 * z, f ? "#ff3428" : "#3a70ff", .6 * n * (1 + x / 900), .9); }
@@ -204,7 +203,7 @@ function pxlWreck(raw, c, cx, gy, L, w0, e){
   c.globalCompositeOperation = "lighter";
   if (on && f > .05) (r.heads || []).forEach((p, i) => { if (!gone[i]) shine(p, Math.min(13, L * (.07 + .04 * f)), S.look.lampCol || "#fff0c0", .28 + .26 * f); });
   if (on && f < -.05) (r.tails || []).forEach((p, i) => { if (!goneT[i]) shine(p, Math.min(7, L * .06), S.look.tailCol || "#ff3024", .42); });
-  if (S.hazard && pxlBlink(S.time, true)) (f > 0 ? r.heads : r.tails || []).forEach(p => shine(p, Math.min(9, L * .07), "#ff9a28", .6));
+  if (S.hazard) (f > 0 ? r.heads : r.tails || []).forEach(p => shine(p, Math.min(9, L * .07), "#ff9a28", .6 * BLINK.me()));
   c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; return r;
 }
 const pxCarFineRaw = pxCarFine;
@@ -230,7 +229,8 @@ pxCarFine = function(c, x, gy, L, style, color, o){
   c.globalCompositeOperation = "lighter";
   if (on) lamps.forEach((p, i) => { shine(p, Math.min(i ? 9 : 13, L * (i ? .10 : .14)), lc, .50 * Math.max(.45, n)); });
   if ((on || o.brake) && !noTail) shine(tail, Math.min(o.brake ? 16 : 9, L * (o.brake ? .17 : .09)), o.tailCol || "#ff3024", o.brake ? .85 : .55);
-  if ((o.hazard || o.signal) && pxlBlink(o.time, o.hyper)) for (const sd of o.hazard ? [-1, 1] : [o.signal]) for (const p of r.ind ? sd > 0 ? r.ind.right : r.ind.left.slice(0, 1) : [lamps[sd > 0 ? 0 : lamps.length - 1], tail]) if (p) shine(p, Math.min(10, L * .085), "#ff9a28", sd > 0 ? .80 : .50);
+  const sig = o.hazard || o.signal ? o.blink !== undefined ? o.blink : BLINK.lv(style, o.time) : 0;
+  if (sig) for (const sd of o.hazard ? [-1, 1] : [o.signal]) for (const p of r.ind ? sd > 0 ? r.ind.right : r.ind.left.slice(0, 1) : [lamps[sd > 0 ? 0 : lamps.length - 1], tail]) if (p) shine(p, Math.min(10, L * .085), "#ff9a28", (sd > 0 ? .80 : .50) * sig);
   if (hero && r.ex) PXL.ex = r.ex.map(p => { const q = Math.hypot(p[2], p[3]) || 1; return [(p[0] - mid) / L, (p[1] - gy) / L, p[2] / q, p[3] / q]; });
   if (o.flame && r.ex) r.ex.forEach((p, i) => { shine(p, Math.min(18, L * .15), "#ffa04a", .8 * EXF.glow()); if (o.plume) return; const q = Math.hypot(p[2], p[3]) || 1; c.globalCompositeOperation = "source-over"; c.globalAlpha = fade; EXF.tongue(c, p[0], p[1], p[2] / q, p[3] / q, L, 1, { i, night:true }); c.globalCompositeOperation = "lighter"; });      /* the night must not dull a flame: it goes on after the dark */
   if (o.reverse) shine(r.rev || tail, Math.min(11, L * .10), "#eef4ff", .80);

@@ -833,10 +833,13 @@ function sndTone(freq, dur, gain, type, delay, freqEnd, pan, bus){
   o.start(t0); o.stop(t0+dur+0.05);
 }
 function beep(freq, dur, gain){ sndTone(freq||880, dur||0.09, gain||0.05, "sine", 0, null, 0, "ui"); }
-/* turn-signal relay: short mechanical click on each blink edge,
-   slightly higher pitch on the on-edge like a real flasher relay */
-function relayClick(on){
+/* one click on each blink edge, a little higher when the lamp comes on. The car's year decides what clicks
+   (BLINK, 31a): a metal strip snapping, a relay, or the soft tock a computer plays through a speaker */
+function relayClick(on, kind){
   if (!AC || !A || !S.sound) return;
+  const f = BLINK.of(BLINK.mine()), p = .9 + f.hz * .07; if (kind === undefined) kind = f.kind;
+  if (kind === 0){ burst({type:"bandpass", freq:(on ? 1350 : 900)*p, q:3, gain:0.045, dur:0.034}); sndTone((on ? 560 : 400)*p, 0.040, 0.013, "triangle", 0, null, 0, "ui"); return; }
+  if (kind === 2){ burst({type:"bandpass", freq:3100*p, q:4, gain:0.012, dur:0.010}); sndTone((on ? 960 : 760)*p, 0.030, 0.020, "sine", 0, null, 0, "ui"); return; }
   burst({type:"bandpass", freq:on ? 2400 : 1750, q:5, gain:0.030, dur:0.022});
   sndTone(on ? 1560 : 1180, 0.020, 0.010, "square", 0, null, 0, "ui");
 }

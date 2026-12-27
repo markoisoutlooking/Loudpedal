@@ -44,15 +44,15 @@ function physics(dt){
   if (Math.abs(S.steer) < 0.002 && steerTarget === 0) S.steer = 0;
   S.steerDrag *= Math.exp(-dt*2.2);
   if (S.flatTire && !S.blownWheel && spd0 > 3) S.steer += Math.sin(S.time*9) * 0.0016; // flat pulls + wobbles
-  /* turn signals: 1.5 Hz blink (hyperflash ~3 Hz if a lamp is out or
-     the car is badly damaged), relay click on each edge.
+  /* turn signals: every car flashes at its own speed (BLINK, 31a), a click on each edge.
      Auto-cancel 0.5 s after the wheel settles following a completed
      lane move/turn; a signal held while the target lane is blocked
      stays on (that is the point of signalling), and hazards are
      manual-only, never auto-cancelled. */
   {
-    const hyper = S.headlightOut || S.damage > 55;
-    const phase = Math.floor(S.time * (hyper ? 6 : 3)) % 2;
+    if ((S.signal || S.hazard) && !S._sigWas) BLINK.start();
+    S._sigWas = !!(S.signal || S.hazard);
+    const phase = BLINK.on() ? 0 : 1;
     if ((S.signal || S.hazard) && S.signalClick !== false && phase !== S._sigPhase
         && typeof relayClick === "function") relayClick(phase === 0);
     S._sigPhase = phase;
@@ -491,7 +491,7 @@ function physics(dt){
     }
     /* police personality: warns (light flash via hazard) — never rams */
     if (c.pers === "police" && Math.abs(pRel) < 30 && speedAbs > 31)
-      c.hazard = Math.floor(S.time*2)%2===0;
+      c.hazard = true;
     /* lane-change decisions: signal >=1.2s first, check gap, cooldown after */
     c.changeTimer -= dt; c.changeCooldown = Math.max(0, (c.changeCooldown || 0) - dt);
     const changing = Math.abs(c.targetLat - c.lat) > 0.02;

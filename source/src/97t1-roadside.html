@@ -198,7 +198,8 @@ function hero(dt){
   w.forEach(function(q, i){ var on = i !== iw || !G.off, p = body([q.X, q.Y]), y = nose ? p[1] : i === iw ? Math.max(q.r * .82, q.r - sag + Math.max(0, p[1] - q.Y - .03)) : q.r, wf = i === iw && !G.fresh ? G.flat : 0; if (i === iw && G.lift > .5) y = p[1] - .03; if (i === iw) G.wheelFlat = wf; if (on) wheel(q, p[0], y, { flat:wf, rot:G.rot[i], clean:i === iw && G.fresh }); else hub(q, p[0], p[1], { pads:G.pads, cal:G.calOff, hot:G.hot }); if (i === iw) G.hub = p; });
   hood(K, body);
   /* hazard lights */
-  if (G.hazard && T % .9 < .45){ var hy = K.at.ind; [["right", 0], ["right", 1]].forEach(function(z){ var p = hy[z[0]] && hy[z[0]][z[1]]; if (!p) return; var q = body([(p[0] - K.p - K.L / 2) / PM, (K.gy - p[1]) / PM]); c.fillStyle = "#ffa51f"; c.fillRect(X(q[0]) - s * .035, Y(q[1]) - s * .025, s * .07, s * .05); glow(X(q[0]), Y(q[1]), s * (back.night ? .8 : .42), "255,160,30", back.night ? .75 : .5); }); if (!G.tock) { G.tock = 1; if (G.quiet) snd("wiper1", { gain:.5, rate:2.4 }); } } else G.tock = 0;
+  var hz = G.hazard ? BLINK.lv(BLINK.mine(), T) : 0; if (G.hazard && G.tock !== (hz > .5)){ G.tock = hz > .5; if (G.quiet) relayClick(G.tock); }
+  if (hz){ var hy = K.at.ind, ga = c.globalAlpha; c.globalAlpha = ga * hz; [["right", 0], ["right", 1]].forEach(function(z){ var p = hy[z[0]] && hy[z[0]][z[1]]; if (!p) return; var q = body([(p[0] - K.p - K.L / 2) / PM, (K.gy - p[1]) / PM]); c.fillStyle = "#ffa51f"; c.fillRect(X(q[0]) - s * .035, Y(q[1]) - s * .025, s * .07, s * .05); glow(X(q[0]), Y(q[1]), s * (back.night ? .8 : .42), "255,160,30", back.night ? .75 : .5); }); c.globalAlpha = ga; }
 }
 
 /* ---------- the van and the tow truck ---------- */

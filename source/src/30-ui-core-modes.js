@@ -524,8 +524,7 @@ function refreshHUDCore(){
       const fill = $("fuelPillFill"); if (fill) fill.style.width = clamp(S.fuel,0,100) + "%";
     }
     /* telltales: only lit = needs attention; arrows blink with the lamps */
-    const hyper = S.headlightOut || S.damage > 55;
-    const blinkOn = Math.floor(S.time * (hyper ? 6 : 3)) % 2 === 0;   /* 1.5 Hz, hyperflash if damaged */
+    const blinkOn = BLINK.on();
     const setTell = (id, on, extra) => {
       const el = $(id); if (!el) return;
       const cls = "tell" + (id === "tellLeft" || id === "tellRight" ? " arrow" : id === "tellCel" ? " cel" : "")
@@ -1438,7 +1437,7 @@ function spawnTraffic(distOverride){
     color, style, variant, pers: persName, plate,
     len: pick[3], w: pick[4] * (0.98 + Math.random()*0.04), hScale: pick[5],
     finish: pickWeighted([["gloss",62],["satin",20],["matte",8],["faded",10]]),
-    dirt: Math.random() * (variant === "cargo van" || style === "truck" ? 0.55 : 0.3),
+    dirt: Math.random() * (variant === "cargo van" || style === "truck" ? 0.55 : 0.3) * (wetFx.raining() ? 0.2 : 1),
     roofCargo: (style === "suv" || style === "crossover" || variant === "wagon") && Math.random() < 0.12,
     spoiler: (style === "jdm" || style === "supercar" || variant === "coupe") && Math.random() < 0.55,
     passed:false, hit:false, hitCooldown:0, honkCooldown: Math.random()*4,

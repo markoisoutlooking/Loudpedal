@@ -1464,8 +1464,15 @@ function megaPhysics(dt){
   /* battery / dirt / coolant / fire / alarm */
   if (!S.engineOn) S.battery = clamp(S.battery - dt*0.004*(S.cond==="night"?2:1), 10.2, 12.8);
   else S.battery = clamp(S.battery + dt*0.02, 10.2, 12.8);
-  /* dirt: full in about 1.5 minutes off-road, 4 in rain or snow, 9 on dry road (at 40 mph) */
-  { const was = S.dirtLevel, rate = S.mode === "offroad" || S.mode === "rally" ? 0.012 : S.mode === "dyno" ? 0 : /rain|storm|snow/.test(S.cond) ? 0.0042 : 0.0019;
+  /* dirt: full in about 1.5 minutes off-road, 4 in snow, 9 on dry road (at 40 mph). Rain rinses it off, yours and
+     everybody's: a filthy car is clean in about 50 s, 30 in a storm, sooner at speed, slower where the wheels still throw mud */
+  if (wetFx.raining()){
+    const v = Math.min(1, Math.abs(S.speed)/25), k = dt*(S.cond === "storm" ? 0.028 : 0.017), was = S.dirtLevel;
+    for (const c of S.traffic || []) if (c.dirt) c.dirt = Math.max(0, c.dirt - k*1.4);
+    if (was > 0){ if (was > 0.35) S.rinsing = true;
+      S.dirtLevel = Math.max(0, was - k*(1 + 0.5*v)*(S.mode === "offroad" || S.mode === "rally" ? 1 - 0.45*v : 1));
+      if (!S.dirtLevel && S.rinsing){ S.rinsing = false; say("The rain washed your car clean."); } } }
+  else { const was = S.dirtLevel, rate = S.mode === "offroad" || S.mode === "rally" ? 0.012 : S.mode === "dyno" ? 0 : S.cond === "snow" ? 0.0042 : 0.0019;
     S.dirtLevel = clamp(was + dt*rate*Math.min(2, Math.abs(S.speed)/18), 0, 1);
     if (was < 0.6 && S.dirtLevel >= 0.6) say("Your car is filthy. The car wash is in the Garage."); }
   if (S.temp > 122 && !S.coolantLow && Math.random() < dt*0.05){ S.coolantLow = true; say("Coolant low — steam from the hood! Fix it in the Garage."); }
@@ -2049,7 +2056,7 @@ function initMegaUI(){
     S.sigTurnAcc = 0; S._sigSettle = 0; S.sigLat0 = S.lat; S.sigSince = S.time;
     if (S.signal){ S.hazard = false; S._sigUsed = (S._sigUsed || 0) + 1; }
     if (S.signalClick !== false) relayClick(!!S.signal);
-    S._sigPhase = Math.floor(S.time * ((S.headlightOut || S.damage > 55) ? 6 : 3)) % 2;
+    BLINK.start();
     syncSigBtns();
   };
   const sigBtn = (id, dir)=>{ const b = $(id); if (b) b.addEventListener("click",()=>setSignal(dir)); };
@@ -2061,7 +2068,7 @@ function initMegaUI(){
     if (S.hazard) S.signal = 0;
     if (!S.hazard) S.alarmOn = false;
     if (S.signalClick !== false) relayClick(!!S.hazard);
-    S._sigPhase = Math.floor(S.time * ((S.headlightOut || S.damage > 55) ? 6 : 3)) % 2;
+    BLINK.start();
     syncSigBtns();
   };
   $("hazardBtn").addEventListener("click", setHazard);

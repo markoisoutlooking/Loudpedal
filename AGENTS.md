@@ -1,7 +1,7 @@
 # Loud Pedal: guide for AI agents and people
 Loud Pedal is a realistic 2D pixel driving game that runs in a phone's browser, held sideways. It is plain HTML and JavaScript with no framework. Read this page before you change anything, then `MISTAKES.md` (faults the owner already pointed out) and `LOOK.md` (sizes, colors and shapes). It works for any coding agent: ChatGPT, Codex, Gemini, Cursor, Copilot, Claude or others.
 
-`main` holds the newest game, the build of December 26, 2026. Start from it. The pull requests numbered 2 to 6 were made for an older layout, so don't build on them.
+`main` holds the newest game, the build of December 27, 2026. Start from it. The pull requests numbered 2 to 6 were made for an older layout, so don't build on them.
 
 ## Where things are
 - `source/src/`: the real source, 300 numbered files that are joined in name order. All of them share one global scope, so a later file can wrap a function from an earlier one.
@@ -155,6 +155,7 @@ Area 3, car art, light and damage
 3. A pale, see-through block was seen once at the right edge of the screen on a phone. The cause isn't known.
 4. Not rated yet: a blown tire and bare rims up close.
 5. Leave the car drawings alone, 8. They are the best part of the game.
+6. New: turn signals follow the car's year. Every place that shows one asks `BLINK` in `31a-years.js` (`me()`, `car(o)`, `lv(style, t)`), so don't write a flash of your own. Rain takes dirt off (`50-hud-mega.js`, `wetFx.raining()` in `61p-px-wet.js`). Nobody has heard the three click sounds on a phone yet.
 
 Area 4, world, navigation, traffic and weather
 1. Potholes, 4: in Mountain and Desert the steering is bent within 20 seconds. Make them rarer, or let only hard hits bend it.

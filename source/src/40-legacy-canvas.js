@@ -358,7 +358,7 @@ function drawTaillight(ctx, cx, cy, tw, th, sgn, opts, env, u, detail){
     ctx.fillStyle = "rgba(40,4,4,.45)";
     for (let i=1;i<segs;i++) ctx.fillRect(cx-tw/2+tw*i/segs-0.6, cy-th/2, 1.2, th);
   }
-  const blinkOn = Math.floor((typeof S!=="undefined"?S.time:0)*3)%2===0;
+  const blinkOn = BLINK.lv(opts.style,S.time)>.5;
   const signaling = opts.hazard || (opts.signal && Math.sign(opts.signal) === sgn);
   if (signaling && blinkOn && !dead){
     ctx.fillStyle = "#ffb02e"; ctx.shadowColor = "rgba(255,176,46,.95)"; ctx.shadowBlur = u*0.08;
@@ -406,7 +406,7 @@ function drawHeadlight(ctx, cx, cy, tw, th, sgn, opts, env, u, detail){
     ctx.shadowBlur = 0;
   }
   const signaling = opts.hazard || (opts.signal && Math.sign(opts.signal) === sgn);
-  if (signaling && Math.floor((typeof S!=="undefined"?S.time:0)*3)%2===0 && !out){
+  if (signaling && BLINK.lv(opts.style,S.time)>.5 && !out){
     ctx.fillStyle = "#ffb02e"; ctx.shadowColor = "rgba(255,176,46,.95)"; ctx.shadowBlur = u*0.06;
     rr(ctx, cx+sgn*tw*0.36-tw*0.09, cy-th/2, tw*0.18, th, th*0.3); ctx.fill();
     ctx.shadowBlur = 0;
@@ -433,7 +433,7 @@ function drawMirror(ctx, mx, my, u, sgn, paint, env, detail, signalOn){
   if (detail){
     ctx.fillStyle = "rgba(255,255,255,.28)";
     carPoly(ctx, [[mx-u*0.03,my-u*0.026],[mx-u*0.005,my-u*0.026],[mx-u*0.025,my+u*0.026],[mx-u*0.04,my+u*0.026]], ctx.fillStyle);
-    if (signalOn && Math.floor((typeof S!=="undefined"?S.time:0)*3)%2===0){
+    if (signalOn && BLINK.lv(BLINK.mine(),S.time)>.5){
       ctx.fillStyle = "#ffb02e"; ctx.shadowColor="rgba(255,176,46,.9)"; ctx.shadowBlur=u*0.04;
       ctx.fillRect(mx-u*0.045, my+u*0.028, u*0.09, Math.max(1.4,u*0.010));
       ctx.shadowBlur = 0;
@@ -496,7 +496,7 @@ function drawCarRear(ctx, x, y, w, color, opts){
   const paint = styleName === "police" ? "#e8ecf1" : color;
   const PS = paintSet(paint, env);
   const wheelStyle = WHEEL_STYLES[opts.wheelIdx || 0];
-  const blinkOn = Math.floor((typeof S!=="undefined"?S.time:0)*3)%2===0;
+  const blinkOn = BLINK.lv(opts.style,S.time)>.5;
 
   /* ---- ground: wet reflection, contact AO, spray, underglow ---- */
   if (env.wet || env.night){

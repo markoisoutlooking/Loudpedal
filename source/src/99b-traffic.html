@@ -92,7 +92,7 @@ API.step = function(dt, me){
     c.yaw = clamp((c.lat - lb) / MX(dt, .001) * .16 * clamp(6 / MX(c.speed, 2), .5, 1.6), -.24, .24);
     /* the driver you hit */
     if (c.hitAt !== undefined && !c.sore){ c.sore = 1; ev("hit", c); if (c.honkCooldown <= 0 || c.hitBy > 4){ c.honkCooldown = 5; if (typeof honk === "function") honk(.8, truck); } if (c.hitBy > 5) c.parkT = S.time + .01; } if (c.hitAt !== undefined && S.time - c.hitAt > 6 && !c.parkT){ c.hitAt = undefined; c.sore = 0; }
-    c.hazard = !!(c.parkT || c.hurt || hurt && rel < -2 && rel > -55 && c.speed < 7 && S.speed < 5 || S.hazard && rel < -4 && rel > -34 && AB(c.lat - S.lat) < .6 || c.pers === "police" && AB(rel) < 30 && me > 31 && Math.floor(S.time * 2) % 2 === 0);
+    c.hazard = !!(c.parkT || c.hurt || hurt && rel < -2 && rel > -55 && c.speed < 7 && S.speed < 5 || S.hazard && rel < -4 && rel > -34 && AB(c.lat - S.lat) < .6 || c.pers === "police" && AB(rel) < 30 && me > 31);
     if (rel < (me < 9 ? -120 : -45) || rel > 340 || S.chase && S.lastBlockAt && AB(c.dist - S.lastBlockAt) < 30 && rel > 60){ T.splice(i, 1); continue; }
     /* you are in the way */
     var bg = S.distance - c.dist - YOU.hl - c._sb.hl; if (AB(S.lat - c.lat) < .42 && bg > 0 && bg < 11 && S.speed < 2.5 && c.speed < 2 && !c.atRed && !S.help && !hurt){ c.queue = (c.queue || 0) + dt; if (c.queue > 3.5 && c.honkCooldown <= 0){ c.honkCooldown = 6 + R() * 6; if (typeof honk === "function") honk(.5, truck); ev("block", c); } } else { if (c.honkCooldown <= 0 && bg > 1 && bg < 9 && AB(S.lat - c.lat) < .5 && S.speed < c.speed - 3 && S.speed > 2){ c.honkCooldown = 6 + R() * 5; if (typeof honk === "function") honk(.5, truck); ev("cut", c); } c.queue = 0; }
