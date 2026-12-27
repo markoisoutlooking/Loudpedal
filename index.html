@@ -4220,12 +4220,8 @@ function sndTone(freq, dur, gain, type, delay, freqEnd, pan, bus){
 }
 function beep(freq, dur, gain){ sndTone(freq||880, dur||0.09, gain||0.05, "sine", 0, null, 0, "ui"); }
 function relayClick(on, kind){
-  if (!AC || !A || !S.sound) return;
-  const f = BLINK.of(BLINK.mine()), p = .9 + f.hz * .07; if (kind === undefined) kind = f.kind;
-  if (kind === 0){ burst({type:"bandpass", freq:(on ? 1350 : 900)*p, q:3, gain:0.045, dur:0.034}); sndTone((on ? 560 : 400)*p, 0.040, 0.013, "triangle", 0, null, 0, "ui"); return; }
-  if (kind === 2){ burst({type:"bandpass", freq:3100*p, q:4, gain:0.012, dur:0.010}); sndTone((on ? 960 : 760)*p, 0.030, 0.020, "sine", 0, null, 0, "ui"); return; }
-  burst({type:"bandpass", freq:on ? 2400 : 1750, q:5, gain:0.030, dur:0.022});
-  sndTone(on ? 1560 : 1180, 0.020, 0.010, "square", 0, null, 0, "ui");
+  const f = BLINK.of(BLINK.mine()); if (kind === undefined) kind = f.kind;
+  sfx(["blink_strip", "relay_click", "blink_chip"][kind], { rate:(.9 + f.hz * .07) * (on ? 1.06 : .84), gain:kind === 1 ? 1.6 : 1 });
 }
 function honk(dur, truck, opt){
   if (!AC || !A || !S.sound) return;
@@ -5648,6 +5644,8 @@ function sfxBankCore(h){
     crank_flap:[0.12, k => { k.nz(0, 0.05, 1300, 700, 0.9, 1.2, 0.0006, 0.010); k.thud(0, 260, 0.6, 0.009); }],      /* loose end of a torn belt */
     crank_fire:[0.34, k => { k.nz(0, 0.03, 2200, 900, 0.7, 1.0, 0.0006, 0.007); k.thud(0, 142, 1.4, 0.036); k.nz(0, 0.24, 720, 280, 0.8, 1.2, 0.0015, 0.045); k.nz(0.05, 0.22, 430, 230, 1.1, 0.45, 0.01, 0.05); }],      /* one cylinder lights */
     crank_fire_dsl:[0.32, k => { k.hit(0, 760, 0.45, 0.018, PLATE); k.hit(0, 1830, 0.20, 0.010, PLATE); k.nz(0, 0.03, 2600, 1300, 0.8, 1.1, 0.0004, 0.006); k.thud(0, 134, 1.4, 0.038); k.nz(0, 0.22, 620, 260, 0.8, 1.0, 0.0015, 0.045); }],
+    blink_strip:[0.10, k => { k.hit(0, 1020, 0.50, 0.012, PLATE); k.nz(0, 0.015, 1900, 0, 1, 1.0, 0.0004, 0.004); k.thud(0, 310, 0.50, 0.010); k.hit(0.014, 760, 0.25, 0.010, PLATE); }],
+    blink_chip:[0.10, k => { k.tn(0, 0.08, 1080, 1020, [1,0.35,0.12], 0.60, 0.0008, 0.016); k.nz(0, 0.006, 3400, 0, 1, 0.6, 0.0002, 0.002); }],
     relay_click:[0.07, k => { k.hit(0, 1950, 0.50, 0.006, PLATE); k.nz(0, 0.012, 2700, 0, 1, 1.0, 0.0003, 0.003); k.thud(0, 330, 0.45, 0.007); k.hit(0.022, 1500, 0.22, 0.005, PLATE); }],
     glow_relay:[0.16, k => { k.thud(0, 240, 0.8, 0.012); k.hit(0, 1050, 0.40, 0.010, PLATE); k.nz(0, 0.02, 1900, 0, 0.9, 0.8, 0.0004, 0.004); }],
     engine_blow:[2.4, k => {                 /* a rod goes through the block: bang, metal, parts bouncing, a long hiss */
@@ -5755,11 +5753,11 @@ const SFX = {
   logo_in:[0.60], neon_on:[0.34], paint_sweep:[0.29,1], car_sold:[0.70,1],
   car_in:[0.42,1], lights:[0.40,1], paint:[0.30,1], key_turn:[0.55], start_button:[0.42], ev_on:[0.42],
   starter_in:[0.60], starter_off:[0.26], crank_beat:[0.62], crank_beat_dsl:[0.74], crank_beat_rot:[0.60], crank_leak:[0.34], crank_gurgle:[0.52], crank_knock:[0.62], crank_clank:[0.70], crank_scrape:[0.34],
-  crank_jam:[0.95], crank_flap:[0.50], crank_fire:[0.88], crank_fire_dsl:[0.88], relay_click:[0.62], glow_relay:[0.40], wiper1:[0.13], wiper2:[0.13], wiper_dry:[0.15],
+  crank_jam:[0.95], crank_flap:[0.50], crank_fire:[0.88], crank_fire_dsl:[0.88], relay_click:[0.62], blink_strip:[0.88], blink_chip:[0.48], glow_relay:[0.40], wiper1:[0.13], wiper2:[0.13], wiper_dry:[0.15],
   belt_chirp:[0.30], cough1:[0.80], cough2:[0.80], misfire1:[0.95], misfire2:[0.95], title_start:[0.80,1], shift_slush:[0.62], shift_dct:[0.50], shift_race:[0.72], shift_air:[0.60], shift_iron:[0.66],
   pothole:[0.85], engine_blow:[1.00], belt_snap:[0.75], box_break:[0.90], nozzle:[0.55,1], pump_click:[0.60,1], beeper:[0.26], winch:[0.50]
 };
-const SFX_FIRST = ["tap","ok","no","buy","coin","shift_auto","shift_1","shift_2","shift_3","shift_seq","grind","bov1","bov2","flutter","tyre_chirp","pothole","handbrake","hb_drop","cash","tick","skid","star_up","tire_pop"];
+const SFX_FIRST = ["tap","ok","no","buy","coin","shift_auto","shift_1","shift_2","shift_3","shift_seq","grind","bov1","bov2","flutter","tyre_chirp","pothole","handbrake","hb_drop","cash","tick","skid","star_up","tire_pop","relay_click","blink_strip","blink_chip"];
 const SFXQ = { at:{}, ui:-9, on:{} };
 function sfx(name, o){
   const v = SFX[name]; if (!v || !AC || !A || !S.sound) return false;
