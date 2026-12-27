@@ -80,7 +80,7 @@
     const gy = groundAt(t.dist) + (t.lat || 0) * lanePx, A = PXA.of(t, lenM);
     pxCarFine(c, x, gy, L, t.style || "sedan", t.color || "#94a3b8", { fade:A.fade, grow:A.grow,
       spin: t.ref || t, wheelRot: t.dist / 0.33 + (t.phase || 0), brake: !!t.brakeLight,
-      signal: t.signal || 0, hazard: !!t.hazard, time: blinkT, night,
+      signal: t.signal || 0, hazard: !!t.hazard, blink: BLINK.car(t), time: blinkT, night,
       lights: night || cond === "rain" || cond === "storm" || cond === "fog" || cond === "sunset",
       finish: t.finish, dirt: t.dirt, spoiler: t.spoiler, roofCargo: t.roofCargo,
       yaw: (t.yaw || 0) * 1.1, lenM, hurt: (t.ref || t)._burnt ? [3, 0, 0, 0, 1, 3] : (t.ref || t)._burn ? BURN.soon(t.ref || t, L, t.style || "sedan", t.color || "#94a3b8", Object.assign({ yaw:(t.yaw || 0) * 1.1 }, look), [3, 0, 0, 0, 1, 3]) : (t.ref || t)._hurt, speed: t.speed, seed: (t.phase || 0) * 10, wet: cond === "rain" || cond === "storm",
@@ -141,7 +141,7 @@
     body.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), {
       spin: S, wheelRot: (onDyno ? S.dynoDist : dist) / 0.33, flat:S.flatTire ? { at:S.blownWheel || "f", wear:S.rimWear || 0 } : null, wheelspin: onDyno || S.uiPaused || (S.throttle || 0) < 0.3 || (S.slip || 0) < 0.3 ? 0 : S.slip, drive: S.drivetrain,
       locked: onDyno ? (S.drivetrain === "awd" ? "" : S.drivetrain === "fwd" ? "r" : "f") : Math.abs(S.speed) < 2 ? "" : S.handbrake ? "r" : !absNow() && (S.brake || 0) > 0.85 && (S.slip || 0) > 0.6 ? "f" : "", brake: (S.brake || 0) > 0.08,
-      signal: S.signal || 0, hazard: !!S.hazard, hyper: !!(S.headlightOut || (S.damage || 0) > 55),
+      signal: S.signal || 0, hazard: !!S.hazard, blink: BLINK.me(),
       reverse: effGear() < 0, time: blinkT, night,
       lights: beams,
       speed: onDyno ? S.dynoV : S.speed, seed: 7, wet: cond === "rain" || cond === "storm",

@@ -891,11 +891,11 @@ function pxCar(c, x, gy, L, style, color, o){
       setT(dx * f, dyF * f + bob); if (pitch) c.transform(1, -pitch, 0, 1, 0, 0); c.drawImage(pxSection(sp, front, band), -L / 2 - sp.pad, -sp.g0); c.restore(); } }
   setT(0, bob); if (pitch) c.transform(1, -pitch, 0, 1, 0, 0);
   const bx = -L / 2 - sp.pad, by = -sp.g0; c.drawImage(sp.cv, bx, by);
-  const blink = Math.floor((o.time || 0) * (o.hyper ? 6 : 3)) % 2 === 0, sig = (o.hazard || o.signal) && blink;
+  const sig = o.hazard || o.signal ? o.blink !== undefined ? o.blink : BLINK.lv(style, o.time) : 0;
   if (o.lights){ c.drawImage(pxOverlay(sp, "head", o.lampCol), bx, by); c.drawImage(pxOverlay(sp, "run"), bx, by); }
   if (o.brake) c.drawImage(pxOverlay(sp, "brake"), bx, by);
   if (o.reverse) c.drawImage(pxOverlay(sp, "rev"), bx, by);
-  if (sig){ c.drawImage(pxOverlay(sp, "sigF"), bx, by); c.drawImage(pxOverlay(sp, "sigR"), bx, by); }
+  if (sig){ const ga = c.globalAlpha; c.globalAlpha = ga * sig; c.drawImage(pxOverlay(sp, "sigF"), bx, by); c.drawImage(pxOverlay(sp, "sigR"), bx, by); c.globalAlpha = ga; }
   const tailY = -Math.round(M.sh[0][1] * .9 * k), noseY = -Math.round((M.sh[M.sh.length-1][1] - 8) * k);
   if (o.brake && (o.night || o.lights)){ c.fillStyle = "rgba(255,50,36,.22)"; c.fillRect(-L / 2 - 9 * U, tailY - 5 * U, 13 * U, 11 * U); c.fillStyle = "rgba(255,50,36,.20)"; c.fillRect(-L / 2 - 5 * U, tailY - 3 * U, 9 * U, 7 * U); }
   if (o.lights && o.night){ if (U === 1){ c.fillStyle = "rgba(255,240,190,.30)"; c.fillRect(L / 2 - 6, noseY - 3, 11, 7); }

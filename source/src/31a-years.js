@@ -18,6 +18,38 @@
   for (const b of BODIES) b.year = YEARS[b.style] || (YEARS[b.like] || 2015);
 })();
 
+/* ================================================================
+   BLINK: how a car's turn signals flash. One answer for the lamps, the dash,
+   the click, the mirror and the map. It follows from the car's year:
+     to 1985    a metal strip that heats up and bends: slow, 61 to 76 a minute
+     to 2007    a relay: 80 to 94
+     since 2008 a computer with LED lamps: 97 to 119, hard on and off
+   Bulbs glow up and fade out. The law allows 60 to 120 a minute.
+   A lamp out: the old strip gets less current and slows down, the rest double up.
+   ================================================================ */
+const BLINK = (() => {
+  const memo = new Map(), BY = [[1985, 1934, 61, 6, 9], [2007, 1986, 80, 5, 9], [9999, 2008, 97, 8, 14]], SPAN = [51, 21, 17];
+  /* { hz, kind: 0 strip, 1 relay, 2 computer }. Newer is quicker, and every model has its own (.2925 keeps all 64 apart) */
+  function of(style){
+    let f = memo.get(style); if (f) return f;
+    const i = BODIES.findIndex(b => b.style === style), y = i < 0 ? 2012 : BODIES[i].year, kind = BY.findIndex(q => y <= q[0]), q = BY[kind];
+    memo.set(style, f = { hz:(q[2] + clamp((y - q[1]) / SPAN[kind], 0, 1) * q[3] + i * .2925 % 1 * q[4]) / 60, kind }); return f;
+  }
+  /* seconds into this flash and how long the lamp stays on. seed: another car of the same model, a hair off and out of step */
+  function at(f, t, seed, hurt){ const hz = f.hz * (1 + (seed * .37 % 1) * .05) * (hurt ? f.kind ? 2 : .55 : 1), n = t * hz + seed; return [(n - Math.floor(n)) / hz, .52 / hz]; }
+  /* brightness 0 to 1 */
+  function lv(style, t, seed, hurt){
+    const f = of(style), [s, on] = at(f, t || 0, seed || 0, hurt); if (f.kind === 2) return s < on ? 1 : 0;
+    return s < on ? Math.min(1, .25 + s / .08) : Math.max(0, 1 - (s - on) / .14);
+  }
+  const mine = () => BODIES[S.bodyIdx].style, since = () => S.time - (S._sigT0 || 0), hurt = () => S.headlightOut || S.damage > 55;
+  return { of, lv, mine,
+    car:o => lv(o.kind === "ambulance" ? "van" : o.style || o.kind, S.time, o.phase, false),
+    me:() => lv(mine(), since(), 0, hurt()),
+    on(){ const q = at(of(mine()), since(), 0, hurt()); return q[0] < q[1]; },
+    start(){ S._sigT0 = S.time; S._sigPhase = 0; } };          /* the first flash comes with the press */
+})();
+
 /* from, to = the years it was made (to 0 = still is); bore and stroke in mm; cc only where bore and stroke don't give it;
    cr = compression; valves per cylinder; kg = weight of the bare engine; breath = how the air gets in; story = one or two lines */
 const ENGINE_FACTS = {

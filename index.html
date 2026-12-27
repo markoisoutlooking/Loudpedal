@@ -4219,8 +4219,11 @@ function sndTone(freq, dur, gain, type, delay, freqEnd, pan, bus){
   o.start(t0); o.stop(t0+dur+0.05);
 }
 function beep(freq, dur, gain){ sndTone(freq||880, dur||0.09, gain||0.05, "sine", 0, null, 0, "ui"); }
-function relayClick(on){
+function relayClick(on, kind){
   if (!AC || !A || !S.sound) return;
+  const f = BLINK.of(BLINK.mine()), p = .9 + f.hz * .07; if (kind === undefined) kind = f.kind;
+  if (kind === 0){ burst({type:"bandpass", freq:(on ? 1350 : 900)*p, q:3, gain:0.045, dur:0.034}); sndTone((on ? 560 : 400)*p, 0.040, 0.013, "triangle", 0, null, 0, "ui"); return; }
+  if (kind === 2){ burst({type:"bandpass", freq:3100*p, q:4, gain:0.012, dur:0.010}); sndTone((on ? 960 : 760)*p, 0.030, 0.020, "sine", 0, null, 0, "ui"); return; }
   burst({type:"bandpass", freq:on ? 2400 : 1750, q:5, gain:0.030, dur:0.022});
   sndTone(on ? 1560 : 1180, 0.020, 0.010, "square", 0, null, 0, "ui");
 }
@@ -6542,8 +6545,7 @@ function refreshHUDCore(){
       const el = $("fuelPillVal"); if (el && el.textContent !== fv) el.textContent = fv;
       const fill = $("fuelPillFill"); if (fill) fill.style.width = clamp(S.fuel,0,100) + "%";
     }
-    const hyper = S.headlightOut || S.damage > 55;
-    const blinkOn = Math.floor(S.time * (hyper ? 6 : 3)) % 2 === 0;   /* 1.5 Hz, hyperflash if damaged */
+    const blinkOn = BLINK.on();
     const setTell = (id, on, extra) => {
       const el = $(id); if (!el) return;
       const cls = "tell" + (id === "tellLeft" || id === "tellRight" ? " arrow" : id === "tellCel" ? " cel" : "")
@@ -7381,7 +7383,7 @@ function spawnTraffic(distOverride){
     color, style, variant, pers: persName, plate,
     len: pick[3], w: pick[4] * (0.98 + Math.random()*0.04), hScale: pick[5],
     finish: pickWeighted([["gloss",62],["satin",20],["matte",8],["faded",10]]),
-    dirt: Math.random() * (variant === "cargo van" || style === "truck" ? 0.55 : 0.3),
+    dirt: Math.random() * (variant === "cargo van" || style === "truck" ? 0.55 : 0.3) * (wetFx.raining() ? 0.2 : 1),
     roofCargo: (style === "suv" || style === "crossover" || variant === "wagon") && Math.random() < 0.12,
     spoiler: (style === "jdm" || style === "supercar" || variant === "coupe") && Math.random() < 0.55,
     passed:false, hit:false, hitCooldown:0, honkCooldown: Math.random()*4,
@@ -7461,6 +7463,26 @@ const EMBLEMS = (() => { const art = {}, made = {}; let n = 0; for (const id in 
     track:2021, perfwagon:2021, pickup_crew:2021, gt_brake:2021, hyperion:2022, evhatch:2022, muscle_mk2:2022, gt_four:2022, trackhyper:2023, gt_ring:2023, jdm_neo:2024, pickup_volt:2024, supercar_elettra:2024, evhyper:2025
   };
   for (const b of BODIES) b.year = YEARS[b.style] || (YEARS[b.like] || 2015);
+})();
+
+const BLINK = (() => {
+  const memo = new Map(), BY = [[1985, 1934, 61, 6, 9], [2007, 1986, 80, 5, 9], [9999, 2008, 97, 8, 14]], SPAN = [51, 21, 17];
+  function of(style){
+    let f = memo.get(style); if (f) return f;
+    const i = BODIES.findIndex(b => b.style === style), y = i < 0 ? 2012 : BODIES[i].year, kind = BY.findIndex(q => y <= q[0]), q = BY[kind];
+    memo.set(style, f = { hz:(q[2] + clamp((y - q[1]) / SPAN[kind], 0, 1) * q[3] + i * .2925 % 1 * q[4]) / 60, kind }); return f;
+  }
+  function at(f, t, seed, hurt){ const hz = f.hz * (1 + (seed * .37 % 1) * .05) * (hurt ? f.kind ? 2 : .55 : 1), n = t * hz + seed; return [(n - Math.floor(n)) / hz, .52 / hz]; }
+  function lv(style, t, seed, hurt){
+    const f = of(style), [s, on] = at(f, t || 0, seed || 0, hurt); if (f.kind === 2) return s < on ? 1 : 0;
+    return s < on ? Math.min(1, .25 + s / .08) : Math.max(0, 1 - (s - on) / .14);
+  }
+  const mine = () => BODIES[S.bodyIdx].style, since = () => S.time - (S._sigT0 || 0), hurt = () => S.headlightOut || S.damage > 55;
+  return { of, lv, mine,
+    car:o => lv(o.kind === "ambulance" ? "van" : o.style || o.kind, S.time, o.phase, false),
+    me:() => lv(mine(), since(), 0, hurt()),
+    on(){ const q = at(of(mine()), since(), 0, hurt()); return q[0] < q[1]; },
+    start(){ S._sigT0 = S.time; S._sigPhase = 0; } };          /* the first flash comes with the press */
 })();
 
 const ENGINE_FACTS = {
@@ -7650,8 +7672,9 @@ function physics(dt){
   S.steerDrag *= Math.exp(-dt*2.2);
   if (S.flatTire && !S.blownWheel && spd0 > 3) S.steer += Math.sin(S.time*9) * 0.0016; // flat pulls + wobbles
   {
-    const hyper = S.headlightOut || S.damage > 55;
-    const phase = Math.floor(S.time * (hyper ? 6 : 3)) % 2;
+    if ((S.signal || S.hazard) && !S._sigWas) BLINK.start();
+    S._sigWas = !!(S.signal || S.hazard);
+    const phase = BLINK.on() ? 0 : 1;
     if ((S.signal || S.hazard) && S.signalClick !== false && phase !== S._sigPhase
         && typeof relayClick === "function") relayClick(phase === 0);
     S._sigPhase = phase;
@@ -8034,7 +8057,7 @@ function physics(dt){
       }
     }
     if (c.pers === "police" && Math.abs(pRel) < 30 && speedAbs > 31)
-      c.hazard = Math.floor(S.time*2)%2===0;
+      c.hazard = true;
     c.changeTimer -= dt; c.changeCooldown = Math.max(0, (c.changeCooldown || 0) - dt);
     const changing = Math.abs(c.targetLat - c.lat) > 0.02;
     if (!changing && c.signalTimer <= 0 && c.changeTimer <= 0 && c.changeCooldown <= 0
@@ -9389,7 +9412,7 @@ function drawTaillight(ctx, cx, cy, tw, th, sgn, opts, env, u, detail){
     ctx.fillStyle = "rgba(40,4,4,.45)";
     for (let i=1;i<segs;i++) ctx.fillRect(cx-tw/2+tw*i/segs-0.6, cy-th/2, 1.2, th);
   }
-  const blinkOn = Math.floor((typeof S!=="undefined"?S.time:0)*3)%2===0;
+  const blinkOn = BLINK.lv(opts.style,S.time)>.5;
   const signaling = opts.hazard || (opts.signal && Math.sign(opts.signal) === sgn);
   if (signaling && blinkOn && !dead){
     ctx.fillStyle = "#ffb02e"; ctx.shadowColor = "rgba(255,176,46,.95)"; ctx.shadowBlur = u*0.08;
@@ -9435,7 +9458,7 @@ function drawHeadlight(ctx, cx, cy, tw, th, sgn, opts, env, u, detail){
     ctx.shadowBlur = 0;
   }
   const signaling = opts.hazard || (opts.signal && Math.sign(opts.signal) === sgn);
-  if (signaling && Math.floor((typeof S!=="undefined"?S.time:0)*3)%2===0 && !out){
+  if (signaling && BLINK.lv(opts.style,S.time)>.5 && !out){
     ctx.fillStyle = "#ffb02e"; ctx.shadowColor = "rgba(255,176,46,.95)"; ctx.shadowBlur = u*0.06;
     rr(ctx, cx+sgn*tw*0.36-tw*0.09, cy-th/2, tw*0.18, th, th*0.3); ctx.fill();
     ctx.shadowBlur = 0;
@@ -9459,7 +9482,7 @@ function drawMirror(ctx, mx, my, u, sgn, paint, env, detail, signalOn){
   if (detail){
     ctx.fillStyle = "rgba(255,255,255,.28)";
     carPoly(ctx, [[mx-u*0.03,my-u*0.026],[mx-u*0.005,my-u*0.026],[mx-u*0.025,my+u*0.026],[mx-u*0.04,my+u*0.026]], ctx.fillStyle);
-    if (signalOn && Math.floor((typeof S!=="undefined"?S.time:0)*3)%2===0){
+    if (signalOn && BLINK.lv(BLINK.mine(),S.time)>.5){
       ctx.fillStyle = "#ffb02e"; ctx.shadowColor="rgba(255,176,46,.9)"; ctx.shadowBlur=u*0.04;
       ctx.fillRect(mx-u*0.045, my+u*0.028, u*0.09, Math.max(1.4,u*0.010));
       ctx.shadowBlur = 0;
@@ -9515,7 +9538,7 @@ function drawCarRear(ctx, x, y, w, color, opts){
   const paint = styleName === "police" ? "#e8ecf1" : color;
   const PS = paintSet(paint, env);
   const wheelStyle = WHEEL_STYLES[opts.wheelIdx || 0];
-  const blinkOn = Math.floor((typeof S!=="undefined"?S.time:0)*3)%2===0;
+  const blinkOn = BLINK.lv(opts.style,S.time)>.5;
 
   if (env.wet || env.night){
     const refl = ctx.createLinearGradient(0,0,0,u*0.30);
@@ -13670,7 +13693,13 @@ function megaPhysics(dt){
   S.slowMeter = clamp((S.slowMeter||0) + dt*2.4, 0, 100);
   if (!S.engineOn) S.battery = clamp(S.battery - dt*0.004*(S.cond==="night"?2:1), 10.2, 12.8);
   else S.battery = clamp(S.battery + dt*0.02, 10.2, 12.8);
-  { const was = S.dirtLevel, rate = S.mode === "offroad" || S.mode === "rally" ? 0.012 : S.mode === "dyno" ? 0 : /rain|storm|snow/.test(S.cond) ? 0.0042 : 0.0019;
+  if (wetFx.raining()){
+    const v = Math.min(1, Math.abs(S.speed)/25), k = dt*(S.cond === "storm" ? 0.028 : 0.017), was = S.dirtLevel;
+    for (const c of S.traffic || []) if (c.dirt) c.dirt = Math.max(0, c.dirt - k*1.4);
+    if (was > 0){ if (was > 0.35) S.rinsing = true;
+      S.dirtLevel = Math.max(0, was - k*(1 + 0.5*v)*(S.mode === "offroad" || S.mode === "rally" ? 1 - 0.45*v : 1));
+      if (!S.dirtLevel && S.rinsing){ S.rinsing = false; say("The rain washed your car clean."); } } }
+  else { const was = S.dirtLevel, rate = S.mode === "offroad" || S.mode === "rally" ? 0.012 : S.mode === "dyno" ? 0 : S.cond === "snow" ? 0.0042 : 0.0019;
     S.dirtLevel = clamp(was + dt*rate*Math.min(2, Math.abs(S.speed)/18), 0, 1);
     if (was < 0.6 && S.dirtLevel >= 0.6) say("Your car is filthy. The car wash is in the Garage."); }
   if (S.temp > 122 && !S.coolantLow && Math.random() < dt*0.05){ S.coolantLow = true; say("Coolant low — steam from the hood! Fix it in the Garage."); }
@@ -14215,7 +14244,7 @@ function initMegaUI(){
     S.sigTurnAcc = 0; S._sigSettle = 0; S.sigLat0 = S.lat; S.sigSince = S.time;
     if (S.signal){ S.hazard = false; S._sigUsed = (S._sigUsed || 0) + 1; }
     if (S.signalClick !== false) relayClick(!!S.signal);
-    S._sigPhase = Math.floor(S.time * ((S.headlightOut || S.damage > 55) ? 6 : 3)) % 2;
+    BLINK.start();
     syncSigBtns();
   };
   const sigBtn = (id, dir)=>{ const b = $(id); if (b) b.addEventListener("click",()=>setSignal(dir)); };
@@ -14227,7 +14256,7 @@ function initMegaUI(){
     if (S.hazard) S.signal = 0;
     if (!S.hazard) S.alarmOn = false;
     if (S.signalClick !== false) relayClick(!!S.hazard);
-    S._sigPhase = Math.floor(S.time * ((S.headlightOut || S.damage > 55) ? 6 : 3)) % 2;
+    BLINK.start();
     syncSigBtns();
   };
   $("hazardBtn").addEventListener("click", setHazard);
@@ -16508,11 +16537,11 @@ function pxCar(c, x, gy, L, style, color, o){
       setT(dx * f, dyF * f + bob); if (pitch) c.transform(1, -pitch, 0, 1, 0, 0); c.drawImage(pxSection(sp, front, band), -L / 2 - sp.pad, -sp.g0); c.restore(); } }
   setT(0, bob); if (pitch) c.transform(1, -pitch, 0, 1, 0, 0);
   const bx = -L / 2 - sp.pad, by = -sp.g0; c.drawImage(sp.cv, bx, by);
-  const blink = Math.floor((o.time || 0) * (o.hyper ? 6 : 3)) % 2 === 0, sig = (o.hazard || o.signal) && blink;
+  const sig = o.hazard || o.signal ? o.blink !== undefined ? o.blink : BLINK.lv(style, o.time) : 0;
   if (o.lights){ c.drawImage(pxOverlay(sp, "head", o.lampCol), bx, by); c.drawImage(pxOverlay(sp, "run"), bx, by); }
   if (o.brake) c.drawImage(pxOverlay(sp, "brake"), bx, by);
   if (o.reverse) c.drawImage(pxOverlay(sp, "rev"), bx, by);
-  if (sig){ c.drawImage(pxOverlay(sp, "sigF"), bx, by); c.drawImage(pxOverlay(sp, "sigR"), bx, by); }
+  if (sig){ const ga = c.globalAlpha; c.globalAlpha = ga * sig; c.drawImage(pxOverlay(sp, "sigF"), bx, by); c.drawImage(pxOverlay(sp, "sigR"), bx, by); c.globalAlpha = ga; }
   const tailY = -Math.round(M.sh[0][1] * .9 * k), noseY = -Math.round((M.sh[M.sh.length-1][1] - 8) * k);
   if (o.brake && (o.night || o.lights)){ c.fillStyle = "rgba(255,50,36,.22)"; c.fillRect(-L / 2 - 9 * U, tailY - 5 * U, 13 * U, 11 * U); c.fillStyle = "rgba(255,50,36,.20)"; c.fillRect(-L / 2 - 5 * U, tailY - 3 * U, 9 * U, 7 * U); }
   if (o.lights && o.night){ if (U === 1){ c.fillStyle = "rgba(255,240,190,.30)"; c.fillRect(L / 2 - 6, noseY - 3, 11, 7); }
@@ -18651,7 +18680,7 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   const fire = when => { if (o.flame && !o.plume) tips.forEach((q, i) => { if (q.at !== when || q.off) return; EXF.tongue(c, q.p[0], q.p[1], q.u[0], q.u[1], L, U, { far:q.far, i, night:o.night }); }); };
   fire(0); c.drawImage(r.cv, px, py); fire(1);
   const glow = (p, col, R) => { let ms = [1, .62, .3]; if (R * k > 14){ ms = [1, .9, .8, .7, .6, .5, .4, .3, .2]; col = col.replace(/,\s*([\d.]+)\)$/, (q, v) => "," + (v * .36).toFixed(3) + ")"); } for (const m of ms) pxDisc(c, Math.round(p[0]), Math.round(p[1]), Math.max(1, Math.round(R * k * m)), col); }, B = s.beam, tY = (s.tail.y0 + s.tail.y1) / 2, hT = P3.T(s, "hw", 14), front = a.o.turn > -.1;
-  const blink = Math.floor((o.time || 0) * (o.hyper ? 6 : 3)) % 2 === 0, sig = (o.hazard || o.signal) && blink, lc = o.lampCol ? pxRGB(o.lampCol).join() : "255,243,205", tc = o.tailCol ? pxRGB(o.tailCol).join() : "255,48,36", dead = P3D.dark(HU), deadT = HU ? [HU[2] > 2, HU[2] > 3] : [0, 0];
+  const sig = o.hazard || o.signal ? o.blink !== undefined ? o.blink : BLINK.lv(style, o.time) : 0, ga = c.globalAlpha, lc = o.lampCol ? pxRGB(o.lampCol).join() : "255,243,205", tc = o.tailCol ? pxRGB(o.tailCol).join() : "255,48,36", dead = P3D.dark(HU), deadT = HU ? [HU[2] > 2, HU[2] > 3] : [0, 0];
   const hF = P3.T(s, "hw", 944), HL = [B, [B[0], B[1], -B[2]]].map(q => atB(...q)), ind = { right:[atB(944, B[1], hF), atB(16, tY, hT)], left:[atB(1002, B[1] - 12, -P3.T(s, "hw", 1000) * .86), atB(2, tY, -hT)] }, rev = atB(2, tY - 16, hT * .8), stop = [atB(6, tY, hT), atB(2, tY, -hT * .9)], back = a.o.turn < .10;
   const lamp = (p, w, h, col) => { c.fillStyle = col; w = Math.max(U, Math.round(w * k)); h = Math.max(U, Math.round(h * k)); c.fillRect(Math.round(p[0] - w / 2), Math.round(p[1] - h / 2), w, h); };
   if (o.lights && front) HL.forEach((p, i) => { if (dead[i]) return; glow(p, "rgba(" + lc + ",.26)", o.night ? 54 : 40); if (o.lampFx === "ring"){ lamp(p, 14, 14, "rgba(" + lc + ",.95)"); lamp(p, 9, 9, "#ffffff"); return; } lamp(p, 34, 14, "rgba(" + lc + ",.95)"); lamp(p, 14, 22, "#ffffff"); lamp(p, 22, 10, "#ffffff"); });
@@ -18661,7 +18690,7 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   if (fx === "fog" && front) [1, -1].forEach(d => { const p = at(982, s.sill + Math.min(46, (B[1] - s.sill) * .42), hF * .66 * d), fc = o.lampCol ? lc : "255,196,60"; lamp(p, 26, 22, "#0d0f14"); lamp(p, 19, 15, o.lights ? "rgb(" + fc + ")" : "#c9b88a"); if (o.lights){ glow(p, "rgba(" + fc + ",.22)", 40); lamp(p, 9, 8, "#fff8e0"); } });
   if (o.lights || o.brake) stop.forEach((p, i) => { if (i && !back || deadT[i]) return; glow(p, "rgba(" + tc + (o.brake ? ",.42)" : ",.16)"), o.brake ? 40 : 20); lamp(p, 16, o.brake ? 30 : 18, o.tailCol ? pxShade(o.tailCol, o.brake ? .3 : 0) : o.brake ? "#ff5a48" : "#e8352c"); if (o.brake) lamp(p, 8, 16, o.tailCol ? pxShade(o.tailCol, .75) : "#ffd9d0"); });
   if (o.reverse){ glow(rev, "rgba(240,246,255,.34)", 26); lamp(rev, 14, 14, "#f6faff"); }
-  if (sig) for (const n of ["right", "left"]) if (o.hazard || (n === "right") === (o.signal > 0)) ind[n].forEach((p, i) => { if (n === "left" && (i ? !back : !front)) return; glow(p, "rgba(255,160,30,.40)", 38); lamp(p, 30, 18, "#ffa51f"); lamp(p, 14, 10, "#fff0c0"); });
+  c.globalAlpha = ga * sig; if (sig) for (const n of ["right", "left"]) if (o.hazard || (n === "right") === (o.signal > 0)) ind[n].forEach((p, i) => { if (n === "left" && (i ? !back : !front)) return; glow(p, "rgba(255,160,30,.40)", 38); lamp(p, 30, 18, "#ffa51f"); lamp(p, 14, 10, "#fff0c0"); }); c.globalAlpha = ga;
   if (s.police && o.police !== 0){ const fl = Math.floor((o.time || 0) * 4) % 2 === 0, lp = [at(411, s.police[1] + 10, 56), at(411, s.police[1] + 10, -56)], w = Math.round(52 * k), h = Math.max(2, Math.round(20 * k)); [["#ff3b30", "#7a1414", "rgba(255,60,50,.14)"], ["#3b82f6", "#173a7a", "rgba(60,120,255,.14)"]].forEach((q, i) => { const on = fl === !i, p = lp[i]; c.fillStyle = on ? q[0] : q[1]; c.fillRect(Math.round(p[0] - w / 2), Math.round(p[1] - h / 2), w, h); if (on) glow(p, q[2], 90); }); }
   c.restore();
   if (!o.bare) r.wheels.forEach((w, i) => { const heat = o.brakeHeat ? o.brakeHeat[i] : 0, sp = i ? spF : spR, st = i ? 1 - Math.abs(clamp(o.steer || 0, -1, 1)) * .10 : 1; c.save(); c.translate(px + Math.round(w[0]), py + Math.round(w[1])); c.transform(Math.max(.2, r.sq * st), r.slope * r.sq, 0, 1, 0, 0);
@@ -18802,18 +18831,17 @@ function pxlTick(cond, now){
   PXL.off = PXL.n < .03 && m !== "tunnel"; PXL.used = 0; PXL.pts.length = PXL.beams.length = 0;
 }
 const PXL_WARM = {}, pxlWarm = h => PXL_WARM[h] || (PXL_WARM[h] = "#" + pxRGB(h).map(v => Math.round(v + (255 - v) * .55).toString(16).padStart(2, "0")).join(""));
-const pxlBlink = (time, hyper) => Math.floor((time || 0) * (hyper ? 6 : 3)) % 2 === 0;      /* same beat as the lamps, dash and relay click */
 const pxlInTunnel = d => S.mode === "tunnel" && d > 60 && ((d % 700) + 700) % 700 < 430;
 
 function pxlCars(q){
   const out = PXL.cars; out.length = 0;
   const add = (o, len, k) => { const A = PXA.of(o, len), L = len * q.ppm * (1 + (o.lat || 0) * .10) * A.grow, x = q.playerX + (o.dist - q.dist) * q.ppm; if (x + L < -260 || x - L > q.VW + 40) return; out.push(Object.assign({ x, L, gy:q.ground(o.dist) + (o.lat || 0) * q.lanePx, lat:o.lat || 0, yaw:0, fade:A.fade }, k)); };
-  for (const t of PXA.all("traffic")) add(t, t.len || 4.6, { brake:!!t.brakeLight, amber:!!t.hazard, sig:t.signal || 0, yaw:t.yaw || 0 });
+  for (const t of PXA.all("traffic")) add(t, t.len || 4.6, { brake:!!t.brakeLight, amber:!!t.hazard, sig:t.signal || 0, blink:BLINK.car(t), yaw:t.yaw || 0 });
   for (const o of S.rival ? [...(S.opponents || []), S.rival] : S.opponents || []) add(o, o.len || 4.6, {});
-  for (const o of S.movers || []) add(o, o.len, { cop:!!o.siren, brake:!!o.wreck, dead:o.wreck, amber:o.wreck, ph:o.phase, yaw:o.wreck ? 0 : o.yaw || 0 });
+  for (const o of S.movers || []) add(o, o.len, { cop:!!o.siren, brake:!!o.wreck, dead:o.wreck, amber:o.wreck, blink:BLINK.car(o), ph:o.phase, yaw:o.wreck ? 0 : o.yaw || 0 });
   for (const o of PXA.all("cops")) add(o, COP_LEN, { cop:!o.wreck, dead:o.wreck, brake:o.brake, ph:o.phase });
-  for (const o of S.things) if (!o.gone && (o.kind === "block" || o.kind === "copside")) add(o, 4.9, { cop:o.kind === "block" || !!S.chase, ph:o.dist }); else if (!o.gone && o.kind === "broken") add(o, 4.8, { dead:true, amber:true });
-  const b = BODIES[S.bodyIdx]; const hdx = window.HOMEFX && document.body.classList.contains("ui-home") ? HOMEFX.hero.dx * q.VW : 0; out.push({ hero:1, x:q.playerX + hdx, L:b.len * q.ppm * (1 + (S.lat || 0) * .10), gy:q.roadY0 + (S.lat || 0) * q.lanePx, air:(S.airY || 0) * q.ppm * .7, lat:S.lat || 0, yaw:S.wreck ? S.wreck.yaw || 0 : S.pull && S.pull.big ? S.pull.big.dir : S.airborne ? 0 : S.yaw || 0, rolls:!!(S.wreck && S.wreck.kind === "roll"), brake:(S.brake || 0) > .08, amber:!!S.hazard, sig:S.signal || 0, rev:effGear() < 0, hyper:!!(S.headlightOut || (S.damage || 0) > 55), off:!headlightsOn(true) || !!(S.wreck && S.wreck.kind === "roll") || !!(S.pull && S.pull.dark), one:P3D.mine(), lamp:S.look.lampCol, tailC:S.look.tailCol, far:S.look.lampFx === "far" });
+  for (const o of S.things) if (!o.gone && (o.kind === "block" || o.kind === "copside")) add(o, 4.9, { cop:o.kind === "block" || !!S.chase, ph:o.dist }); else if (!o.gone && o.kind === "broken") add(o, 4.8, { dead:true, amber:true, blink:BLINK.car(o) });
+  const b = BODIES[S.bodyIdx]; const hdx = window.HOMEFX && document.body.classList.contains("ui-home") ? HOMEFX.hero.dx * q.VW : 0; out.push({ hero:1, x:q.playerX + hdx, L:b.len * q.ppm * (1 + (S.lat || 0) * .10), gy:q.roadY0 + (S.lat || 0) * q.lanePx, air:(S.airY || 0) * q.ppm * .7, lat:S.lat || 0, yaw:S.wreck ? S.wreck.yaw || 0 : S.pull && S.pull.big ? S.pull.big.dir : S.airborne ? 0 : S.yaw || 0, rolls:!!(S.wreck && S.wreck.kind === "roll"), brake:(S.brake || 0) > .08, amber:!!S.hazard, sig:S.signal || 0, rev:effGear() < 0, blink:BLINK.me(), off:!headlightsOn(true) || !!(S.wreck && S.wreck.kind === "roll") || !!(S.pull && S.pull.dark), one:P3D.mine(), lamp:S.look.lampCol, tailC:S.look.tailCol, far:S.look.lampFx === "far" });
   return out;
 }
 
@@ -18879,8 +18907,8 @@ function pxLightWorld(c, q){
   for (const o of cars){ const a = pxlInTunnel(q.dist + (o.x - q.playerX) / ppm) ? .7 : n, big = Math.abs(o.yaw || 0) > .5, cw = big ? Math.cos(o.yaw) : 1, sw = big ? Math.sin(o.yaw) * .3 : 0; if (o.rolls) continue;
     if (!o.dead && (!o.off || o.brake)) disc(o.x - o.L * .56 * cw, o.gy - 1 - o.L * .56 * sw, o.L * (o.brake ? .42 : .26), o.tailC || "#ff3a28", (o.brake ? .80 : .42) * a, .42);
     if (o.rev) disc(o.x - o.L * .62, o.gy + 1, o.L * .44, "#f0f4ff", .62 * a, .42);
-    if ((o.amber || o.sig) && pxlBlink(S.time || now, o.hyper)) for (const side of o.amber ? [-1, 1] : [o.sig]) for (const e of [-.50, .50])   /* right = the side nearest you */
-      disc(o.x + o.L * e * cw, o.gy + o.L * e * sw + (side > 0 ? lanePx * .22 : -lanePx * .34), o.L * .26, "#ff9a28", (side > 0 ? .85 : .55) * a, .46);
+    if ((o.amber || o.sig) && o.blink) for (const side of o.amber ? [-1, 1] : [o.sig]) for (const e of [-.50, .50])   /* right = the side nearest you */
+      disc(o.x + o.L * e * cw, o.gy + o.L * e * sw + (side > 0 ? lanePx * .22 : -lanePx * .34), o.L * .26, "#ff9a28", (side > 0 ? .85 : .55) * a * o.blink, .46);
     if (o.cop){ const col = o.fl ? "#ff3428" : "#3a70ff", s = o.fl ? -1 : 1; disc(o.x + s * 34 * z, o.gy - 34 * z, 150 * z, col, .62 * Math.max(.45, a), .8); disc(o.x - s * 40 * z, o.gy + 4, 90 * z, o.fl ? "#3a70ff" : "#ff3428", .30 * a, .4); } }
   if (S.chase) for (const o of S.cops){ if (o.wreck) continue; const x = q.playerX + (o.dist - q.dist) * ppm; if (x > -10 || x < -900) continue; const f = Math.floor(now * 5 + o.phase) % 2; disc(-20, roadY0 - 26 * z, 150 * z, f ? "#ff3428" : "#3a70ff", .6 * n * (1 + x / 900), .9); }
   if (flame) for (const [x, y, dx, dy] of PXL.ex || [[-.5, -.08, -1, 0]]){ const px = hero.x + (x + dx * .22) * hero.L;   /* backfire: at each pipe, and on the road below it */
@@ -18942,7 +18970,7 @@ function pxlWreck(raw, c, cx, gy, L, w0, e){
   c.globalCompositeOperation = "lighter";
   if (on && f > .05) (r.heads || []).forEach((p, i) => { if (!gone[i]) shine(p, Math.min(13, L * (.07 + .04 * f)), S.look.lampCol || "#fff0c0", .28 + .26 * f); });
   if (on && f < -.05) (r.tails || []).forEach((p, i) => { if (!goneT[i]) shine(p, Math.min(7, L * .06), S.look.tailCol || "#ff3024", .42); });
-  if (S.hazard && pxlBlink(S.time, true)) (f > 0 ? r.heads : r.tails || []).forEach(p => shine(p, Math.min(9, L * .07), "#ff9a28", .6));
+  if (S.hazard) (f > 0 ? r.heads : r.tails || []).forEach(p => shine(p, Math.min(9, L * .07), "#ff9a28", .6 * BLINK.me()));
   c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; return r;
 }
 const pxCarFineRaw = pxCarFine;
@@ -18967,7 +18995,8 @@ pxCarFine = function(c, x, gy, L, style, color, o){
   c.globalCompositeOperation = "lighter";
   if (on) lamps.forEach((p, i) => { shine(p, Math.min(i ? 9 : 13, L * (i ? .10 : .14)), lc, .50 * Math.max(.45, n)); });
   if ((on || o.brake) && !noTail) shine(tail, Math.min(o.brake ? 16 : 9, L * (o.brake ? .17 : .09)), o.tailCol || "#ff3024", o.brake ? .85 : .55);
-  if ((o.hazard || o.signal) && pxlBlink(o.time, o.hyper)) for (const sd of o.hazard ? [-1, 1] : [o.signal]) for (const p of r.ind ? sd > 0 ? r.ind.right : r.ind.left.slice(0, 1) : [lamps[sd > 0 ? 0 : lamps.length - 1], tail]) if (p) shine(p, Math.min(10, L * .085), "#ff9a28", sd > 0 ? .80 : .50);
+  const sig = o.hazard || o.signal ? o.blink !== undefined ? o.blink : BLINK.lv(style, o.time) : 0;
+  if (sig) for (const sd of o.hazard ? [-1, 1] : [o.signal]) for (const p of r.ind ? sd > 0 ? r.ind.right : r.ind.left.slice(0, 1) : [lamps[sd > 0 ? 0 : lamps.length - 1], tail]) if (p) shine(p, Math.min(10, L * .085), "#ff9a28", (sd > 0 ? .80 : .50) * sig);
   if (hero && r.ex) PXL.ex = r.ex.map(p => { const q = Math.hypot(p[2], p[3]) || 1; return [(p[0] - mid) / L, (p[1] - gy) / L, p[2] / q, p[3] / q]; });
   if (o.flame && r.ex) r.ex.forEach((p, i) => { shine(p, Math.min(18, L * .15), "#ffa04a", .8 * EXF.glow()); if (o.plume) return; const q = Math.hypot(p[2], p[3]) || 1; c.globalCompositeOperation = "source-over"; c.globalAlpha = fade; EXF.tongue(c, p[0], p[1], p[2] / q, p[3] / q, L, 1, { i, night:true }); c.globalCompositeOperation = "lighter"; });      /* the night must not dull a flame: it goes on after the dark */
   if (o.reverse) shine(r.rev || tail, Math.min(11, L * .10), "#eef4ff", .80);
@@ -19061,7 +19090,7 @@ function workMarks(c, r, L, kind, t){
 function rlMovers(c, near, v){
   for (const m of S.movers){
     if ((m.lat > v.heroLat + 0.05) !== near) continue; const L = m.len * v.ppm * (1 + m.lat * 0.10), x = v.onX(m.dist) - L / 2; if (x + L < -30 || x > v.VW + 30) continue; const g = v.yOf(m.dist, m.lat), amb = m.kind === "ambulance", A = PXA.of(m, m.len);
-    const r = pxCarFine(c, x, g, L, amb ? "van" : m.style, amb ? "#f6f7f8" : "#22252c", { fade:A.fade, grow:A.grow, spin:m, wheelRot:m.dist / 0.33, brake:!!m.wreck, hazard:!!m.wreck, time:(S.time || v.now) + m.phase, night:v.night, lights:!m.wreck, speed:m.speed, seed:4, lenM:m.len, yaw:Math.sin(m.yaw || 0), damage:amb ? 0 : (3 - m.hits) * 32, hurt:amb || !window.DENT ? m._hurt : DENT.by(m, (3 - m.hits) * 32), wheelKind:"steelie", rim:"#aab2bd" });
+    const r = pxCarFine(c, x, g, L, amb ? "van" : m.style, amb ? "#f6f7f8" : "#22252c", { fade:A.fade, grow:A.grow, spin:m, wheelRot:m.dist / 0.33, brake:!!m.wreck, hazard:!!m.wreck, blink:BLINK.car(m), time:(S.time || v.now) + m.phase, night:v.night, lights:!m.wreck, speed:m.speed, seed:4, lenM:m.len, yaw:Math.sin(m.yaw || 0), damage:amb ? 0 : (3 - m.hits) * 32, hurt:amb || !window.DENT ? m._hurt : DENT.by(m, (3 - m.hits) * 32), wheelKind:"steelie", rim:"#aab2bd" });
     if (amb && A.fade > .6){ rlLightbar(c, r, L, v.now + m.phase, true, false); const D = PX.fine || 1, q = Math.max(1, Math.round(L * 0.018 * D) / D), X = Math.round((r.tailX + (r.noseX - r.tailX) * 0.30) * D) / D, Y = Math.round((r.roofY + (r.wy - r.roofY) * 0.42) * D) / D; c.fillStyle = "#d8251c"; c.fillRect(X - q * 0.75, Y - q * 2.2, q * 1.5, q * 4.4); c.fillRect(X - q * 2.2, Y - q * 0.75, q * 4.4, q * 1.5); }
     if (m.wreck && Math.random() < 0.4) PX.parts.push({ x:x + L * 0.8, y:g - L * 0.2, vx:-6, vy:-22, life:1.1, max:1.1, col:"rgba(70,72,80,", size:5 });
     if (!amb && !m.wreck && Math.random() < 0.25) (S.bits = S.bits || []).push({ dist:m.dist - 2, lat:m.lat, y:0.9, vx:m.speed * 0.7, vy:rnd(1, 4), t:0, life:0.9, col:"#4fc27a", bill:1 });
@@ -19696,7 +19725,7 @@ return { flames, smoke, engine, house, jet, glow };
 const wetFx = window.wetFx = (() => {
   const R = Math.random, rnd = (a, b) => a + R() * (b - a), G = 9.81;
   let air = [], mist = [], level = 0, last = 0, seenMode = "", owed = new WeakMap(), heroPool = null, mudAt = -9;
-  const raining = () => (S.cond === "rain" || S.cond === "storm") && !["tunnel", "dyno", "mechanic", "meet"].includes(S.mode);
+  const raining = () => (S.cond === "rain" || S.cond === "storm") && !S.inTunnel && !["dyno", "mechanic", "meet"].includes(S.mode);
   const busy = () => PX.low || PX.coarse > 1 || (window.__fpsNow || 60) < 42;
   const dirtMode = () => S.mode === "offroad" || S.mode === "rally";
   const PAVED = new Set(["pave", "lot"]), soft = m => { const b = PWS.at(S.mode, m); return !PAVED.has(b.near.k); };
@@ -19747,7 +19776,8 @@ const wetFx = window.wetFx = (() => {
   function haze(at, h, lat, vx, vh, r0, r1, life, a, near, tint){ if (mist.length >= (busy() ? 16 : 44)) mist.shift(); mist.push({ at, h, lat, vx, vh, r0, r1, life, a, near, tint:tint || 0, t:0, k:R() * 3 | 0 }); }
 
   function throwUp(o, dt, wet, near){
-    const v = Math.abs(o.v), run = v * dt; let d = owed.get(o.ref); if (!d) owed.set(o.ref, d = { s:0, p:0, m:0, h:0 });
+    const v = Math.abs(o.v), run = v * dt; let d = owed.get(o.ref); if (!d) owed.set(o.ref, d = { s:0, p:0, m:0, h:0, w:0 });
+    if (o.dirt > .08 && raining()){ d.w = Math.min(4, d.w + dt * 26 * Math.min(1, .3 + o.dirt)); while (d.w >= 1){ d.w--; drop(o.at + rnd(o.axles[0] - .6, o.axles[1] + .5), rnd(.22, .34), o.lat + .06, v * rnd(.93, 1), 0, .04, rnd(.03, .06), 1); } }
     if (v < 2 && !(o.me && S.slip > .4)) return;
     const edge = tarmacEdge(), out = Math.abs(o.lat) > edge - .14, dirt = dirtMode() || S.mode !== "monster" && out && soft(o.at), few = busy() ? .5 : 1, cut = o.me ? 1 : .55;
     let pool = null, ax = 0; if (level > .25) for (const p of near) for (const a of o.axles) if (Math.abs(o.at + a - p.at) < p.len * .44 && Math.abs(o.lat - p.lat) < p.w / 2 + .16){ pool = p; ax = a; }
@@ -19767,7 +19797,7 @@ const wetFx = window.wetFx = (() => {
       while (d.m >= 1){ d.m--; const a = o.axles[R() < .72 ? 0 : 1], big = R() < .22;
         drop(o.at + a - rnd(.1, .34), rnd(.05, .3), o.lat + rnd(-.03, .10), v * rnd(.05, .62) - spin * rnd(1, 6), (R() < .4 ? rnd(2.6, 5.2) : rnd(.8, 3)) + spin * 1.8 + v * .07, rnd(-.12, .34), big ? rnd(.14, .25) : rnd(.06, .13), snow ? 3 : sand ? 2 : 1, 3);
         if (R() < .10) haze(o.at + a - .3, .2, o.lat, v * .4, rnd(.4, 1.2), .2, rnd(.8, 1.5), rnd(.5, .9), snow ? .5 : mud ? .85 : .6, R() < .6, snow ? 0 : sand ? 2 : 1); }
-      if (o.me && mud && !DBG.god){ S.dirtLevel = Math.min(1, (S.dirtLevel || 0) + dt * .008 * clamp(v / 10, 0, 1.5)); }
+      if (o.me && mud && !DBG.god && !raining()){ S.dirtLevel = Math.min(1, (S.dirtLevel || 0) + dt * .008 * clamp(v / 10, 0, 1.5)); }
       if (o.me && mud && v > 8 && S.time - mudAt > 1.1 && R() < dt * (.35 + spin)){ mudAt = S.time; if (window.WIPERS && WIPERS.splash) WIPERS.splash(1 + (R() * 3 | 0), "mud"); }
       return;
     }
@@ -19784,8 +19814,8 @@ const wetFx = window.wetFx = (() => {
     const wet = raining(); level = clamp(level + dt * (wet ? S.cond === "storm" ? .3 : .2 : -.03), 0, 1);      /* puddles fill in a few seconds and take half a minute to dry */
     if (!S.wreck && !S.airborne && !S.help){
       const X = x => (x - e.playerX) / e.ppm, near = poolsIn(S.distance - 14, S.distance + (e.VW - e.playerX) / e.ppm + 8);
-      throwUp({ ref:S, me:1, at:S.distance, lat:S.lat, v:S.speed, axles:[X(hero.wxR), X(hero.wxF)] }, dt, wet, near);
-      for (const t of S.opponents && S.opponents.length ? S.traffic.concat(S.opponents) : S.traffic){ const rel = (t.dist - S.distance) * e.ppm + e.playerX; if (rel < -60 || rel > e.VW + 90) continue; const l = t.len || 4.6; throwUp({ ref:t.ref || t, at:t.dist, lat:t.lat || 0, v:t.speed || 0, axles:[-l * .31, l * .31], size:l > 7 ? 1.7 : 1 }, dt, wet, near); }
+      throwUp({ ref:S, me:1, dirt:S.dirtLevel || 0, at:S.distance, lat:S.lat, v:S.speed, axles:[X(hero.wxR), X(hero.wxF)] }, dt, wet, near);
+      for (const t of S.opponents && S.opponents.length ? S.traffic.concat(S.opponents) : S.traffic){ const rel = (t.dist - S.distance) * e.ppm + e.playerX; if (rel < -60 || rel > e.VW + 90) continue; const l = t.len || 4.6; throwUp({ ref:t.ref || t, dirt:t.dirt || 0, at:t.dist, lat:t.lat || 0, v:t.speed || 0, axles:[-l * .31, l * .31], size:l > 7 ? 1.7 : 1 }, dt, wet, near); }
     }
   }
   function move(dt){
@@ -19819,7 +19849,7 @@ const wetFx = window.wetFx = (() => {
       if (any) c.fill(); }
     c.restore();
   }
-  return { pools, poolsIn, step, draw, level:() => level, count:() => [air.length, mist.length], kinds:() => air.reduce((n, p) => (n[p.kind]++, n), [0, 0, 0, 0]), clear(){ air = []; mist = []; } };
+  return { raining, pools, poolsIn, step, draw, level:() => level, count:() => [air.length, mist.length], kinds:() => air.reduce((n, p) => (n[p.kind]++, n), [0, 0, 0, 0]), clear(){ air = []; mist = []; } };
 })();
 const LIVE_VIEW = (() => {
   const TAU = Math.PI * 2, made = new Map(), H1 = i => pxHash(i * 1.731 + 4.1);
@@ -20368,7 +20398,7 @@ function drawPixelRoad(){
     const gy = groundAt(t.dist) + (t.lat || 0) * lanePx, A = PXA.of(t, lenM);
     pxCarFine(c, x, gy, L, t.style || "sedan", t.color || "#94a3b8", { fade:A.fade, grow:A.grow,
       spin: t.ref || t, wheelRot: t.dist / 0.33 + (t.phase || 0), brake: !!t.brakeLight,
-      signal: t.signal || 0, hazard: !!t.hazard, time: blinkT, night,
+      signal: t.signal || 0, hazard: !!t.hazard, blink: BLINK.car(t), time: blinkT, night,
       lights: night || cond === "rain" || cond === "storm" || cond === "fog" || cond === "sunset",
       finish: t.finish, dirt: t.dirt, spoiler: t.spoiler, roofCargo: t.roofCargo,
       yaw: (t.yaw || 0) * 1.1, lenM, hurt: (t.ref || t)._burnt ? [3, 0, 0, 0, 1, 3] : (t.ref || t)._burn ? BURN.soon(t.ref || t, L, t.style || "sedan", t.color || "#94a3b8", Object.assign({ yaw:(t.yaw || 0) * 1.1 }, look), [3, 0, 0, 0, 1, 3]) : (t.ref || t)._hurt, speed: t.speed, seed: (t.phase || 0) * 10, wet: cond === "rain" || cond === "storm",
@@ -20426,7 +20456,7 @@ function drawPixelRoad(){
     body.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), {
       spin: S, wheelRot: (onDyno ? S.dynoDist : dist) / 0.33, flat:S.flatTire ? { at:S.blownWheel || "f", wear:S.rimWear || 0 } : null, wheelspin: onDyno || S.uiPaused || (S.throttle || 0) < 0.3 || (S.slip || 0) < 0.3 ? 0 : S.slip, drive: S.drivetrain,
       locked: onDyno ? (S.drivetrain === "awd" ? "" : S.drivetrain === "fwd" ? "r" : "f") : Math.abs(S.speed) < 2 ? "" : S.handbrake ? "r" : !absNow() && (S.brake || 0) > 0.85 && (S.slip || 0) > 0.6 ? "f" : "", brake: (S.brake || 0) > 0.08,
-      signal: S.signal || 0, hazard: !!S.hazard, hyper: !!(S.headlightOut || (S.damage || 0) > 55),
+      signal: S.signal || 0, hazard: !!S.hazard, blink: BLINK.me(),
       reverse: effGear() < 0, time: blinkT, night,
       lights: beams,
       speed: onDyno ? S.dynoV : S.speed, seed: 7, wet: cond === "rain" || cond === "storm",
@@ -24840,7 +24870,7 @@ function draw(c, s, n, cx, gy, o){
     pxDrawWheel(c, 0, 0, wr, (o.rot || 0) * .33 / Math.max(.2, R * BODIES[s.i].len / 1000), wk, O.rim || !own && S3.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), O.caliper || S3.caliper || "#b3231b", 0, 0, 1, i, O.rimSize, s.brk); if (S3.pro && wr > 7) pxWheelDepth(c, wr, (PX_RIMS[wk] || PX_RIMS.five).rr * (O.rimSize || 1)); if (s.a.o.dirt > .1){ c.globalAlpha *= s.a.o.dirt * .55; pxDisc(c, 0, 0, Math.round(wr * .96), "#5f4a31"); } c.restore(); });
   var glow = function(p, col, rad){ [1, .62, .3].forEach(function(m){ pxDisc(c, Math.round(p[0]), Math.round(p[1]), Math.max(1, Math.round(rad * k * m)), col); }); }, B = S3.beam, tY = (S3.tail.y0 + S3.tail.y1) / 2, hT = P3.T(S3, "hw", 14);
   if (o.lights){ var lc = O2(s.look.lampCol); if (front) [1, -1].forEach(function(d){ var p = at(B[0], B[1], B[2] * d); glow(p, "rgba(" + lc + ",.26)", 58); glow(p, "rgba(" + lc + ",.95)", 13); }); if (back) [1, -1].forEach(function(d){ var p = at(4, tY, hT * .72 * d); glow(p, s.look.tailCol ? "rgba(" + pxRGB(s.look.tailCol).slice(0, 3).join() + ",.30)" : "rgba(255,48,36,.30)", 34); glow(p, s.look.tailCol || "#ff4a3a", 10); }); }
-  if (o.blink) [1, -1].forEach(function(d){ var p = front ? at(1000, B[1] - 14, P3.T(S3, "hw", 996) * .9 * d) : at(0, tY, hT * .86 * d); glow(p, "rgba(255,160,30,.40)", 26); glow(p, "#ffb52e", 11); });
+  var ga = c.globalAlpha; c.globalAlpha = ga * o.blink; if (o.blink) [1, -1].forEach(function(d){ var p = front ? at(1000, B[1] - 14, P3.T(S3, "hw", 996) * .9 * d) : at(0, tY, hT * .86 * d); glow(p, "rgba(255,160,30,.40)", 26); glow(p, "#ffb52e", 11); }); c.globalAlpha = ga;
   return { at:at, tips:tips, k:k, x:px, y:py + bob, pic:r.cv };
 }
 function O2(col){ return col ? pxRGB(col).slice(0, 3).join() : "255,243,205"; }
@@ -25016,7 +25046,7 @@ function frame(now){
     if (!sold || f2 < 1) EMBLEM.coin(c, b.brand, gx + (sx - gx) * f2, gyy + (sy - gyy) * f2, f2 >= 1 ? 36 : (f1 * big) * (1 - f2) + 36 * f2, f2 >= 1 ? Math.sin(t * 1.1) * .75 : (1 - f1) * 7 + f2 * Math.PI * 2); }
   var tr = Math.min(w * .47, set.L * .62); tabR = tabR ? tabR + (tr - tabR) * Math.min(1, dt * 12) : tr; SHOWROOM.table(c, turned * Math.PI * 2 / N, tabR, col, t, night); if (window.uiLoop && Math.abs(pos - wasPos) > .001 && Math.abs(pos - wasPos) < 4) uiLoop("table", drag ? .7 : .4); SHOWROOM.beams(c, t, night);
   var full = hear && HEAR.share > .55, rev = full || hear && HEAR.thr > 0, pop = 0;
-  var bob = rev ? Math.round(Math.sin(t * 60) * .8) : hear ? Math.round(Math.sin(t * 34) * .55) : 0, o = { time:t, bob:bob, rot:wheel, lights:lights || night || !!(party && t - party.t < 4), blink:party && t - party.t < 3 && Math.floor((t - party.t) * 4) % 2 === 0, flame:pop > .3 && Math.floor(t * 9) % 3 === 0 };
+  var bob = rev ? Math.round(Math.sin(t * 60) * .8) : hear ? Math.round(Math.sin(t * 34) * .55) : 0, o = { time:t, bob:bob, rot:wheel, lights:lights || night || !!(party && t - party.t < 4), blink:party && t - party.t < 3 ? BLINK.lv(BODIES[sel].style, t - party.t) : 0, flame:pop > .3 && Math.floor(t * 9) % 3 === 0 };
   var fast = clamp(Math.abs(X - X1) / Math.max(dt, .008) * .22, 0, 1); if (fast > .08 && !calm.matches){ c.save(); c.globalCompositeOperation = "lighter"; for (var li = 0; li < 14; li++){ var ll = w * (.18 + pxHash(li + 5) * .3) * fast, lx = ((pxHash(li) * w * 1.6 + X * w * (1.2 + pxHash(li + 9))) % (w * 1.6) + w * 1.6) % (w * 1.6) - w * .3; c.fillStyle = li % 3 ? "rgba(" + tint.map(Math.round).join() + "," + (.5 * fast).toFixed(2) + ")" : "rgba(255,255,255," + (.4 * fast).toFixed(2) + ")"; c.fillRect(Math.round(lx), Math.round(SHOWROOM.hd + 14 + pxHash(li + 20) * (gy - SHOWROOM.hd)), Math.round(ll), li % 4 ? 1 : 2); } c.restore(); }
   var at = function(k){ return w / 2 + k * GAP * w; }, dim = function(r, s, k){ if (k < .02) return; if (!s.dark){ var q = document.createElement("canvas"); q.width = r.pic.width; q.height = r.pic.height; var g = q.getContext("2d"); g.drawImage(r.pic, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#0b0e15"; g.fillRect(0, 0, q.width, q.height); s.dark = q; } c.globalAlpha = Math.min(1, k) * .5; c.drawImage(s.dark, r.x, r.y); c.globalAlpha = 1; };
   [-1, 1].forEach(function(d){ var q = beside[d], k = d + X; if (!q || !q.pic[0] || Math.abs(k) > 1.3 || gone.some(function(g){ return g.slot === d; })) return; dim(TURNTABLE.draw(c, q, 0, at(k), gy - Math.round(7 * Math.min(1, Math.abs(k))), { time:t, rot:wheel, lights:night }), q, Math.abs(k)); });
@@ -29329,7 +29359,7 @@ function quit(){ if (!RUN.e && !RUN.car) return; stop(); if (RUN.back){ var b = 
 window.__career = { quit:quit, CH:CH, ALL:ALL, start:start, RUN:RUN, tick:careerTick, grade:grade };
 var hn = document.createElement("button"); hn.className = "sig-btn"; hn.id = "hudHorn"; hn.setAttribute("aria-label", "Horn"); hn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4h4l9 4V6L7 10z"/><path d="M19.5 9.5v5"/></svg>'; $("signalPad").appendChild(hn);
 var hl = document.createElement("button"); hl.className = "sig-btn"; hl.id = "hudLights"; hl.setAttribute("aria-label", "Headlights"); hl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M13 5c5 0 8 3 8 7s-3 7-8 7c-2-4-2-10 0-14z"/><path d="M8 7H3M7.5 12H2.5M8 17H3"/></svg>'; $("sigRightBtn").insertAdjacentElement("afterend", hl);
-var itsDark = function(){ return !!PX.dark; }, flipLights = function(){ var on = !headlightsOn(itsDark()); S.headlights = on === itsDark() ? "auto" : on ? "on" : "off"; if (S.signalClick !== false && typeof relayClick === "function"){ try{ initAudio(); relayClick(on); }catch(x){} } say(on ? "Headlights on." : "Headlights off."); };
+var itsDark = function(){ return !!PX.dark; }, flipLights = function(){ var on = !headlightsOn(itsDark()); S.headlights = on === itsDark() ? "auto" : on ? "on" : "off"; if (S.signalClick !== false && typeof relayClick === "function"){ try{ initAudio(); relayClick(on, 1); }catch(x){} } say(on ? "Headlights on." : "Headlights off."); };
 hl.addEventListener("click", flipLights); window.addEventListener("keydown", function(ev){ if (ev.code === "KeyJ" && !ev.repeat && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) flipLights(); });
 var honkOff = 0; hn.addEventListener("pointerdown", function(ev){ ev.preventDefault(); try{ initAudio(); honkOwn(0.6); }catch(x){} S.honking = true; clearTimeout(honkOff); honkOff = setTimeout(function(){ S.honking = false; }, 900); });
 var sh = document.querySelector("#uiSettings .ui-sheet"), sr = document.createElement("div"); sr.className = "ui-setting"; sr.innerHTML = '<div class="lab"><b>Random events</b><span>Races, dares, bank robbers, animals, supply drops, rockslides and more while you drive.</span></div><button class="ui-btn" id="uiEventsBtn"></button>'; sh.insertBefore(sr, sh.lastElementChild);
@@ -32649,9 +32679,9 @@ A.inside = function(c, W, H, t, R, o){
     screen:function(g, sx, sy, sw, sh, kk){ g.fillStyle = "#07100f"; g.fillRect(sx, sy, sw, sh); var F = function(s, px, py, z, col, al, wt){ words(g, s, sx + px * sw, sy + py * sh, z * sh, col, al, wt); }, big = kk === 5 ? .16 : kk === 1 ? .7 : .40; if (kk === 1){ F(C.mode === "off" ? "HEATER OFF" : X.tempText(C.want), .5, .55, .72, "#ffb45a", "center", 800); return; } var gg = g.createLinearGradient(sx, sy, sx, sy + sh); gg.addColorStop(0, "#12323a"); gg.addColorStop(1, "#081a20"); g.fillStyle = gg; g.fillRect(sx, sy, sw, sh); F(X.tempText(C.want), .5, .42, kk === 5 ? .26 : .46, "#ffffff", "center", 800); F("in " + X.tempText(R.tCabin), .05, .12, kk === 5 ? .07 : .15, "#8fd6d0"); F("out " + X.tempText(X.air()), .95, .12, kk === 5 ? .07 : .15, "#8fd6d0", "right"); for (i = 0; i < 7; i++){ g.fillStyle = i / 7 < N.fan ? N.comp ? "#7fc6ff" : "#ffb45a" : "rgba(255,255,255,.14)"; g.fillRect(sx + sw * (.29 + i * .062), sy + sh * (.90 - i * .022), sw * .045, sh * (.05 + i * .022)); } F(C.mode === "off" ? "off" : C.mode === "auto" ? "auto" : C.mode, .05, .84, kk === 5 ? .07 : .15, "#cfe9e6"); if (N.comp) F("A/C", .95, .84, kk === 5 ? .07 : .15, "#7fc6ff", "right"); } });
   /* what comes out of the vents: blue cold, orange warm */ var warm = clamp((N.heat - .25) * 2, 0, 1), vs = w / 560; ["v0", "v1", "v2", "v3"].forEach(function(n, q){ var v = at(n); if (N.fan > .05) for (i = 0; i < 6; i++){ u = (t * (.6 + N.fan) + i / 6 + q * .13) % 1; c.globalAlpha = .42 * (1 - u) * Math.min(1, N.fan * 1.6); K.disc(v[0] + (i - 2.5) * 3.4 * vs + Math.sin(t * 2 + i) * 2, v[1] - 3 - u * 30, 2.4 + u * 4, N.comp ? "#7fc6ff" : K.mix("#a9c6d8", "#ff8a3a", warm)); c.globalAlpha = 1; } });
   [["n0", C.want ? (C.want - 16) / 12 : 0, "in_temp"], ["n1", C.seat / 3, "in_seat"], ["n2", N.fan, "in_mode"]].forEach(function(q){ if (k === 5 || k === 1 && q[0] === "n2") return; var v = at(q[0]), r = 6.4 * vs, z = -2.3 + clamp(q[1], 0, 1) * 4.6; c.strokeStyle = "#ffffff"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(v[0] + Math.sin(z) * r * .25, v[1] - Math.cos(z) * r * .25); c.lineTo(v[0] + Math.sin(z) * r, v[1] - Math.cos(z) * r); c.stroke(); HOT.push({ id:q[2], x:v[0] - 13, y:v[1] - 13, w:26, h:26 }); });
-  var wc = at("wc"), hz = at("hz"), st = at("start"), s0 = at("s0"), s1 = at("s1"); if (hazard && Math.sin(t * 6) > 0) K.glow(hz[0], hz[1], 12, "255,60,40", .9); HOT.push({ id:"in_horn", x:wc[0] - 24, y:wc[1] - 20, w:48, h:42 }, { id:"in_haz", x:hz[0] - 9, y:hz[1] - 7, w:18, h:16 }, { id:"in_start", x:st[0] - 11, y:st[1] - 11, w:22, h:22 }, { id:"in_ac", x:s0[0], y:s0[1], w:s1[0] - s0[0], h:s1[1] - s0[1] }); if (o.start) K.glow(st[0], st[1], 13, on ? "255,80,60" : "255,230,190", .35 + .2 * Math.sin(t * 3)); return HOT;
+  var wc = at("wc"), hz = at("hz"), st = at("start"), s0 = at("s0"), s1 = at("s1"); if (hazard){ var bl = BLINK.lv(BLINK.mine(), t); if (bl) K.glow(hz[0], hz[1], 12, "255,60,40", .9 * bl); if (tock !== bl > .5) relayClick(tock = bl > .5); } HOT.push({ id:"in_horn", x:wc[0] - 24, y:wc[1] - 20, w:48, h:42 }, { id:"in_haz", x:hz[0] - 9, y:hz[1] - 7, w:18, h:16 }, { id:"in_start", x:st[0] - 11, y:st[1] - 11, w:22, h:22 }, { id:"in_ac", x:s0[0], y:s0[1], w:s1[0] - s0[0], h:s1[1] - s0[1] }); if (o.start) K.glow(st[0], st[1], 13, on ? "255,80,60" : "255,230,190", .35 + .2 * Math.sin(t * 3)); return HOT;
 };
-var hazard = false; A.hazard = function(){ hazard = !hazard; return hazard; };
+var hazard = false, tock = false; A.hazard = function(){ hazard = !hazard; return hazard; };
 A.book = function(c, W, H, t, R, o){ return SERVICE_BOOK.draw(c, W, H, t, R, o); };
 if (window.LPK) LPK.onLeave(["uiCheck"], function(){ im = {}; keep = {}; over = {}; fused = {}; });
 })();
@@ -33199,7 +33229,8 @@ function hero(dt){
   c.save(); c.translate(X(off + ax), gY() - dy * s); c.rotate(-ang); c.imageSmoothingEnabled = false; var k = s / PM; c.scale(k, k); c.drawImage(K.cv, -(ax * PM + K.L / 2 + K.p), -K.gy); c.restore();
   w.forEach(function(q, i){ var on = i !== iw || !G.off, p = body([q.X, q.Y]), y = nose ? p[1] : i === iw ? Math.max(q.r * .82, q.r - sag + Math.max(0, p[1] - q.Y - .03)) : q.r, wf = i === iw && !G.fresh ? G.flat : 0; if (i === iw && G.lift > .5) y = p[1] - .03; if (i === iw) G.wheelFlat = wf; if (on) wheel(q, p[0], y, { flat:wf, rot:G.rot[i], clean:i === iw && G.fresh }); else hub(q, p[0], p[1], { pads:G.pads, cal:G.calOff, hot:G.hot }); if (i === iw) G.hub = p; });
   hood(K, body);
-  if (G.hazard && T % .9 < .45){ var hy = K.at.ind; [["right", 0], ["right", 1]].forEach(function(z){ var p = hy[z[0]] && hy[z[0]][z[1]]; if (!p) return; var q = body([(p[0] - K.p - K.L / 2) / PM, (K.gy - p[1]) / PM]); c.fillStyle = "#ffa51f"; c.fillRect(X(q[0]) - s * .035, Y(q[1]) - s * .025, s * .07, s * .05); glow(X(q[0]), Y(q[1]), s * (back.night ? .8 : .42), "255,160,30", back.night ? .75 : .5); }); if (!G.tock) { G.tock = 1; if (G.quiet) snd("wiper1", { gain:.5, rate:2.4 }); } } else G.tock = 0;
+  var hz = G.hazard ? BLINK.lv(BLINK.mine(), T) : 0; if (G.hazard && G.tock !== (hz > .5)){ G.tock = hz > .5; if (G.quiet) relayClick(G.tock); }
+  if (hz){ var hy = K.at.ind, ga = c.globalAlpha; c.globalAlpha = ga * hz; [["right", 0], ["right", 1]].forEach(function(z){ var p = hy[z[0]] && hy[z[0]][z[1]]; if (!p) return; var q = body([(p[0] - K.p - K.L / 2) / PM, (K.gy - p[1]) / PM]); c.fillStyle = "#ffa51f"; c.fillRect(X(q[0]) - s * .035, Y(q[1]) - s * .025, s * .07, s * .05); glow(X(q[0]), Y(q[1]), s * (back.night ? .8 : .42), "255,160,30", back.night ? .75 : .5); }); c.globalAlpha = ga; }
 }
 
 function van(dt){
@@ -36405,7 +36436,7 @@ API.step = function(dt, me){
     else if (c.signalTimer <= 0 && !(c.taxiStop > 0)) c.signal = 0;
     c.yaw = clamp((c.lat - lb) / MX(dt, .001) * .16 * clamp(6 / MX(c.speed, 2), .5, 1.6), -.24, .24);
     if (c.hitAt !== undefined && !c.sore){ c.sore = 1; ev("hit", c); if (c.honkCooldown <= 0 || c.hitBy > 4){ c.honkCooldown = 5; if (typeof honk === "function") honk(.8, truck); } if (c.hitBy > 5) c.parkT = S.time + .01; } if (c.hitAt !== undefined && S.time - c.hitAt > 6 && !c.parkT){ c.hitAt = undefined; c.sore = 0; }
-    c.hazard = !!(c.parkT || c.hurt || hurt && rel < -2 && rel > -55 && c.speed < 7 && S.speed < 5 || S.hazard && rel < -4 && rel > -34 && AB(c.lat - S.lat) < .6 || c.pers === "police" && AB(rel) < 30 && me > 31 && Math.floor(S.time * 2) % 2 === 0);
+    c.hazard = !!(c.parkT || c.hurt || hurt && rel < -2 && rel > -55 && c.speed < 7 && S.speed < 5 || S.hazard && rel < -4 && rel > -34 && AB(c.lat - S.lat) < .6 || c.pers === "police" && AB(rel) < 30 && me > 31);
     if (rel < (me < 9 ? -120 : -45) || rel > 340 || S.chase && S.lastBlockAt && AB(c.dist - S.lastBlockAt) < 30 && rel > 60){ T.splice(i, 1); continue; }
     var bg = S.distance - c.dist - YOU.hl - c._sb.hl; if (AB(S.lat - c.lat) < .42 && bg > 0 && bg < 11 && S.speed < 2.5 && c.speed < 2 && !c.atRed && !S.help && !hurt){ c.queue = (c.queue || 0) + dt; if (c.queue > 3.5 && c.honkCooldown <= 0){ c.honkCooldown = 6 + R() * 6; if (typeof honk === "function") honk(.5, truck); ev("block", c); } } else { if (c.honkCooldown <= 0 && bg > 1 && bg < 9 && AB(S.lat - c.lat) < .5 && S.speed < c.speed - 3 && S.speed > 2){ c.honkCooldown = 6 + R() * 5; if (typeof honk === "function") honk(.5, truck); ev("cut", c); } c.queue = 0; }
     if (!c.passed && rel < -(c.len / 2 + 2)){ c.passed = true; var lg = AB(c.lat - S.lat); if (!c.hit && lg > .43 && lg < .98 && me > c.speed + 5){ S.nearMiss++; S.score += 150; if (typeof earnMoney === "function") earnMoney(45, "near miss"); if (S.mode !== "weave" || me * 2.237 < 80) say("Near miss! +150 · +" + fmtMoney(payOf(45))); } } }
@@ -36819,7 +36850,7 @@ API.draw = function(c, kind, col, yaw, x, y, ppm, o){
   if (!o.noShade){ c.fillStyle = "rgba(6,8,14,.34)"; c.beginPath(); c.ellipse(x + (flip ? 1 : -1) * (m[5] - m[3] / 2) * s * 0, y - 1, m[3] * s * .52, Math.max(1.5, 9 * s), 0, 0, 7); c.fill(); }
   c.save(); c.translate(x, y); if (flip) c.scale(-1, 1); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "medium"; c.drawImage(q.cv, -m[5] * s, -m[6] * s, m[3] * s, m[4] * s);
   var big = Math.max(1.2, 5 * s); for (n = 0; n < L.length; n++){ var b = L[n], rear = b[0] < 2, X = b[1] * s, Y = b[2] * s, out = b[1] < 0 ? -1 : 1, on = rear ? o.brake ? 2 : o.night ? 1 : 0 : o.night ? 2 : 0, col2 = rear ? "255,52,40" : "255,244,206", w = big * 1.8, h = big * .9; if (on){ c.fillStyle = "rgba(" + col2 + "," + (on === 2 ? 1 : .75) + ")"; c.fillRect(X - w, Y - h, w * 2, h * 2); c.fillStyle = "rgba(255,255,255,.75)"; if (on === 2) c.fillRect(X - w * .5, Y - h * .45, w, h * .9); c.globalCompositeOperation = "lighter"; var R0 = big * (rear ? on === 2 ? 5 : 3 : o.night ? 9 : 4), g = c.createRadialGradient(X, Y, 0, X, Y, R0); g.addColorStop(0, "rgba(" + col2 + "," + (on === 2 ? .5 : .28) + ")"); g.addColorStop(1, "rgba(" + col2 + ",0)"); c.fillStyle = g; c.fillRect(X - R0, Y - R0, R0 * 2, R0 * 2); c.globalCompositeOperation = "source-over"; }
-    if (o.haz && Math.floor(now * 2.6) % 2 || o.sig && Math.floor(now * 2.8) % 2 && (flip ? -out : out) === o.sig){ c.fillStyle = "#ffb52e"; c.fillRect(X + out * w * .6 - big * .8, Y - h * 1.3, big * 1.6, h * 1.5); } }
+    if ((o.haz || o.sig && (flip ? -out : out) === o.sig) && BLINK.lv(kind, now) > .5){ c.fillStyle = "#ffb52e"; c.fillRect(X + out * w * .6 - big * .8, Y - h * 1.3, big * 1.6, h * 1.5); } }
   c.restore(); return true; };
 return API; })();
 
@@ -38388,7 +38419,7 @@ function tell(o, k){
   else if (k === "wreck"){ u = o.kind === "block" || o.kind === "copside"; e.style = u ? "police" : o.style || "sedan"; e.color = u ? "#20242c" : hexy(o.color, "#94a3b8"); e.len = u ? 4.9 : 4.7; e.face = o.yaw || 0; e.flash = u && (o.kind === "block" || S.chase); e.haz = !u; }
   else if (k === "cross"){ e.style = o.style || o.kind; e.color = o.col; e.look = o.look || {}; e.face = ((o.path || o.hit && o.yaw ? o.yaw : o.down ? 180 : 0) - 90) * PI / 180; e.brake = o.brake || o.hit; e.haz = o.hit; e.sig = o.sig || 0; }
   else if (k === "parked"){ e.style = o.style; e.color = o.color; e.off = 1; }
-  e.gap = e.dist - S.distance; return e; }
+  e.blink = BLINK.lv(e.style, S.time, o.phase); e.gap = e.dist - S.distance; return e; }
 API.tell = tell;
 API.list = function(back, front){
   var A = [], i, L, o, d = S.distance || 0, add = function(o, k){ if (!o || typeof o.dist !== "number") return; var g = o.dist - d; if (g > -(back || 130) && g < (front || 260)) A.push(tell(o, k)); }; if (!S.traffic) return A;
@@ -38416,16 +38447,16 @@ API.view = function(c, e, turn, x, y, ppm, o){
   var at = r.at, wide = AB(sa) * hw * 2 + AB(ca) * 1000; c.fillStyle = "rgba(5,7,11,.42)"; c.beginPath(); c.ellipse(m[0], base - 1, wide * .50 * k, MX(1.5, .05 * r.L), 0, 0, 7); c.fill();
   c.drawImage(r.cv, 0, 0);
   if (AB(ca) > .12) s3.ax.forEach(function(ax, i){ var R = p3R(s3, ax), zz = (ca >= 0 ? 1 : -1) * (P3.T(s3, "hw", ax) - 8 + (s3.wz || 0)), p = at(ax, R, zz), a = at(ax - R, R, zz), b = at(ax + R, R, zz), d = at(ax, 0, zz), u = at(ax, R * 2, zz), q = 2 * R * k, wr = MX(2, RD(R * k)); c.save(); c.translate(p[0], p[1]); c.transform((b[0] - a[0]) / q, (b[1] - a[1]) / q, (d[0] - u[0]) / q, (d[1] - u[1]) / q, 0, 0); pxDrawWheel(c, 0, 0, wr, e.dist / MX(.2, R * e.len / 1000), s3.wheel, s3.rimCol || (s3.wheel === "chrome" ? "#ccd4de" : "#c3ccd6"), s3.caliper || "#b3231b", 0, 0, 1, i); c.restore(); });
-  var glow = function(p, rgb, R, a){ R = MX(1.5 / z, R * k); var q = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], R); q.addColorStop(0, "rgba(" + rgb + "," + a + ")"); q.addColorStop(a > .8 ? .7 : .35, "rgba(" + rgb + "," + (a > .8 ? a : a * .5) + ")"); q.addColorStop(1, "rgba(" + rgb + ",0)"); c.fillStyle = q; c.fillRect(p[0] - R, p[1] - R, R * 2, R * 2); }, B = s3.beam, tY = (s3.tail.y0 + s3.tail.y1) / 2, hT = P3.T(s3, "hw", 14), HU = setOf(e).a.o.hurt, dead = P3D.dark(HU), lit = o.lights && !e.off, blink = FL(now * 3) % 2 === 0;
+  var glow = function(p, rgb, R, a){ R = MX(1.5 / z, R * k); var q = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], R); q.addColorStop(0, "rgba(" + rgb + "," + a + ")"); q.addColorStop(a > .8 ? .7 : .35, "rgba(" + rgb + "," + (a > .8 ? a : a * .5) + ")"); q.addColorStop(1, "rgba(" + rgb + ",0)"); c.fillStyle = q; c.fillRect(p[0] - R, p[1] - R, R * 2, R * 2); }, B = s3.beam, tY = (s3.tail.y0 + s3.tail.y1) / 2, hT = P3.T(s3, "hw", 14), HU = setOf(e).a.o.hurt, dead = P3D.dark(HU), lit = o.lights && !e.off, ga = c.globalAlpha;
   if (sa > .15 && lit) [1, -1].forEach(function(d, i){ if (dead[i]) return; var p = at(B[0], B[1], B[2] * d); glow(p, "255,243,205", o.night ? 100 : 52, .5); glow(p, "255,250,232", 18, .95); });
   if (sa < -.15 && (lit || e.brake)) [1, -1].forEach(function(d){ var p = at(4, tY, hT * .74 * d); glow(p, "255,48,36", e.brake ? 60 : 32, .26); glow(p, "255,74,58", e.brake ? 18 : 11, .9); });
-  if (blink && (e.haz || e.sig)) [1, -1].forEach(function(d){ if (!e.haz && d !== e.sig) return; var p = sa > 0 ? at(998, B[1] - 12, P3.T(s3, "hw", 992) * .88 * d) : at(2, tY, hT * .88 * d); glow(p, "255,160,30", 40, .3); glow(p, "255,190,60", 14, 1); });
+  c.globalAlpha = ga * e.blink; if (e.blink && (e.haz || e.sig)) [1, -1].forEach(function(d){ if (!e.haz && d !== e.sig) return; var p = sa > 0 ? at(998, B[1] - 12, P3.T(s3, "hw", 992) * .88 * d) : at(2, tY, hT * .88 * d); glow(p, "255,160,30", 40, .3); glow(p, "255,190,60", 14, 1); }); c.globalAlpha = ga;
   if (e.flash || s3.police && e.style === "police"){ var top = s3.police ? s3.police[1] + 10 : P3.surf(s3, 430) + 14, w = MX(2, 62 * k), h = MX(1.5, 24 * k), f = FL(now * 4) % 2; [1, -1].forEach(function(d, i){ var p = at(411, top, 52 * d), on = e.flash && !e.off && f === i, C = e.amber ? ["#ffb52e", "#7a4a0c", "255,176,46"] : i ? ["#3b82f6", "#173a7a", "60,120,255"] : ["#ff3b30", "#7a1414", "255,60,50"]; c.fillStyle = on ? C[0] : C[1]; c.fillRect(p[0] - w / 2, p[1] - h / 2, w, h); if (on) glow(p, C[2], 90, .24); }); }
   c.restore(); return true; };
 API.top = function(c, e, x, y, L, dpr){ work(); var r = pic(e, MX(28, L * (dpr || 2)), 0, 1.5), a = r.at(0, 60, 0), b = r.at(1000, 60, 0), z = L / (b[0] - a[0]); c.save(); c.translate(x, y); if (e.face) c.rotate(e.face); c.imageSmoothingEnabled = true; c.drawImage(r.cv, -(a[0] + b[0]) / 2 * z, -r.cv.height / 2 * z, r.cv.width * z, r.cv.height * z);
-  var now = S.time || 0, w = MX(.9, L * .10); if (e.brake){ c.fillStyle = "#ff3b2e"; c.fillRect(-L / 2 - .3, -L * .19, w * .8, w); c.fillRect(-L / 2 - .3, L * .19 - w, w * .8, w); } if ((e.haz || e.sig) && FL(now * 3) % 2 === 0){ c.fillStyle = "#ffb52e"; [-1, 1].forEach(function(d){ if (e.haz || d === e.sig){ c.fillRect(L / 2 - w, d * L * .19 - w / 2, w, w); c.fillRect(-L / 2, d * L * .19 - w / 2, w, w); } }); }
+  var now = S.time || 0, w = MX(.9, L * .10); if (e.brake){ c.fillStyle = "#ff3b2e"; c.fillRect(-L / 2 - .3, -L * .19, w * .8, w); c.fillRect(-L / 2 - .3, L * .19 - w, w * .8, w); } if ((e.haz || e.sig) && e.blink > .5){ c.fillStyle = "#ffb52e"; [-1, 1].forEach(function(d){ if (e.haz || d === e.sig){ c.fillRect(L / 2 - w, d * L * .19 - w / 2, w, w); c.fillRect(-L / 2, d * L * .19 - w / 2, w, w); } }); }
   if (e.flash){ var f = FL(now * 4) % 2; c.fillStyle = e.amber ? "#ffb52e" : f ? "#ff3b30" : "#3b82f6"; c.fillRect(-L * .08, f ? -w * 1.2 : 0, w * 1.4, w * 1.2); } c.restore(); };
-API.me = function(){ var b = BODIES[S.bodyIdx] || {}, q = LOOKS.opts(S.look, S.bodyIdx), h = P3D.real(S.bodyIdx); return { o:S, k:"you", dist:S.distance, lat:S.lat || 0, len:b.len || 4.6, face:0, style:b.style || "sedan", color:S.look.paint, look:Object.assign(q, { dirt:h.dirt, damage:h.damage, hurt:h.hurt }), brake:S.brake > .1, sig:S.signal || 0, haz:!!S.hazard }; };
+API.me = function(){ var b = BODIES[S.bodyIdx] || {}, q = LOOKS.opts(S.look, S.bodyIdx), h = P3D.real(S.bodyIdx); return { o:S, k:"you", dist:S.distance, lat:S.lat || 0, len:b.len || 4.6, face:0, style:b.style || "sedan", color:S.look.paint, look:Object.assign(q, { dirt:h.dirt, damage:h.damage, hurt:h.hurt }), brake:S.brake > .1, sig:S.signal || 0, haz:!!S.hazard, blink:BLINK.me() }; };
 API.lanes = function(c, box, X, size, x0, x1, dpr){ var ed = tarmacEdge(), Y = function(l){ return box.y + (MX(-ed, MN(ed, l)) + ed) / (2 * ed) * box.h; }; API.list(150, 260).sort(function(a, b){ return AB(b.gap) - AB(a.gap); }).forEach(function(e){ if (e.k === "parked" || AB(e.lat) > ed + .1) return; var L = size(e.gap) * MX(.8, MN(1.9, e.len / 4.6)), x = X(e.gap); if (x < x0 - L || x > x1 + L) return; API.top(c, e, x, Y(e.lat), L, dpr); }); return Y; };
 var CITY = /street|office|parkway|hwCity|suburb|harbour|quay|marina|hamlet/, SAND = /mesa|dunes|canyon|saltpan|beach/, rain = [];
 function land(){ var E = window.CROSS && CROSS.E, b = null; try{ b = E && PWS.biome(E, S.distance - 25); }catch(q){} var n = b && b.name || ""; return S.cond === "snow" ? "snow" : CITY.test(n) || /city|taxi|delivery|ambulance|rushhour/.test(S.mode) ? "city" : SAND.test(n) || /desert|topspeed/.test(S.mode) ? "sand" : "green"; }
