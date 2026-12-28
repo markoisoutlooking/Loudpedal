@@ -233,7 +233,7 @@ function ours(B, e, l, p){
 function list(B, Y){
   [["sale", "For sale", Y.sale.length], ["mine", "Yours", Y.mine.length]].forEach(function(q){ var b = mk("button", "", q[1] + " " + q[2]); b.dataset.tab = q[0]; b.setAttribute("aria-pressed", String(tab === q[0])); b.addEventListener("click", function(){ tab = q[0]; snd("ok", { gain:.4 }); render(); }); $("yTabs").appendChild(b); });
   Y[tab].forEach(function(e){ var b = mk("button", "y-row"), i = mk("i"), bad = tab === "mine" ? parts(e).filter(function(p){ return p.due; }).length : 0; i.style.setProperty("--c", e.c.engBlown || e.c.pistonBroken ? "#ff4b3e" : /well/.test(e.said) ? "#3fd17a" : "#ffd21f"); b.dataset.yeng = e.n; b.appendChild(i); b.appendChild(mk("b", "", engOf(e.id).name)); b.appendChild(mk("span", "", (tab === "mine" ? bad ? bad + (bad > 1 ? " things to fix" : " thing to fix") : "Ready to go in" : grade(e) + ", " + (built(e) ? built(e) + ", " : "") + driven(e)) + (engineFits(e.id) ? "" : ", for cars only"))); b.appendChild(mk("em", "", tab === "mine" ? "" : fmtMoney(e.price))); b.addEventListener("click", function(){ pickOne(e); }); B.appendChild(b); });
-  if (tab === "mine" && !Y.mine.length) B.appendChild(mk("p", "y-say dim", "You have no engines here. Buy one, fix it on this stand, then fit it in your car or sell it."));
+  if (tab === "mine" && !Y.mine.length) B.appendChild(mk("p", "y-say dim", rideWord("You have no engines here. Buy one, fix it on this stand, then fit it in your car or sell it.")));
   if (tab === "sale") B.appendChild(mk("p", "y-say dim", "The next truck comes in about " + Math.max(1, Math.ceil((Y.next - Date.now()) / 60000)) + " min."));
 }
 

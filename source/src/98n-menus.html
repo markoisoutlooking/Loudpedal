@@ -193,7 +193,7 @@ function pauseSync(){
 }
 
 /* ---------- two places, each with its own strip and one button to the other: your garage (your cars, their looks and tune) and the shop (repairs, fitting, dyno) ---------- */
-var AT_HOME = [["cars","My cars","garage"],["check","Car check","check"],["close","Up close","upclose"],["look","Looks","paint"],["you","Driver","driver"],["tune","Tune","tune"],["shop","Shop","sh_shop"]], AT_SHOP = [["biz","Customers","sh_jobs"],["repair","Repair","sh_repair"],["fit","Fit parts","sh_fit"],["dyno","Dyno","sh_dyno"],["close","Up close","upclose"],["cars","Garage","sh_garage"]];
+var AT_HOME = [["cars","Garage","garage"],["check","Car check","check"],["close","Up close","upclose"],["look","Looks","paint"],["you","Driver","driver"],["tune","Tune","tune"],["shop","Shop","sh_shop"]], AT_SHOP = [["biz","Customers","sh_jobs"],["repair","Repair","sh_repair"],["fit","Fit parts","sh_fit"],["dyno","Dyno","sh_dyno"],["close","Up close","upclose"],["cars","Garage","sh_garage"]];
 function shut(){ if ($("uiMyGarage").classList.contains("open")) MY_GARAGE.close(); if ($("uiGarage").classList.contains("open")) GARAGE.close(); if ($("uiDriver").classList.contains("open")) DRIVER_ROOM.close(); if ($("uiWorkshop").classList.contains("open")) WORKSHOP.close(); }
 function go(k){
   if (k === "cars"){ if ($("uiMyGarage").classList.contains("open")) return; shut(); MY_GARAGE.open(); }
@@ -206,7 +206,10 @@ function go(k){
   else if (k === "dyno"){ shut(); driveNow("dyno"); }
   else { if ($("uiMyGarage").classList.contains("open")) MY_GARAGE.close(); if ($("uiDriver").classList.contains("open")) DRIVER_ROOM.close(); if ($("uiWorkshop").classList.contains("open")) WORKSHOP.close(); $("uiGarage").classList.contains("open") ? GARAGE.group(k) : GARAGE.open(k); }
 }
-function strip(active){ var s = mk("div", "gstrip"); s.setAttribute("role", "group"); var own = /cars|look|tune|you/.test(active), n = own ? faults() : 0; s.setAttribute("aria-label", own ? "Your garage" : "Shop"); (own ? AT_HOME : AT_SHOP).forEach(function(p){ var b = mk("button", "", pic(p[2]) + "<span>" + p[1] + "</span>"); if (/tune|look/.test(p[0])) b.dataset.gg = p[0]; b.dataset.gs = p[0]; press(b, p[0] === active); b.addEventListener("click", function(){ go(p[0]); }); if (n && p[0] === "shop") b.appendChild(mk("em", "", n)); s.appendChild(b); }); return s; }
+function strip(active){ var s = mk("div", "gstrip"); s.setAttribute("role", "group"); var own = /cars|look|tune|you/.test(active), n = own ? faults() : 0; s.setAttribute("aria-label", own ? "Your garage" : "Shop"); (own ? AT_HOME : AT_SHOP).forEach(function(p){ var b = mk("button", "", pic(p[2]) + "<span>" + p[1] + "</span>"); if (/tune|look/.test(p[0])) b.dataset.gg = p[0]; b.dataset.gs = p[0]; press(b, p[0] === active); b.addEventListener("click", function(){ go(p[0]); }); if (n && p[0] === "shop") b.appendChild(mk("em", "", n)); s.appendChild(b); }); ride(s); return s; }
+/* the names on the strip and on the pause page go by what you sit on, and change with it. The picture for a close look is a bike's then too (--i-upclose, 99u6) */
+function ride(at){ var two = onBike(), w = two ? "Bike check" : "Car check"; body.classList.toggle("onbike", two); [].forEach.call((at || document).querySelectorAll('[data-gs="check"] span'), function(e){ if (e.textContent !== w) e.textContent = w; }); if ($("uiCheck")) $("uiCheck").setAttribute("aria-label", w); if ($("pClose")) $("pClose").setAttribute("aria-label", rideWord("Get out and look at your car")); }
+(function(f){ window.equipBody = function(){ var r = f.apply(this, arguments); ride(); return r; }; })(window.equipBody); addEventListener("load", function(){ ride(); });
 $("gGroups").replaceWith(strip("look")); $("dvGroups").replaceWith(strip("you"));
 /* the repair and fit pages (96i) ask for the strip themselves */
 function faults(){ try{ return WORKSHOP.faults().length; }catch(e){ return 0; } }
