@@ -126,7 +126,7 @@ function finish(gone){
   var f = T.foe, me = T.split[4], rt = S.dragReaction || T.launch || 0, my = !T.red && me ? me[0] : 1e9, his = f ? f.red ? 1e8 : f.rt + when(f.run, MILE) : 1e9, win = f ? my < his || f.red && !T.red : null, et = me ? me[0] - rt : 0, mph = me ? me[1] * 2.237 : 0, k = bestKey(), pb = false;
   if (me && !T.red){ var b = D.best[k]; if (!b || et < b[0]){ D.best[k] = [+et.toFixed(3), +mph.toFixed(1)]; pb = true; } } T.phase = "end"; T.fin = 0; T.res = { win:win, et:et, mph:mph, rt:rt, his:his, pb:pb, red:T.red, gone:gone, margin:Math.abs(my - his) }; S.burnBox = false;
   if (win){ D.wins++; T.hype = 1; snd("crowd_roar", { gain:1 }); snd("air_horn", { delay:.35 }); flashes(40); T.party = now(); } else if (win === false) snd("crowd_ooh"); else if (pb) snd("crowd_roar", { gain:.8 });
-  if (me && me[1] > 56){ T.chute = now() + .35; snd("chute", { delay:.35 }); } if (T.night && win){ T.night.won += T.night.prize[T.night.round]; } save(); T.slipAt = gone ? .2 : 3.1; ui(); }
+  if (me && me[1] > 67 && !onBike()){ T.chute = now() + .35; snd("chute", { delay:.35 }); } if (T.night && win){ T.night.won += T.night.prize[T.night.round]; } save(); T.slipAt = gone ? .2 : 3.1; ui(); }
 function ending(dt){ var was = T.fin; T.fin += dt; if (T.chute && now() > T.chute + .25 && S.speed > 16) S.speed -= Math.min(S.speed, S.speed * S.speed * .0042 * dt); if (S.speed < .5) S.speed = 0; if (was < T.slipAt && T.fin >= T.slipAt) slip(); }
 
 /* ---------- the time slip ---------- */

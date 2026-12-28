@@ -32,4 +32,4 @@ const RIDER_KG = 75, bikeMass = () => { const b = BODIES[S.bodyIdx], kg = id => 
 const BIKE_BOX = { sb4:{ gears:[2.65,2.09,1.73,1.50,1.36,1.26], mph:198, spin:.4 }, vtwin:{ gears:[3.21,2.21,1.57,1.23,1.00], mph:142, spin:.7 },
   mv4:{ gears:[2.78,2.14,1.75,1.52,1.36,1.25], mph:201, spin:.4 }, hf4:{ gears:[2.50,1.92,1.58,1.36,1.19,1.08], mph:200, spin:.42 }, mt3:{ gears:[2.40,1.72,1.36,1.13,.98], mph:210, spin:.5 } };
 /* what is lost between the pistons and the road, in Nm. A chain and six small gears take about a tenth; a car's gearbox, shaft and axle a good deal more */
-const engLoss = (() => { const most = new WeakMap(); return (E, rpm) => { if (!onBike()) return 10 + rpm * .0055 * (E.rub || 1); let m = most.get(E); if (!m) most.set(E, m = Math.max(...E.curve.map(p => p[1]))); return m * (.04 + .07 * rpm / E.redline); }; })();
+const engLoss = (() => { const most = new WeakMap(); return (E, rpm) => { if (!onBike()) return (10 + rpm * .0055 * (E.rub || 1)) * (window.stockPow ? stockPow(E, S.bodyIdx) : 1); let m = most.get(E); if (!m) most.set(E, m = Math.max(...E.curve.map(p => p[1]))); return m * (.04 + .07 * rpm / E.redline); }; })();

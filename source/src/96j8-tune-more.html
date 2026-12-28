@@ -62,7 +62,7 @@ function detail(B, n, api){
   var row = mk("div", "tm-hear"), h = mk("button"); h.type = "button"; h.dataset.hear = id; h.appendChild(mk("i")); h.appendChild(document.createTextNode(id === cur ? "Hear yours rev" : bike() ? "Hear it on your bike" : "Hear it on your car")); h.addEventListener("click", function(){ hear(id, h); }); row.appendChild(h); B.appendChild(row);
   var pct = function(v){ return (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%"; };
   api.bar(B, "Low revs", Q.lo, q.lo, -.09, .06, pct); api.bar(B, "High revs", Q.hi, q.hi, -.04, .06, pct);
-  api.bar(B, "Weight", Q.kg, q.kg, -30, 10, function(v){ return (v > 0 ? "+" : "") + v + " kg"; }, true);
+  api.bar(B, "Weight", Q.kg, q.kg, -30, 10, function(v){ return (v < 0 ? "-" : v > 0 ? "+" : "") + kgText(Math.abs(v)); }, true);
   api.bar(B, "Loudness", Q.db, q.db, 78, 122, function(v){ return v + " dB"; }, true);
   var tags = mk("div", "tm-tags"), tag = function(t, c){ tags.appendChild(mk("span", c || "", t)); };
   tag(pops(id), id === "straight" || id === "none" ? "good" : ""); if (id === "none" || id === "straight") tag("Patrol cars can write a noise ticket", "warn"); if (id === "quiet") tag("Calm on long trips", "good"); B.appendChild(tags);
