@@ -22,15 +22,19 @@ frame.addEventListener("load", async function(){
     const count = run("BODIES.length");
     for (let i = 0; i < count; i++){
       const out = run(`(() => {
-        const bad = [], i = ${i}, W = 956, H = 582, name = BODIES[i].name; window.say = () => {};
-        S.ownedBodies[i] = true; equipBody(i, true); ENGINES.forEach(e => { S.ownedEngines[e.id] = true; });
-        const from = eng().id, to = WORKSHOP.yours("engine").find(e => e !== from); if (!to) return bad;
-        const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d", { willReadFrequently:true }), K = engKit(g), s = (H / 2 - 92) / 272, job = PART_ART.job("engine", from, to);
-        const shot = (step, tap, f) => { const P = { q:n => n < step ? 1 : n > step ? 0 : Math.min(1, (tap + f) / job.steps[n].n), n:(n, k) => n < step ? 1 : n > step ? 0 : k < tap ? 1 : k === tap ? f : 0 }; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(2 * s, 0, 0, 2 * s, W / 2, 92 + (H - 184) / 2); job.draw(K, P, {}, 1); return g.getImageData(0, 0, W, H).data; };
+        const bad = [], i = ${i}, name = BODIES[i].name; window.say = () => {};
+        S.ownedBodies[i] = true; equipBody(i, true); selectEngine(ENGINES.findIndex(e => e.id === BODIES[i].sig)); ENGINES.forEach(e => { S.ownedEngines[e.id] = true; }); const z = onBike() ? 2 : 1, W = 478 * z, H = 291 * z;
+        const from = eng().id, mine = WORKSHOP.yours("engine").filter(e => e !== from), to = mine[i % 7 % mine.length]; if (!to) return bad;
+        const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d", { willReadFrequently:true }), K = engKit(g), s = (291 - 92) / 272, job = PART_ART.job("engine", from, to);
+        const shot = (step, tap, f) => { const P = { q:n => n < step ? 1 : n > step ? 0 : Math.min(1, (tap + f) / job.steps[n].n), n:(n, k) => n < step ? 1 : n > step ? 0 : k < tap ? 1 : k === tap ? f : 0 }; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(z * s, 0, 0, z * s, W / 2, z * (46 + (291 - 92) / 2)); job.draw(K, P, {}, 1); return g.getImageData(0, 0, W, H).data; };
         const hood = /hood|crane|hoist|headlight/i; job.steps.forEach((st, n) => {
           if (onBike() && hood.test(st.t)) bad.push(name + ": a bike has no " + st.t.match(hood)[0].toLowerCase());
-          const a = shot(n, 0, 0), at = st.at(0), x = W / 2 + at[0] * 2 * s, y = H / 2 + at[1] * 2 * s; if (!(x > 30 && x < W - 30 && y > 20 && y < H * .80)) bad.push(name + ": the spot for '" + st.t + "' is off the screen (" + Math.round(x) + "," + Math.round(y) + ")");
-          if (n === job.steps.length - 1) return; const b = shot(n, 0, .5); let d = 0; for (let q = 0; q < a.length; q += 16) if (Math.abs(a[q] - b[q]) + Math.abs(a[q + 1] - b[q + 1]) + Math.abs(a[q + 2] - b[q + 2]) > 24) d++; if (d < 40) bad.push(name + ": nothing moves in '" + st.t + "' (" + d + ")"); });
+          if (!onBike() && /fairing|tank|chain/i.test(st.t)) bad.push(name + ": a car has no " + st.t);
+          const a = shot(n, 0, 0), at = st.at(0), x = 239 + at[0] * s, y = 145.5 + at[1] * s; if (!(x > 15 && x < 463 && y > 10 && y < 291 * .80)) bad.push(name + ": the spot for '" + st.t + "' is off the screen (" + Math.round(x) + "," + Math.round(y) + ")");
+           const b = shot(n, 0, .5); let d = 0; for (let q = 0; q < a.length; q += 16) if (Math.abs(a[q] - b[q]) + Math.abs(a[q + 1] - b[q + 1]) + Math.abs(a[q + 2] - b[q + 2]) > 24) d++; if (d < 10 * z * z) bad.push(name + ": nothing moves in '" + st.t + "' (" + d + ")"); });
+        /* how it leaves: over the nose, over the tail, from below or out of the back. And a new computer and cooler go into that same bay */
+        if (!onBike()){ const w = CAR_SWAP.way(i, from), t = job.steps.map(q => q.t).join("|"); if (!(w === "top" ? /hood|rear cover/ : w === "under" ? /Lower the (old engine|battery and motor) out/ : /Roll the old/).test(t)) bad.push(name + ": leaves the wrong way, " + t); if (/^(bus|buggy)$/.test(BODIES[i].style) !== (w === "rear")) bad.push(name + ": wrong end");
+          if (!(i % 5) || w !== "top") ["ecu", "cool"].forEach(kind => { const j = PART_ART.job(kind, 0, 2), P = f => ({ q:n => n ? 0 : f, n:(n, k) => n || k ? 0 : f }); g.setTransform(s, 0, 0, s, W / 2, 145.5); j.draw(K, P(.5), {}, 1); const a = j.steps[0].at(0), x = 239 + a[0] * s, y = 145.5 + a[1] * s; if (!(x > 15 && x < 463 && y > 10 && y < 233)) bad.push(name + ": the spot for the " + kind + " is off the screen"); }); }
         return bad; })()`);
       bad.push(...out);
       if (!(i % 6)) await new Promise(done => setTimeout(done));
@@ -46,7 +50,7 @@ frame.addEventListener("load", async function(){
       for (let n = 0; n < 4000 && run("!!WORKSHOP.run && !WORKSHOP.run.end"); n++){
         if (how === "leave" && taps > 7){ run("document.getElementById('wClose').click()"); break; }
         if (how === "mechanic" && taps === 5){ if (!press("mechanic|Mechanic")) bad.push(style + ": the mechanic can't take over"); taps++; }
-        if (run("WORKSHOP.run.self && WORKSHOP.run.f < 0")){ if (run("!!WORKSHOP.game")) press("simple way"); run("WORKSHOP.tap()"); taps++; }
+        if (run("WORKSHOP.run.self && WORKSHOP.run.f < 0")){ if (run("!!WORKSHOP.game")){ const game = run("WORKSHOP.game.id"); if (game !== run("(e => /^(bbv8|i8)$/.test(e.id) ? 'timing' : /^(vtwin|flat6)$/.test(e.id) ? 'oil' : 'bleed')(ENGINES.find(e => e.id === __to))")) bad.push(style + ": " + game + " is the wrong last job for " + run("__to")); press("simple way"); } run("WORKSHOP.tap()"); taps++; }
         run(`WORKSHOP.frame(${time += .05}, .05)`);
       }
       const now = run("eng().id"), to = run("__to");

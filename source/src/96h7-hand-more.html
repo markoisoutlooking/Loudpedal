@@ -57,7 +57,7 @@ GAME.belt = function(o){
    the dipstick. Too much is as bad as too little.
    ===================================================================== */
 GAME.oil = function(o){
-  var E = eng(), need = clamp(Math.round((2.6 + E.cyl * .42) * 5) / 5, 3, 8), f = FX(), T = 0, inn = 0, bottle = need + 1.2, hold = false, pour = 0, stage = "pour", at = 0, pours = 0, glug = 0, sp = PACE[o.level || 0], drained = 0, P = null, seen = 0, line = 0, said = false, unit = function(v){ return usa() ? (v * 1.057).toFixed(1) + " qt" : v.toFixed(1) + " L"; };
+  var E = o && o.eng || eng(), need = clamp(Math.round((2.6 + E.cyl * .42) * 5) / 5, 3, 8), f = FX(), T = 0, inn = 0, bottle = need + 1.2, hold = false, pour = 0, stage = "pour", at = 0, pours = 0, glug = 0, sp = PACE[o.level || 0], drained = 0, P = null, seen = 0, line = 0, said = false, unit = function(v){ return usa() ? (v * 1.057).toFixed(1) + " qt" : v.toFixed(1) + " L"; };
   var hi = need * 1.02, lo = need * .88;
   return { name:"Fill the oil right", get tip(){ return "Hold to pour, watch the marks on the bottle. Let go and the dipstick shows the truth."; }, fact:"The film between crank and bearing is thinner than a hair. Too little oil and the pump sucks air. Too much and the crank whips it into foam, which carries nothing.", over:false, score:0, peek:function(){ return { inn:inn, need:need, stage:stage, lo:lo, hi:hi }; },
     down:function(){ if (stage === "pour"){ hold = true; pours++; snd("fluid", { gain:.6 }); } else if (stage === "read" && at > .9){ if (inn < lo){ stage = "pour"; at = 0; } } }, move:function(){}, up:function(){ if (!hold) return; hold = false; try{ sfxStop("fluid", .15); }catch(e){} stage = "settle"; at = 0; },
