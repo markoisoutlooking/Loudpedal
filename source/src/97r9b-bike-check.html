@@ -1,0 +1,135 @@
+<style>
+#uiCheck.bike #kCanvas,#uiCheck.bike #kStage{ touch-action:none; }
+</style>
+<script>
+/* =====================================================================
+   BIKE CHECK, the pages: what CAR_CHECK (97r9) shows on a motorcycle.
+     Bike     the whole bike on its stand (97r8g). Pull parts off, tap what
+              is behind them: oil, battery, fuses, filter, plugs, coolant,
+              brake fluid, fork, shock, cables, exhaust
+     Wheels   both tires, pads and discs     Chain, or Belt
+     Scan, Book    the car's own pages, with a bike's codes and 24 points
+   A finger does the work: it pulls a plug, squeezes the brake, pushes the
+   chain and the fork, spins a wheel. Numbers and jobs: BIKE_CARE (97r7b).
+   ===================================================================== */
+window.BIKE_CHECK = (function(){
+"use strict";
+var X = REAL, C = BIKE_CARE, Q = X.service, G = BIKE_BENCH, A = BIKE_ART, H = CHECK_ART, K = null, sw = { lights:false, brake:false }, hand = { k:"", x:0, y:0 }, V = { nail:0, push:0, sq:0, from:0, rel:9, dive:undefined, out:0, cyl:0 }, last = 0, eat = false;
+var kit = function(){ return K || (K = CAR_CHECK.kit); }, snd = function(n, o){ kit().snd(n, o); }, name = function(){ return C.belt() ? "belt" : "chain"; }, job = function(id){ return Q.get(id); }, dead = function(k){ return X.byName.electrics.dead(k); };
+var cls = function(v){ return v >= 1.2 ? "bad" : v >= .9 ? "warn" : "good"; };
+
+/* how each part stands: 0 like new, .9 have a look, over 1.25 now. The same numbers that make it ride worse */
+function state(id, R){
+  var w = CARS.now(), T = X.byName.tires, i = id.charAt(1) === "2" ? 2 : 0; switch (id){
+    case "sight": case "dip": return job("oil").at(R); case "volt": return Math.max(R.batAge, S.battery < 11.6 ? 1.5 : 0); case "fuses": return R.fuse.length ? 1.4 : 0; case "filter": return R.air; case "plugs": return job("plugs").at(R);
+    case "coolant": return C.air() ? 0 : job("coolant").at(R); case "rad": return Math.max(dead("fan") ? 1.4 : 0, R.thermo >= 1 ? 1.3 : 0); case "chain": return Math.max(R.chain, job("slack").at(R), C.belt() ? 0 : clamp((1 - R.lube) / .72, 0, 1.4)); case "shock": case "fork": return R.shocks / .7;
+    case "p0": case "p2": return Math.max(S.pads / CHASSIS.THIN * .95, R.warp / .5, S.brakesOut ? 2 : 0); case "t0": case "t2": var d = H.depth(R, i), off = Math.abs(R.psi[i] - T.want(i)) / T.want(i); return R.nail[i] || S.flatTire && S.blownWheel && (S.blownWheel === "f") === !i ? 2 : Math.max(d < 1.7 ? 1.5 : d < 3 ? 1 : (8 - d) / 8, off > .2 ? 1.3 : off / .13);
+    case "bars": return Math.max(R.hbStretch / .8, R.fluidWater / 3.2); case "pipe": return Math.max((w.wPiston || 0) / 30, S.plugFoul > .6 ? 1 : 0); } return 0;
+}
+function bad(R){ var o = {}; G.spots().forEach(function(s){ var v = state(s[0], R); if (v >= .9) o[s[0]] = v; }); return o; }
+/* one line for each part in the list */
+function line(id, R){
+  switch (id){ case "sight": case "dip": return S.oilLevel < .5 ? "Low" : R.oilAge > 1 ? "Black and thin" : "Fine"; case "volt": return S.battery.toFixed(1) + " volts"; case "fuses": return R.fuse.length ? "One has burned" : "All whole"; case "filter": return R.air > 1 ? "Full of dirt" : R.air > .5 ? "Getting gray" : "Clean"; case "plugs": return S.plugFoul > .6 ? "Black, it misfires" : R.plugAge > .9 ? "Burnt round" : "Burn well"; case "coolant": return R.level < .6 ? "Low" : R.coolAge > 1 ? "Brown and tired" : "Clean"; case "rad": return dead("fan") ? "The fan stands still" : X.tempText(S.temp);
+    case "chain": return C.mm(R) + " mm of play" + (C.belt() || R.lube > .3 ? "" : ", dry"); case "fork": case "shock": return R.shocks > .6 ? "Leaks" : R.shocks > .35 ? "Tired" : "Firm"; case "p0": case "p2": return Math.max(0, (1 - S.pads) * 4.5).toFixed(1) + " mm of pad"; case "t0": case "t2": var i = id === "t2" ? 2 : 0; return Math.round(R.psi[i]) + " psi, " + H.depth(R, i).toFixed(1) + " mm"; case "bars": return R.hbStretch > .6 ? "Loose clutch cable" : R.fluidWater > 3 ? "Old brake fluid" : "Cable and levers fine"; case "pipe": return state("pipe", R) > .9 ? "It smokes" : "Clean smoke"; } return "";
+}
+/* parts without a picture of their own are looked at on the bike itself */
+var ON_BIKE = /^(rad|shock|pipe)$/, WHERE = { p0:"wheels", p2:"wheels", t0:"wheels", t2:"wheels", chain:"under", fork:"under" };
+function show(id){ var k = kit(); clear(); if (id === "chain") k.go("under"); else if (id === "fork") k.go("under", "fork"); else if (/^t/.test(id)) k.go("wheels", id.slice(1)); else if (/^p\d/.test(id)) k.go("wheels", id); else k.go("hood", id); }
+function clear(){ V.nail = V.push = V.sq = V.out = V.from = 0; V.rel = 9; V.dive = undefined; hand.k = ""; }
+
+/* ================= the pages ================= */
+var P = {};
+P.hood = function(R){
+  var k = kit(), th = k.thing, el = k.el; if (th && P["h_" + th]) return P["h_" + th](R); if (th && k.pages["h_" + th]) return k.pages["h_" + th](R); if (th) k.thing = "";
+  if (G.walk){ k.body(k.head("Walk round it", "Drag to turn the bike.").concat([k.row("Color", (LOOKS.opts(S.look, S.bodyIdx) || {}).finish || "gloss"), k.row("Damage", S.damage > 45 ? "badly hurt" : S.damage > 14 ? "scraped" : "none", S.damage > 14 ? "warn" : "good"), k.row("Dirt", S.dirtLevel > .6 ? "filthy" : S.dirtLevel > .25 ? "dusty" : "clean", S.dirtLevel > .6 ? "warn" : "good")])); k.foot([{ t:"Back to the stand", hot:true, go:function(){ G.walk = false; snd("tick"); k.paint(); } }, S.dirtLevel > .25 ? { t:"Wash it", s:"In the shop", go:function(){ k.shopFor("wash"); } } : null]); return; }
+  var L = bad(R), n = Object.keys(L).length, run = S.engineOn || R.idling, list = G.spots().slice().sort(function(a, b){ return state(b[0], R) - state(a[0], R); }), off = G.open();
+  k.body(k.head(n ? n + (n > 1 ? " things need a look" : " thing needs a look") : "All good on this bike", n ? "Tap a yellow or red mark, or pull a part off." : "Pull parts off with a finger, spin a wheel, or tap a ring.").concat([
+    k.grid([{ t:off ? "Put it together" : "Take it apart", on:off > 0, go:function(){ G.all(!off); } }, { t:"Walk round it", go:function(){ G.walk = true; } }]),
+    k.grid([{ t:"Lights", on:sw.lights, go:function(){ sw.lights = !sw.lights; if (sw.lights && (S.headlightOut || dead("lampL"))) say("The headlight stays dark."); } }, { t:"Brake light", on:sw.brake, go:function(){ sw.brake = !sw.brake; if (sw.brake && dead("stop")) say("The brake light stays dark. Look at the fuses."); } }, run ? { t:G.gear ? "Neutral" : "In gear", on:G.gear, go:function(){ G.gear = !G.gear; snd("relay_click"); } } : null].filter(Boolean), run ? "three" : "")
+  ]).concat(list.map(function(s){ var v = state(s[0], R), b = el("button", "k-job"); b.type = "button"; b.style.setProperty("--w", Math.round(clamp(v, .02, 1) * 100) + "%"); b.style.setProperty("--c", v >= 1.25 ? "#ff5a4a" : v >= .9 ? "#ffc82e" : "#3fd17a"); b.appendChild(el("b", "", s[1])); b.appendChild(el("i", "", "")); b.appendChild(el("small", "", line(s[0], R))); b.appendChild(el("u")); b.addEventListener("click", function(){ snd("tap"); G.visit(s[0], show); }); return b; })));
+  k.foot([k.warm(R)]);
+};
+/* the window in the engine's side: top it up through the cap above it */
+P.h_sight = function(R){
+  var k = kit(), lv = S.oilLevel, st = k.st; if (st.pour){ k.body(k.head("Fill it up", "Hold the button and stop between the two marks. The bike has to stand upright.").concat([k.row("Level", k.pct(lv), lv > .55 && lv <= 1.001 ? "good" : "warn")])); k.foot([{ t:"Pour oil", s:"Hold", hold:"oil", hot:lv < .9 }, { t:"Done", go:function(){ st.pour = 0; if (st.over){ S.oilLevel = .97; st.over = 0; say("A bit too much. You let some out again."); } X.wear0(); k.paint(); } }]); return; }
+  k.body(k.head(lv > .85 ? "Up to the top mark" : lv > .5 ? "Between the marks" : lv > .3 ? "Low" : "Nothing in the window", R.water > .35 ? "Milky: there is water in it. Ride it properly warm, or change the oil." : R.oilAge > 1 ? "Black and thin. It smells burnt." : R.oilAge > .5 ? "Dark brown. Normal for its age." : "Clear and golden.").concat([k.row("Level", k.pct(lv), lv < .5 ? "bad" : "good"), k.row("Used up", k.pct(R.oilAge), cls(R.oilAge)), k.row("Filter", k.pct(R.filter), cls(R.filter)), k.row("Oil now", X.tempText(S.oilTemp))]));
+  k.foot([lv < .8 ? { t:"Top it up", s:"$12 a quart", hot:lv < .5, go:function(){ if (S.money >= 12 && !spendMoney(12, "a quart of oil")) return; st.pour = "oil"; k.paint(); } } : null].filter(Boolean).concat(k.offer("oil")).slice(0, 2));
+};
+P.h_plugs = function(R){
+  var k = kit(), out = V.out > .5; k.body(k.head(out ? S.plugFoul > .6 ? "Black and wet" : R.plugAge > .9 ? "Burnt round" : "Light brown, as it should be" : "Pull one out", out ? S.plugFoul > .6 ? "Soot covers the tip, so the spark finds another way out and the engine misses. Long idling does that." : R.plugAge > .9 ? "The edge is gone and the gap has grown. It starts badly and misses at full gas." : "The color tells how it burns: brown is right, black is too rich, white is too hot." : "Drag a " + (C.sport() ? "coil" : "cap") + " up. Look at the tip: it shows how that cylinder burns.").concat(out ? [k.row("Gap", ((C.sport() ? .8 : .9) + R.plugAge * .45).toFixed(1) + " mm, new " + (C.sport() ? ".8" : ".9"), cls(R.plugAge)), k.row("Soot", k.pct(S.plugFoul), S.plugFoul > .6 ? "bad" : S.plugFoul > .35 ? "warn" : "good"), k.row("Used up", k.pct(R.plugAge), cls(R.plugAge))] : [k.row("Cylinders", String(C.sport() ? 4 : 2))]));
+  k.foot(out ? [S.plugFoul > .2 ? { t:"Brush it clean", s:"Free", hot:S.plugFoul > .6, go:function(){ S.plugFoul = Math.max(.12, S.plugFoul - .35); snd("ratchet", { gain:.4 }); say("Most of the soot is off."); k.paint(); } } : null].filter(Boolean).concat(k.offer("plugs")).slice(0, 2) : []);
+};
+P.h_rad = function(R){ var k = kit(), f = dead("fan"); k.body(k.head(f ? "The fan has no power" : R.thermo >= 1 ? "The thermostat is stuck" : "It keeps cool", "Air through these fins cools the engine while you ride. In traffic the fan has to do it.").concat([k.row("Coolant", X.tempText(S.temp), S.temp > 108 ? "bad" : "good"), k.row("Fan", f ? "no power" : "in at " + X.tempText(99), f ? "bad" : "good"), k.row("Thermostat", Math.round(R.thermo) === 1 ? "stuck open" : Math.round(R.thermo) === 2 ? "stuck shut" : "opens at " + X.tempText(83), R.thermo >= 1 ? "bad" : "good"), k.row("Tank", k.pct(R.level), R.level < .6 ? "bad" : "good")])); k.foot([f ? { t:"Look at the fuses", hot:true, go:function(){ show("fuses"); } } : { t:"Run the fan", go:function(){ V.fan = 5; snd("relay_click"); } }].concat(R.thermo >= 1 ? k.offer("thermo").slice(0, 1) : [])); };
+P.h_shock = function(R){ var k = kit(); k.body(k.head(R.shocks > .6 ? "It leaks" : R.shocks > .35 ? "Tired" : "Firm", R.shocks > .6 ? "Oil is on the spring. The rear bobs after every bump and the tire lets go." : "It holds the rear tire on the road.").concat([k.row("Worn", k.pct(R.shocks), cls(R.shocks / .7)), k.row("Grip on bumps", "-" + Math.round(10 * clamp((R.shocks - .35) / .6, 0, 1)) + "%")])); k.foot(k.offer("shocks")); };
+P.h_pipe = function(R){ var k = kit(), w = CARS.now(), oil = (w.wPiston || 0) / 30, run = S.engineOn || R.idling; k.body(k.head(!run ? "Start it and look" : oil > .6 ? "Blue smoke" : S.plugFoul > .6 ? "Black puffs" : S.temp < 45 ? "White, that is only water" : "Hardly anything to see", oil > .6 ? "It burns oil: the piston rings are worn. Watch the level." : S.plugFoul > .6 ? "Gas that didn't burn. Look at the plugs." : "White steam goes away once the pipe is hot.").concat([k.row("Rings used up", k.pct(oil), cls(oil)), k.row("Soot on the plugs", k.pct(S.plugFoul), S.plugFoul > .6 ? "bad" : "good"), k.row("Engine", X.tempText(S.temp))])); k.foot([k.warm(R), oil > .9 ? { t:"Open the engine", s:"In the shop", go:function(){ k.shopFor("pistons"); } } : null]); };
+/* what the rider sees: levers, cable, switches, the brake fluid pot */
+P.h_bars = function(R){
+  var k = kit(), pl = C.play(R); k.body(k.head(R.hbStretch > .6 ? "The clutch cable is loose" : "Levers feel right", "Hold a lever to pull it. The clutch should have 2 to 3 mm of play before it does anything.").concat([k.row("Clutch play", pl.toFixed(0) + " mm", cls(R.hbStretch / .8)), k.row("Shifts take", "+" + Math.round(55 * clamp((R.hbStretch - .45) / .55, 0, 1)) + "% longer"), k.row("Brake fluid", R.fluidWater.toFixed(1) + "% water", R.fluidWater > 3 ? "bad" : R.fluidWater > 2 ? "warn" : "good"), k.row("Horn", dead("horn") ? "silent" : "works", dead("horn") ? "bad" : "good")]));
+  k.foot([{ t:"Turn the adjuster", s:"Hold, takes up the play", hold:"cable", hot:R.hbStretch > .6, off:R.hbStretch < .06 }, { t:"Test the fluid", s:"With a paper strip", hot:R.fluidWater > 2.8, go:function(){ show("strip"); } }]);
+};
+
+/* ---------- wheels ---------- */
+P.wheels = function(R){
+  var k = kit(), th = k.thing, T = X.byName.tires; if (/^p/.test(th)) return pads(R, +th.slice(1)); if (th !== "") return k.pages.wheels(R);
+  var least = Math.min(H.depth(R, 0), H.depth(R, 2)), flat = S.flatTire || S.spikeDamage > 0, low = [0, 2].some(function(i){ return R.psi[i] < T.want(i) * .87; }); k.body(k.head(flat ? "One is flat" : Math.max.apply(0, R.nail) ? "A nail is stuck in one" : least < 1.7 ? "The tires are bald" : low ? "One is soft" : least < 3.2 ? "Not much tread left" : "Both tires are fine", "Two small patches of rubber hold you up. Tap a tire or a brake.").concat([k.row("Front, wants " + Math.round(T.want(0)), Math.round(R.psi[0]) + " psi, " + H.depth(R, 0).toFixed(1) + " mm", cls(state("t0", R))), k.row("Rear, wants " + Math.round(T.want(2)), Math.round(R.psi[2]) + " psi, " + H.depth(R, 2).toFixed(1) + " mm", cls(state("t2", R))), k.row("Pads", line("p0", R), S.pads > CHASSIS.THIN ? "bad" : S.pads > .5 ? "warn" : "good"), k.row("Discs", R.warp > .3 ? "uneven" : R.rust > .3 ? "a film of rust" : R.glaze > .4 ? "glazed" : "clean", R.warp > .3 ? "bad" : R.rust > .3 || R.glaze > .4 ? "warn" : "good"), k.row("In line", Math.abs(S.align) > .05 ? "no, it pulls" : "yes", Math.abs(S.align) > .05 ? "bad" : "good")]));
+  k.foot([flat || least < 1.7 ? { t:"New tires", s:"In the shop", hot:true, go:function(){ k.shopFor("tires"); } } : { t:"Pump both", s:"Free", hot:low, go:function(){ R.psi = R.psi.map(function(p, i){ return T.want(i); }); snd("pump"); say("Front " + Math.round(T.want(0)) + ", rear " + Math.round(T.want(2)) + " psi."); k.paint(); } }, S.pads > .5 ? { t:"New pads", s:"In the shop", hot:S.pads > CHASSIS.THIN, go:function(){ k.shopFor("brakes"); } } : null]);
+};
+function pads(R, i){ var k = kit(), b = X.byName.brakes.boil(R), o = Math.max(R.warp / .5, R.glaze / .6) > .7; k.body(k.head(S.pads >= 1 ? "Down to the metal" : S.pads > CHASSIS.THIN ? "Nearly gone" : S.pads > .5 ? "Half used" : "Plenty left", "Hold the picture to squeeze the brake. Two pistons press each pad against the disc.").concat([k.row("Pad left", line("p0", R), S.pads > CHASSIS.THIN ? "bad" : S.pads > .5 ? "warn" : "good"), k.row("Disc worn", k.pct(S.discs), S.discs > .8 ? "bad" : S.discs > .5 ? "warn" : "good"), k.row("Runs true", R.warp > .3 ? "no, the lever shakes" : "yes", R.warp > .3 ? "bad" : "good"), k.row("Fluid boils at", X.tempText(b), b < 160 ? "bad" : "")])); k.foot([S.pads > .35 ? { t:"New pads", s:"In the shop", hot:S.pads > CHASSIS.THIN, go:function(){ k.shopFor("brakes"); } } : null, { t:"Test the fluid", go:function(){ show("strip"); } }].concat(o ? k.offer("skim").slice(0, 1) : []).filter(Boolean).slice(0, 2)); }
+
+/* ---------- chain or belt, and the fork ---------- */
+P.under = function(R){
+  var k = kit(), st = k.st, b = C.belt(), g = k.grid([{ t:b ? "Belt" : "Chain", on:k.thing !== "fork", go:function(){ k.thing = ""; clear(); } }, { t:"Fork", on:k.thing === "fork", go:function(){ k.thing = "fork"; clear(); } }]);
+  if (k.thing === "fork"){ k.body(k.head(R.shocks > .6 ? "The seals leak" : R.shocks > .35 ? "A thin wet ring" : "Dry and firm", "Drag the fork down and let go. One stroke back and still is good. If it bobs, its oil is gone.").concat([g, k.row("Worn", k.pct(R.shocks), cls(R.shocks / .7)), k.row("Swings after a push", String(1 + Math.round(4 * clamp((R.shocks - .25) / .6, 0, 1))), cls(R.shocks / .7)), k.row("Grip on bumps", "-" + Math.round(10 * clamp((R.shocks - .35) / .6, 0, 1)) + "%")])); k.foot(k.offer("shocks")); return; }
+  if (st.lube){ k.body(k.head("Spray the inside", "Hold the button while the wheel turns. The oil has to get between the links.").concat([g, k.row("Oil on it", k.pct(R.lube), R.lube > .6 ? "good" : "warn")])); k.foot([{ t:"Spray", s:"Hold", hold:"lube", hot:R.lube < .95, off:R.lube > .995 }, { t:"Done", go:function(){ st.lube = 0; k.paint(); } }]); return; }
+  var mm = C.mm(R), want = b ? C.WANT.belt : C.WANT.chain, loose = mm > want * 1.35, tight = mm < want * .7, gr = C.grown(R), dry = !b && R.lube < .45;
+  k.body(k.head(R.chain > 1 ? b ? "Cracks between the teeth" : "Stretched too far" : loose ? "Too loose" : tight ? "Too tight" : dry ? "Dry" : "Just right", "Push the lower run with a finger and spin the wheel. " + (b ? "A belt never gets oil." : "")).concat([g, k.row("Play, wants " + want + " mm", mm + " mm", loose || tight ? "bad" : "good"), k.row(b ? "Used up" : "Longer than new", b ? k.pct(R.chain) : gr.toFixed(1) + "%, limit 1.5%", cls(R.chain)), b ? null : k.row("Oil on it", k.pct(R.lube), R.lube < .3 ? "bad" : R.lube < .5 ? "warn" : "good"), b ? null : k.row("Eats", (300 * clamp((.45 - R.lube) / .45, 0, 1) / 100 + 2.5 * clamp(R.chain - .9, 0, 1)).toFixed(1) + "% of the power")]));
+  if (R.chain > .95) return k.foot(k.offer("chain")); if (dry && !loose && !tight) return k.foot([{ t:"Oil it", s:"$9 a can", hot:true, go:function(){ if (S.money >= 9 && !spendMoney(9, "chain oil")) return; st.lube = 1; snd("tick"); k.paint(); } }].concat(k.offer("lube").slice(0, 1)));
+  k.foot([{ t:"Tighten", s:"Hold, pulls the axle back", hold:"tight", hot:loose, off:R.slack < .35 }, { t:"Loosen", s:"Hold", hold:"slack", hot:tight, off:R.slack > 2.6 }]);
+};
+P.scan = function(R){ var k = kit(); if (!X.old()) return k.pages.scan(R); k.body(k.head("Nothing to plug into", "This bike has no fault memory. You find out the old way: look, listen and measure. Start on the stand.")); k.foot([{ t:"Back to the stand", go:function(){ k.go("hood"); } }]); };
+
+/* a button you keep holding */
+function hold(h, dt, R, st){
+  if (h === "lube"){ R.lube = Math.min(1, R.lube + dt * .30); if (Math.random() < .2) snd("steam", { gain:.18, ms:140 }); } if (h === "tight"){ R.slack = Math.max(.3, R.slack - dt * .34); click(dt); } if (h === "slack"){ R.slack = Math.min(2.7, R.slack + dt * .34); click(dt); } if (h === "cable"){ R.hbStretch = Math.max(.05, R.hbStretch - dt * .22); click(dt); }
+}
+var beat = 0; function click(dt){ if ((beat += dt) > .16){ beat = 0; snd("ratchet", { gain:.3, ms:90 }); } }
+
+/* ================= pictures ================= */
+function art(tab, th, o, st, held){
+  var R = X.R, t = performance.now() / 1000, dt = clamp(t - last, 0, .1); last = t; feel(dt, hand.k); o.st = { clutch:hand.k === "clutch", brake:hand.k === "lever" }; o.squeeze = V.sq; o.push = V.push; o.grip = hand.k === "spin"; o.dive = V.dive; o.since = V.rel; o.from = V.from; o.out = V.out; o.nail = V.nail; o.cyl = V.cyl; if (V.fan > 0) V.fan -= dt;
+  if (tab === "hood"){ if (!th || ON_BIKE.test(th)){ o.focus = th; o.lights = sw.lights; o.brake = sw.brake; o.fan = (o.fan || V.fan > 0) && !dead("fan") && !C.air(); return G.frame; } if (th === "volt") return A.volt; if (th === "sight") return A.sight; if (th === "bars") return A.bars; if (th === "plugs") return A.plug; if (th === "filter" && !C.sport()) return A.round; return null; }
+  if (tab === "wheels"){ if (/^p/.test(th)){ o.i = +th.slice(1); return A.pads; } return th === "" ? A.wheels : A.tire; } if (tab === "under"){ if (th === "fork") return A.fork; o.lube = !!st.lube; o.spin = !!st.lube; o.spray = held === "lube"; return A.chain; } return null;
+}
+/* what the finger holds springs back when you let go */
+function feel(dt, h){ V.sq += ((h === "squeeze" ? 1 : 0) - V.sq) * (1 - Math.exp(-dt * 14)); if (h !== "push") V.push *= Math.exp(-dt * 9); if (h !== "nail" && V.nail < .95) V.nail *= Math.exp(-dt * 10); if (h !== "dive") V.rel += dt; if (h !== "plug") V.out += ((V.out > .5 ? 1 : 0) - V.out) * (1 - Math.exp(-dt * 10)); }
+
+/* ---------- a finger on the picture ---------- */
+var bench = function(){ var k = kit(); return k.tab === "hood" && !k.thing; };
+function at(e){ var cv = document.getElementById("kCanvas"), b = cv.getBoundingClientRect(), rot = document.body.classList.contains("rot"), p = cv.parentElement, k = +cv.dataset.k || 1, W = p.clientWidth / k, Hh = p.clientHeight / k, u = rot ? (e.clientY - b.top) / b.height : (e.clientX - b.left) / b.width, v = rot ? 1 - (e.clientX - b.left) / b.width : (e.clientY - b.top) / b.height, z = Math.max(1, W / 420, Hh / 240), x = u * W, y = v * Hh; return { x:(x - W / 2) / z + 150, y:(y - Hh / 2) / z + 104, sx:x, sy:y }; }
+function near(p){ return CAR_CHECK.spots().some(function(s){ return p.sx >= s.x - 1 && p.sx <= s.x + s.w + 1 && p.sy >= s.y - 1 && p.sy <= s.y + s.h + 1; }); }
+function down(p){
+  var k = kit(), th = k.thing; hand.x = p.x; hand.y = p.y; hand.moved = false; hand.k = ""; hand.spot = near(p); eat = false;
+  if (bench()){ if (G.down(p.x, p.y)) hand.k = "bench"; return; } if (k.tab === "under" && th !== "fork" && !k.st.lube){ var d = Math.hypot(p.x - 204, p.y - 84); if (d < 118 && p.x > 110){ hand.k = "spin"; hand.a = Math.atan2(p.y - 84, p.x - 204); hand.t = performance.now(); } else hand.k = "push"; }
+  else if (k.tab === "under" && th === "fork") hand.k = "dive"; else if (k.tab === "wheels" && /^\d$/.test(th) && X.R.nail[+th] && V.nail < .5 && Math.hypot(p.x - 102, p.y - 84) < 26) hand.k = "nail"; else if (k.tab === "wheels" && /^p/.test(th)){ hand.k = "squeeze"; snd("relay_click", { gain:.3 }); } else if (k.tab === "hood" && th === "plugs"){ var c = clamp(Math.floor((p.x - 16) / (150 / (C.sport() ? 4 : 2))), 0, C.sport() ? 3 : 1); if (p.x < 176){ if (V.out > .5 && c === V.cyl) hand.v = 1; else { V.cyl = c; V.out = 0; hand.v = 0; } hand.k = "plug"; } }
+  else if (k.tab === "hood" && th === "bars"){ var s = CAR_CHECK.spots().find(function(s){ return /clutch|brake/.test(s.id) && p.sx >= s.x - 4 && p.sx <= s.x + s.w + 4 && p.sy >= s.y - 4 && p.sy <= s.y + s.h + 4; }); if (s){ hand.k = s.id === "in_clutch" ? "clutch" : "lever"; snd("relay_click", { gain:.25 }); } }
+}
+function move(p){
+  if (!hand.k) return; var dx = p.x - hand.x, dy = p.y - hand.y; if (Math.hypot(dx, dy) > 5) hand.moved = true; if (hand.k === "bench"){ if (hand.moved || !hand.spot) G.move(p.x, p.y); return; }
+  if (hand.k === "push") V.push = C.belt() ? clamp(-dy / 26, 0, 1) : clamp(dy / 26, -1, 1); if (hand.k === "nail"){ V.nail = clamp(Math.hypot(dx, dy) / 40, 0, .97); if (V.nail > .9){ V.nail = 1; hand.k = ""; snd("steam", { gain:.35, ms:500 }); say("It is out, and the air with it. Patch the hole."); } } if (hand.k === "dive"){ V.dive = clamp(dy / 60, 0, 1); } if (hand.k === "plug"){ var o = V.out; V.out = clamp(hand.v - dy / 55, 0, 1); if ((o > .5) !== (V.out > .5)){ snd("ratchet", { gain:.4 }); kit().paint(); } }
+  if (hand.k === "spin"){ var a = Math.atan2(p.y - 84, p.x - 204), da = a - hand.a, n = performance.now(), T = A.turn; if (da > Math.PI) da -= 6.2832; if (da < -Math.PI) da += 6.2832; T.a += da; T.w = clamp(T.w * .5 + da / Math.max(.008, (n - hand.t) / 1000) * .5, -9, 9); hand.a = a; hand.t = n; }
+}
+function up(){
+  var h = hand.k; hand.k = ""; if (!h) return; if (h === "bench"){ if (hand.spot && !hand.moved){ G.move(-999, -999, true); return; } eat = G.up(); if (eat && !G.walk) kit().paint(); return; }
+  if (h === "dive"){ V.from = V.dive || 0; V.dive = undefined; V.rel = 0; if (V.from > .3) snd("steam", { gain:.12, ms:200 }); } if (h === "plug"){ if (!hand.moved) V.out = V.out > .5 ? .2 : .8; kit().paint(); } eat = true;
+}
+function tap(id, tab, R, st){
+  if (bench()){ snd("tap"); G.visit(id, show); return true; } var k = kit(); if (tab === "wheels" && /^p/.test(id)){ clear(); snd("tap"); k.thing = id; k.paint(); return true; } if (tab !== "hood") return false;
+  if (k.thing === "volt" || k.thing === "plugs" || ON_BIKE.test(k.thing)) return true; if (id === "in_horn"){ if (dead("horn")) say("Silence. The horn has no power."); else snd("horn_tap"); return true; } if (id === "in_start"){ var w = k.warm(R); if (w) w.go(); else say(S.engBlown ? "The engine is broken." : "It is running already."); return true; } return /^in_/.test(id);
+}
+(function(){ var cv = document.getElementById("kCanvas"), box = document.getElementById("kStage"), id = null, on = function(){ return onBike() && CAR_CHECK.isOpen(); };
+  cv.addEventListener("pointerdown", function(e){ if (!on() || id !== null) return; id = e.pointerId; try{ cv.setPointerCapture(id); }catch(x){} down(at(e)); }); cv.addEventListener("pointermove", function(e){ if (e.pointerId === id) move(at(e)); }); ["pointerup", "pointercancel"].forEach(function(n){ cv.addEventListener(n, function(e){ if (e.pointerId !== id) return; id = null; up(); }); });
+  box.addEventListener("click", function(e){ if (eat && e.target === cv){ eat = false; e.stopPropagation(); } }, true); })();
+var open0 = CAR_CHECK.open; CAR_CHECK.open = function(){ var b = onBike(); document.getElementById("uiCheck").classList.toggle("bike", b); if (b){ X.sit(); C.settle(X.R); if (window.LPK) LPK.fetch("bike-check"); G.reset(); clear(); } return open0.apply(this, arguments); };
+return { tabs:function(){ return [["hood", "Bike"], ["wheels", "Wheels"], ["under", C.belt() ? "Belt" : "Chain"], ["scan", "Scan"], ["book", "Book"]]; }, icon:A.icon, P:P, bad:bad, state:state, hold:hold, art:art, tap:tap, show:show, hand:hand, V:V, sw:sw, down:down, move:move, up:up };
+})();
+</script>

@@ -28,23 +28,27 @@ var OFF = {
 /* what there is to look at: name, x, y, what must be off to see it */
 var SPOT = {
   sport:[["sight","Oil window",.845,.325], ["volt","Battery",.385,.885,"seat"], ["fuses","Fuses",.235,.955,"seat"], ["filter","Air filter",.80,.875,"box"], ["plugs","Plugs and coils",.975,.905,"box"], ["coolant","Coolant bottle",1.045,.40,"fairing"], ["rad","Radiator",1.12,.60,"fairing"], ["chain","Chain",.27,.44], ["shock","Shock",.475,.555], ["fork","Fork",1.335,.50], ["p0","Front brake",1.335,.33], ["p2","Rear brake",.06,.24], ["t0","Front tire",1.50,.56], ["t2","Rear tire",-.17,.56], ["bars","Bars and switches",1.12,.955], ["pipe","Exhaust",.40,.29]],
-  cruiser:[["dip","Oil dipstick",.655,.43], ["volt","Battery",.50,.545,"cover"], ["fuses","Fuses",.41,.475,"cover"], ["filter","Air filter",.80,.575,"cleaner"], ["plugs","Plugs",.985,.655], ["coil","Coil",.88,.80,"tank"], ["chain","Belt",.24,.40,"bags"], ["shock","Shocks",.20,.52,"bags"], ["fork","Fork",1.50,.60], ["p0","Front brake",1.60,.42], ["p2","Rear brake",.05,.23,"bags"], ["t0","Front tire",1.75,.56], ["t2","Rear tire",-.18,.52,"bags"], ["bars","Bars and switches",1.16,1.10], ["pipe","Exhaust",.35,.23]]
+  cruiser:[["dip","Oil dipstick",.655,.43], ["volt","Battery",.50,.545,"cover"], ["fuses","Fuses",.41,.475,"cover"], ["filter","Air filter",.80,.575,"cleaner"], ["plugs","Plugs",.985,.655], ["chain","Belt",.24,.40,"bags"], ["shock","Shocks",.20,.52,"bags"], ["fork","Fork",1.50,.60], ["p0","Front brake",1.60,.42], ["p2","Rear brake",.05,.23,"bags"], ["t0","Front tire",1.75,.56], ["t2","Rear tire",-.18,.52,"bags"], ["bars","Bars and switches",1.16,1.10], ["pipe","Exhaust",.35,.23]]
 };
 var on = {}, aim = {}, spin = [0, 0], w = [0, 0], gear = false, grab = null, last = 0, cam = { x:150, y:104, z:1 }, want = null, hint = { id:"", t:-9 }, yaw = .55, walk = false, puff = [];
-var kind = function(){ return sb ? "sport" : "cruiser"; }, has = function(id){ var o = OFF[kind()][id]; return !!o && bounds(id) !== null; };
+var kind = function(){ return sb ? "sport" : "cruiser"; }, HAVE = {};
+/* does this bike have such a part at all: painted once, very small */
+function has(id){ meet(); var o = OFF[kind()][id], n = KD.look + id; if (!o) return false; if (HAVE[n] === undefined){ var g = BIKES.Sheet(100, 60, 28, 24, 50, null, 0, 1), r = null; g.only(o.tags); KD.body(g, BIKES.ramp("#c0c0c0", ""), 0); g.only(null); try{ r = g.finish(0); }catch(e){} HAVE[n] = !!(r && r.cv && r.cv.width > 3); } return HAVE[n]; }
 function reset(){ on = {}; aim = {}; gear = false; grab = null; want = null; walk = false; cam = { x:150, y:104, z:1 }; w = [0, 0]; }
 
 /* ---------- pictures, each painted once ---------- */
 function setup(F){
-  var b = BODIES[S.bodyIdx], look = LOOKS.opts(S.look, S.bodyIdx) || {}; KD = BIKES.of(b.style); sb = !!KD.sport; D = BIKES.state({ damage:S.damage || 0 }, b.style, S.look.paint); var q = clamp(Math.round(U() * F / 24) * 24, 96, 380), key = [b.style, S.look.paint, look.finish || "", D, q, eng().id, Math.round((S.dirtLevel || 0) * 4)].join();
-  if (key !== KEY){ if (KEY.split(",")[0] !== b.style) reset(); KEY = key; KEEP.clear(); k = q; P0 = BIKES.ramp(S.look.paint, look.finish || ""); }
+  meet(); var b = BODIES[S.bodyIdx], look = LOOKS.opts(S.look, S.bodyIdx) || {}; D = BIKES.state({ damage:S.damage || 0 }, b.style, S.look.paint); var q = clamp(Math.round(U() * F * 1.25 / 24) * 24, 96, 400), key = [b.style, S.look.paint, look.finish || "", D, q, eng().id, Math.round((S.dirtLevel || 0) * 4)].join();
+  if (key !== KEY){ if (KEY.split(",")[0] !== b.style) reset(); KEY = key; KEEP.clear(); READY = false; k = q; P0 = BIKES.ramp(S.look.paint, look.finish || ""); }
 }
-function pic(id, draw){ var r = KEEP.get(id); if (r === undefined){ var g = BIKES.Sheet(Math.ceil(3.5 * k), Math.ceil(2.05 * k), k, Math.round(.8 * k), Math.ceil(1.75 * k), null, 0, 2); draw(g); try{ r = g.finish(/^(L|wh)/.test(id) ? S.dirtLevel || 0 : 0); }catch(e){ r = null; } KEEP.set(id, r && r.cv && r.cv.width > 3 ? r : null); r = KEEP.get(id); } return r; }
+/* a few pictures in each frame, so that a slow phone never stands still. READY: all of them are there */
+var BUSY = 0, MISS = false, READY = false;
+function pic(id, draw){ var r = KEEP.get(id); if (r === undefined){ if (BUSY > 26 && !want){ MISS = true; return null; } var t0 = performance.now(), g = BIKES.Sheet(Math.ceil(3.5 * k), Math.ceil(2.05 * k), k, Math.round(.8 * k), Math.ceil(1.75 * k), null, 0, 2); draw(g); try{ r = g.finish(/^(L|wh)/.test(id) ? (S.dirtLevel || 0) * .55 : 0); }catch(e){ r = null; } KEEP.set(id, r && r.cv && r.cv.width > 3 ? r : null); r = KEEP.get(id); BUSY += performance.now() - t0; } return r; }
 function layer(id){ return pic("L" + id, function(g){ g.only(id.split("+")); if (id === "far") KD.far(g, D); KD.body(g, P0, D); g.only(null); }); }
 function part(id){ return layer(OFF[kind()][id].tags.join("+")); }
 /* how far a part reaches, in metres: left, right, bottom, top */
 function bounds(id){ var p = part(id); return p ? [-p.ox / k, (p.cv.width - p.ox) / k, -(p.cv.height - p.oy) / k, p.oy / k] : null; }
-var U = function(){ return Math.min(112, 262 / KD.len); };
+var U = function(){ return Math.min(122, 262 / KD.len); };
 
 /* ---------- what hides under the covers ---------- */
 function box(g, x, y, bw, bh, a, cols, f){ var cs = Math.cos(a), sn = Math.sin(a), P = function(p, q){ return [x + p * cs - q * sn, y + p * sn + q * cs]; }; g.poly([P(-bw/2, bh/2), P(bw/2, bh/2), P(bw/2, -bh/2), P(-bw/2, -bh/2)], cols); if (f) f(P); }
@@ -77,15 +81,16 @@ function place(id, u){      /* where a loose part is: moved by x, y, turned roun
   var e = ease(u), cx = (b[0] + b[1]) / 2, s = mix(1, o.s, e), fy = -.20 - UP, nx = mix(cx, o.dock, e), ny = mix(b[2], fy, e) + Math.sin(Math.PI * e) * .16; return { x:nx - cx, y:ny - b[2], s:s, a:Math.sin(Math.PI * e) * .16 * (o.go[0] < 0 ? 1 : -1), px:cx, py:b[2] };
 }
 function frame(c, W, H, t, R, o){
-  var T = c.getTransform(), F = T.a * Math.max(1, W / 420, H / 240); var dt = clamp(t - last, 0, .1); last = t; setup(F); L.back(c, W, H, walk ? 7 : 5, walk ? .34 : .28); if (walk) return round3(c, W, H, t, dt, F);
+  var T = c.getTransform(), F = T.a * Math.max(1, W / 420, H / 240); var dt = clamp(t - last, 0, .1); last = t; BUSY = 0; MISS = false; setup(F); L.back(c, W, H, walk ? 7 : 5, walk ? .34 : .28); if (walk) return round3(c, W, H, t, dt, F);
   var run = !!o.run, twin = eng().id === "vtwin" || !sb && eng().layout !== "i4", id; if (!run) gear = false;
   for (id in OFF[kind()]){ var tg = aim[id] || 0, v = on[id] || 0; if (grab && grab.id === id && grab.moved) continue; on[id] = v < tg ? Math.min(tg, v + dt * 2.4) : Math.max(tg, v - dt * 2.4); if (v !== on[id] && on[id] === tg) snd(tg ? "metal_drop" : "ratchet", { gain:.35 }); }
   /* wheels: the engine drives the rear one in gear, a push rolls on, and tight pads or a dry chain stop it sooner */
   var drag = [.35 + .5 * clamp(R.warp, 0, 1), .8 + .8 * clamp(1 - R.lube, 0, 1) * (C.belt() ? 0 : 1)]; if (!(grab && grab.wheel === 1)) w[1] += ((gear ? 7.5 : 0) - w[1]) * (gear ? 1 - Math.exp(-dt * 1.6) : 1 - Math.exp(-dt * drag[1])); if (!(grab && grab.wheel === 0)) w[0] *= Math.exp(-dt * drag[0]); spin[0] += w[0] * dt; spin[1] += w[1] * dt;
-  if (want){ var ok = needs(want.id).every(function(n){ return on[n] >= 1; }); if (ok){ want.t += dt; cam.z += (3.1 - cam.z) * (1 - Math.exp(-dt * 7)); if (want.t > .55){ var go = want; want = null; cam.z = 1.7; go.done(go.id); } } } else cam.z += (1 - cam.z) * (1 - Math.exp(-dt * 6));
-  return L.stage(c, W, H, function(K){
-    var u = U(), gy = 171, mid = KD.x0 + KD.len / 2, x0 = 150 - mid * u, HOT = [], p, sp = want && spotOf(want.id); V = { u:u, x:function(x){ return x0 + x * u; }, y:function(y){ return gy - (y + UP) * u; }, gy:gy };
-    var cx = sp ? V.x(sp[2]) : 150, cy = sp ? V.y(sp[3]) : 104; cam.x += (cx - cam.x) * (1 - Math.exp(-dt * 8)); cam.y += (cy - cam.y) * (1 - Math.exp(-dt * 8)); if (!want && cam.z < 1.02){ cam.x = 150; cam.y = 104; } c.save(); c.translate(150, 104); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y);
+  if (want){ var ok = needs(want.id).every(function(n){ return on[n] >= 1; }); if (ok){ want.t += dt; cam.z += (3.1 - cam.z) * (1 - Math.exp(-dt * 7)); if (want.t > .55){ var go = want; want = null; cam.z = 1.7; go.done(go.id); } } } else { if (o.focus) needs(o.focus).forEach(function(n){ aim[n] = 1; }); cam.z += ((o.focus ? 2.2 : 1) - cam.z) * (1 - Math.exp(-dt * 6)); }
+  var clean = function(K){ if (READY) return; if (!MISS){ READY = true; return; } L.back(c, W, H, 5, .28); L.words(c, "Rolling the bike in", W / 2, H / 2, 12, "#e8edf4", "center"); };
+  var HOTS = L.stage(c, W, H, function(K){
+    var u = U(), gy = 171, mid = KD.x0 + KD.len / 2, x0 = 150 - mid * u, HOT = [], p, sp = want ? spotOf(want.id) : o.focus ? spotOf(o.focus) : null; V = { u:u, x:function(x){ return x0 + x * u; }, y:function(y){ return gy - (y + UP) * u; }, gy:gy };
+    var cx = sp ? V.x(sp[2]) : 150, cy = sp ? V.y(sp[3]) : 104; cam.x += (cx - cam.x) * (1 - Math.exp(-dt * 8)); cam.y += (cy - cam.y) * (1 - Math.exp(-dt * 8)); if (!sp && cam.z < 1.02){ cam.x = 150; cam.y = 104; } c.save(); c.translate(150, 104); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y);
     /* it shakes the way its engine does: a four hums, a twin on one crank pin hops */
     var beat = t * (twin ? 14 : 38), amp = !run ? 0 : twin ? .0052 : .0010, ex = amp * (Math.sin(beat) + .5 * Math.sin(beat * .5 + 1)), ey = amp * 1.3 * (Math.cos(beat) + .4 * Math.sin(beat * 1.5)), bx = ex * .22, by = ey * .22;
     var put = function(p, dx, dy, m, al){ if (!p) return; var z = u / k; c.save(); if (al !== undefined) c.globalAlpha = al; if (m){ c.translate(V.x(m.px + m.x), V.y(m.py + m.y)); c.rotate(-m.a); c.scale(m.s, m.s); c.translate(-V.x(m.px), -V.y(m.py)); } c.translate(V.x(dx), V.y(dy)); c.scale(z, z); c.imageSmoothingEnabled = true; c.drawImage(p.ink, -p.ox, -p.oy); c.drawImage(p.cv, -p.ox, -p.oy); c.restore(); };
@@ -104,10 +109,10 @@ function frame(c, W, H, t, R, o){
     put(pic("stand1", function(g){ BIKE_SWAP.stands(g, B, sb ? "superbike" : "cruiser", true); }), 0, -UP);
     loose.sort(function(a, b){ return on[b] - on[a]; }).forEach(function(id){ var m = place(id, on[id]), b = bounds(id); if (!m) return; if (on[id] > .8) shade(V.x(OFF[kind()][id].dock), V.y(m.py + m.y) - .5, (b[1] - b[0]) * m.s * u * .5, 3, .4 * (on[id] - .8) * 5); put(part(id), 0, 0, m); });
     fumes(c, K, t, dt, run, twin, R); lamps(c, K, t, o); drips(c, K, t, R); if (S.temp > 62 && (run || S.temp > 80)) haze(c, t, clamp((S.temp - 62) / 40, .25, 1));
-    marks(c, K, t, o.bad || {}, HOT); c.restore();
+    marks(c, K, t, o, HOT); c.restore();
     if (hint.id && t - hint.t < 2.6){ var a = clamp((2.6 - (t - hint.t)) * 2, 0, 1); c.globalAlpha = a; tag(c, hint.id, 150, 14); c.globalAlpha = 1; }
-    return cam.z > 1.3 ? [] : HOT;
-  });
+    return want || o.focus || cam.z > 1.3 ? [] : HOT;
+  }); clean(); return READY ? HOTS : [];
 }
 var sh = function(p){ return [p[0] + KD.engAt[0], p[1] + KD.engAt[1]]; }, dirt = function(R){ return clamp(Math.floor(R.air * 2.6), 0, 3); };
 function tag(c, s, x, y, col){ c.font = "700 7.8px 'Barlow Game','Arial Narrow',sans-serif"; var q = c.measureText(s).width + 9, l = clamp(x - q / 2, 2, 298 - q); c.fillStyle = "rgba(9,11,16,.86)"; c.beginPath(); c.roundRect(l, y - 7, q, 13.6, 3); c.fill(); if (col){ c.fillStyle = col; c.fillRect(l + 3, y + 5.4, q - 6, 1.2); } L.words(c, s, l + q / 2, y + .4, 7.8, "#f2f6fb", "center"); return [l, q]; }
@@ -129,14 +134,16 @@ function haze(c, t, a){ var T = c.getTransform(), x = V.x(KD.engAt[0] - .28), y 
 function lamps(c, K, t, o){ var dead = X.byName.electrics.dead, lit = o.lights && !(S.headlightOut || dead("lampL")), h = KD.head, q = KD.tail; if (lit){ var g = c.createLinearGradient(V.x(h[0]), 0, V.x(h[0]) + 70, 0); g.addColorStop(0, "rgba(255,240,205,.40)"); g.addColorStop(1, "rgba(255,240,205,0)"); c.fillStyle = g; c.beginPath(); c.moveTo(V.x(h[0]), V.y(h[1]) - 3); c.lineTo(V.x(h[0]) + 74, V.y(h[1]) - 16); c.lineTo(V.x(h[0]) + 74, V.y(h[1]) + 26); c.lineTo(V.x(h[0]), V.y(h[1]) + 4); c.fill(); K.glow(V.x(h[0]) + 2, V.y(h[1]), 16, "255,244,215", .55); } if ((o.lights || o.brake) && !dead("stop") && !(on.seat > .1 && sb)) K.glow(V.x(q[0]), V.y(q[1]), o.brake ? 16 : 9, "255,60,40", o.brake ? .7 : .4); }
 
 /* ---------- places to tap ---------- */
-function list(){ if (list.k === KD) return list.l; var B = KD.B, h = KD.HEAD || [1.2,.86], hand = KD.pose({ tuck:0, down:0, brake:0, turn:0 }).hand, e = KD.tips[0], own = { fork:[mix(B[0], h[0], .36), mix(B[1], h[1], .36)], t0:[B[0] + B[1] * .28, B[1] * 1.76], bars:[hand[0] + .08, hand[1] + .03], pipe:[clamp(e[0] + .16, -.35, .4), e[1]], p0:sb ? null : [B[0] - .075, B[1] + .065] }; list.k = KD; return list.l = SPOT[kind()].map(function(s){ var o = own[s[0]]; return o ? [s[0], s[1], o[0], o[1], s[4]] : s; }); }
+/* which bike: known before the first picture */
+function meet(){ KD = BIKES.of(BODIES[S.bodyIdx].style); sb = !!KD.sport; }
+function list(){ meet(); if (list.k === KD) return list.l; var B = KD.B, h = KD.HEAD || [1.2,.86], hand = KD.pose({ tuck:0, down:0, brake:0, turn:0 }).hand, e = KD.tips[0], own = { fork:[mix(B[0], h[0], .36), mix(B[1], h[1], .36)], t0:[B[0] + B[1] * .28, B[1] * 1.76], bars:[hand[0] + .08, hand[1] + .03], pipe:[clamp(e[0] + .16, -.35, .4), e[1]], p0:sb ? null : [B[0] - .075, B[1] + .065] }; list.k = KD; return list.l = SPOT[kind()].map(function(s){ var o = own[s[0]]; return o ? [s[0], s[1], o[0], o[1], s[4]] : s; }); }
 function spots(){ return list().filter(function(s){ return !(s[0] === "shock" && KD.hard); }); }
 function spotOf(id){ return list().find(function(s){ return s[0] === id; }); }
 function needs(id){ var s = spotOf(id), l = [], n = s && s[4]; while (n){ if (has(n)) l.unshift(n); n = (OFF[kind()][n] || {}).after; } return l; }
 function shut(id){ return needs(id).some(function(n){ return !(on[n] >= .7); }); }
-function marks(c, K, t, bad, HOT){
-  if (want || cam.z > 1.35) return; spots().forEach(function(s){ var b = bad[s[0]], hid = shut(s[0]); if (hid && !b) return; var x = V.x(s[2]), y = V.y(s[3]), col = b ? b > 1.25 ? "#ff5a4a" : "#ffc82e" : "#e8edf4", q = b ? 1 + .18 * Math.sin(t * 5) : 1; c.globalAlpha = hid ? .55 : 1; c.strokeStyle = "rgba(9,11,16,.85)"; c.lineWidth = 2.6; c.beginPath(); c.arc(x, y, 4 * q, 0, TAU); c.stroke(); c.strokeStyle = col; c.lineWidth = 1.4; c.beginPath(); c.arc(x, y, 4 * q, 0, TAU); c.stroke(); K.disc(x, y, 1.3, col); c.globalAlpha = 1; HOT.push({ id:s[0], x:x - 8, y:y - 8, w:16, h:16, r:1 }); if (b) s.lab = 1; });
-  var used = []; spots().forEach(function(s){ var b = bad[s[0]]; if (!b) return; var x = V.x(s[2]), y = V.y(s[3]) - 13; used.forEach(function(q){ if (Math.abs(q[0] - x) < 46 && Math.abs(q[1] - y) < 14) y = q[1] - 14.5; }); used.push([x, y]); tag(c, s[1], x, y, b > 1.25 ? "#ff5a4a" : "#ffc82e"); });
+function marks(c, K, t, o, HOT){
+  var bad = o.bad || {}; if (want || o.focus || cam.z > 1.35) return; spots().forEach(function(s){ var b = bad[s[0]], hid = shut(s[0]); if (hid && !b) return; var x = V.x(s[2]), y = V.y(s[3]), col = b ? b > 1.25 ? "#ff5a4a" : "#ffc82e" : "#e8edf4", q = b ? 1 + .18 * Math.sin(t * 5) : 1; c.globalAlpha = hid ? .55 : 1; c.strokeStyle = "rgba(9,11,16,.85)"; c.lineWidth = 2.6; c.beginPath(); c.arc(x, y, 4 * q, 0, TAU); c.stroke(); c.strokeStyle = col; c.lineWidth = 1.4; c.beginPath(); c.arc(x, y, 4 * q, 0, TAU); c.stroke(); K.disc(x, y, 1.3, col); c.globalAlpha = 1; HOT.push({ id:s[0], x:x - 8, y:y - 8, w:16, h:16, r:1 }); if (b) s.lab = 1; });
+  /* names for the three worst: more would hide the bike */ var used = []; spots().filter(function(s){ return bad[s[0]]; }).sort(function(a, b){ return bad[b[0]] - bad[a[0]]; }).slice(0, 3).forEach(function(s){ var b = bad[s[0]]; var x = V.x(s[2]), y = V.y(s[3]) - 13; used.forEach(function(q){ if (Math.abs(q[0] - x) < 46 && Math.abs(q[1] - y) < 14) y = q[1] - 14.5; }); used.push([x, y]); tag(c, s[1], x, y, b > 1.25 ? "#ff5a4a" : "#ffc82e"); });
 }
 /* go and look at a part: take off what covers it, move closer, then hand over */
 function visit(id, done){ if (!KD || !spotOf(id)){ done(id); return; } walk = false; needs(id).forEach(function(n){ aim[n] = 1; }); want = { id:id, t:0, done:done }; }
@@ -153,7 +160,9 @@ function down(x, y){
   if (!KD || !V || want) return false; if (walk){ grab = { walk:1, x:x, y0:yaw, moved:false }; return true; } var id = under(x, y), wh = [KD.B, KD.A].findIndex(function(a, i){ var d = Math.hypot(x - V.x(a[0]), y - V.y(a[1])); return d > a[1] * V.u * .55 && d < a[1] * V.u * 1.08; });
   if (id){ grab = { id:id, x:x, y:y, v:on[id] || 0, moved:false }; return true; } if (wh >= 0){ var a = wh ? KD.A : KD.B; grab = { wheel:wh, cx:V.x(a[0]), cy:V.y(a[1]), x:x, y:y, a:Math.atan2(y - V.y(a[1]), x - V.x(a[0])), t:performance.now(), moved:false }; return true; } return false;
 }
-function move(x, y){
+/* gone: let go without doing anything, a tap on a place comes first */
+function move(x, y, gone){
+  if (gone){ grab = null; return; }
   if (!grab) return; if (grab.walk){ if (Math.abs(x - grab.x) > 3) grab.moved = true; yaw = grab.y0 + (x - grab.x) / 60; return; } if (Math.hypot(x - grab.x, y - grab.y) > 5) grab.moved = true; if (!grab.moved) return;
   if (grab.id){ var o = OFF[kind()][grab.id], n = Math.hypot(o.go[0], o.go[1]), d = ((x - grab.x) * o.go[0] + (y - grab.y) * o.go[1]) / n / 46; if (grab.v < .5 && o.after && has(o.after) && !aim[o.after]){ on[grab.id] = clamp(d, 0, .05); if (d > .2 && !grab.told){ grab.told = 1; toggle(grab.id, true); } return; } if (!o.tip && grab.v > .5) d = -Math.hypot(x - grab.x, y - grab.y) / 60; on[grab.id] = clamp(grab.v + d, 0, 1); return; }
   var a = Math.atan2(y - grab.cy, x - grab.cx), da = a - grab.a; if (da > Math.PI) da -= TAU; if (da < -Math.PI) da += TAU; var nw = performance.now(), s = Math.max(.008, (nw - grab.t) / 1000), i = grab.wheel; spin[i] += da; w[i] = clamp(w[i] * .5 + da / s * .5, -22, 22); grab.a = a; grab.t = nw;

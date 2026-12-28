@@ -13,7 +13,7 @@
 window.BIKE_CARE = (function(){
 "use strict";
 var X = REAL, tell = X.tell, put = X.put, snd = function(n, o){ if (window.sfx) try{ sfx(n, o); }catch(e){} };
-var sport = function(){ return (BODIES[S.bodyIdx] || {}).style !== "cruiser"; }, belt = function(){ return onBike() && !sport(); }, air = function(){ return onBike() && !eng().electric && !sport(); };
+var sport = function(){ return !!(BIKES.of((BODIES[S.bodyIdx] || {}).style) || {}).sport; }, belt = function(){ return onBike() && !sport(); }, air = function(){ return onBike() && !eng().electric && !sport(); };
 /* inch pounds and millimetres from the makers' books: a chain hangs 30 mm between its two ends of travel, a belt gives 10 when you push it */
 var WANT = { chain:30, belt:10 }, mm = function(r){ return Math.round(r.slack * (belt() ? WANT.belt : WANT.chain)); };
 /* a chain is done when it has grown by 1.5 percent; a belt when its teeth crack */
