@@ -106,7 +106,8 @@ const weaArt = (() => {
   /* ---------- the air ---------- */
   let fx = 0, fy = 0;
   function air(c, q){
-    const { VW, VH, horizon, roadY0, ppm, now, dt, roofed, cond, night } = q, rain = roofed ? 0 : WEA.rain, snow = roofed ? 0 : WEA.snow, wind = WEA.wind, run = S.uiPaused ? 0 : dt; still(c, q); if (roofed) return;
+    const { VW, VH, horizon, roadY0, ppm, now, dt, roofed, cond, night } = q, home = q.home, rain = roofed ? 0 : home ? { rain:.6, storm:1, nrain:.6 }[cond] || 0 : WEA.rain, snow = roofed ? 0 : home ? cond === "snow" ? .75 : 0 : WEA.snow, wind = home ? .2 : WEA.wind, run = S.uiPaused && !home ? 0 : dt;      /* on the start screen the weather stands still, so what falls there goes by the picture */
+    still(c, q); if (roofed) return;
     const airV = (S.speed || 0) * ppm * .45, rt = roadY0 - q.top; fx += run * (40 + wind * 120 + airV); fy += run; if (fx > 1e6) fx -= 1e6;
     if (rain > .01){
       const slant = Math.min(5.5, .6 + wind * 2.2 + Math.abs(S.speed || 0) * .07), k = Math.pow(rain, .8);
@@ -118,7 +119,7 @@ const weaArt = (() => {
     }
     if (snow > .01) for (let L = 0; L < 3; L++){ const z = L + 1, v = 26 + L * 22; c.fillStyle = (night ? ["rgba(178,192,220,.45)", "rgba(200,212,236,.6)", "rgba(222,230,246,.7)"] : ["rgba(255,255,255,.55)", "rgba(255,255,255,.75)", "rgba(255,255,255,.85)"])[L]; c.beginPath();
       for (let i = 0, n = Math.round((52 - L * 14) * Math.min(1.5, snow * 1.33)); i < n; i++){ const p = i + L * 90; c.rect(Math.round(wrap(pxHash(p * 7) * VW + Math.sin(now * .9 + p) * 9 - fx * (.25 + L * .25), VW + 8) - 4), Math.round(wrap(pxHash(p * 13) * VH + fy * v, VH + 8) - 4), z, z); } c.fill(); }
-    const fog = WEA.fog; if (fog > .01){ const top = horizon * .35; for (let i = 0; i < 9; i++){ const y = top + (rt - top) * i / 9; c.fillStyle = "rgba(208,217,218," + (fog * (.10 + Math.sin(i / 9 * 3.1) * .13)).toFixed(3) + ")"; c.fillRect(-4, Math.round(y), VW + 8, Math.ceil((rt - top) / 9)); }
+    const fog = home ? +(cond === "fog") : WEA.fog; if (fog > .01){ const top = horizon * .35; for (let i = 0; i < 9; i++){ const y = top + (rt - top) * i / 9; c.fillStyle = "rgba(208,217,218," + (fog * (.10 + Math.sin(i / 9 * 3.1) * .13)).toFixed(3) + ")"; c.fillRect(-4, Math.round(y), VW + 8, Math.ceil((rt - top) / 9)); }
       c.fillStyle = "rgba(216,224,225," + (.10 * fog).toFixed(3) + ")"; c.fillRect(-4, Math.round(rt), VW + 8, VH - Math.round(rt)); c.globalAlpha = fog;
       for (let i = 0; i < 7; i++){ const w = 190 + pxHash(i * 5) * 200, x = wrap(pxHash(i * 3) * 1400 - now * (9 + i * 2) - PX.scrollPx * (.15 + i * .07), VW + w * 2) - w, y = horizon + (rt - horizon) * (.1 + pxHash(i * 9) * 1.1); c.fillStyle = "rgba(222,229,229,.13)"; for (let s = 0; s < 4; s++) c.fillRect(Math.round(x + s * 17), Math.round(y - s * 4), Math.round(w - s * 34), 4 + (s ? 0 : 5)); } c.globalAlpha = 1; }
     const dust = WEA.dust; if (dust > .02){ c.fillStyle = "rgba(" + pwHexRgb(DUST[toneOf()][7]).join() + "," + (.34 * dust).toFixed(3) + ")"; c.beginPath(); for (let i = 0; i < 70 * dust; i++){ const l = 8 + i % 5 * 7, x = wrap(pxHash(i * 7) * VW - fx * (1.2 + (i % 4) * .4), VW + 60) - 40; c.rect(Math.round(x), Math.round(horizon * .5 + pxHash(i * 13) * (VH - horizon * .5) + Math.sin(now * 2 + i) * 3), l, 1); } c.fill();
