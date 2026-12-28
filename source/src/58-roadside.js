@@ -35,11 +35,10 @@ const GAS = {
   /* dollars per gallon (or kWh). Each station has its own price */
   price(){ const r = pxHash(Math.round(S.fuelStationAt) * 0.37); return eng().electric ? Math.round(34 + r * 22) / 100 : (Math.round(339 + r * 110) + 0.9) / 100; },
   units:() => eng().electric ? GAS.KWH : GAS.TANK,
-  near:() => GAS.on() && GAS.left !== S.fuelStationAt && !S.pull && !S.help && GAS.gap() > -9 && GAS.gap() < 52 && S.speed < 17 && S.speed > -3,
-  pullIn(){ if (!GAS.near()) return; S.pull = { ph:"in", d0:S.distance, l0:S.lat, to:S.fuelStationAt - 3, lat:farLane() - 0.5, v:Math.max(3.2, Math.abs(S.speed)) }; S.signal = -1; neutral(); TAKE.letGo(); },
+  near:() => GAS.on() && !S.pull && !S.help && canPull(GAS.gap()),
+  pullIn(){ if (!GAS.near()) return; const g = GAS.gap(); S.pull = { ph:"in", to:S.fuelStationAt - 3, from:S.fuelStationAt - 3 - (g > 5 && g < 9 && S.speed < 4.5 ? g : 9), lat:farLane() - 0.5 }; TAKE.letGo(); },
   /* back on the road: the car starts, slides over to the first lane and is yours again */
   leave(){
-    GAS.left = S.fuelStationAt;                           /* no offer to pull straight back in */
     S.traffic = (S.traffic || []).filter(t => { const r = t.dist - S.distance; return r > 45 || r < -120; }); S.signal = 1;
     S.pull = { ph:"out", l0:S.lat, lat:farLane(), t:0 }; if (!S.engineOn && !(S.cranking > 0)) toggleEngine();
   }
@@ -47,6 +46,29 @@ const GAS = {
 /* it just drove off under its own power, so a manual is in 1st with the clutch out, never rolling along in neutral */
 function inFirst(){ S.gear = S.engineOn ? 1 : 0; S.pendingGear = null; S.shiftTimer = 0; refreshGearUI(); }
 function neutral(){ if (S.auto) S.autoSel = 0; else { S.gear = 0; S.pendingGear = null; } S.throttle = 0; refreshGearUI(); }
+/* pull in is offered from 52 m before a spot to 20 m past it. Past it only at a crawl, so it isn't offered to a car that just left */
+const canPull = g => g > -20 && g < 52 && S.speed > -4 && S.speed < (g < 0 ? 4 : 17);
+/* the car drives itself to a spot on the road. It brakes like a car; when it is past the spot it stops, shifts into
+   reverse and backs up. True once it is there. p: S.pull, v: how fast it still rolls at the spot, lat: the lane it takes */
+function rollTo(p, to, v, dt, lat){
+  const R = p.roll || (p.roll = { s:S.speed, lat:S.lat, dir:0, wait:0 }), gap = to - S.distance, back = gap < (R.dir < 0 ? -0.05 : -0.2), dir = back ? -1 : 1, on = S.engineOn || eng().electric, stop = S.brakesOut ? 2.4 : /snow/.test(S.cond) ? 3 : /rain|storm/.test(S.cond) ? 5 : 6.5;
+  const box = g => { if (S.auto) S.autoSel = g; else S.gear = g; S.pendingGear = null; refreshGearUI(); };
+  S.latVel = 0; S.yaw = 0; S.startGrace = 0.5; S.signal = -1;
+  /* cars behind it change lane; what is still out of sight there does not come */
+  S.traffic = (S.traffic || []).filter(t => { const r = t.dist - S.distance; if (r < 2 && r > -16 && Math.abs(t.lat - farLane()) < 0.42) t.lat += dt * 0.7; return r > -16 || r < -110; });
+  if (R.dir !== dir || S.cranking > 0){                    /* stop first, then the lever */
+    if (R.dir || R.s * dir < 0){ R.s = Math.sign(R.s) * Math.max(0, Math.abs(R.s) - stop * dt); S.speed = R.s; S.brake = Math.max(S.brake, 0.5); if (R.s) return false; }
+    if (!on && !R.key && S.fuel > 0 && !S.engBlown && Math.abs(R.s) < 1){ R.key = 1; toggleEngine(); }
+    if (S.cranking > 0){ S.speed = 0; return false; }
+    R.wait = R.dir || back ? 0.4 : 0; R.dir = dir; audioClunk(0.4); box(dir < 0 ? -1 : S.auto ? 1 : 0);
+  }
+  if ((R.wait -= dt) > 0){ S.speed = 0; S.brake = Math.max(S.brake, 0.4); return false; }
+  if (!back && gap < 0.05 && R.s < v + 1) return true;
+  const top = Math.max(on ? 0.5 : 1.3, Math.min(back ? 3.6 : on ? 17 : Math.max(1.3, R.s), Math.sqrt((back ? 0 : v * v) + 5.2 * Math.abs(gap)))), a = Math.abs(R.s);      /* without an engine it is pushed */
+  R.s = dir * (top < a ? Math.max(top, a - stop * dt) : Math.min(top, a + 2.4 * dt)); S.speed = R.s; if (top < a || back) S.brake = Math.max(S.brake, top < a - 0.5 ? 0.45 : 0.15);
+  if (lat !== undefined){ const d = clamp(lat - R.lat, -Math.abs(R.s) * dt * 0.11, Math.abs(R.s) * dt * 0.11); R.lat += d; S.yaw = clamp(d / dt / Math.max(1, Math.abs(R.s)) * 1.2, -0.13, 0.13) * dir; } S.lat = R.lat;
+  return false;
+}
 function hold(){ S.speed = 0; S.latVel = 0; S.yaw = 0; S.slip = 0; S.startGrace = 0.5; }
 
 const ROADSIDE = window.ROADSIDE = (() => {
@@ -172,9 +194,10 @@ const ROADSIDE = window.ROADSIDE = (() => {
     const p = S.pull; if (p.step) return p.step(dt);       /* out of, or into, a place: 99v1 */
     S.latVel = 0; S.yaw = 0; S.startGrace = 0.5;
     if (p.ph === "in"){
-      const gap = p.to - S.distance, all = Math.max(1, Math.abs(p.to - p.d0)), v = Math.max(0.6, Math.min(p.v, Math.sqrt(7 * Math.abs(gap)))); S.speed = Math.sign(gap) * v; S.brake = Math.max(S.brake, 0.12);
-      const k = clamp(1 - Math.abs(gap) / all, 0, 1), e = k * k * (3 - 2 * k); S.lat = p.l0 + (p.lat - p.l0) * Math.min(1, e * 1.15);
-      if (Math.abs(gap) < 0.12){ S.lat = p.lat; S.speed = 0; S.brake = 0; S.signal = 0; S.pull = null; S.engineOn = false; S.stalled = false; refreshStartUI(); hold(); if (window.GASUI) GASUI.open(); }
+      /* along the road to where the way in begins, then over to the pump */
+      if (!p.over){ if (rollTo(p, p.from, 4, dt, farLane())){ p.over = 1; p.d0 = S.distance; p.l0 = S.lat; } return; }
+      const there = rollTo(p, p.to, 0, dt), k = clamp((S.distance - p.d0) / (p.to - p.d0), 0, 1); S.lat = p.roll.lat = p.l0 + (p.lat - p.l0) * k * k * (3 - 2 * k); S.yaw = (p.lat - p.l0) * k * (1 - k) * 1.1;
+      if (there){ S.lat = p.lat; S.speed = 0; S.brake = 0; S.signal = 0; S.pull = null; neutral(); S.engineOn = false; S.stalled = false; refreshStartUI(); hold(); if (window.GASUI) GASUI.open(); }
       return; }
     /* it pulls out once the engine runs, not before */
     if (!S.engineOn && !eng().electric && S.fuel > 0 && !S.engBlown && (p.w = (p.w || 0) + dt) < 20){ S.speed = 0; return; }
@@ -191,7 +214,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
 const _rsPhysics = megaPhysics;
 megaPhysics = function(dt){ _rsPhysics(dt); ROADSIDE.step(dt); };
 const _rsReset = resetRoadLife;
-resetRoadLife = function(){ _rsReset(); S.help = null; S.pull = null; S.leaver = null; GAS.left = 0; if (document.body) document.body.classList.remove("rs-dark"); if (window.HELPUI) HELPUI.close(); };
+resetRoadLife = function(){ _rsReset(); S.help = null; S.pull = null; S.leaver = null; if (document.body) document.body.classList.remove("rs-dark"); if (window.HELPUI) HELPUI.close(); };
 /* an empty tank cranks but never fires */
 const _rsToggle = toggleEngine;
 toggleEngine = function(){

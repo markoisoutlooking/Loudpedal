@@ -143,11 +143,10 @@ function start(){ if (eng().electric || S.engBlown || S.fuel <= 0 || S.engineOn 
 var runs = function(){ return (S.engineOn || eng().electric) && !(S.cranking > 0) && !S.engBlown && !(eng().electric && S.fuel <= 0); };
 var hand = function(){ return !!(window.__engine && __engine.byHand && __engine.byHand()); }, dead = function(){ return S.engBlown || S.beltBroken || S.pistonBroken || S.fuel <= 0; };
 function step(dt){
-  if (!st) { S.pull = null; return; } st.t += dt; hold(); var P = S.pull, far = farLane();
-  if (st.dir < 0) return stepIn(dt);
+  if (!st) { S.pull = null; return; } st.t += dt; if (st.dir < 0) return stepIn(dt); hold(); var P = S.pull, far = farLane();
   if (st.ph === "door"){
     O.door = ease((st.t - .15) / 1.15); PLACE_ROAD.open[O.place] = O.door; P.dark = O.door < .3; S.speed = 0; S.lat = PLACE_ROAD.lat; 
-    if (O.door >= .98 && runs()){ st.ph = "roll"; st.go = 0; S.signal = 1; }
+    if (O.door >= .98 && runs()){ st.ph = "roll"; st.go = 0; S.signal = 1; if (S.auto) requestGear(1); }
     else if (st.t > 2.2 && !runs() && !(S.cranking > 0)){                /* it will not start. By hand: it waits in the door for the key. Broken or dry: the crew pushes it out into the lane, and the usual help comes */
       if (dead() || st.t > 14 && !hand()){ st.ph = "roll"; st.go = 0; st.push = true; S.signal = 1; S.hazard = true; say("It won't start, so the crew pushes it out.", true); return; } if (!st.said && window.__engine && __engine.byHand && __engine.byHand()){ st.said = 1; skipB.textContent = "Turn the key to start"; skipB.classList.add("on"); } }
     zoom(1.6); return; }
@@ -165,14 +164,19 @@ function end(stay){
 function hideNoteSoon(){ clearTimeout(noteT); noteT = setTimeout(hideNote, 3600); }
 O.skip = function(){ if (!st || st.dir < 0) return; if (!runs() && !(S.cranking > 0) && !st.via && !S.engBlown && S.fuel > 0){ return; } S.distance += st.ph === "roll" ? 0 : 6; if (S.cranking > 0 && !st.skipped){ st.skipped = 1; } end(!runs() && !(S.cranking > 0)); };
 /* ---------- in: the same way back, seen from the road ---------- */
-O.near = function(){ if (!RING.on() || S.pull || S.help || S.chase || S.wreck || S.career_run || S.workCar || window.CREWS && CREWS.run || !(S.speed < 17 && S.speed > -3)) return null; var q = null; RING.P.forEach(function(p){ if (p.art === undefined || !RING.here(p) || S.mode === "taxi" && S.taxiState === "dropoff") return; var g = RING.at(p, S.distance - 9) - S.distance; if (g > -8 && g < 52) q = p; }); if (q && O.left === q.id && Math.abs(S.distance - (O.leftAt || 0)) < 70) return null; return q; };
-O.enter = function(id){ var q = RING.by[id]; dom(); var at = RING.at(q, S.distance - 9); O.busy = true; O.place = id; O.inside = false; O.door = 1; st = { t:0, dir:-1, d0:S.distance, l0:S.lat, to:at - 1.2, v:Math.max(4, Math.abs(S.speed)), id:id }; O.bay = at; S.pull = { ph:"place", step:step, big:null }; S.signal = -1; if (S.auto) S.autoSel = 0; else { S.gear = 0; S.pendingGear = null; } refreshGearUI(); TAKE.letGo(); PLACE_ROAD.open[id] = 1; if (id === "garage" && window.PLACE_SND) PLACE_SND("door_up", .5); };
+O.near = function(){ if (!RING.on() || S.pull || S.help || S.chase || S.wreck || S.career_run || S.workCar || window.CREWS && CREWS.run) return null; var q = null; RING.P.forEach(function(p){ if (p.art === undefined || !RING.here(p) || S.mode === "taxi" && S.taxiState === "dropoff") return; if (canPull(RING.at(p, S.distance - 60) - S.distance)) q = p; }); return q; };
+/* the turn into the door: how far along the road and how far to the side it is after each part of it. A long car needs more road */
+var inYaw = function(e){ return 1.5 * ease(e * 1.12); }, inV = function(e){ return 1 - .92 * ease((e - .45) / .55); }, IX = [0], IZ = [0]; (function(){ for (var i = 1; i <= N; i++){ IX[i] = IX[i - 1] + inV(i / N) * Math.cos(inYaw(i / N)); IZ[i] = IZ[i - 1] + inV(i / N) * Math.sin(inYaw(i / N)); } })();
+var part = function(I, e){ var x = clamp(e, 0, 1) * N, i = Math.min(N - 1, Math.floor(x)); return (I[i] + (I[i + 1] - I[i]) * (x - i)) / I[N]; };
+O.enter = function(id){ var q = RING.by[id]; dom(); var at = RING.at(q, S.distance - 60), k = clamp(carLen() / 4.4, .9, 1.7); O.busy = true; O.place = id; O.inside = false; O.door = 1; st = { t:0, dir:-1, at:at, x:2.6 * k, T:2.6 * Math.sqrt(k), deep:.10 + .2 * Math.max(0, k - 1), id:id }; O.bay = at; S.pull = { ph:"place", step:step, big:null }; TAKE.letGo(); PLACE_ROAD.open[id] = 1; if (id === "garage" && window.PLACE_SND) PLACE_SND("door_up", .5); };
 function stepIn(dt){
-  var q = st, gap = q.to - S.distance, all = Math.max(4, q.to - q.d0), far = farLane(); 
-  if (q.ph !== "turn"){ var k = clamp(1 - gap / all, 0, 1); S.speed = clamp(Math.sqrt(Math.max(.5, 5.5 * gap)), 1.6, q.v); S.lat = q.l0 + (far - .12 - q.l0) * ease(k * 1.25); S.brake = .15; if (gap < 1.4){ q.ph = "turn"; q.go = 0; q.l1 = S.lat; } return; }
+  var q = st;
+  if (q.ph !== "turn"){ if (rollTo(S.pull, q.at - q.x, 2.6, dt, farLane() - .12)){ q.ph = "turn"; q.go = 0; q.e = 0; q.d1 = S.distance; q.l1 = S.lat; q.r = clamp(S.speed / 2.6, .1, 1); } return; }
   /* nose in: it turns towards the door and rolls inside, tail lights to you */
-  q.go += dt; var e = clamp(q.go / 1.9, 0, 1), y = -1.50 * ease(e * 1.25); S.pull.big = { kind:"out", yaw:y * 1.36, dir:y, rot:S.distance / .33 }; S.speed = 1.6 * Math.max(.02, Math.cos(y)) * (1 - e); S.lat = q.l1 + (PLACE_ROAD.lat - .10 - q.l1) * ease((e - .12) / .88); if (e > .74) O.inside = true; zoom(1 + .5 * ease(e)); if (e > .78 && !q.kerb){ q.kerb = 1; if (window.PLACE_SND) PLACE_SND("door_down", .5); } if (e > .80) O.door = PLACE_ROAD.open[q.id] = 1 - ease((q.go - 1.55) / 1.0);
-  if (q.go > 2.65){ st = null; O.busy = false; O.inside = false; O.place = ""; S.pull = null; zoom(1); S.signal = 0; S.speed = 0; O.left = ""; var go = GO[q.id] || GO.garage; if (window.AWAY) AWAY.leave(q.id); LEAVE.free(go); }
+  S.latVel = 0; S.yaw = 0; S.startGrace = .6;
+  q.r = Math.min(1, q.r + dt * 1.4); q.e = Math.min(1, q.e + dt * q.r / q.T); var e = q.e, y = -inYaw(e), d = q.d1 + (q.at - q.d1) * part(IX, e); if (e >= 1) q.go += dt; S.signal = e < .9 ? -1 : 0; S.pull.big = { kind:"out", yaw:y * 1.36, dir:y, rot:S.distance / .33 }; S.speed = (d - (q.d || q.d1)) / dt; q.d = S.distance = d; S.brake = e > .5 ? .3 : 0; S.lat = q.l1 + (PLACE_ROAD.lat - q.deep - q.l1) * part(IZ, e); if (e > .74) O.inside = true; zoom(1 + .5 * ease(e)); if (e > .78 && !q.kerb){ q.kerb = 1; if (window.PLACE_SND) PLACE_SND("door_down", .5); } if (e >= 1) O.door = PLACE_ROAD.open[q.id] = 1 - ease(q.go / .9);
+  if (q.go > 1){ st = null; O.busy = false; O.inside = false; O.place = ""; S.pull = null; zoom(1); S.signal = 0; S.speed = 0; var go = GO[q.id] || GO.garage; dark.className = "on"; setTimeout(function(){ if (!O.busy) dark.className = "fade"; }, 900);      /* the door is shut: dark until the room is there, never the road again */
+    if (window.AWAY) AWAY.leave(q.id); LEAVE.free(go); }
 }
 var GO = { garage:function(){ MY_GARAGE.open(); }, shop:function(){ WORKSHOP.open(); }, store:function(){ PARTS_STORE.open(); }, dealer:function(){ DEALER.open(); }, auction:function(){ AUCTION.open(); }, crews:function(){ CREWS.open(); }, mine:function(){ MY_SHOP.open(); } };
 O.GO = GO; O.hideNote = hideNote;

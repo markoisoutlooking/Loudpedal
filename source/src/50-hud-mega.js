@@ -1819,8 +1819,10 @@ function megaPhysics(dt){
     S.weaveBest = Math.max(S.weaveBest||0, S.weaveScore||0);
   }
   /* wrong way */
-  S.wrongWay = S.speed < -4 && ["airace","championship","highway","weave"].includes(S.mode);
-  if (S.wrongWay && Math.random() < dt*1.2) say("WRONG WAY!");
+  S.revM = S.speed < 0 && !S.pull ? (S.revM || 0) - S.speed*dt : 0;        /* metres in reverse: backing up to a door is no wrong way */
+  const wrong = S.revM > 40 && ["airace","championship","highway","weave"].includes(S.mode);
+  if (wrong && !S.wrongWay) say("WRONG WAY!");
+  S.wrongWay = wrong;
 }
 /* near-miss tiers for weave (called from traffic pass via score hook) */
 const _earnMoney = earnMoney;

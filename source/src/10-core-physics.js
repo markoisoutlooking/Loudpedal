@@ -505,6 +505,7 @@ const TAKE = window.TAKE = (() => {
     const t = own();
     if (lock){ if (t.throttle < .05) lock = false; else t.throttle = 0; }
     if (S.pull || S.help || window.ROADSIDE && ROADSIDE.stopping()) t.throttle = 0;
+    if (S.pull && S.pull.roll) t.clutch = 1;              /* it drives itself to a spot: the foot is on the clutch */
     return t;
   };
   function letGo(){
