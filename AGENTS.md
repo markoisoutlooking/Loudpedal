@@ -131,6 +131,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - A car in the next lane only warns when it is close and moving over. Parked cars in City stand in painted bays
 - A broken or empty car is pushed out of the garage into the lane. A manual leaves in 1st, not in neutral, and stands on its brake at a start on a hill. People wait beside the doorway (`99v0`, `99v1`, `58`, `99e`)
 - Settings, Manual shifting, Lever: the player shifts every car that has gears. By car: each car keeps its own gearbox (`92a-gearbox.html`)
+- Light, rain and dashboard speed: darks and lights have their own tint per weather (`lo`, `hi` in `61b-px-palette.js`), cars take the color of the air and reflect in a wet road (`PXL.air`, `PXL.wet` in `61j`), puddles react to tires (`61p`). Weather moves by `PX.air`, added up per frame: never use time x speed, it jumps. Write a label that changes while driving with `putText()` (`30`): a new text node costs a full style pass
 - No keyboard keys in any text. Write new text for thumbs
 - Home gets only the packs it needs next. A map marker without its picture shows a drawn one (`lpk.js`, `99v3-nav.html`)
 
@@ -152,7 +153,7 @@ Area 2, engine, gearbox and sound
 Area 3, car art, light and damage
 1. Not tested yet: cars standing on the ground at the gas station, at the auction and in a roll.
 2. Not tested yet: a night crash with traffic or police cars, in the tunnel and in a storm.
-3. A pale, see-through block was seen once at the right edge of the screen on a phone. The cause isn't known.
+3. A pale, see-through block was seen once at the right edge of the screen on a phone. Likely found: the beam of the lighthouse on the coast ended in a square edge while the tower was out of view. It now fades out (`pwLight.anim` in `61c`). Reopen this if it is seen anywhere but the coast.
 4. Not rated yet: a blown tire and bare rims up close.
 5. Leave the car drawings alone, 8. They are the best part of the game.
 6. New: turn signals follow the car's year. Every place that shows one asks `BLINK` in `31a-years.js` (`me()`, `car(o)`, `lv(style, t)`), so don't write a flash of your own. Rain takes dirt off (`50-hud-mega.js`, `wetFx.raining()` in `61p-px-wet.js`). The three clicks are in `24-sfx.js`; they were too quiet to hear on a phone at first, so measure a new sound against a running engine.

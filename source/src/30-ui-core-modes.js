@@ -461,10 +461,19 @@ const sliderUI = {
   brake: { el:$("pedalBrake"),  thumb:document.querySelector("#pedalBrake .thumb"),  val:document.querySelector("#pedalBrake .pval") },
   gas:   { el:$("pedalGas"),    thumb:document.querySelector("#pedalGas .thumb"),    val:document.querySelector("#pedalGas .pval") }
 };
+/* a label is only written when its words change, and in the text it already has */
+function putText(el, t, html){
+  t = String(t);
+  if (html){                                     /* "12 <small>bar</small>": mostly just the number changes */
+    const was = el._html, k = t.indexOf("<"), n = el.firstChild; if (was === t) return; el._html = t;
+    if (was && k > 0 && was.slice(was.indexOf("<")) === t.slice(k) && n && n.nodeType === 3) n.nodeValue = t.slice(0, k); else el.innerHTML = t;
+  }
+  else if (el.textContent !== t){ const n = el.firstChild; if (n && n.nodeType === 3 && !n.nextSibling) n.nodeValue = t; else el.textContent = t; }      /* a new text node costs a full style pass (the :has() rules), new words in the old one do not */
+}
 function refreshSliderUI(name, value){
   const ui = sliderUI[name], st = sliderState[name];
   const pct = Math.round(clamp(value,0,1)*100);
-  ui.val.textContent = pct + "%";
+  putText(ui.val, pct + "%");
   ui.el.setAttribute("aria-valuenow", String(pct));
   /* thumb follows the finger while dragging; otherwise it sits where that
      pedal value lives on the adaptive curve */
@@ -504,7 +513,7 @@ function refreshHUDCore(){
   const mf = $("miniFuel"); if (mf) mf.style.width = clamp(S.fuel,0,100)+"%";
   const mw = $("miniWarn");
   if (mw){ const w = S.celReason || (S.temp>105 ? "TEMP HIGH" : S.fuel<12 ? "LOW FUEL" : "");
-    if (mw.textContent !== w) mw.textContent = w; }
+    putText(mw, w); }
   /* temp pill: blue cold / normal / amber 105 / red 115 */
   {
     const pill = $("tempPill");
@@ -512,7 +521,7 @@ function refreshHUDCore(){
       const cls = "temp-pill" + (S.temp > 115 ? " over" : S.temp > 105 ? " hot" : S.temp >= 70 ? " warm" : "");
       if (pill.className !== cls) pill.className = cls;
       const tv = S.tempUnit === "F" ? Math.round(S.temp*9/5+32) + "°F" : Math.round(S.temp) + "°C";
-      const el = $("tempPillVal"); if (el && el.textContent !== tv) el.textContent = tv;
+      const el = $("tempPillVal"); if (el) putText(el, tv);
       const fill = $("tempPillFill"); if (fill) fill.style.width = clamp((S.temp-40)/90,0,1)*100 + "%";
     }
     const fp = $("fuelPill");
@@ -520,7 +529,7 @@ function refreshHUDCore(){
       const cls = "fuel-pill" + (S.fuel < 6 ? " crit" : S.fuel < 16 ? " low" : "");
       if (fp.className !== cls) fp.className = cls;
       const fv = Math.round(S.fuel) + "%";
-      const el = $("fuelPillVal"); if (el && el.textContent !== fv) el.textContent = fv;
+      const el = $("fuelPillVal"); if (el) putText(el, fv);
       const fill = $("fuelPillFill"); if (fill) fill.style.width = clamp(S.fuel,0,100) + "%";
     }
     /* telltales: only lit = needs attention; arrows blink with the lamps */
@@ -553,8 +562,8 @@ function refreshHUDCore(){
     syncSig("signalLeftBtn", S.signal === -1); syncSig("signalRightBtn", S.signal === 1);
     syncSig("hazardBtn", S.hazard);
   }
-  $("rpmVal").textContent = String(Math.round(S.rpm / 10) * 10);
-  $("speedVal").textContent = String(Math.round(dispSpeed));
+  putText($("rpmVal"), String(Math.round(S.rpm / 10) * 10));
+  putText($("speedVal"), String(Math.round(dispSpeed)));
 
   const nearRed = S.engineOn && S.rpm > E.redline - 450;
   if (shiftDot){
@@ -563,27 +572,27 @@ function refreshHUDCore(){
   }
 
   if (E.turbo){
-    $("boostVal").innerHTML = S.boost.toFixed(2) + " <small>bar</small>";
+    putText($("boostVal"), S.boost.toFixed(2) + " <small>bar</small>", true);
     $("boostMeter").style.width = clamp(S.boost/E.turbo.maxBoost*100,0,100) + "%";
   } else {
     const vac = S.engineOn ? (-0.65 + S.throttle*0.62) : 0;
-    $("boostVal").innerHTML = vac.toFixed(2) + " <small>bar</small>";
+    putText($("boostVal"), vac.toFixed(2) + " <small>bar</small>", true);
     $("boostMeter").style.width = (S.engineOn ? clamp((vac+0.7)/0.7*100,0,100) : 0) + "%";
   }
-  $("tempVal").innerHTML = Math.round(S.temp) + " <small>°C</small>";
+  putText($("tempVal"), Math.round(S.temp) + " <small>°C</small>", true);
   $("tempMeter").style.width = clamp((S.temp-20)/110*100,0,100) + "%";
-  $("loadVal").innerHTML = Math.round(clamp(S.load,0,1)*100) + " <small>%</small>";
+  putText($("loadVal"), Math.round(clamp(S.load,0,1)*100) + " <small>%</small>", true);
   $("loadMeter").style.width = clamp(S.load*100,0,100) + "%";
-  $("accelVal").innerHTML = S.lastAccel ? S.lastAccel.toFixed(2) + " <small>s</small>"
-                            : S.accelBest ? S.accelBest.toFixed(2) + " <small>s best</small>" : "— <small>s</small>";
+  putText($("accelVal"), S.lastAccel ? S.lastAccel.toFixed(2) + " <small>s</small>"
+                            : S.accelBest ? S.accelBest.toFixed(2) + " <small>s best</small>" : "— <small>s</small>", true);
   $("tripMeter").style.width = clamp((Math.abs(S.distance)%1000)/10,0,100) + "%";
 
   $("barClutch").style.width = (S.clutchPedal*100)+"%";
   $("barBrake").style.width = (S.brake*100)+"%";
   $("barThrottle").style.width = (S.throttle*100)+"%";
-  $("clutchOut").textContent = Math.round(S.clutchPedal*100)+"%";
-  $("brakeOut").textContent = Math.round(S.brake*100)+"%";
-  $("throttleOut").textContent = Math.round(S.throttle*100)+"%";
+  putText($("clutchOut"), Math.round(S.clutchPedal*100)+"%");
+  putText($("brakeOut"), Math.round(S.brake*100)+"%");
+  putText($("throttleOut"), Math.round(S.throttle*100)+"%");
   const dragVal = (name, phys) => {
     const st = sliderState[name];
     /* finger-held or springing back (clutch return): show the slider
@@ -606,10 +615,10 @@ function refreshHUDCore(){
   $("chipLimiter").hidden = !S.fuelCut;
   $("chipSpin").hidden = S.slip < 0.32;
   $("chipBoost").hidden = !(E.turbo && S.boost > E.turbo.maxBoost*0.55);
-  $("chipBoost").textContent = "BOOST " + S.boost.toFixed(2) + " BAR";
+  putText($("chipBoost"), "BOOST " + S.boost.toFixed(2) + " BAR");
   $("chipMatch").hidden = S.time > S.matchMsgUntil;
   $("chipHot").hidden = S.temp < 105;
-  $("chipHot").textContent = S.temp > 115 ? "OVERHEATING " + Math.round(S.temp) + "°C" : "ENGINE HOT " + Math.round(S.temp) + "°C";
+  putText($("chipHot"), S.temp > 115 ? "OVERHEATING " + Math.round(S.temp) + "°C" : "ENGINE HOT " + Math.round(S.temp) + "°C");
   if (S.pendingGear !== null) refreshGearUI();
 }
 

@@ -42,21 +42,29 @@ const wetFx = window.wetFx = (() => {
   function poolPic(v, w, h, mud, sky, night){                       /* ragged outline, sky in it, dark wet ground around it */
     const key = [v, w, h, +mud, sky, +night].join("|"); let cv = pics.get(key); if (cv) return cv; if (pics.size > 60) pics.clear();
     cv = pxCanvas(w + 6, h + 4); const g = cv.getContext("2d"), s = hex(sky, night ? 1.15 : 1), d = mud ? night ? [30, 23, 18] : [84, 60, 38] : night ? [14, 18, 28] : [52, 62, 72], B = [];
-    for (let i = 0; i < 6; i++) B.push([.16 + .68 * i / 5 + (pxHash(v * 9 + i) - .5) * .08, .5 + (pxHash(v * 5 + i * 3) - .5) * .30, .17 + pxHash(v * 3 + i * 7) * .05, .30 + pxHash(v + i * 11) * .18]);
+    for (let i = 0; i < 6; i++) B.push([.23 + .54 * i / 5 + (pxHash(v * 9 + i) - .5) * .06, .5 + (pxHash(v * 5 + i * 3) - .5) * .20, .15 + pxHash(v * 3 + i * 7) * .06, .26 + pxHash(v + i * 11) * .13]);
     const f = (x, y) => { let m = 0; for (const b of B){ const X = (x / w - b[0]) / b[2], Y = (y / h - b[1]) / b[3]; m = Math.max(m, 1 - X * X - Y * Y); } return m; };
     for (let y = -1; y <= h; y++) for (let x = -2; x < w + 2; x++){ const m = f(x, y) + (pxHash(x * .37 + y * 5.1 + v) - .5) * .05; let col = null;
-      if (m > .10){ const band = pxHash(Math.floor(y / 1.6) * 3.7 + Math.floor(x / 9 + y) * 1.9 + v), t = clamp((mud ? .30 : .58) + (y / h - .5) * -.35 + (band > .72 ? .22 : band < .2 ? -.16 : 0), 0, 1); col = mix(d, s, t); if (f(x, y - 1) < .10) col = mix(d, [0, 0, 0], .45); else if (f(x, y + 1) < .10) col = mix(s, [255, 255, 255], night ? .10 : .16); }
-      else if (m > -.12 && (x + y & 1)) col = mud ? "rgba(38,26,16,.55)" : "rgba(8,11,16,.42)";
+      if (m > .10){ const band = .5 + .5 * Math.sin(y * 1.3 + Math.sin(x / 13 + v * 2) * 1.6 + Math.sin(x / 31 + y * .4) * 1.3), t = clamp((mud ? .30 : .58) + (y / h - .5) * -.35 + (band > .80 ? .14 : band < .22 ? -.12 : 0), 0, 1); col = mix(d, s, t); if (f(x, y - 1) < .10) col = mix(d, [0, 0, 0], .45); else if (f(x, y + 1) < .10) col = mix(s, [255, 255, 255], night ? .10 : .16); }
+      else if (m > -.10 && (x + y & 1)) col = mud ? "rgba(38,26,16,.42)" : "rgba(8,11,16,.30)";
       if (col){ g.fillStyle = col; g.fillRect(x + 3, y + 2, 1, 1); } }
     pics.set(key, cv); return cv;
   }
   /* q: { atX, latY, dyAt, a, b, now, sky, night } from 64, lengths in world pixels */
+  const hits = new Map();                                          /* puddle -> where and when a tire last went through it */
   function pools(c, E, q){
     for (const p of poolsIn(q.a - 6, q.b + 6)){
       const w = Math.round(p.len * E.ppm), h = Math.max(4, Math.round(p.w * E.lanePx)), x = q.atX(p.at) - (w >> 1), y = q.latY(p.lat) - (h >> 1) + q.dyAt(p.at); if (x > q.VW || x + w < 0) continue;
-      const cv = poolPic(p.id % 4, w, h, !!p.mud, q.sky, q.night); c.globalAlpha = Math.min(1, level * 1.15) * (p.mud ? .92 : .86); c.drawImage(cv, x - 3, y - 2); c.globalAlpha = 1;
+      const cv = poolPic(p.id % 4, w, h, !!p.mud, q.sky, q.night); const hit = hits.get(p.id), age = hit ? q.now - hit.t : 9;
+      c.globalAlpha = Math.min(1, level * 1.15) * (p.mud ? .92 : .86) * (1 - .5 * (hit ? hit.k : 0) * Math.exp(-age / .9)); c.drawImage(cv, x - 3, y - 2); c.globalAlpha = 1;      /* the tire empties it, then the water runs back */
+      const cx = x + w / 2, cy = y + h / 2, wide = Y => w * .40 * Math.sqrt(Math.max(0, 1 - Math.pow((Y - cy) / (h * .42), 2)));
+      c.fillStyle = q.night ? "rgba(132,156,196,.34)" : "rgba(244,250,254,.42)";
+      for (let i = 0; i < 3; i++){ const Y = Math.round(y + h * (.34 + i * .16)), m = wide(Y), l = m * (.25 + .15 * Math.sin(q.now * 1.3 + i * 2 + p.id)); if (m > 6) c.fillRect(Math.round(cx + Math.sin(q.now * .5 + i * 2.4 + p.id) * (m - l) - l / 2), Y, Math.round(l), 1); }      /* sky moving on the water */
+      if (age > 3) hits.delete(p.id);
+      else for (let j = 0; j < 3; j++){ const r = (age - j * .16) * E.ppm * 1.7; if (r < 1) continue; const X = q.atX(hit.at); c.fillStyle = (q.night ? "rgba(150,174,214," : "rgba(246,251,255,") + (.8 * hit.k * (1 - age / 3)).toFixed(2) + ")";      /* waves run to the edge */
+        for (let Y = Math.round(cy - h * .4); Y <= cy + h * .4; Y++){ const u = (Y - cy) / (r * .34); if (Math.abs(u) >= 1) continue; const d = r * Math.sqrt(1 - u * u); for (const X1 of [X - d, X + d]) if (Math.abs(X1 - cx) < wide(Y)) c.fillRect(Math.round(X1), Y, 2, 1); } }
       if (!raining()) continue;                                   /* rings where drops fall in */
-      c.fillStyle = q.night ? "rgba(150,172,205,.55)" : "rgba(238,246,252,.75)";
+      c.fillStyle = q.night ? "rgba(150,172,205,.40)" : "rgba(238,246,252,.46)";
       for (let i = 0, n = Math.min(9, 2 + Math.round(p.len)); i < n; i++){ const t = q.now * 1.9 + i * .618, s = Math.floor(t), f = t - s, r = 1 + Math.round(f * 5), X = Math.round(x + w * (.16 + pxHash(s * 3.1 + i * 7 + p.id % 97) * .68)), Y = Math.round(y + h * (.3 + pxHash(s * 1.7 + i * 3) * .4)); if (f > .75) continue;
         if (f < .15){ c.fillRect(X, Y - 2, 1, 3); continue; } c.fillRect(X - r + 1, Y - 1, r * 2 - 1, 1); c.fillRect(X - r + 1, Y + 1, r * 2 - 1, 1); c.fillRect(X - r - 1, Y, 1, 1); c.fillRect(X + r + 1, Y, 1, 1); }
     }
@@ -77,7 +85,7 @@ const wetFx = window.wetFx = (() => {
     let pool = null, ax = 0; if (level > .25) for (const p of near) for (const a of o.axles) if (Math.abs(o.at + a - p.at) < p.len * .44 && Math.abs(o.lat - p.lat) < p.w / 2 + .16){ pool = p; ax = a; }
     /* a puddle: the tire pushes the water out in a sheet to both sides */
     if (pool){
-      const k = clamp(v / 21, .12, 1.45), kind = pool.mud ? 1 : 0; d.p = Math.min(34, d.p + run * (pool.big ? 30 : 38) * few * cut);
+      const k = clamp(v / 21, .12, 1.45), kind = pool.mud ? 1 : 0, was = hits.get(pool.id), t = performance.now() / 1000; if (!was || t - was.t > .15) hits.set(pool.id, { t, at:o.at + ax, k:Math.min(1, .35 + k * .6) }); d.p = Math.min(34, d.p + run * (pool.big ? 30 : 38) * few * cut);
       while (d.p >= 1){ d.p--; const side = R() < .62 ? 1 : -1, up = Math.sqrt(R());
         drop(o.at + ax + rnd(-.25, .15), .06, o.lat + side * .07, v * rnd(.30, .92), (1.0 + 5.2 * up) * k, side * rnd(.05, .55) * k, rnd(.04, .13), kind);
         if (R() < .13 * k) haze(o.at + ax - .2, .25, o.lat + side * .1, v * rnd(.35, .6), rnd(.8, 2.4) * k, .16, rnd(.6, 1.2) * (.5 + k * .5), rnd(.35, .7), .55, side > 0, pool.mud ? 1 : 0); }
@@ -107,7 +115,7 @@ const wetFx = window.wetFx = (() => {
   }
   /* once per drawn frame, with where the player's wheels are on screen */
   function step(hero, e, dt){
-    if (seenMode !== S.mode){ seenMode = S.mode; air = []; mist = []; level = raining() ? 1 : 0; }
+    if (seenMode !== S.mode){ seenMode = S.mode; hits.clear(); air = []; mist = []; level = raining() ? 1 : 0; }
     if (S.uiPaused || S.replayActive) return;
     const wet = raining(); level = clamp(level + dt * (wet ? S.cond === "storm" ? .3 : .2 : -.03), 0, 1);      /* puddles fill in a few seconds and take half a minute to dry */
     if (!S.wreck && !S.airborne && !S.help){
