@@ -107,7 +107,7 @@ function live(){ if (page !== "pump" || !$("gsSum")) return; lcd($("gsSum"), T.s
 
 /* ---------- the picture is in 96j3; here only the light it needs to know and how the car moves ---------- */
 var CONDS = ["day", "sunset", "night", "rain", "storm", "fog", "snow"], SC = null;
-var cond = function(){ var c = S.cond; if (c === "cycle"){ var p = ((S.time || 0) % 240) / 240; c = p < .38 ? "day" : p < .52 ? "sunset" : p < .86 ? "night" : "sunset"; } return CONDS.indexOf(c) < 0 ? "day" : c; }, darkOf = function(){ return { night:1, storm:.6, sunset:.4, rain:.35, fog:.2 }[cond()] || 0; };
+var cond = function(){ var c = WEA.night() ? "night" : S.cond; if (c === "cycle"){ var p = ((S.time || 0) % 240) / 240; c = p < .38 ? "day" : p < .52 ? "sunset" : p < .86 ? "night" : "sunset"; } return CONDS.indexOf(c) < 0 ? "day" : c; }, darkOf = function(){ return { night:1, storm:.6, sunset:.4, rain:.35, fog:.2 }[cond()] || 0; };
 function scene(){ return SC || (window.GAS_SCENE && window.GAS_PICS ? SC = GAS_SCENE({ W:440, T:function(){ return T; }, page:function(){ return page; }, ev:ev, icons:icons, cond:cond, dark:darkOf, shade:pxShade, snd:snd }) : null); }
 function drive(dt){
   T.v = 0; if (T.in){ var v = Math.max(.05, Math.min(1.0, Math.sqrt(Math.max(0, -T.x) * 1.3))); T.x = Math.min(0, T.x + v * dt); T.v = v; if (T.x > -.004){ T.x = 0; T.in = false; } }

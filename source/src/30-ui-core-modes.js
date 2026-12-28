@@ -986,17 +986,17 @@ function effRatio(g){
    Half-worn tires still hold in the dry; the last third goes quickly.
    In the wet the tread has to push the water away: the less of it there is
    and the faster you go, the more the car floats on a film of water. */
-const wetRoad = () => (S.cond === "rain" || S.cond === "storm") && !(S.inTunnel && S.mode === "tunnel");
+const wetRoad = () => WEA.wetHere() > .12;      /* the water that is really there: 36e */
 const TREAD = { rain:1.35, winter:1.10, offroad:1.05, sport:0.90, slick:0.15 };      /* how well new ones clear water */
 function wearGrip(){ const w = clamp(S.tireWear || 0, 0, 1); return 1 - 0.10 * w - 0.32 * smooth(clamp((w - 0.45) / 0.55, 0, 1)); }
 function treadLeft(){ return (TREAD[S.tireSet] || 1) * (1 - 0.95 * clamp(S.tireWear || 0, 0, 1)); }
 function wetGrip(){
   if (!wetRoad()) return 1;
-  const deep = S.cond === "storm" ? 1.35 : 1, gone = clamp(1 - treadLeft(), 0, 1), film = clamp((Math.abs(S.speed) - 13) / 32, 0, 1);
+  const deep = (1 + .35 * WEA.deep()) * WEA.wetHere(), gone = clamp(1 - treadLeft(), 0, 1), film = clamp((Math.abs(S.speed) - 13) / 32, 0, 1);
   return 1 - Math.min(0.55, deep * (0.15 * gone + film * (0.08 + 0.25 * gone)));
 }
 /* 0 = the tires bite, 1 = ice: used by the steering and the rear end (35) */
-function slippery(){ const w = S.cond === "rain" ? 0.71 : S.cond === "storm" ? 0.63 : S.cond === "snow" ? (S.tireSet === "winter" || S.chains ? 0.74 : 0.52) : 1; return clamp((0.93 - (w < 1 && S.cond !== "snow" && !wetRoad() ? 1 : w) * (S.tireSet === "rain" && w < 1 ? 1.12 : 1) * wearGrip() * wetGrip()) / 0.58, 0, 1); }
+function slippery(){ const f = WEA.wetHere(), w = lerp(1, 0.71 - 0.08 * WEA.deep(), f) * lerp(1, S.tireSet === "winter" || S.chains ? 0.74 : 0.52, WEA.cover()); return clamp((0.93 - w * (S.tireSet === "rain" ? lerp(1, 1.12, Math.max(f, WEA.cover())) : 1) * wearGrip() * wetGrip()) / 0.58, 0, 1); }
 /* Rubber grips best warm. A street tire is nearly there when it's cold, a slick is hard plastic until it has heat in it,
    and winter rubber works cold but goes soft early. [grip stone cold, warm at, too hot from] */
 const TIRE_HEAT = { street:[0.86, 52, 112], sport:[0.80, 62, 118], slick:[0.64, 78, 128], rain:[0.90, 42, 88], winter:[0.95, 28, 80], offroad:[0.88, 45, 104] };
@@ -1006,17 +1006,18 @@ function tireHeatGrip(){
 }
 function gripFactor(){
   let g = TUNE.grip * DBG.grip * ((BODIES[S.bodyIdx] && BODIES[S.bodyIdx].grip) || 1);
-  if (wetRoad()) g *= (S.cond === "storm" ? 0.54 : 0.65) * wetGrip();
-  if (S.cond === "fog") g *= 0.86;
-  if (S.cond === "snow") g *= (S.tireSet === "winter" ? 0.60 : S.chains ? 0.58 : 0.37);
+  const film = WEA.wetHere(), snowy = WEA.cover();      /* 0 to 1: grip goes as the road gets wet and comes back as it dries. Rain is 0.65 of dry, a storm 0.54, and the first drops on a dusty road are greasy */
+  if (film > 0) g *= lerp(1, 0.65 - 0.11 * WEA.deep(), film) * wetGrip() * (1 - 0.09 * WEA.oil * film);
+  g *= 1 - 0.14 * WEA.fog; if (WEA.dust > 0) g *= 1 - 0.12 * WEA.dust;      /* sand on the road */
+  if (snowy > 0) g *= lerp(1, S.tireSet === "winter" ? 0.60 : S.chains ? 0.58 : 0.37, snowy);
   g *= seasonGrip();
   if (S.mode === "offroad" || S.mode === "rally") g *= (S.tireSet === "offroad" ? 0.92 : 0.68) * S.mod.rough;
   else g *= S.mod.road;
-  if (S.tireSet === "rain") g *= S.cond === "rain" || S.cond === "storm" ? 1.24 : 0.97;
+  if (S.tireSet === "rain") g *= lerp(0.97, 1.24, film);
   if (S.tireSet === "offroad" && S.mode !== "offroad" && S.mode !== "rally") g *= 0.95;
-  if (S.tireSet === "sport") g *= S.cond === "rain" || S.cond === "storm" ? 0.94 : 1.10;
-  if (S.tireSet === "slick") g *= (S.cond === "rain" || S.cond === "storm" || S.cond === "snow") ? 0.55 : 1.16;
-  if (S.tireSet === "winter" && S.cond !== "snow") g *= 0.94;
+  if (S.tireSet === "sport") g *= lerp(1.10, 0.94, film);
+  if (S.tireSet === "slick") g *= lerp(1.16, 0.55, Math.max(film, snowy));
+  if (S.tireSet === "winter") g *= lerp(0.94, 1, snowy);
   const psi = S.tirePressure || 32;
   g *= 1 - Math.abs(psi - 32) * 0.006;                    // tire pressure sweet spot
   g *= 1 + clamp(Math.abs(S.speed) - 18, 0, 55) * 0.0035 * (0.4 + (S.aeroAngle||0)*S.mod.aero) *

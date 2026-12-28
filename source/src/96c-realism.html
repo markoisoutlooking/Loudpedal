@@ -362,7 +362,7 @@ var LAY = {
   solo:  { t:0,   s:134, lcd:3,   led:181, mini:[200, 244], odo:[222, 24], al:[7, 262],  lamp:5 },
   screen:{ t:0,   s:0,   al:[17, 251], lamp:86 }
 };
-function lit(){ return ["night","storm","sunset","fog"].indexOf(S.cond) >= 0 || S.inTunnel || S.headlights === "on"; }
+function lit(){ return ["night","storm","sunset","fog"].indexOf(S.cond) >= 0 || WEA.night() || WEA.gloom > .8 || S.inTunnel || S.headlights === "on"; }
 function pal(k){
   var f = FACE[k], q = { face:f[0], mark:f[1], needle:f[2], rim:[f[3], f[4]], red:f[5] };
   if (lit() && k[1] !== "_"){ q.mark = f[6]; if (bright(f[0])){ q.face = mix(f[0], "#0a0a0c", .8); q.needle = "#ff5a3c"; } }

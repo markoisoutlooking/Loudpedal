@@ -12,11 +12,11 @@
    PXL.n is how dark it is: 0 = day (all of this is skipped), 1 = night.
    ================================================================ */
 const PXL = { n:0, last:0, key:"", cars:[], pts:[], beams:[], spr:new Map(), pool:[], used:0, flash:0, cv:null, off:false };
-const PXL_DARK = { night:1, storm:.62, sunset:.42, rain:.40, fog:.36, snow:.14 };
-const PXL_AIR = { sunset:["255,132,74", .09], rain:["104,122,138", .20], storm:["66,82,102", .26], fog:["186,198,200", .16], snow:["190,208,234", .10] };      /* the color of the daylight on a car */
+const PXL_DARK = { night:1, nrain:1, storm:.62, sunset:.42, rain:.40, fog:.36, snow:.14 };
+const PXL_AIR = { sunset:["255,132,74", .09], rain:["104,122,138", .20], nrain:["40,52,74", .16], storm:["66,82,102", .26], fog:["186,198,200", .16], snow:["190,208,234", .10] };      /* the color of the daylight on a car */
 /* one light for everything drawn after the world: the sun's color on paint, and the sky's color in shade (pxLightWorld sets PXL.sun) */
 const PXL_SUN = { day:"255,248,230", desert:"255,238,206", snow:"250,252,255", sunset:"255,184,118" };
-const PXL_SKY = { day:"10,22,54", desert:"30,20,44", snow:"16,34,74", sunset:"40,14,44", rain:"14,20,30", storm:"8,12,22", fog:"30,38,44", night:"5,7,18" };
+const PXL_SKY = { day:"10,22,54", desert:"30,20,44", snow:"16,34,74", sunset:"40,14,44", rain:"14,20,30", nrain:"4,6,12", storm:"8,12,22", fog:"30,38,44", night:"5,7,18" };
 const PXL_NATURE = new Set(["farm","pasture","lake","hamlet","woods","woodsDirt","moor","vine","trail","valley","alpine","parkway","heathdirt"]);
 const pxlRGB = h => pwHexRgb(h);
 
@@ -41,13 +41,13 @@ const pxlStep = (n, q) => Math.max(q, Math.round(n / q) * q);           /* sizes
 function pxlTick(cond, now){
   const m = S.mode, hall = m === "dyno" || m === "mechanic";
   let want = hall ? 0 : PXL_DARK[cond] || 0;
-  if (S.cond === "cycle" && !hall){ const p = PX.sunT || 0; want = p < .34 ? 0 : p < .52 ? (p - .34) / .18 * .8 : p < .56 ? .8 + (p - .52) * 5 : p < .82 ? 1 : p < .97 ? 1 - (p - .82) / .15 : 0; }
+  if (WEA.light() === "cycle" && cond !== "rain" && cond !== "nrain" && !hall){ const p = PX.sunT || 0; want = p < .34 ? 0 : p < .52 ? (p - .34) / .18 * .8 : p < .56 ? .8 + (p - .52) * 5 : p < .82 ? 1 : p < .97 ? 1 - (p - .82) / .15 : 0; }
+  if (!hall) want = Math.max(want, Math.min(.62, WEA.gloom * .40), WEA.dust * .34);      /* a black cloud brings the lamps on before the first drop */
   const key = m + S.cond, dt = Math.min(.1, Math.max(0, now - PXL.last)); PXL.last = now;
   if (PXL.key !== key && PXL.key.slice(0, m.length) !== m) PXL.n = want; PXL.key = key;
   PXL.n += (want - PXL.n) * (1 - Math.exp(-dt / .7)); if (Math.abs(want - PXL.n) < .004) PXL.n = want;
-  PXL.air = hall || m === "tunnel" && S.inTunnel ? null : PXL_AIR[cond]; PXL.wet = !PXL.air || cond !== "rain" && cond !== "storm" ? 0 : document.body.classList.contains("ui-home") ? 1 : wetFx.level(); PXL.now = now;
-  PXL.flash = 0;                                                /* same strike as the weather code in 66 */
-  if (cond === "storm" && !(m === "tunnel" && S.inTunnel)){ const cell = Math.floor(now * .7), f = now * .7 - cell; if (pxHash(cell) > .90 && f < .22) PXL.flash = 1 - f / .22; }
+  PXL.air = hall || m === "tunnel" && S.inTunnel ? null : PXL_AIR[cond]; PXL.wet = hall || m === "tunnel" && S.inTunnel ? 0 : document.body.classList.contains("ui-home") ? +/rain|storm/.test(cond) : WEA.wet; PXL.now = now;
+  PXL.flash = WEA.flash;                                        /* the strikes: 36e */
   /* a phone that cannot keep up gets the bigger map pixels back for the rest of the drive */
   if (!PX.low && PX.wq > 1 && !S.uiPaused && !document.body.classList.contains("ui-home")){ PXL.lag = (window.__fpsNow || 60) < 38 ? (PXL.lag || 0) + dt : 0; if (PXL.lag > 5) PX.low = true; }
   PXL.off = PXL.n < .03 && m !== "tunnel"; PXL.used = 0; PXL.pts.length = PXL.beams.length = 0;
@@ -87,7 +87,7 @@ function pxlShadows(c, cond, q){
 
 const tunnel0 = () => S.mode === "tunnel" && pxlInTunnel(S.distance || 0);
 function pxLightWorld(c, q){
-  const { E, V, VW, VH, now, cond, horizon, roadY0, lanePx, ppm, top, bot } = q, n = PXL.n, z = E.z, roadH = bot - top, cars = pxlCars(q), wet = cond === "rain" || cond === "storm";
+  const { E, V, VW, VH, now, cond, horizon, roadY0, lanePx, ppm, top, bot } = q, n = PXL.n, z = E.z, roadH = bot - top, cars = pxlCars(q), wet = WEA.wet > .15 ? Math.min(1, WEA.wet * 1.2) : 0;
   /* the sun the scenery uses (pwSunDir), handed on: where it stands across the screen (u, 0 = left), how strong, its color. Car paint and every shadow read it */
   { const sd = !tunnel0() && PXL_SUN[cond] ? PWS.sun(E, V) : null; PXL.sun = sd ? { u:.5 - sd[0] / 3.6, k:sd[2], low:sd[1] > .34, col:PXL_SUN[cond] } : null; PXL.shc = PXL_SKY[cond] || "5,7,18"; PXL.gloss = S.mode === "dyno" || S.mode === "mechanic" ? 0 : PXL.sun ? 1 : wet || cond === "fog" ? .55 : 0; }
   if (S.mode === "dyno" || S.mode === "mechanic") return;
@@ -153,14 +153,14 @@ function pxLightWorld(c, q){
   if (window.BURN) BURN.pools(disc, q, n, z);
   if (fire !== null) disc(fire, top - 30 * z, (170 + 14 * Math.sin(now * 13) + 10 * Math.sin(now * 7.7)) * z, "#ff8c32", .8 * n, .8);
   if (S.chase && S.wanted > 3) disc(q.playerX, hero.gy, hero.L * 1.1, "#f4f0dc", .75 * n, .34);           /* the helicopter's searchlight */
-  g.globalAlpha = 1;
+  g.globalAlpha = 1; RUSH.streak(g, M, ly0, ly1);
   c.globalCompositeOperation = "color-dodge"; lay();
-  if (!lite && !PX.low){ c.globalCompositeOperation = "lighter"; c.globalAlpha = cond === "fog" ? .34 : wet ? .17 : .11; lay(); }   /* light hanging in the air; a slow phone goes without */
+  if (!lite && !PX.low){ c.globalCompositeOperation = "lighter"; c.globalAlpha = cond === "fog" ? .34 : .11 + .06 * Math.max(WEA.rain, WEA.steam); lay(); }   /* light hanging in the air; a slow phone goes without */
   c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
 
   /* --- wet road: every light drips a broken streak towards you --- */
   if (wet && !lite){ const t = Math.floor(now * 9), streak = (x, y0, len, w, col, a) => { if (x < -8 || x > VW + 8 || a < .04) return; const C = pxlRGB(col).join();
-      for (let i = 0; i < len; i += 2){ const u = i / len, r = pxHash(i * 3.1 + t * .7 + Math.round(x)); if (r < .16 + u * .3) continue; const ww = Math.max(1, Math.round(w * (.55 + r * .6))); c.fillStyle = "rgba(" + C + "," + (a * (1 - u) * (.6 + r * .4)).toFixed(2) + ")"; c.fillRect(Math.round(x - ww / 2 + (r - .5) * 2), Math.round(y0 + i), ww, r > .7 ? 2 : 1); } };
+      for (let i = 0; i < len; i += 2){ const u = i / len, r = pxHash(i * 3.1 + t * .7 + Math.round(x)); if (r < .16 + u * .3) continue; const ww = Math.max(1, Math.round(w * (.55 + r * .6))); c.fillStyle = "rgba(" + C + "," + (a * wet * (1 - u) * (.6 + r * .4)).toFixed(2) + ")"; c.fillRect(Math.round(x - ww / 2 + (r - .5) * 2), Math.round(y0 + i), ww, r > .7 ? 2 : 1); } };
     for (const o of glow) if (o.k === "shop"){ for (let i = 1; i < 4; i++) streak(o.x + o.w * i / 4, top + 1, roadH * .5, 5 * z, o.col, .24 * o.a); } else streak(o.x, top + 1, roadH * (o.k === "signal" || o.k === "neon" ? .95 : .8), 7 * z, o.col, .50 * o.a);
     for (const o of cars) if (!o.dead && !o.off){ streak(o.x - o.L * .46, o.gy + 1, lanePx * .8, 5, "#ff3a28", (o.brake ? .7 : .36)); streak(o.x + o.L * .46, o.gy + 1, lanePx * .9, 5, "#fff0c8", .5); }
   }
