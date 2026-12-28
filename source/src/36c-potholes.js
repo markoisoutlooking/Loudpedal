@@ -74,7 +74,7 @@ function hitHole(o, front, side){
   /* a burst tire belongs to the blowout code, which also tells the player; without it the deepest hits just flatten the tire */
   if (typeof window.tireHit === "function"){ if (window.tireHit(f, "pothole")) return; }
   else if (f > 0.86 && Math.random() < 0.10 + S.tireWear * 0.5){ S.flatTire = true; say("Pothole burst a tire! It pulls and slides until you fit a new one.", true); return; }
-  if (out) say("Pothole bent the steering. The car pulls to one side until it's aligned.");
+  if (out) say(rideWord("Pothole bent the steering. The car pulls to one side until it's aligned."));
   else if (f > 0.5 && S.time - S.holeSaid > 6){ S.holeSaid = S.time; say(f > 0.75 ? "Pothole! That one hurt the wheel." : "Pothole! Slow down for these."); }
 }
 function holeStep(dt){

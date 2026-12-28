@@ -24,7 +24,7 @@ var PARTS = {
   box:   { name:"Gearbox", cost:[800,1900,4200], stages:["Short shifter","Sport gearbox","Race gearbox"], note:"Faster shifts. Each stage also lets you change the gearing more." },
   clutch:{ name:"Clutch and flywheel", cost:[600,1500], stages:["Sport clutch, light flywheel","Race clutch, lightest flywheel"], note:"The engine revs up quicker and the clutch wears more slowly." },
   diff:  { name:"Limited-slip diff", cost:[1100,2600], stages:["Sport diff","Adjustable race diff"], note:"Puts power down with less wheelspin and holds a slide better." },
-  cal:   { name:"Calipers", cost:[800,1800,3200], stages:["Sport calipers","Race calipers","Monoblock calipers"], note:"More pistons squeeze harder and more evenly, so the car stops shorter. You can see them through the wheels." },
+  cal:   { name:"Calipers", cost:[800,1800,3200], stages:["Sport calipers","Race calipers","Monoblock calipers"], get note(){ return rideWord("More pistons squeeze harder and more evenly, so the car stops shorter. You can see them through the wheels."); } },
   disc:  { name:"Brake discs", cost:[900,1400,2400], stages:["Drilled, vented","Big slotted","Carbon ceramic"], note:"Bigger discs soak up more heat before they glow. Carbon ceramic glows brightest and still bites." },
   pads:  { name:"Brake pads", cost:[600,1100], stages:["Sport pads","Race pads"], note:"Bite harder and take more heat before they fade. Race pads work best once they are warm." },
   duct:  { name:"Brake cooling", cost:[600], stages:["Air ducts"], note:"Blows air on the discs, so they cool about twice as fast while you drive." },
@@ -36,8 +36,8 @@ var PARTS = {
   fuel:  { name:"Fuel pump and injectors", cost:[650,1700], hp:1, stages:["High-flow pump","Big injectors and rail"], note:"More fuel when boost and revs are high: room for more boost and a richer mix, and the engine runs a little cooler. You hear the bigger pump prime when you start." },
   mounts:{ get name(){ return eng().electric ? "Motor mounts" : "Engine mounts"; }, cost:[400,1100], stages:["Poly mounts","Solid race mounts"], get note(){ return (eng().electric ? "The motor rocks less, so" : "The engine rocks less, so shifts land quicker and") + " the tires hop less on launch. Harsher on rough roads and dirt."; } },
   brace: { name:"Chassis bracing", cost:[500,2400], stages:["Strut tower bar","Seam welded chassis"], note:"A stiffer body: sharper turn-in, quicker response and less body roll." },
-  rims:  { name:"Light wheels", cost:[1200,3400], stages:["Flow formed wheels","Forged magnesium wheels"], note:"Less weight spinning at each corner, so the car speeds up and stops a little better and answers the wheel quicker. The wheel style you picked stays the same." },
-  drv:   { name:"Driveshaft and axles", cost:[700,1600], stages:["Carbon driveshaft","Race axles"], get note(){ return "Less spinning weight between the " + (eng().electric ? "motor and the wheels, so the car pulls away harder." : "gearbox and the wheels, so the engine revs up quicker and the car pulls harder in low gears."); } }
+  rims:  { name:"Light wheels", cost:[1200,3400], stages:["Flow formed wheels","Forged magnesium wheels"], get note(){ return rideWord("Less weight spinning at each corner, so the car speeds up and stops a little better and answers the wheel quicker. The wheel style you picked stays the same."); } },
+  drv:   { name:"Driveshaft and axles", cost:[700,1600], stages:["Carbon driveshaft","Race axles"], get note(){ return "Less spinning weight between the " + (eng().electric ? rideWord("motor and the wheels, so the car pulls away harder.") : rideWord("gearbox and the wheels, so the engine revs up quicker and the car pulls harder in low gears.")); } }
 };
 var TIRES = {
   street: { name:"Street", cost:0, note:"Fine for everything, best at nothing." },
@@ -362,7 +362,7 @@ function fitPart(p, n){ var t = now(); if (p === "tire"){ if (!t.tires[n]) retur
 function costTo(p, n){ var t = now(), c = 0; if (p === "tire") return t.tires[n] ? 0 : price(p, n); if (owns(t, p, n)) return 0; if (PARTS[p].pick) return price(p, n); for (var i = (t.own[p] || 0) + 1; i <= n; i++) c += price(p, i); return c; }
 /* a part you buy goes on the shelf (t.wait says which are new) until someone puts it in the car */
 function stock(p, n){
-  if (!bodyOwned(S.bodyIdx)){ say("This is a test drive. Buy the car first."); return false; }
+  if (!bodyOwned(S.bodyIdx)){ say(rideWord("This is a test drive. Buy the car first.")); return false; }
   var c = costTo(p, n), t = now(); if (c > 0 && !spendMoney(c, p === "tire" ? TIRES[n].name + " tires" : PARTS[p].name)) return false;
   if (p === "tire") t.tires[n] = 1; else if (PARTS[p].pick) t.own[p] = (t.own[p] || 0) | n; else t.own[p] = Math.max(t.own[p] || 0, n);
   waiting(t)[p] = n; return true;

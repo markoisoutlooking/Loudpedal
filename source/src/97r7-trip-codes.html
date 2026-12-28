@@ -64,7 +64,7 @@ var G = function(f){ return function(r){ return !eng().electric && f(r); }; }, C
   P0520:["Oil pressure sensor","Oil pressure is lower than it should be.","Check the oil at once.","oil",G(function(){ return S.engineOn && S.rpm > 1700 && S.oilPressure < 1; })],
   P0521:["Oil pressure range","Worn bearings let the oil run out at the sides.","New crank bearings.","bearings",G(function(){ return w("wBearing") > 24; })],
   P0522:["Oil life at zero","The computer counted heat, revs and cold starts. This oil is used up.","Oil and filter.","oil",G(function(r){ return r.oilAge > 1.2; })],
-  P0560:["System voltage","The voltage in the car is too low.","Look at battery and alternator.","battery",function(){ return S.engineOn && S.voltage < 12.3; }],
+  P0560:["System voltage",rideWord("The voltage in the car is too low."),"Look at battery and alternator.","battery",function(){ return S.engineOn && S.voltage < 12.3; }],
   P0562:["Charging system","The alternator doesn't keep up.","New alternator or belt.","alt",G(function(r){ return r.alt > .85 || S.beltBroken; })],
   P0563:["Battery weak","It drops too far while the starter turns.","New battery.","battery",function(r){ return r.batAge > 1.05; }],
   P0615:["Starter relay","The starter turns slower than it should.","New starter, or thinner oil in winter.","starter",G(function(r){ return r.starter > .9; })],
