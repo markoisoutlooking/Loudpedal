@@ -33,12 +33,19 @@ frame.addEventListener("load", async function(){
         pull = { throttle:0, brake:0, clutch:0 }; go(i); S.speed = 24; SMASH.wreck("roll", 24, 1); ok(S.wreck && S.wreck.kind === "spin", name + " rolls over like a car");
         for (t = 0; t < 12 && S.wreck; t += 1 / 120) step(); ok(!S.wreck && S.speed < 1 && S.damage > 5, name + " never gets up after a fall");
         const c = document.createElement("canvas"); c.width = 400; c.height = 300; const ink = o => { const g = c.getContext("2d"); g.clearRect(0, 0, 400, 300); const r = pxCar(g, 100, 280, 200, BODIES[i].style, BODIES[i].paint, Object.assign({ time:1, lenM:2, seed:1 }, o)); return [g.getImageData(0, 0, 400, 300).data.filter((v, q) => q % 4 === 3 && v > 200).length, r]; };
+        /* it rides at a steady speed, also while it steers: the wheels and the rider move from picture to picture, and stop with the bike */
+        const g = c.getContext("2d", { willReadFrequently:true }), was = performance.now, clock = was.call(performance); let ms = clock; Object.defineProperty(performance, "now", { configurable:true, value:() => ms });
+        const ride = (v, yaw, slower = 0) => { const it = { speed:v, lat:0 }, pics = []; let run = 0, at; for (let n = 0; n < 50; n++){ ms += 1000 / 60; if (n > 24) v -= slower; it.speed = v; run += v / 60; g.clearRect(0, 0, 400, 300); at = pxCar(g, 100, 280, 108, BODIES[i].style, BODIES[i].paint, { spin:it, live:1, speed:v, wheelRot:run / .33, time:ms / 1000, yaw, lenM:2 }); if (n > 44) pics.push([at, g.getImageData(0, 0, 400, 300).data]); } return pics; };
+        const moved = (p, x0, x1, y0, y1) => { let least = 1e9; for (let n = 1; n < p.length; n++){ let q = 0; for (let y = Math.round(y0); y < y1; y++) for (let x = Math.round(x0); x < x1; x++){ const t = (y * 400 + x) * 4; if (Math.abs(p[n][1][t] - p[n-1][1][t]) + Math.abs(p[n][1][t+1] - p[n-1][1][t+1]) > 24) q++; } least = Math.min(least, q); } return least; };
+        for (const yaw of [0, .02, .28]) for (const v of [1.5, 13.4, 27, 53]){ const p = ride(v, yaw), x = p[0][0].wxF, n = moved(p, x - 11, x + 11, 258, 276); ok(n > 12, name + " has a wheel that stands still at " + Math.round(v * 2.237) + " mph" + (yaw ? " while it steers" : "") + " (" + n + ")"); }
+        { const p = ride(0, 0), x = p[0][0].wxF; ok(moved(p, x - 11, x + 11, 258, 276) < 12, name + " turns its wheels while it stands"); const q = [ride(30, 0)[4], ride(30, 0, .16)[4]]; ok(moved(q, 100, 210, 195, 240) > 150, name + " has a rider who sits like a statue when it brakes (" + moved(q, 100, 210, 195, 240) + ")"); }
+        Object.defineProperty(performance, "now", { configurable:true, value:was.bind(performance) });
         const a = ink({ rider:false }), b = ink({ rider:true }); ok(a[0] > 3000 && b[0] > a[0] * 1.15, name + " has no picture or no rider"); ok([b[1].noseX, b[1].wxF, b[1].wxR, b[1].roofY].every(isFinite), name + " gives back a place that is not a number");
       }
       go(0); S.speed = 24; SMASH.wreck("roll", 24, 1); ok(S.wreck.kind === "roll" && !S.wreck.up, "A car no longer rolls");
       return bad;
     })()`);
-    show(bad.length ? "FAIL: " + bad.join("; ") : "PASS: both motorcycles ride, stop, fall, get up and have a rider, and cars still roll");
+    show(bad.length ? "FAIL: " + bad.join("; ") : "PASS: both motorcycles ride with turning wheels and a moving rider, stop, fall and get up, and cars still roll");
   } catch (error) { show("FAIL: " + error.message); }
 });
 fetch(gameSrc, { cache: "no-store" }).then(response => {
