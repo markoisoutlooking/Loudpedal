@@ -47,7 +47,7 @@ P.hood = function(R){
     k.grid([{ t:off ? "Put it together" : "Take it apart", on:off > 0, go:function(){ G.all(!off); } }, { t:"Walk round it", go:function(){ G.walk = true; } }]),
     k.grid([{ t:"Lights", on:sw.lights, go:function(){ sw.lights = !sw.lights; if (sw.lights && (S.headlightOut || dead("lampL"))) say("The headlight stays dark."); } }, { t:"Brake light", on:sw.brake, go:function(){ sw.brake = !sw.brake; if (sw.brake && dead("stop")) say("The brake light stays dark. Look at the fuses."); } }, run ? { t:G.gear ? "Neutral" : "In gear", on:G.gear, go:function(){ G.gear = !G.gear; snd("relay_click"); } } : null].filter(Boolean), run ? "three" : "")
   ]).concat(list.map(function(s){ var v = state(s[0], R), b = el("button", "k-job"); b.type = "button"; b.style.setProperty("--w", Math.round(clamp(v, .02, 1) * 100) + "%"); b.style.setProperty("--c", v >= 1.25 ? "#ff5a4a" : v >= .9 ? "#ffc82e" : "#3fd17a"); b.appendChild(el("b", "", s[1])); b.appendChild(el("i", "", "")); b.appendChild(el("small", "", line(s[0], R))); b.appendChild(el("u")); b.addEventListener("click", function(){ snd("tap"); G.visit(s[0], show); }); return b; })));
-  k.foot([k.warm(R)]);
+  k.foot([k.warm(R), k.rev()]);
 };
 /* the window in the engine's side: top it up through the cap above it */
 P.h_sight = function(R){
@@ -97,7 +97,7 @@ var beat = 0; function click(dt){ if ((beat += dt) > .16){ beat = 0; snd("ratche
 /* ================= pictures ================= */
 function art(tab, th, o, st, held){
   var R = X.R, t = performance.now() / 1000, dt = clamp(t - last, 0, .1); last = t; feel(dt, hand.k); o.st = { clutch:hand.k === "clutch", brake:hand.k === "lever" }; o.squeeze = V.sq; o.push = V.push; o.grip = hand.k === "spin"; o.dive = V.dive; o.since = V.rel; o.from = V.from; o.out = V.out; o.nail = V.nail; o.cyl = V.cyl; if (V.fan > 0) V.fan -= dt;
-  if (tab === "hood"){ if (!th || ON_BIKE.test(th)){ o.focus = th; o.lights = sw.lights; o.brake = sw.brake; o.fan = (o.fan || V.fan > 0) && !dead("fan") && !C.air(); return G.frame; } if (th === "volt") return A.volt; if (th === "sight") return A.sight; if (th === "bars") return A.bars; if (th === "plugs") return A.plug; if (th === "filter" && !C.sport()) return A.round; return null; }
+  if (tab === "hood"){ if (!th || ON_BIKE.test(th)){ o.focus = th; o.lights = sw.lights; o.brake = sw.brake; o.fan = (o.fan || V.fan > 0) && !dead("fan") && !C.air(); if (!th && WARM_UP.shown()){ o.bare = true; o.eye = WARM_UP.view === "bay"; if (WARM_UP.view === "gauge"){ o.st = { clutch:false, brake:false }; o.shake = true; return A.bars; } } return G.frame; } if (th === "volt") return A.volt; if (th === "sight") return A.sight; if (th === "bars") return A.bars; if (th === "plugs") return A.plug; if (th === "filter" && !C.sport()) return A.round; return null; }
   if (tab === "wheels"){ if (/^p/.test(th)){ o.i = +th.slice(1); return A.pads; } return th === "" ? A.wheels : A.tire; } if (tab === "under"){ if (th === "fork") return A.fork; o.lube = !!st.lube; o.spin = !!st.lube; o.spray = held === "lube"; return A.chain; } return null;
 }
 /* what the finger holds springs back when you let go */
@@ -123,7 +123,7 @@ function up(){
   if (h === "dive"){ V.from = V.dive || 0; V.dive = undefined; V.rel = 0; if (V.from > .3) snd("steam", { gain:.12, ms:200 }); } if (h === "plug"){ if (!hand.moved) V.out = V.out > .5 ? .2 : .8; kit().paint(); } eat = true;
 }
 function tap(id, tab, R, st){
-  if (bench()){ snd("tap"); if (G.walk){ G.walk = false; G.near = 1; } G.visit(id, show); return true; } var k = kit(); if (tab === "wheels" && /^p/.test(id)){ clear(); snd("tap"); k.thing = id; k.paint(); return true; } if (tab !== "hood") return false;
+  if (WARM_UP.shown()) return true; if (bench()){ snd("tap"); if (G.walk){ G.walk = false; G.near = 1; } G.visit(id, show); return true; } var k = kit(); if (tab === "wheels" && /^p/.test(id)){ clear(); snd("tap"); k.thing = id; k.paint(); return true; } if (tab !== "hood") return false;
   if (k.thing === "volt" || k.thing === "plugs" || ON_BIKE.test(k.thing)) return true; if (id === "in_horn"){ if (dead("horn")) say("Silence. The horn has no power."); else snd("horn_tap"); return true; } if (id === "in_start"){ var w = k.warm(R); if (w) w.go(); else say(S.engBlown ? "The engine is broken." : "It is running already."); return true; } return /^in_/.test(id);
 }
 (function(){ var cv = document.getElementById("kCanvas"), box = document.getElementById("kStage"), id = null, two = null, x0 = 0, y0 = 0, on = function(){ return onBike() && CAR_CHECK.isOpen(); };

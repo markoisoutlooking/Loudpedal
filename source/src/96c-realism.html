@@ -118,7 +118,7 @@ var RPM = 60 / (2 * Math.PI), inCore = false, baseRatio = effRatio;
    so the engine and the speedometer both follow the wheel, not the car. */
 function ratioOf(g){
   if (eng().electric){                                  /* one gear; the electric hypercar has a second, taller one that slips in by itself */
-    var f = (BODIES[S.bodyIdx] || {}).style === "evhyper" ? lerp(1, .58, smooth((Math.abs(S.speed) - 26) / 20)) : .76; return g ? Math.sign(g) * Math.abs(baseRatio(1)) * f : 0; }
+    var f = (BODIES[S.bodyIdx] || {}).style === "evhyper" ? lerp(1, .58, smooth((Math.abs(S.speed) - 26) / 20)) : (BODIES[S.bodyIdx] || {}).style === "pickup_volt" ? 1.12 : .76; return g ? Math.sign(g) * Math.abs(baseRatio(1)) * f : 0; }
   if (g > 0 && window.BOXES) return BOXES.ratio(g); var n = gearsOf(); if (g < 2 || n > 5) return baseRatio(g);
   /* fewer gears: the same first and top gear, with wider steps between */
   g = Math.min(g, n); var x = 1 + (g - 1) * 5 / (n - 1), a = Math.min(5, Math.floor(x)), t = x - a, raw = function(k){ return baseRatio(k) / TUNE.gears[k]; };

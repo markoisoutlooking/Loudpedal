@@ -104,17 +104,17 @@
     pxCarFine(c, xo, gyo, Lo, o.style || o.body || "jdm", o.color || "#e5e7eb", { fade:A.fade, grow:A.grow,
       spin: o.ref || o, wheelRot: o.dist / 0.33, time: blinkT, night, lights: night, speed: o.speed, seed: 3, lenM: lenO, hurt:(o.ref || o)._hurt,
       yaw: S.mode === "tandem" ? Math.sin(o.dist * 0.03) * 0.55 : (o.yaw || 0) });
-    const tag = o.name || ""; if (tag){ c.font = "bold 9px sans-serif"; c.textBaseline = "alphabetic"; const tw = c.measureText(tag).width;
-      c.fillStyle = "rgba(16,19,25,.8)"; c.fillRect(Math.round(xo + Lo / 2 - tw / 2) - 4, gyo - Math.round(Lo * 0.42) - 11, Math.round(tw) + 8, 12);
-      c.fillStyle = "#ffc82e"; c.fillText(tag, Math.round(xo + Lo / 2 - tw / 2), gyo - Math.round(Lo * 0.42) - 2); }
+    const tag = o.name || "", up = Math.round(Lo * (/^(superbike|endurance|fighter|cruiser|bagger|chopper)$/.test(o.style) ? .72 : .42)); if (tag){ c.font = "bold 9px sans-serif"; c.textBaseline = "alphabetic"; const tw = c.measureText(tag).width;
+      c.fillStyle = "rgba(16,19,25,.8)"; c.fillRect(Math.round(xo + Lo / 2 - tw / 2) - 4, gyo - up - 11, Math.round(tw) + 8, 12);
+      c.fillStyle = "#ffc82e"; c.fillText(tag, Math.round(xo + Lo / 2 - tw / 2), gyo - up - 2); }
   }
   };
   drawRivals(false); drawCops(false); rlMovers(c, false, rlEnv); if (window.BURN && !isHome && !onDyno) BURN.near(c, rlEnv, false); rsDraw(c, false, rlEnv);
   /* ghost opponent (drag) */
   if (S.ghostDist && Math.abs(S.ghostDist - dist) < 160 && S.mode === "drag" && !(window.STRIP && STRIP.state.foe)){
     c.globalAlpha = 0.4;
-    pxCarFine(c, Math.round(playerX + (S.ghostDist - dist) * ppm - 2.3 * ppm), Math.round(roadY0 - 0.66 * lanePx),
-      Math.round(4.6 * ppm * 0.94), BODIES[S.bodyIdx].style, "#9fd3e8", { wheelRot: S.ghostDist / 0.33, time: blinkT, night });
+    const gb = BODIES[S.bodyIdx], gL = Math.round(gb.len * ppm * 0.94);
+    pxCarFine(c, Math.round(playerX + (S.ghostDist - dist) * ppm - gL / 2), Math.round(roadY0 - 0.66 * lanePx), gL, gb.style, "#9fd3e8", { spin: ghostSpin, lenM: gb.len, wheelRot: S.ghostDist / 0.33, time: blinkT, night });
     c.globalAlpha = 1;
   }
   /* ---------- hero car ---------- */
@@ -186,9 +186,9 @@
     PX.parts.push({ x, y, vx, vy, life, max: life, col, size });
   };
   /* smoke leaves from a real pipe end, the way the pipe points */
-  const puff = (v, life, col, size) => { const e = hero.ex || []; if (!e.length) return; const [x, y, a, b] = e[Math.floor(Math.random() * e.length)], n = Math.hypot(a, b) || 1; if (!window.__upOpen) PLUME.fume(v, life, col, size); };
+  const puff = (v, life, col, size) => { const e = hero.ex || []; if (!e.length) return; const [x, y, a, b] = e[Math.floor(Math.random() * e.length)], n = Math.hypot(a, b) || 1; if (!window.__upOpen && !window.__warmOn) PLUME.fume(v, life, col, size); };
   /* smoke from a fault: bigger, thicker, and it climbs so it shows above the road */
-  const fume = (v, life, col, size) => { if ((hero.ex || []).length && !window.__upOpen) PLUME.fume(v, life, col, size, true); };
+  const fume = (v, life, col, size) => { if ((hero.ex || []).length && !window.__upOpen && !window.__warmOn) PLUME.fume(v, life, col, size, true); };
   const spd = Math.abs(S.speed || 0);
   const rateHit = perSec => Math.random() < Math.min(1, perSec * dt);
   /* a warm engine in good health shows nothing at the pipe. What you see is a cold engine, cold air, or a fault */
@@ -235,7 +235,7 @@
     /* 9: a low sun shines through thin smoke and steam: its edge towards the sun glows warm (PXL.sun, the one sun) */
     if (rim && s > 2.5 && parseInt(p.col.slice(5), 10) > 150){ c.fillStyle = "rgba(" + rim + "," + (a * .9).toFixed(2) + ")"; c.fillRect(Math.round(PXL.sun.u < .5 ? p.x - s / 2 : p.x + s / 2 - 1), Math.round(p.y - s / 2), 1, Math.max(1, Math.round(s * 0.6))); }
   }
-  if (!onDyno && !window.__upOpen) PLUME.frame(c, hero, heroL, dt, { spd:S.speed || 0, ppm, dark:PXL.n || 0 });      /* fumes, smoke and fire from the pipe: one cloud, 61r */
+  if (!onDyno && !window.__upOpen && !window.__warmOn) PLUME.frame(c, hero, heroL, dt, { spd:S.speed || 0, ppm, dark:PXL.n || 0 });      /* fumes, smoke and fire from the pipe: one cloud, 61r */
   /* brakes that have been worked too hard smoke, from the disc. The tires never do (the owner's rule) */
   if (!onDyno && !isHome && !S.wreck) [[hero.wxF, S.brakeTemp], [hero.wxR, S.brakeTempR]].forEach(q => { const h = pxHeatOf(q[1] || 0); if (q[0] && h > .12 && rateHit(5 + 16 * Math.min(1, h))){ spawn(q[0] + Math.random() * 4 - 2, hero.wy || heroGY - 5, 2 + spd * ppm * .30, -9 - Math.random() * 9, .8 + Math.random() * .5, PXL.n > .6 ? "rgba(122,126,138," : "rgba(206,208,212,", 2); PX.parts[PX.parts.length - 1].thick = .16 + .16 * Math.min(1, h); } });
   if (!isHome && !onDyno) RUSH.air(c, rlEnv, hero, heroL, heroGY, dt);      /* wind over the car, what it drags along: 61t */

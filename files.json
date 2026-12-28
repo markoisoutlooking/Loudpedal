@@ -2,7 +2,7 @@
  "files": [
   {
    "as": "index.html",
-   "bytes": 7394972
+   "bytes": 7481720
   },
   {
    "as": "packs/engine-1b5b6756.json",
@@ -1001,65 +1001,65 @@
    "bytes": 16898
   },
   {
-   "as": "img/drive-ef110e88.webp",
-   "bytes": 162106
+   "as": "img/drive-6a8edf42.webp",
+   "bytes": 162046
   },
   {
-   "as": "img/drive_n-6c5db92c.webp",
-   "bytes": 154516
+   "as": "img/drive_n-c4009cd6.webp",
+   "bytes": 154104
   },
   {
-   "as": "img/city-c087dbb0.webp",
-   "bytes": 113006
+   "as": "img/city-ea366ba5.webp",
+   "bytes": 112824
   },
   {
-   "as": "img/city_n-5e3e2011.webp",
-   "bytes": 203112
+   "as": "img/city_n-1abec3b8.webp",
+   "bytes": 203180
   },
   {
-   "as": "img/rushhour-a2c41af7.webp",
-   "bytes": 112830
+   "as": "img/rushhour-6ef36103.webp",
+   "bytes": 112422
   },
   {
-   "as": "img/rushhour_n-18d3c5c9.webp",
-   "bytes": 201522
+   "as": "img/rushhour_n-cc7ef056.webp",
+   "bytes": 201674
   },
   {
-   "as": "img/highway-6ce4f8a5.webp",
-   "bytes": 139398
+   "as": "img/highway-ecae5381.webp",
+   "bytes": 139478
   },
   {
-   "as": "img/highway_n-b202e7e3.webp",
-   "bytes": 181440
+   "as": "img/highway_n-b7a4b851.webp",
+   "bytes": 181648
   },
   {
-   "as": "img/mountain-e67d3299.webp",
-   "bytes": 172060
+   "as": "img/mountain-5f3ca5c3.webp",
+   "bytes": 171928
   },
   {
-   "as": "img/mountain_n-dc881437.webp",
-   "bytes": 144264
+   "as": "img/mountain_n-cb5b2335.webp",
+   "bytes": 144086
   },
   {
-   "as": "img/coast-56bedf9b.webp",
-   "bytes": 113160
+   "as": "img/coast-1375dd6f.webp",
+   "bytes": 113058
   },
   {
-   "as": "img/coast_n-be610177.webp",
-   "bytes": 143098
+   "as": "img/coast_n-ee3d8be7.webp",
+   "bytes": 142870
   },
   {
-   "as": "img/desert-83f5b734.webp",
-   "bytes": 144704
+   "as": "img/desert-fad0f552.webp",
+   "bytes": 144508
   },
   {
-   "as": "img/desert_n-b0111cc1.webp",
-   "bytes": 117018
+   "as": "img/desert_n-043dd77a.webp",
+   "bytes": 116730
   },
   {
    "as": "voice.js",
    "bytes": 55549
   }
  ],
- "total": 70979392
+ "total": 71064462
 }

@@ -146,7 +146,7 @@
   if (M === "stunt") every(170, 110, 120, (x, k) => { box(x - 2.5 * ppm, latY([-0.7, 0.15, 0.8][Math.abs(k) % 3]) + 6, 5 * ppm, 4, "rgba(10,12,16,.3)"); put(WX.ramp, x, latY([-0.7, 0.15, 0.8][Math.abs(k) % 3]), 1); });
   if (M === "monster") every(85, 55, 120, (x, k) => { const L2 = Math.round(4.2 * ppm), i = ((k % 3) + 3) % 3, o = W3.car(E, 30 + i, "hatch", ["#8a929a","#7f3a34","#3f5a78"][i], L2), y = latY([-0.5, 0.25, 0.75][Math.abs(k) % 3]); if (!o) return;
     if (S.crushed && S.crushed.has(k)){ const h = Math.round(o.h * 0.5); c.drawImage(o.cv, x - o.ax - (L2 >> 1), y - Math.round(o.ay * 0.5), o.w, h); } else c.drawImage(o.cv, x - o.ax - (L2 >> 1), y - o.ay); });
-  if (M === "runway"){ const x = playerX + ((S.planeDist || 0) - dist) * ppm, o = W3.get(E, WX.plane, 4, 0); if (o && x > -160 && x < VW + 160) W3.put(c, o, Math.round(x), Math.round(wRoadTop - 6 - (S.planeAlt || 0) * 1.8 * wz)); }
+  if (M === "runway"){ const x = playerX + ((S.planeDist || 0) - dist) * ppm, o = W3.get(E, WX.plane, 4, 0); if (o && x > -o.w && x < VW + o.w) W3.put(c, o, Math.round(x), Math.round(wRoadTop - 6 - (S.planeAlt || 0) * 1.8 * wz)); }
 
   /* ---- jobs and hazards ---- */
   if (S.chase){                                               /* helicopter joins at four stars */
@@ -169,8 +169,8 @@
       void tail; }
   });
   function wRoadHalf(){ return E.roadH; }
-  if (M === "drawbridge" && S.bridgeGapAt){ const x = atX(S.bridgeGapAt + 1.5); if (onScr(x, 420)){ put(WX.btower, x - 40, wRoadTop - 2); put(WX.btower, x + 7 * ppm + 40, wRoadTop - 2); put(WX.gap, x, wRoadTop); }
-    const sx = atX(S.bridgeGapAt - 45); if (onScr(sx, 80)) put(WX.work, sx, sideY); }
+  if (M === "drawbridge" && S.bridgeGapAt) for (const at of [S.bridgeWas, S.bridgeGapAt]){ if (!at) continue; const x = atX(at + 1.5);      /* the one you just flew stays behind you */ if (onScr(x, 420)){ put(WX.btower, x - 40, wRoadTop - 2); put(WX.btower, x + 7 * ppm + 40, wRoadTop - 2); put(WX.gap, x, wRoadTop); }
+    const sx = atX(at - 45); if (onScr(sx, 80)) put(WX.work, sx, sideY); }
   if (M === "taxi" && S.taxiDist && !(window.RIDE && RIDE.scene())){ const x = atX(S.taxiDist), pk = S.taxiState === "pickup"; if (onScr(x, 60)){ const y = pk ? wRoadBot + 10 : wRoadTop - 4, b = Math.round(Math.sin(now * 4) * 3); put(WP.people, x, y, 2); for (let q = 0; q < 8; q++) box(x - 8 + q, y - 52 * wz + b + q, 16 - q * 2, 1, "#58e08a"); box(x - 3, y - 60 * wz + b, 6, 8 * wz, "#58e08a"); } }
   if ((M === "ambulance" || M === "fire") && S.incidentDist){ const resc = M === "ambulance" && window.RESCUE && RESCUE.scene(), wk = resc ? RESCUE.wreck() : null, x = resc && !wk ? -9999 : atX(wk ? wk.d : S.incidentDist); if (onScr(x, 200)){
     for (let i = 0; i < 5; i++) put(WP.cone, x - 90 + i * 45, latY(0.66) + 12, 0);
@@ -196,7 +196,7 @@
   }
   /* low wall along the near shoulder, over water and in tunnels (solid: nearWallAt in 38) */
   if (M === "tunnel" || E.th.b.some(b => b.nearWall)) for (let i = Math.floor(V.off / ppm / 10); i * 10 * ppm - V.off < VW; i++){
-    if (!nearWallAt(i * 10 + 5) || M === "drawbridge" && S.bridgeGapAt && i * 10 + 10 > S.bridgeGapAt - 4 && i * 10 < S.bridgeGapAt + 11) continue;      /* no wall across the open bridge */
+    if (!nearWallAt(i * 10 + 5) || M === "drawbridge" && [S.bridgeWas, S.bridgeGapAt].some(at => at && i * 10 + 10 > at - 4 && i * 10 < at + 11)) continue;      /* no wall across the open bridge */
     const x0 = atX(i * 10), w = atX(i * 10 + 10) - x0, y = latY(tarmacEdge() + NEAR_WALL), h = Math.round(0.40 * lanePx), n = 4, m = "#b4b1a8";
     box(x0, y - h, w, h, wT.c(m, -0.12)); box(x0, y - h, w, Math.max(2, Math.round(h * 0.3)), wT.c(m, 0.14)); box(x0, y - 2, w, 2, wT.c(m, -0.38)); box(x0, y, w, 2, "rgba(8,10,14,.35)");
     for (let q = 0; q < n; q++) box(x0 + Math.round(q * w / n), y - h, 1, h, wT.c(m, -0.42));
