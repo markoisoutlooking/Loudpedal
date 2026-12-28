@@ -777,7 +777,7 @@ function physicsCore(dt){
   }
   /* friction + pumping loss = engine braking when you lift off */
   const friction = S.engineOn
-    ? 10 + 14*wBear + S.rpm*(0.0055 + 0.0035*(S.cold || 0)) + (autoThrottle < 0.05 ? S.rpm*0.011 : 0)
+    ? 10 + 14*wBear + S.rpm*(0.0055*(E.rub || 1) + 0.0035*(S.cold || 0)) + (autoThrottle < 0.05 ? S.rpm*0.011 : 0)
     : 26 + S.rpm*0.02;
 
   /* clutch torque transfer (slip across the plates) */

@@ -312,7 +312,7 @@ function stats(t){
       if (wait > 0) wait -= dt;
       else {
         if (wr > E.redline - 250 && g < top && since > 0.75){ g++; wait = 0.30 * S.mod.shift * slow; since = 0; }
-        else F = Math.max(0, pullAt(E, rpm, boost) - 10 - rpm * 0.0055) * R / WHEEL_R;
+        else F = Math.max(0, pullAt(E, rpm, boost) - 10 - rpm * 0.0055 * (E.rub || 1)) * R / WHEEL_R;
       }
       if (E.turbo){                                       /* same lag and heat soak as physicsCore */
         var T = E.turbo, sz = S.turboSize, flow = clamp(rpm / E.redline, 0, 1.1) * (0.45 + load * 0.75);

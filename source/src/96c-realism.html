@@ -130,11 +130,13 @@ function spin(){
 }
 effRatio = function(g){ return on ? ratioOf(g) * (inCore ? spin() : 1) : baseRatio(g); };
 
-/* full-throttle shift point: where the next gear pulls harder than this one */
+/* full-throttle shift point: where the next gear pulls harder than this one.
+   The engine's own friction (10-core-physics) grows with the revs and eats most of what a small, high-revving engine makes up there */
+function pull(E, r){ return torqueAt(E, r) - 10 - r * .0055 * (E.rub || 1); }
 function bestShift(g){
   var E = eng(), top = E.redline - 180; if (g >= gearsOf()) return E.redline + 9999;
   var a = ratioOf(g), b = ratioOf(g + 1);
-  for (var r = E.redline * .68; r < top; r += 120) if (torqueAt(E, r * b / a) * b > torqueAt(E, r) * a) return r;
+  for (var r = E.redline * .68; r < top; r += 120) if (pull(E, r * b / a) * b > pull(E, r) * a) return r;
   return top;
 }
 var holdUntil = -9, liftHold = -9, wasHard = -9, pulling = -9;
@@ -273,8 +275,11 @@ function after(dt){
 var prevCore = physicsCore;
 physicsCore = function(dt){
   if (!on) return prevCore(dt);
-  autoBrain(); runBlip(dt); inCore = true;
-  try{ prevCore(dt); }finally{ inCore = false; }
+  autoBrain(); runBlip(dt); inCore = true; var E = eng(), full = E.clutchMax;
+  /* pulling away, an automatic slips until the engine is in its stride: what it passes on grows with the square of the revs, so it never drags the engine under its idle.
+     Same revs as stats() in 92-tuning starts from. Creeping off the brake is 10's own */
+  if (S.auto && !E.electric && S.throttle > .05 && Math.abs(effGear()) === 1){ var stride = E.idle + (E.redline - E.idle) * .3; E.clutchMax = Math.min(full, torqueAt(E, stride) * powerFactor() * Math.pow(S.rpm / stride, 2) / Math.pow(clamp(1 - S.clutchPedal, .15, 1), 1.7)); }      /* 10 multiplies by that last part */
+  try{ prevCore(dt); }finally{ inCore = false; E.clutchMax = full; }
   after(dt);
 };
 

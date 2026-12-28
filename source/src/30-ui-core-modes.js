@@ -855,7 +855,7 @@ ENGINES.push(
     turbo:null, cdA:0.62, clutchMax:460, voice:{ bright:0.8, rumble:1.2, burble:0.9 } },
   { id:"sb4", name:"Superbike Four", short:"1.0L Superbike I4",
     desc:"1.0L superbike inline-4 · nothing down low, then a scream to 13,500",
-    cyl:4, idle:1300, redline:13500, inertia:0.06, mass:940,
+    cyl:4, idle:1300, redline:13500, inertia:0.06, mass:940, rub:0.35,   /* friction against a car engine: small, light parts */
     finalDrive:6.30, ratios:[3.10,3.20,2.20,1.66,1.34,1.12,0.95],
     curve:[[1200,55],[3500,82],[6000,102],[9000,118],[11000,117],[12500,108],[13500,92]],
     turbo:null, cdA:0.60, clutchMax:360, voice:{ bright:1.8, rumble:0.35, burble:0.25 } },
