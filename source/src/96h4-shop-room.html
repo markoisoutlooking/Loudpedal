@@ -53,7 +53,8 @@ function room(){                                              /* two ray traced 
 }
 /* ---------- what the pump guy and the shop guy wear. The p_ pieces come in red and navy; dress() recolors them and adds the rest ---------- */
 var WEAR = "race", SHEET = 624, sheets = {}, OUTFIT = {
-  driver:{ shirt:"#24272e", trim:"#c9342a", pants:"#3a4a63", boots:"#e6e2d8", cap:"#3a271b", beanie:1, bare:1, sleeve:1, band:"#c9342a" },          /* the player */
+  driver:{ shirt:"#24272e", trim:"#c9342a", pants:"#3a4a63", boots:"#e6e2d8", cap:"#3a271b", beanie:1, bare:1, sleeve:1, band:"#c9342a" },          /* the player, until their own person (96h7b) can be painted */
+  walker:{ shirt:"#3f5a48", trim:"#d8d3c4", pants:"#3a4a63", boots:"#e6e2d8", cap:"#3a271b", beanie:1, bare:1, sleeve:1 },   /* somebody crossing the street */
   crew:  { shirt:"#e8741c", trim:"#eceadc", pants:"#2c3a55", boots:"#3b3026", cap:"#e8741c", brim:"#c45a10", stripe:"#eef0c4", sleeve:1 },   /* roadside help */
   red:   null,
   race:  { shirt:"#2b2f38", trim:"#ffc82e", pants:"#2b2f38", boots:"#3a3d44", cap:"#23262d", brim:"#ffc82e", stripe:"#ffc82e", headset:1 },
@@ -198,7 +199,7 @@ function rig(hip, lean, breath){
   return { hip:hip, lean:lean, breath:breath, T:T, shN:T([-3.6, 25.6 + breath]), shF:T([3, 25.2 + breath]), tip:0, rag:null, swing:function(q, a){ var o = [q[0] + Math.sin(a) * 15.2, q[1] - Math.cos(a) * 15.2]; return [o[0] + Math.sin(a + .42) * 13, o[1] - Math.cos(a + .42) * 13]; } };
 }
 function body(c, x, y, k, face, q, held){
-  var folk = window.FOLK && FOLK.has(q.who) ? q.who : "", light = q.bright, size = folk ? FOLK.size(folk) : [1, 1], at0 = people(folk ? "red" : q.who || WEAR, q.bright), hip = q.hip, T = q.T, aN = bend(q.shN, q.near, 15.2, 13, -1), aF = bend(q.shF, q.far, 15.2, 13, -1); if (!at0) return false;
+  var mine = (q.who || WEAR) === "driver" && window.DRIVER && DRIVER.id(DRIVER.show || "foot"), folk = mine || (window.FOLK && FOLK.has(q.who) ? q.who : ""), light = q.bright, size = folk ? FOLK.size(folk) : [1, 1], at0 = people(folk ? "red" : q.who || WEAR, q.bright), hip = q.hip, T = q.T, aN = bend(q.shN, q.near, 15.2, 13, -1), aF = bend(q.shF, q.far, 15.2, 13, -1); if (!at0) return false;
   c.save(); c.translate(x, y); c.scale(face * k * size[0], k * size[1]); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
   var piece = function(n, p, a, dark, from){ if (folk && FOLK.piece(c, folk, n, p, a, dark, light)) return; var q = P.at["p_" + n + (dark ? "2" : "")], j = JOINT[n]; if (!q) return; from = Math.round((from || 0) * q[3]); c.save(); c.translate(p[0], -p[1]); c.rotate(a); c.drawImage(at0, q[0], q[1] - SHEET + from, q[2], q[3] - from, -j[0], -j[1] + from / PER, q[2] / PER, (q[3] - from) / PER); c.restore(); };
   var down = function(p, q){ return Math.atan2(-(q[0] - p[0]), -(q[1] - p[1])); };

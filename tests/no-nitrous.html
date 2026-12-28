@@ -15,9 +15,9 @@ frame.addEventListener("load", async function(){
       Object.assign(t.own, { ecu:1, nos:2 }); Object.assign(t.fit, { ecu:1, nos:2 }); t.set.shot = 90; const back = 3800 * tier;
       __tune.rec(i); const once = S.money - 1000; __tune.rec(i); __tune.set("boost", 100);
       return { once, back, twice:S.money - 1000, left:JSON.stringify(t), kept:t.own.ecu === 1 && t.fit.ecu === 1, part:!!__tune.PARTS.nos, button:!!document.getElementById("hudNos") || !!document.getElementById("dyNos"),
-        words:[...document.querySelectorAll("button, p, span, b")].filter(e => /nitrous|n2o/i.test(e.textContent)).length, hp:__tune.power().pp };
+        words:[...document.querySelectorAll("button, p, span, b")].filter(e => /nitrous|n2o/i.test(e.textContent)).length, pics:Object.keys(window.SHOP_PARTS || {}).filter(k => /^nos/.test(k)).length, hp:__tune.power().pp };
     })()`);
-    assert(!res.part && !res.button && !res.words, "Nitrous is still in the game: " + JSON.stringify(res));
+    assert(!res.part && !res.button && !res.words && !res.pics, "Nitrous is still in the game: " + JSON.stringify(res));
     assert(res.once === res.back && res.twice === res.back, "An old save got " + res.once + " then " + res.twice + " back instead of " + res.back);
     assert(!/"nos"|"shot"/.test(res.left) && res.kept, "The old save's parts are wrong: " + res.left);
     assert(res.hp > 100, "The car has no power: " + res.hp);

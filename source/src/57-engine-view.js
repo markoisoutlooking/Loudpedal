@@ -65,7 +65,7 @@ function drawEngineBay(view){
   /* in a menu it idles, then someone leans on the gas every few seconds */
   const beat = now % 5.4, up1 = clamp(beat / 2.1, 0, 1), rise = view.demo ? (beat < 2.1 ? up1 * up1 * (3 - 2 * up1) : beat < 2.75 ? 1 - Math.abs(Math.sin((beat - 2.1) * 24)) * .03 : Math.exp(-(beat - 2.75) * 2.3)) : 0;
   const bad = view.cond || (view.E ? {} : ENGINE_ART.state()), hurt = (id, from) => clamp(((bad[id] || 0) - from) / (1 - from), 0, 1), blownUp = !!bad.blown;
-  const on = (view.demo || S.engineOn) && !blownUp, idle = E.electric ? 0 : E.idle, rpm = blownUp ? 0 : view.demo ? lerp(E.electric ? E.redline * .06 : idle, E.redline * .985, rise) : S.rpm, rk = clamp(rpm / E.redline, 0, 1.05), gas = view.demo ? (beat < 2.75 ? 1 : .05) : S.throttle, boost = view.demo ? (E.turbo ? E.turbo.maxBoost * clamp(rise * 1.3 - .25, 0, 1) : 0) : S.boost, spray = view.demo ? beat > .9 && beat < 2.75 : S.nosOn;
+  const on = (view.demo || S.engineOn) && !blownUp, idle = E.electric ? 0 : E.idle, rpm = blownUp ? 0 : view.demo ? lerp(E.electric ? E.redline * .06 : idle, E.redline * .985, rise) : S.rpm, rk = clamp(rpm / E.redline, 0, 1.05), gas = view.demo ? (beat < 2.75 ? 1 : .05) : S.throttle, boost = view.demo ? (E.turbo ? E.turbo.maxBoost * clamp(rise * 1.3 - .25, 0, 1) : 0) : S.boost;
   /* turns per second you can still follow by eye. Each firing pushes the crank on, so at idle it lopes, and a sick engine stumbles */
   const spin = on ? E.electric ? rk * 7 + (rpm > 20 ? .3 : 0) : .35 + 8 * Math.pow(rk, .92) : blownUp ? 0 : rpm > 60 ? rpm / 500 : .12, old = view.crank || 0, rough = Math.max(hurt("pistons", .5), hurt("plugs", .3) * .7, hurt("valves", .5) * .7), lope = E.electric ? 0 : clamp(1 - rk * 2.2, 0, 1), da = Math.min(1.15, spin * TAU * dt * (1 + lope * (.34 * Math.sin(old * n / 2 + .8) + rough * .4 * Math.sin(old / 2)))), cr = view.crank = old + da, fast = clamp((spin - 3) / 6, 0, 1), rush = view.rush = (view.rush || 0) + dt * (.4 + rk * 3.2);
   view.warm = lerp(view.warm === undefined ? .1 : view.warm, on ? clamp(rk * (.35 + gas * .8), 0, 1) : 0, 1 - Math.exp(-dt * (gas > .4 ? 1.1 : .45))); const warm = view.warm;
@@ -76,7 +76,7 @@ function drawEngineBay(view){
   /* the cylinder that suffers first, whether it is dead, and how often a spark fails */
   const sick = Math.min(n - 1, lay === "flat" ? 2 : 1), dead = !E.electric && ((bad.pistons || 0) >= .92 || (bad.valves || 0) >= .92), miss = Math.max(hurt("plugs", .3) * .6, hurt("gasket", .5) * .3);
   let blaze = 0; const lights = (i, ph, every) => { const a = Math.floor((old + ph - .12) / every), b = Math.floor((cr + ph - .12) / every); fire[i] = Math.max(0, (fire[i] || 0) - dt * (7 + spin * 1.6)); if (on && b > a && !(S.fuelCut && !view.demo)) fire[i] = i === sick && dead ? 0 : pxHash(b * 7.3 + i * 3.1) < miss ? .22 : 1; blaze += fire[i]; return fire[i]; };
-  const glowCol = spray ? ["#ffffff", "#9fe0ff", "#2f7dff"] : E.diesel ? ["#fff0c0", "#ffa030", "#c04808"] : ["#fffbe8", "#ffc24a", "#ff5a10"];
+  const glowCol = E.diesel ? ["#fff0c0", "#ffa030", "#c04808"] : ["#fffbe8", "#ffc24a", "#ff5a10"];
   const add = fn => { c.save(); c.globalCompositeOperation = "lighter"; fn(); c.restore(); };
 
   const cover = S.vtecOn && !view.demo ? "#c9501c" : dress.cover || "#59636f", hose = dress.hose || "#2a2f37", hot = [], area = {}, spot = (part, x, y, w, h) => hot.push({ part, x, y, w, h });
@@ -220,7 +220,7 @@ function drawEngineBay(view){
     const lvl = clamp(1 - (bad.oil || 0), 0, 1), fl = lay === "flat", rot = lay === "rotary", bot = fl ? 93 : rot ? 91 : 90.7, y = bot - lvl * (fl ? 3.6 : 5.6), low = lvl < .35, a = x0 + (rot ? 9 : fl ? 6 : 8.2 * xs), b = x1 - (rot ? 9 : fl ? 6 : 8.2 * xs); c.beginPath(); c.moveTo(a + (rot ? 0 : 1.3), bot); for (let x = a; x <= b; x += 4) c.lineTo(x, y + Math.sin(x * .3 + cr * 2) * (.25 + rk * .8)); c.lineTo(b - (rot ? 0 : 1.3), bot); c.closePath(); c.fillStyle = lin(0, y, 0, bot, low ? ["#ff6a4a", "#7a160c"] : (bad.oil || 0) > .4 ? ["#8a5a1c", "#2a1606"] : ["rgba(240,170,48,.95)", "rgba(120,66,8,.96)"]); c.fill(); c.lineWidth = .5; c.strokeStyle = low ? "rgba(255,190,170,.6)" : "rgba(255,240,190,.75)"; c.beginPath(); for (let x = a; x <= b; x += 4) c.lineTo(x, y + Math.sin(x * .3 + cr * 2) * (.25 + rk * .8)); c.stroke();
     if (on && lay !== "rotary" && lay !== "flat"){ c.fillStyle = "rgba(255,200,90,.75)"; for (let j = 0; j < 4 + rk * 9; j++){ const q = (rush * .9 + j * .37) % 1, x = a + (j * 37.7 + Math.floor(rush * .9 + j * .37) * 23) % (b - a); c.beginPath(); c.arc(x + q * 4, 84 - Math.sin(q * Math.PI) * (4 + rk * 9), .55, 0, 7); c.fill(); } }
     spot("oil", x0 + 6, 80, x1 - x0 - 12, 13);
-    engExtras(K, { bad, hurt, blownUp, W, x0, x1, X, per, R, cr, on, rk, rpm, gas, boost, spray, warm, rush, now, view, E, F, hose, cover, blown, lay, area, spot, add, spin, da, fast, mid });
+    engExtras(K, { bad, hurt, blownUp, W, x0, x1, X, per, R, cr, on, rk, rpm, gas, boost, warm, rush, now, view, E, F, hose, cover, blown, lay, area, spot, add, spin, da, fast, mid });
     const sx1 = lay === "rotary" ? X(0) : X(lay === "flat" ? sick >> 1 : Math.min(sick, per - 1));
     if (dead && !blownUp && on) ENGINE_ART.smoke(K, sx1, lay === "rotary" ? 24 : lay === "flat" ? 14 : deck - 4, now, 8, "155,172,208", 1.6);
     if (blownUp){                                             /* the rod broke and went through the side */
@@ -283,7 +283,7 @@ function engShadeHex(h, k){ const v = parseInt(h.slice(1), 16), f = i => Math.ro
 
 /* everything bolted round the engine */
 function engExtras(K, o){
-  const { c, INK, lin, rad, poly, rr, barH, barV, box, tube, across, level, wheel } = K, { bad, hurt, blownUp, W, x0, x1, X, per, R, cr, on, rk, rpm, gas, boost, spray, warm, rush, now, view, E, F, hose, cover, blown, lay, area, spot, add, fast, mid } = o, pitchOf = lay === "rotary" ? 60 : 38, TAU = Math.PI * 2, yc = lay === "rotary" || lay === "flat" ? 44 : 70, head = lay === "flat" ? 4 : lay === "rotary" ? 4 : -10;
+  const { c, INK, lin, rad, poly, rr, barH, barV, box, tube, across, level, wheel } = K, { bad, hurt, blownUp, W, x0, x1, X, per, R, cr, on, rk, rpm, gas, boost, warm, rush, now, view, E, F, hose, cover, blown, lay, area, spot, add, fast, mid } = o, pitchOf = lay === "rotary" ? 60 : 38, TAU = Math.PI * 2, yc = lay === "rotary" || lay === "flat" ? 44 : 70, head = lay === "flat" ? 4 : lay === "rotary" ? 4 : -10;
   /* front pulleys with a running belt */
   { const snapped = (bad.belt || 0) >= .92, px = x0 - 9, wheels = [[yc, 9], [yc > 60 ? 45 : 68, 5.5], [yc > 60 ? 22 : 20, 6.5]]; wheels.forEach(q => ENGP.put(c, "pulley", ENGP.turn(snapped && q[1] !== 9 ? .4 : cr * 9 / q[1], 5, 12), px, q[0], q[1] / 10));
     const a = Math.min(...wheels.map(q => q[0] - q[1])), b = Math.max(...wheels.map(q => q[0] + q[1])); if (snapped){ const sway = Math.sin(now * 2.2) * 1.4 * (on ? 1 : .2); c.lineCap = "round"; for (const [l, s] of [[4.6, INK], [3.2, "#2b323b"], [.7, "rgba(255,255,255,.35)"]]){ c.lineWidth = l; c.strokeStyle = s; c.beginPath(); c.moveTo(px + 1, a + 4); c.bezierCurveTo(px - 9, a + 14, px + 7 + sway, a + 26, px - 3 + sway * 2, a + 40); c.stroke(); c.beginPath(); c.moveTo(px + 1, b - 3); c.quadraticCurveTo(px - 12, b + 5, px - 19, b + 8); c.stroke(); } c.lineCap = "butt"; }
@@ -327,11 +327,9 @@ function engExtras(K, o){
     spot("cooling", x - 2, 18, 20, 70); area.cool = [x - 4, F.cool > 1 ? 5 : 18, 26, F.cool > 1 ? 82 : 70]; }
   /* battery */
   { const x = Math.min(W - 25, x1 + 34), low = S.battery < 11.4; ENGP.put(c, "battery", 0, x, 0, 1); rr(x + 3, 80, 14, 4.5, 1, "#07090c"); rr(x + 3.5, 80.5, 13 * clamp((S.battery - 10.4) / 2.1, .1, 1), 3.5, .8, low ? "#e0352a" : "#3fd17a"); spot("battery", x - 1, 66, 25, 27); }
-  /* race fuel rail, nitrous, meth and the computer */
+  /* race fuel rail, meth and the computer */
   if (F.e85) area.e85 = [x0 - 3, -15, x1 - x0 + 4, 7];
-  if (F.nos){ const h = 20 + F.nos * 3; tube([[8, -24], [8, -28], [x0 + 14, -28], [x0 + 14, -20]], 1.3, "#7fd0ff"); ENGP.put(c, "nosb", 0, 8, -23 + 20 * h / 26, 1, h / 26); c.fillStyle = "#1d6fb8"; c.font = "900 4px sans-serif"; c.textAlign = "center"; c.fillText("N2O", 8, -23 + 13.6 * h / 26);
-    if (spray && on) add(() => { for (let j = 0; j < 9; j++){ const q = (rush * 1.4 + j / 9) % 1; c.fillStyle = rad(x0 + 14 + q * 34, -19 + Math.sin(j * 4) * 5 * q, 3 + q * 5, ["rgba(170,225,255," + (.75 - q * .7) + ")", "rgba(120,190,255,0)"]); c.fillRect(x0, -32, 70, 30); } }); area.nos = [1, -28, 14, h + 8]; }
-  if (F.meth){ const x = F.nos ? 15 : 3; tube([[x + 9, 3], [x0 - 4, 0], [x0 + 8, -14]], 1.2, "#59b6ff"); rr(x, -4, 10, 17, 2, lin(x, 0, x + 10, 0, ["#8b95a1", "#ffffff", "#c3ccd6"]), true); const q = view.demo ? .8 : clamp(S.methTank / 100, 0, 1); rr(x + 1.2, 12 - 14 * q, 7.6, 14 * q, 1, "rgba(60,150,235,.75)"); area.meth = [x - 2, -6, 14, 21]; }
+  if (F.meth){ const x = 3; tube([[x + 9, 3], [x0 - 4, 0], [x0 + 8, -14]], 1.2, "#59b6ff"); rr(x, -4, 10, 17, 2, lin(x, 0, x + 10, 0, ["#8b95a1", "#ffffff", "#c3ccd6"]), true); const q = view.demo ? .8 : clamp(S.methTank / 100, 0, 1); rr(x + 1.2, 12 - 14 * q, 7.6, 14 * q, 1, "rgba(60,150,235,.75)"); area.meth = [x - 2, -6, 14, 21]; }
   { const x = W - 27; ENGP.put(c, "ecu", 0, x, -25, .98); for (let j = 0; j <= (F.ecu || 0); j++){ const lit = Math.sin(now * (5 + rk * 26) + j * 2.1) > 0, q = ["#3fd17a", "#ffd21f", "#59b6ff", "#ff5a3c"][j]; if (lit) add(() => { c.fillStyle = rad(x + 3.6 + j * 4.3, -21.2, 4, [q, "rgba(0,0,0,0)"]); c.fillRect(x - 1 + j * 4.3, -25.2, 9, 9); }); c.beginPath(); c.arc(x + 3.6 + j * 4.3, -21.2, 1, 0, 7); c.fillStyle = lit ? "#ffffff" : "#14181d"; c.fill(); } area.ecu = [x - 3, -30, 30, 20]; }
 }
 
