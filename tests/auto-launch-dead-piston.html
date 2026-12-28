@@ -37,7 +37,9 @@ frame.addEventListener("load", async function(){
       for (const E of ENGINES) if (!E.electric){
         const o = go("classic", E.id, 4); if (o.low < E.idle * .9) bad.push(E.id + " is dragged down to " + Math.round(o.low) + " rpm when it pulls away");
       }
-      if (go("classic", "sb4", 25).gear < 3) bad.push("The superbike engine never shifts up");
+      const bike = go("classic", "sb4", 25), card = __tune.stats().t60;
+      if (bike.gear < 3) bad.push("The superbike engine never shifts up");
+      if (bike.t60 > 13 || Math.abs(bike.t60 - card) > 1.5) bad.push("The superbike engine takes " + bike.t60.toFixed(1) + " s to 60 mph, its card says " + card.toFixed(1));
       const t = go("muscle", "v8", 20, true).t60; if (t > 12) bad.push("A V8 with one dead piston takes " + t.toFixed(1) + " s to 60 mph");
       return bad;
     })()`);
