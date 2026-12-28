@@ -162,18 +162,18 @@ function mark(p, t, x, y, on, s){
   var pl = PLATE[car.sp[2]], pale = pl[0] === M.steel && pl[2] > .5; say(p, t, x, y, s || 15, pale ? { c:[16, 19, 24], cut:1 } : { c:WHITE, low:GREY }); }
 function plate(o, W, H, boot){
   var id = [boot, o.id, o.auto, o.g, car.sp.join(), car.tint].join(); if (base[id]) return base[id]; if (Object.keys(base).length > 24) base = {};
-  var pl = PLATE[car.sp[2]], p = panel(W, H, { r:16, body:pl[0], tex:pl[1], flat:pl[2], plain:1, shine:pl[0] === M.steel ? .2 : .1 }), T = ["R", "N", "D"], AX = o.ax, i, s;
+  var pl = PLATE[car.sp[2]], p = panel(W, H, { r:16, body:pl[0], tex:pl[1], flat:pl[2], plain:1, shine:pl[0] === M.steel ? .2 : .1 }), T = ["R", "N", "D"], AX = o.ax, i, s, k0 = o.bike ? 1 : 0;       /* a bike has no reverse */
   [[12, 12], [W - 12, 12], [12, H - 12], [W - 12, H - 12]].forEach(function(q){ screw(p, q[0], q[1]); });
   if (!(o.auto && o.sp[4] === "buttons")) p.near(box(W / 2, H / 2, W / 2 - 6.5, H / 2 - 6.5, 11), .25, function(x, y, d){ if (d > -.75) this.put(x, y, hue("tint"), .8); });
   if (boot) trench(p, box(98, 68, 80, 40, 15));
-  if (o.auto && o.sp[4] === "buttons") T.forEach(function(t, i){
+  if (o.auto && o.sp[4] === "buttons") T.forEach(function(t, i){ if (i < k0) return;
     var on = o.g === i - 1, x = AX[i], y = on ? 34 : 32; p.shape(box(x, 34, 27, 25, 7), M.slot, { soft:3, inset:1, flat:.22, pop:1 }); if (on) p.glow(box(x, 34, 25, 22, 6), AMBER2, 5, .7); p.shape(box(x, y, 24.5, 21.5, 5.5), M.black, { soft:4, flat:on ? .34 : .46, tex:grain, rim:.4 });
     p.shine(function(a, b){ return box(x, y, 23, 20, 4.5)(a, b); }, y - 21, y - 2, on ? .08 : .16); say(p, t, x, y - 4, 23, on ? { c:[255, 226, 140], low:AMBER2, lit:AMBER2 } : { c:WHITE, low:GREY }); lamp(p, x, y + 14, 18, on, AMBER2); });
   else if (o.auto && o.sp[4] === "dial"){
     p.shadow(circ(98, 34, 27), 2, 4, 6, .5); p.shape(circ(98, 34, 28), M.slot, { soft:3, inset:1, flat:.2 }); p.shape(circ(98, 34, 26), M.steel, { soft:5, flat:.5, tex:function(x, y){ var a = Math.atan2(y / Q - 34, x / Q - 98); return Math.hypot(x / Q - 98, y / Q - 34) > 21 ? Math.sin(a * 44) > 0 ? .14 : -.24 : 0; } });
     p.shape(circ(98, 34, 20.5), M.steel, { soft:2, chrome:1 }); p.shape(circ(98, 34, 18.5), M.steel, { soft:18, flat:.42, ink:0, tex:function(x, y){ var a = Math.atan2(y / Q - 34, x / Q - 98); return Math.cos(a * 2 + .9) * .2; } });
     mark(p, "R", 48, 34, o.g === -1, 20); mark(p, "D", 148, 34, o.g === 1, 20); say(p, "N", 98, 34, 17, o.g === 0 ? { c:[255, 226, 140], low:AMBER2, lit:AMBER2 } : { c:WHITE, low:GREY }); }
-  else if (o.auto){ trench(p, cap(AX[0], 25, AX[2], 25, 4.5)); T.forEach(function(t, i){ mark(p, t, AX[i], 51, o.g === i - 1, 15); }); }
+  else if (o.auto){ trench(p, cap(AX[k0], 25, AX[2], 25, 4.5)); T.forEach(function(t, i){ if (i >= k0) mark(p, t, AX[i], 51, o.g === i - 1, 15); }); }
   else { var co = o.col.map(function(v){ return v * 2; }), t = o.top * 2, m = o.mid * 2, b = o.bot * 2, set = [cap(co[0], m, co[co.length - 1], m, 5)];
     for (s in o.slot) set.push(cap(co[o.slot[s][0]], m, co[o.slot[s][0]], o.slot[s][1] < 0 ? t : b, 5)); if (!boot) trench(p, any(set)); for (s in o.slot) mark(p, s === "-1" ? "R" : s, co[o.slot[s][0]], o.slot[s][1] < 0 ? 14 : 122, o.g === +s, 14); }
   return base[id] = p.done();
@@ -192,10 +192,11 @@ function bootAt(c, x, y){
   c.lineCap = "round"; [["#050608", 11], ["#59626d", 8], ["#aab2bc", 5], ["#f2f5f8", 1.6]].forEach(function(q, i){ c.strokeStyle = q[0]; c.lineWidth = q[1]; c.beginPath(); c.moveTo(nx - (i > 1 ? 1 : 0), ny); c.lineTo(x - (i > 1 ? 1 : 0), y); c.stroke(); });
 }
 var hueCss = function(h){ return "rgb(" + hue(h) + ")"; }, body = document.body.classList;
+function wear(o){ if (car.tint !== o.tint || car.sp !== o.sp){ car = { sp:o.sp, tint:o.tint }; dirty(); } }      /* the pedals, keys and trim follow the car */
 /* called by drawLever in 96c with everything it knows; x and y are in the lever's own 98-wide space */
 function lever(cv, c, o){
   var W = 196, H = o.auto ? 68 : 136; if (cv.width !== W * Q || cv.height !== H * Q){ cv.width = W * Q; cv.height = H * Q; }
-  if (car.tint !== o.tint || car.sp !== o.sp){ car = { sp:o.sp, tint:o.tint }; dirty(); }
+  wear(o);
   o.ax = o.ax.map(function(v){ return v * 2; }); c.setTransform(Q, 0, 0, Q, 0, 0); c.imageSmoothingEnabled = false; c.clearRect(0, 0, W, H); var put = function(im, x, y){ c.drawImage(im, Math.round(x * Q) / Q, Math.round(y * Q) / Q, im.width / Q, im.height / Q); }; var soft = !o.auto && body.contains("cd-on") && o.sp[2] !== "gated"; put(plate(o, W, H, soft), 0, 0); var x = o.x * 2, y = o.y * 2; if (soft) bootAt(c, x, y);
   if (o.auto){
     if (o.sp[4] === "buttons") return;
@@ -322,7 +323,7 @@ function tick(){
   for (var i = 0, made = 0; i < parts.length && made < 4; i++){ var p = parts[i], a = p.alt && body.contains("cd-look") ? p.alt : p, v = String(a.state()); if (p.key && p.v === v && --p.wait > 0) continue; var w = p.el.offsetWidth, h = p.el.offsetHeight; p.v = v; p.wait = 20; if (!w || !h) continue; var k = w + "/" + h + "/" + v; if (k === p.key) continue; p.key = k; made++;      /* a few a frame, so a new car never causes a hitch */
     if (p.c.width !== w * Q || p.c.height !== h * Q){ p.c.width = w * Q; p.c.height = h * Q; } p.x.setTransform(Q, 0, 0, Q, 0, 0); p.x.clearRect(0, 0, w, h); p.x.imageSmoothingEnabled = false; a.draw(p.x, w, h, p.num || a.num ? +v : v); }
 }
-function fresh(){ masks = {}; knobs = {}; base = {}; grips = {}; starts = {}; dirty(); var r = window.__realism; if (r && r.redraw) r.redraw(); }
+function fresh(){ masks = {}; knobs = {}; base = {}; grips = {}; starts = {}; dirty(); var r = window.__realism; if (r && r.redraw) r.redraw(); if (window.FOOT) FOOT.fresh(); }
 addEventListener("DOMContentLoaded", function(){
   var press = function(id){ return function(){ return $(id).getAttribute("aria-pressed") === "true" ? 1 : 0; }; }, held = {};
   [["Clutch", "clutch"], ["Brake", "brake"], ["Gas", "gas"]].forEach(function(q){ var el = $("pedal" + q[0]), t = el.querySelector(".thumb"); part(el, drawPedal(q[1], q[0].toUpperCase()), function(){ return cl(Math.round((parseFloat(t.style.bottom) || 0) / 2) / 50, 0, 1); }, 1); });
@@ -334,7 +335,7 @@ addEventListener("DOMContentLoaded", function(){
   [$("shiftUp"), $("shiftDown")].forEach(function(b){ part(b, plain, function(){ return 0; }); });
   document.body.classList.add("ctl-on"); if (document.fonts && document.fonts.load) document.fonts.load('italic 800 16px "Barlow Race"', "BRAKE 123").then(fresh, fresh); tick();
 });
-window.CONTROLS = { lever:lever, start:start, fresh:fresh, dirty:dirty, parts:parts, kit:{ Q:Q, M:M, Pic:Pic, L:L, cl:cl, box:box, circ:circ, cap:cap, poly:poly, any:any, say:say, icon:icon, painted:painted, hasPaint:function(n){ return !!PAINT[n]; }, screw:screw, trim:trim, hue:hue, PLATE:PLATE, cached:cached, show:show, WHITE:WHITE, GREY:GREY, AMBER:AMBER, AMBER2:AMBER2, RED:RED, GREEN:GREEN, CYAN:CYAN,
+window.CONTROLS = { lever:lever, wear:wear, start:start, fresh:fresh, dirty:dirty, parts:parts, kit:{ Q:Q, M:M, Pic:Pic, L:L, cl:cl, box:box, circ:circ, cap:cap, poly:poly, any:any, say:say, icon:icon, painted:painted, hasPaint:function(n){ return !!PAINT[n]; }, screw:screw, trim:trim, hue:hue, PLATE:PLATE, cached:cached, show:show, WHITE:WHITE, GREY:GREY, AMBER:AMBER, AMBER2:AMBER2, RED:RED, GREEN:GREEN, CYAN:CYAN,
   hide:hide, grain:grain, weave:weave, brush:brush, woody:woody, car:function(){ return car; }, bite:function(){ var z = $("biteZone"), a = z ? (parseFloat(z.style.bottom) || 0) / 100 : 0; return [a, a + (z ? (parseFloat(z.style.height) || 0) / 100 : 0)]; } } };
 })();
 </script>
