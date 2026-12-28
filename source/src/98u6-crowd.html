@@ -1,0 +1,127 @@
+<script>
+/* =====================================================================
+   THE CROWD: who walks where, and what they wear today.
+   There are 46 painted people (98u1). Each spot on the street used to roll a
+   die for one of them and forget it, so the same man walked past twice.
+   Now a person is cast for a spot, keeps it while in view, and goes to the
+   back of the line afterwards. And nobody comes back in the same clothes:
+   hair, skin, top, trousers and shoes are recolored one by one. The light
+   and folds of the painting stay; shirts, ties, bags, soles and edges too.
+     LIFE.cast(key, pool)             the person for this spot: { b:which painting, look, h, w:height and build }
+     LIFE.paint(k, look, night, soon) a strip in those clothes, null while it waits its turn
+   Limit: a look can only be a little lighter than the painting it starts from,
+   so somebody dark in a black coat stays so.
+   ===================================================================== */
+(function(){
+"use strict";
+var L = window.LIFE; if (!L) return;
+/* the color of each part as painted, in middle light: skin, hair or hat, top, legs, shoes; 0 = not there */
+var REF = "9e725d,6c3f27,838f62,3c4d6b,793e3a 5b3f2f,322b2c,39487a,2b2c34,eaeaec d8b59f,0,682a27,514131,41342f a3867b,292326,c35888,262630,e8e6e5 88634e,543528,2c2b31,313b55,2c2d31 b98459,a34d2a,e1b030,5b654a,c7453c cc9d80,4c2e1f,d8cebb,383b46,3a322e 976e55,322e2d,335d60,335d60,202126 d0a88c,efd488,ddd7d7,af9777,6e4930 816552,854c72,c2a887,25262e,593f35 a08762,3b4337,33786a,cdbfab,8a6042 41271d,2c2627,c4892d,0,763435 744c36,2e1e1b,c15927,303c56,c9a972 a67f6b,dbab61,6386ac,e4ded5,a8724f 8a6548,3d7f5c,2a5a43,44597e,886247 845838,36282a,925d70,c05b7a,ddb969 bd937b,aba298,3f3831,44403a,48362a debca3,679274,232227,70232f,232225 936b45,ca9d6e,6385a4,334564,744d36 492f22,e14c40,c3bd56,333e53,bd9154 5a3c26,382b28,232e49,232e49,232428 e0ad30,ad4f2a,44865c,25252e,674832 ae755b,5a362a,b2372e,3d4d6c,ecebf2 9f8375,e6d4cc,7e5a87,585b64,453328 7e5336,2b2d30,267973,27282f,b43931 4d3a2a,2c2827,3e4e6a,bfa785,232124 a78262,543524,486083,2a344d,b7443f 936f60,aca8a5,595a62,595a62,33241e bb9a83,daae61,366aa5,4c638a,d9ba6e 976c52,2c2628,b95a77,25262c,efeff2 482a1f,2c2525,b3463b,0,242326 624b37,383130,dcd6d9,544333,6d482f ad7e67,c86a37,31664c,242b44,eae9ec 684f3b,2c7975,c4bba7,383c47,875f43 b38158,312b2a,e4b536,585d65,f7f5f5 c6a495,ca6191,27262e,752431,232228 4a311f,f6d954,4d3d5a,27262e,3d3531 a47c67,8b4235,a27626,3c4d6a,6d4d36 745b49,2b2425,643a28,252c45,3b2d26 d7b8a5,0,313034,44423b,242325 825538,4886d4,242329,bc362d,f6f4f3 b6825d,fdf1ce,af5a7f,e9e5e7,eac373 c09479,a44b2a,94793e,3b4862,b5413a 412e24,2d2928,427f59,252a42,e1e0e4 cca29b,deb461,b25c75,0,e3e1e2 613e2d,497cb4,b85120,282930,e1e1e4".split(" ").map(function(r){ return r.split(",").map(function(q){ return q === "0" ? null : [0, 2, 4].map(function(i){ return parseInt(q.substr(i, 2), 16); }); }); });
+var set = function(s){ var o = {}; s.split(" ").forEach(function(n){ o[n] = 1; }); return o; };
+/* HANDS: hands and trousers are painted the same color, so both stay. LOOSE: hair below the chin. ARMS, BARE: skin shows there */
+var HAT = set("9 14 16 18 19 33 36 37 40 41 45"), SUIT = set("7 20 27"), LONG = set("9 11 21 30 36 44"), KEEP = set("16 19 44"), HANDS = set("8 10 13"), FAIR = set("8 13 28 41 44"), LOOSE = set("3 4 9 13 15 19 21 25 26 29 33 35 38 41 44"), ARMS = set("5 6 8 10 11 15 22 26 30 34 35 40 41 42 43 44"), BARE = set("5 11 15 23 24 30 34 40 41 42 44"), LIGHT = set("5 6 8 10 11 15 22 23 24 26 30 34 40 41");
+/* parts of one color right beside each other can't be told apart: at the hips one of them gives way */
+var ang = function(a, b){ return a && b ? Math.sqrt(Math.max(0, 1 - Math.pow((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / Math.sqrt((a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) * (b[0] * b[0] + b[1] * b[1] + b[2] * b[2])), 2))) : 1; };
+var NEAR = REF.map(function(r, b){ return [b === 21 || ang(r[0], r[3]) < .17 || !!LONG[b] && ang(r[0], r[2]) < .25, false, b === 26, !!LONG[b]]; });
+/* they look alike from a distance, so one of them at a time */
+var KIN = {}; "16 39,6 34,20 27 7,2 14 37,9 21 36,1 28 12,10 26,3 29 35,25 38,8 31".split(",").forEach(function(g, i){ g.split(" ").forEach(function(n){ KIN[n] = i + 1; }); });
+var BELLY = { 6:9, 34:9 };
+var like = function(d, i, c){ var l = Math.sqrt(d[i] * d[i] + d[i + 1] * d[i + 1] + d[i + 2] * d[i + 2]), m = Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]); return l > 50 && m > 90 && (d[i] * c[0] + d[i + 1] * c[1] + d[i + 2] * c[2]) / (l * m) > .97; };
+var hx = function(s){ return s.split(" ").map(function(q){ return [0, 2, 4].map(function(i){ return parseInt(q.substr(i, 2), 16); }); }); };
+var PAL = {
+  skin:hx("e0b092 dca88a d39c7a cb9270 c08660 a9744e 87563a 654030 4b3026"),
+  hair:hx("2c2827 2c2827 3e2a20 3e2a20 60412c 7a4528 94502e a88450 d2ae66 98969a d8d6d0"),
+  hat:hx("34363c 2c3a55 6f6a5a 8a7350 5c2c30 41503c 8b8d92 26272b"),
+  top:hx("2c3a55 3a3d45 8f9297 d6d4cc 4e5a3c 6b2b30 4f6f92 2f5a44 a87e36 8c4a30 a8926f 24262c 8ba4bc 9c6672 5e4634 2f5c60"),
+  suit:hx("2a3650 3a3d45 25272d 6a6c72 4a4036 4a4d3a 39465c"),
+  legs:hx("2a3650 3d5274 5a7192 25272d 45474d 96815f 5a4836 6a6c72 4a4d3a"),
+  shoe:hx("26272b dededc 6a4a32 86684a 55575c 7c3a36"),
+  brolly:hx("2a2c32 2a2c32 2a2c32 2c3a55 5a2a30 2f4a3c 6b6e75") };
+var lum = function(c){ return .3 * c[0] + .59 * c[1] + .11 * c[2]; }, far = function(a, b){ return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); };
+var R = Math.random, pick = function(p, ref, up){ var l = lum(ref) * up, o = p.filter(function(c){ return lum(c) <= l; }); return o.length ? o[Math.floor(R() * o.length)] : null; };
+
+/* ---- what somebody wears. [skin, hair, top, legs, shoes, umbrella], null = as painted ---- */
+function dress(b){
+  var r = REF[b], k = [0, 0, 0, 0, 0, 0];
+  k[0] = HANDS[b] || b === 18 || R() < .45 ? null : pick(PAL.skin, r[0], 1.35);
+  k[1] = !r[1] || b === 18 || !(b === 17 || b === 35) && R() < .15 ? null : pick(HAT[b] ? PAL.hat : FAIR[b] ? PAL.hair.slice(4) : PAL.hair, r[1], 1.5);
+  if (r[1] && !HAT[b] && (lum(k[0] || r[0]) < 92 && lum(k[1] || r[1]) > 48 || b > 41 && k[1] && k[1][2] > 140)) k[1] = PAL.hair[0];
+  if (!KEEP[b]) k[2] = R() < .12 ? null : pick(PAL.top, r[2], 1.6);
+  k[3] = !r[3] || HANDS[b] || R() < .12 ? null : pick(PAL.legs, r[3], 1.6);
+  if (SUIT[b]) k[3] = k[2] = pick(PAL.suit, r[2], 1.6);
+  k[4] = R() < .2 ? null : pick(PAL.shoe, r[4], 1.4);
+  k[5] = PAL.brolly[Math.floor(R() * PAL.brolly.length)];
+  k.id = ++L.looks; return k; }
+L.looks = 0;
+
+/* ---- painting: each dot goes to the part whose color it has, in the height where that part can be ---- */
+var KIND = new Uint8Array(32768 * 7), CLS = null, tmp = null, DONE = new Map(), T0 = 0, used = 0; L.PAINTED = 24;
+/* from the ground up: shoes, legs, hips, chest, head; then bare shins under a coat, and somebody with both arms in the air. What each band can hold: skin, hair, top, legs, shoes */
+var BAND = [[1, 0, 0, 1, 1], [1, 0, 1, 1, 0], [1, 0, 1, 1, 0], [1, 1, 1, 0, 0], [1, 1, 0, 0, 0], [1, 0, 0, 1, 0], [1, 1, 1, 1, 0]];
+function kind(r, g, b, band, n){
+  var best = 2.4, at = 5, ref = REF[n], l = Math.sqrt(r * r + g * g + b * b); if (l < 40 && Math.max(r, g, b) - Math.min(r, g, b) < 16) return 5;
+  for (var i = 0; i < 5; i++){ var c = ref[i]; if (!c || !BAND[band][i] || band === 1 && i === 2 && !LONG[n] || band < 6 && (i === 1 && band === 3 && !LOOSE[n] || NEAR[n][band === 2 ? i : 9] || i === 0 && ((band < 2 || band > 4) && !BARE[n] || band === 3 && !ARMS[n]))) continue;
+    var m = Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]), k = l / m, dot = (r * c[0] + g * c[1] + b * c[2]) / (l * m); if (k > 1.9 || k < .16) continue;
+    var s = Math.sqrt(Math.max(0, 1 - dot * dot)) / .11 * Math.min(1, l / 110 + .15) + Math.abs(Math.log(k)) * (k < 1 ? .9 : 1.5); if (i === 1 && band === 4) s *= .7; if (s < best){ best = s; at = i; } }
+  return at; }
+var JOB = null;
+/* soon: they are still out of view, so paint a little of them every frame. Without it they are finished now */
+L.paint = function(k, look, night, soon){
+  var id = k + "|" + look.id, o = DONE.get(id + (night ? "n" : "")); if (o){ id += night ? "n" : ""; o.at = L.t; DONE.delete(id); DONE.set(id, o); return o; }
+  if (!L.ready(k)) return null;
+  var now = performance.now(), J = JOB; if (now - T0 > 12){ T0 = now; used = 0; } o = DONE.get(id + (night ? "" : "n")) || null; id += night ? "n" : "";
+  if (used > (soon ? 1 : 5)) return o;
+  if (soon && J && J.id !== id) return o;
+  if (J && J.id !== id){ step(J, 0); finish(J); }
+  if (!JOB) JOB = begin(id, k, look, night); if (!step(JOB, soon ? now + 1.2 : 0)){ used += performance.now() - now; return o; }
+  o = finish(JOB); used += performance.now() - now; return o; };
+function begin(id, k, look, night){
+  var im = L.pic(k), p = LIFE_PICS[k], w = im.naturalWidth, h = im.naturalHeight, b = +k.match(/\d+/)[0], ref = REF[b], fw = p[0], fh = p[1], gy = p[3], tall = (LIFE_PICS["s" + b + "_walk"] || p)[3], x, y, i, j, z, v;
+  tmp = tmp || document.createElement("canvas"); tmp.width = w; tmp.height = h; var c = tmp.getContext("2d", { willReadFrequently:true }); c.drawImage(im, 0, 0); var D = c.getImageData(0, 0, w, h), d = D.data; KIND.fill(255);
+  /* how much of the painted color each part gets back: new color over old, by brightness */
+  var to = look.map(function(t, i){ return t && ref[i] ? [t[0] / lum(ref[i]), t[1] / lum(ref[i]), t[2] / lum(ref[i])] : null; }), br = /_rain$/.test(k) ? look[5] : null, bc = null;
+  if (br){ /* the umbrella: its painted color, from the middle of its cloth */ i = (Math.round(gy - tall * 1.13) * w + Math.round(fw * .3)) * 4; bc = [d[i], d[i + 1], d[i + 2]]; br = br.map(function(q){ return q / Math.max(30, lum(bc)); }); }
+  if (!CLS || CLS.length < w * h) CLS = new Uint8Array(w * h); CLS.fill(6);
+  /* two bellies were painted as round as a ball: pull the front of them in */
+  if (BELLY[b] && /_walk$/.test(k)) for (y = 0; y < h; y++){ v = (gy - y % fh) / tall; if (v < .46 || v > .80) continue; for (var f0 = 0; f0 < p[4]; f0++){ var x0 = p[2] + BELLY[b], e0 = -1; for (x = x0; x < fw; x++){ i = (y * w + f0 * fw + x) * 4; j = x0 + Math.round((x - x0) * 1.9); j = j < fw ? (y * w + f0 * fw + j) * 4 : -1; for (z = 0; z < 4; z++) d[i + z] = j < 0 ? 0 : d[j + z]; if (d[i + 3] > 200) e0 = i; } if (e0 >= 0) d[e0] = 32, d[e0 + 1] = 28, d[e0 + 2] = 28; } }
+  return { id:id, D:D, d:d, w:w, h:h, b:b, fh:fh, up:/_(jump|cheer|fist|wave|groan)$/.test(k), gy:gy, tall:tall, to:to, br:br, bc:bc, night:night, y:0, y2:1 }; }
+/* works until the clock says stop (0 = to the end): first which part every dot belongs to, then the new color */
+function step(J, stop){
+  var d = J.d, w = J.w, h = J.h, b = J.b, to = J.to, br = J.br, bc = J.bc, night = J.night, x, y, i, j, z;
+  for (y = J.y; y < h; J.y = ++y){ if (stop && !(y & 7) && performance.now() > stop) return false;
+    var v = (J.gy - y % J.fh) / J.tall, band = v > (b === 17 || b === 18 ? .79 : .845) ? 4 : v > .535 ? 3 : v > .36 ? 2 : v > .075 ? v < .25 ? 5 : 1 : 0; if (J.up && v > .5) band = 6;
+    for (x = 0, i = y * w * 4; x < w; x++, i += 4) if (d[i + 3] > 59){ if (br && (v > .995 || v > .90 && like(d, i, bc))){ CLS[y * w + x] = 7; continue; } j = band * 32768 + (d[i] >> 3 << 10 | d[i + 1] >> 3 << 5 | d[i + 2] >> 3); z = KIND[j]; if (z === 255) z = KIND[j] = kind(d[i], d[i + 1], d[i + 2], band, b); CLS[y * w + x] = z; } }
+  for (y = J.y2; y < h - 1; J.y2 = ++y){ if (stop && !(y & 7) && performance.now() > stop) return false;
+    for (x = 1, j = y * w + 1, i = j * 4; x < w - 1; x++, j++, i += 4){ if (d[i + 3] < 60) continue;
+      z = CLS[j]; if (z < 5){ /* a lone dot goes with the dots around it */ var o1 = CLS[j - 1], o2 = CLS[j + 1], o3 = CLS[j - w], o4 = CLS[j + w]; if (o1 !== z && o2 !== z && (o3 !== z || o4 !== z) || o3 !== z && o4 !== z && (o1 !== z || o2 !== z)){ var a = o1 === o2 || o1 === o3 || o1 === o4 ? o1 : o2 === o3 || o2 === o4 ? o2 : o3 === o4 ? o3 : 5; if (a < 5) z = CLS[j] = a; } }
+      var t = z === 7 ? br : z < 5 ? to[z] : null;
+      if (t){ var e = .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2]; d[i] = t[0] * e; d[i + 1] = t[1] * e; d[i + 2] = t[2] * e; }
+      if (night){ d[i] = d[i] * .76 + 3; d[i + 1] = d[i + 1] * .76 + 4; d[i + 2] = d[i + 2] * .76 + 11; } } }
+  return true; }
+function finish(J){
+  var o = document.createElement("canvas"); o.width = J.w; o.height = J.h; o.getContext("2d").putImageData(J.D, 0, 0); o.at = L.t; DONE.set(J.id, o); JOB = null;
+  /* whoever was not drawn lately makes room; nobody in view does, or they would be painted again every frame */
+  while (DONE.size > L.PAINTED){ var f = DONE.keys().next().value, q = DONE.get(f); if (L.t - q.at < .4 && DONE.size < 60) break; q.width = 0; DONE.delete(f); }
+  return o; }
+
+/* ---- who comes next: whoever has been away the longest, and nobody who looks like somebody in view ---- */
+var SLOT = new Map(), LAST = {}, LOOK = {}, swept = 0;
+L.cast = function(key, pool){
+  var s = SLOT.get(key), t = L.t; if (s && pool.indexOf(s.b) >= 0){ s.at = t; LAST[s.b] = t; return s; }
+  if (t - swept > 4){ swept = t; SLOT.forEach(function(q, k){ if (t - q.at > 9) SLOT.delete(k); }); }
+  var kin = {}, here = {}, on = []; SLOT.forEach(function(q){ if (t - q.at < 2){ here[q.b] = here[q.b] || 1; if (KIN[q.b]) kin[KIN[q.b]] = 1; on.push(q); } });
+  /* bare arms and legs stay at home in the cold */
+  if (cold()){ var warm = pool.filter(function(b){ return !LIGHT[b]; }); if (warm.length > 1) pool = warm; }
+  var free = pool.filter(function(b){ return !here[b]; }), nice = free.filter(function(b){ return !kin[KIN[b]]; }); if (nice.length > 2) free = nice; if (!free.length){ free = pool.slice(); on.forEach(function(q){ here[q.b]++; }); }
+  free.sort(function(a, b){ return (here[a] || 0) - (here[b] || 0) || (LAST[a] === undefined ? -1e9 : LAST[a]) - (LAST[b] === undefined ? -1e9 : LAST[b]) || a - b; });
+  var b = free[Math.floor(R() * Math.max(1, Math.min(free.length, Math.ceil(free.length * .3))))], look = null, top = -1;
+  /* of a few outfits, the one least like those in view and like what this person wore before */
+  for (var i = 0; i < 5; i++){ var k = dress(b), m = 999; on.concat(LOOK[b] || []).forEach(function(q){ var c = q.look[2] || REF[q.b][2], e = k[2] || REF[b][2], c3 = q.look[3] || REF[q.b][3] || c, e3 = k[3] || REF[b][3] || e; m = Math.min(m, far(c, e) + .4 * far(c3, e3)); }); if (m > top){ top = m; look = k; } }
+  s = { b:b, look:look, at:t, h:.955 + R() * .085, w:.95 + R() * .1 }; LOOK[b] = (LOOK[b] || []).concat(s).slice(-2); LAST[b] = t; SLOT.set(key, s); return s; };
+function cold(){ return S.cond === "snow" || S.season === "winter"; }
+/* a new drive: nobody is where they were, and those just seen go to the back of the line */
+L.recast = function(){ SLOT.clear(); };
+var drop0 = L.drop; L.drop = function(re){ DONE.forEach(function(o, k){ if (!re || re.test(k)){ o.width = 0; DONE.delete(k); } }); return drop0.apply(this, arguments); };
+L.crowd = { REF:REF, SLOT:SLOT, dress:dress, kind:kind, BAND:BAND, size:function(){ return DONE.size; } };
+})();
+</script>

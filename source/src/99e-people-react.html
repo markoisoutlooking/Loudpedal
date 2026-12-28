@@ -25,10 +25,10 @@ var WT = {}; function lights(key, m, face, speed){
 var MN2 = Math.min;
 function walker(key, m, face, speed){
   var h = API.hold[key], t = S.time || 0; if (h && t - h.t0 > h.len + 60 && AB(m - h.m) > 200){ delete API.hold[key]; h = null; }
-  var at = m - (h ? h.back + (t < h.t0 + h.len ? (t - h.t0) * speed : h.len * speed) : 0);
-  if (!h || t > h.t0 + h.len){ for (var i = 0; i < API.FR.length; i++){ var f = API.FR[i]; if (t - f.t > .5 || AB(at - f.d) > f.far || h && h.id === f.id) continue; var back = h ? h.back + h.len * speed : 0; if (AB(back) > 11) break; API.hold[key] = h = { id:f.id, t0:t + H(key.length + at, f.id % 97) * .25, len:2.2 + f.bad * 2.6 + H(at, 7) * 2.4, back:back, d:f.d, bad:f.bad, m:m, film:f.bad > .5 && H(at, 9) < .4 }; break; } }
-  if (!h || t < h.t0 || t > h.t0 + h.len) return { m:h ? m - h.back - (t > h.t0 ? h.len * speed : 0) : m };
-  var q = t - h.t0; return { m:m - h.back - q * speed, held:1, q:q, hop:q < .34 ? Math.sin(q / .34 * Math.PI) * .20 * (.5 + h.bad) : 0, away:q > .3 && q < 1.0 && h.bad > .5, step:Math.min(.32, Math.max(0, q - .3) * .5) * h.bad, look:h.d > m - h.back - q * speed ? 1 : -1, film:h.film && q > 1.1 }; };
+  var at = m - (h ? h.back + (t < h.t0 + h.len ? (t - h.t0) * h.v : h.len * h.v) : 0);
+  if (!h || t > h.t0 + h.len){ for (var i = 0; i < API.FR.length; i++){ var f = API.FR[i]; if (t - f.t > .5 || AB(at - f.d) > f.far || h && h.id === f.id) continue; var back = h ? h.back + h.len * h.v : 0; if (AB(back) > 11) break; API.hold[key] = h = { id:f.id, t0:t + H(key.length + at, f.id % 97) * .25, v:speed, len:2.2 + f.bad * 2.6 + H(at, 7) * 2.4, back:back, d:f.d, bad:f.bad, m:m, film:f.bad > .5 && H(at, 9) < .4 }; break; } }
+  if (!h || t < h.t0 || t > h.t0 + h.len) return { m:h ? m - h.back - (t > h.t0 ? h.len * h.v : 0) : m };
+  var q = t - h.t0; return { m:m - h.back - q * h.v, held:1, q:q, hop:q < .34 ? Math.sin(q / .34 * Math.PI) * .20 * (.5 + h.bad) : 0, away:q > .3 && q < 1.0 && h.bad > .5, step:Math.min(.32, Math.max(0, q - .3) * .5) * h.bad, look:h.d > m - h.back - q * h.v ? 1 : -1, film:h.film && q > 1.1 }; };
 /* people who cross. They wait on the far side only: at the near edge a person stands in front of a car in the near lane and hides it.
    Across the road they walk on to OFF, where their head stays below its wheels */
 var OFF = 4.6;
@@ -53,6 +53,6 @@ function blockedBy(p, dir, dt){ var B = SOLID.bodies(), hit = null, i; for (i = 
 var phys0 = physics; physics = function(dt){ if (!S.uiPaused || SOLID.test){ var t = S.time || 0, v = AB(S.speed); if (S.honking && t - hornAt > 2.5){ hornAt = t; API.fright(S.distance + 3, 9, .3); } if (S.crashes > (API.cr || 0) && S.shake > .3) API.fright(S.distance + 1, 18, 1); API.cr = S.crashes || 0;
   if (v > 5 && t - wheelAt > .35 && typeof tarmacEdge === "function" && S.lat < -(tarmacEdge() - .1)){ wheelAt = t; API.fright(S.distance + 5, 8, 1); } if (v > 24 && t - wheelAt > 3 && S.lat < -.5){ wheelAt = t; API.fright(S.distance + 6, 5, .3); } }
   return phys0.apply(this, arguments); };
-var reset0 = resetMode; resetMode = function(){ API.FR.length = 0; API.hold = {}; API.cr = 0; return reset0.apply(this, arguments); };
+var reset0 = resetMode; resetMode = function(){ if (L && L.recast) L.recast(); API.FR.length = 0; API.hold = {}; API.cr = 0; return reset0.apply(this, arguments); };
 return API; })();
 </script>
