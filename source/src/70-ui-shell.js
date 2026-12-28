@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
-var overlays = ["uiAuction","uiHome","uiModes","uiLearn","uiSettings","uiPause","uiResults","uiDebug","uiCareer","uiCareerEnd","uiMyGarage","uiGarage","uiWorkshop","uiStore","uiYard","uiDealer","uiBank","uiGas","uiBiz","uiCrews","uiCheck","uiRoad","uiLeave","uiEngRoom","uiEngIn","uiEngFail","uiEngInfo","uiCut","uiUpClose","uiMap","uiHealth","uiHospital"];      /* a drive waits while one of these is open */
+var overlays = ["uiAuction","uiHome","uiModes","uiLearn","uiSettings","uiPause","uiResults","uiDebug","uiCareer","uiCareerEnd","uiMyGarage","uiGarage","uiDriver","uiWorkshop","uiStore","uiYard","uiDealer","uiBank","uiGas","uiBiz","uiCrews","uiCheck","uiRoad","uiLeave","uiEngRoom","uiEngIn","uiEngFail","uiEngInfo","uiCut","uiUpClose","uiMap","uiHealth","uiHospital"];      /* a drive waits while one of these is open */
 var driving = false, coachOn = false;
 document.body.classList.add("ui-home");
 try{ S.uiPaused = true; }catch(e){}

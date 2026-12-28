@@ -104,7 +104,7 @@ function tap(px, py, car){
   if (k === "switch"){ off = !off; snd("wall_switch"); say(q[0], q[1] - 34, off ? "Lights off" : "Lights on"); } return true;
 }
 function pet(){ dog.up = Math.max(dog.up, T + 4); }
-if (window.LPK) LPK.onLeave(["uiMyGarage", "uiGarage", "uiCheck"], function(){ im = {}; dk = fl = null; dkKey = flKey = ""; shades.clear(); asked = 0; buf = {}; station = 0; });
+if (window.LPK) LPK.onLeave(["uiMyGarage", "uiGarage", "uiCheck", "uiDriver"], function(){ im = {}; dk = fl = null; dkKey = flKey = ""; shades.clear(); asked = 0; buf = {}; station = 0; });
 return { near:function(c, o){ if (basket()){ return; } c.save(); c.imageSmoothingEnabled = true; hound(c, function(q){ return o.x + q * o.s; }, function(q){ return o.y + q * o.s; }, o.s); c.restore(); },      /* the dog on the floor lies in front of the cars */
   floor:floor, pic:pic, ready:ready, soon:soon, paint:paint, dim:dim, shadow:shadow, life:life, tap:tap, at:at, arrive:function(){ shown = T || 1; }, pet:pet, spots:spots, get dark(){ return dark; }, get off(){ return off; }, set off(v){ off = v; }, get station(){ return station; }, view:function(){ return view; } };
 })();
