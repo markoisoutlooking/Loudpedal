@@ -79,7 +79,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
   let paidTow = null;
   const CALLOUT = 80, hurtParts = () => gas() && !S.engBlown ? (S.beltBroken ? [{ id:"belt", name:"Drive belt", bad:1, cost:120, sign:"Snapped", fix(){ S.beltBroken = false; if (S.engDmg <= 4) S.engDmg = 0; } }] : []).concat(ENGINE_PARTS.due().filter(p => p.bad > .2)) : [];
   const LIST = [
-    { id:"fuel", dead:1, test:() => S.fuel <= 0, title:() => gas() ? "Out of gas" : "Battery empty", text:() => gas() ? "The tank is dry." : "The car has no charge left.",
+    { id:"fuel", dead:1, test:() => S.fuel <= 0, title:() => gas() ? "Out of gas" : "Battery empty", text:() => gas() ? "The tank is dry." : rideWord("The car has no charge left."),
       own:{ item:"can", name:"Pour in your gas can", does:"3 gallons from the trunk", on:gas }, call:{ name:() => gas() ? "Call the gas truck" : "Call the charging van", does:() => gas() ? "Brings you 4 gallons" : "Gives you a 30% charge", cost:45 },
       fix:how => { S.fuel = Math.min(100, S.fuel + (how === "own" ? GAS.CAN : 30)); S.stalled = false; }, done:() => gas() ? "That gets you going. Find a gas station soon." : "That gets you going. Find a charger soon.", at:-0.40, prop:"can" },
     { id:"battery", dead:1, test:() => batteryFlat() && !S.engineOn && !(S.cranking > 0), title:"Battery is flat", text:"It only clicks when you turn the key.",
@@ -94,7 +94,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
     { id:"brakes", test:() => S.brakesOut, title:"The brakes failed", text:"The pedal does nothing. Only the handbrake still works.",
       call:{ name:"Call a mechanic", does:"Fits new pads and fluid here", cost:380 },
       fix:() => { S.pads = 0; S.brakesOut = false; }, done:"You have brakes again. Have the discs looked at in the workshop.", at:0.30, prop:"box", job:"pads", tool:"ratchet" },
-    { id:"body", test:() => S.damage >= 99.5, title:"The car is wrecked", text:"Bent metal rubs on the wheels. It can only crawl.",
+    { id:"body", test:() => S.damage >= 99.5, get title(){ return rideWord("The car is wrecked"); }, text:"Bent metal rubs on the wheels. It can only crawl.",
       call:{ name:"Call a mechanic", does:"Pulls the metal off the wheels", cost:220 },
       fix:() => { S.damage = 72; }, done:"The wheels turn freely again. The rest is for the workshop.", at:0.40, prop:"box", job:"front", tool:"ratchet" },
     { id:"leak", test:() => S.coolantLow, title:"Radiator is leaking", text:"The engine gets hotter the longer you drive.",

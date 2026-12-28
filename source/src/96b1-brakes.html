@@ -38,9 +38,9 @@ GARAGE.addTab({ id:"pf-brakes", group:"tune", after:"pf-grip", name:"Brakes", re
   BRK_ART.run = null; el.innerHTML = ""; K.top(el); K.view(el, "cal"); var cv = el.querySelector(".pf-view"), t = K.now(), box = mk("div");
   var row = mk("div", "bk-go"); TESTS.forEach(function(q, i){ var b = mk("button", "", kmh() && i < 2 ? ["97 to 0", "161 to 0"][i] : q[0]); b.dataset.bk = i; b.addEventListener("click", function(){ start(i); cv.scrollIntoView({ block:"nearest" }); }); row.appendChild(b); });
   var now = mk("div", "bk-now", rest()); now.id = "bkNow";
-  var out = mk("p", "bk-out", "Run a brake test to see your car against the same car with standard brakes. Yellow lines mark where your pads start to fade."); out.id = "bkOut"; out.setAttribute("role", "status");
+  var out = mk("p", "bk-out", rideWord("Run a brake test to see your car against the same car with standard brakes. Yellow lines mark where your pads start to fade.")); out.id = "bkOut"; out.setAttribute("role", "status");
   [row, out].forEach(function(e){ box.appendChild(e); }); el.insertBefore(box, cv.nextSibling); el.insertBefore(now, el.firstChild);
-  var has = carHasAids(), abs = mk("div", "bk-abs", "<div><b>ABS</b>" + (has ? "On: stamp on the pedal and you can still steer. Off: press too hard and the wheels lock and slide." : "This car is too old to have it. Press too hard and the wheels lock and slide, so ease off until they roll. The test above brakes right at that edge.") + "</div>"), sw = mk("button", "");
+  var has = carHasAids(), abs = mk("div", "bk-abs", "<div><b>ABS</b>" + (has ? "On: stamp on the pedal and you can still steer. Off: press too hard and the wheels lock and slide." : rideWord("This car is too old to have it. Press too hard and the wheels lock and slide, so ease off until they roll. The test above brakes right at that edge.")) + "</div>"), sw = mk("button", "");
   var paint = function(){ sw.textContent = !has ? "None" : S.absOn ? "On" : "Off"; sw.setAttribute("aria-pressed", String(has && !!S.absOn)); };
   sw.id = "bkAbs"; sw.disabled = !has; sw.addEventListener("click", function(){ S.absOn = !S.absOn; paint(); }); paint(); abs.appendChild(sw); el.appendChild(abs);
   K.sliders(el, g, ["bias"]);

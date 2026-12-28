@@ -20,8 +20,8 @@ body.rot #mgCount{ z-index:4; left:46%; top:auto; bottom:calc(11px + var(--bo));
 @media (max-width:760px) and (orientation:landscape){ #mgTop{ width:318px; } #mgClose{ padding:0 11px; } #mgBar button{ padding:0 14px; font-size:18px; } #mgGo{ padding:0 24px !important; } }
 </style>
 <div class="ui-overlay" id="uiMyGarage" role="dialog" aria-label="Your garage">
-  <canvas id="mgCanvas" aria-label="Your cars. Tap one to bring it to the front."></canvas>
-  <div id="mgCount"><b>Your garage</b><span id="mgCash"></span></div><button id="mgSign" aria-label="Change the name on the sign"></button><button id="mgFree">Free space<small>Find a car</small></button>
+  <canvas id="mgCanvas" aria-label="What you own. Tap one to bring it to the front."></canvas>
+  <div id="mgCount"><b>Your garage</b><span id="mgCash"></span></div><button id="mgSign" aria-label="Change the name on the sign"></button><button id="mgFree">Free space<small>Find a ride</small></button>
   <div id="mgTop"><div id="mgStrip"></div><button id="mgClose">Done</button></div>
   <button class="mga" id="mgPrev" aria-label="Previous car"><i></i></button><button class="mga" id="mgNext" aria-label="Next car"><i></i></button>
   <div id="mgBar"><div id="mgCar"><b></b><span></span></div><button id="mgFix"></button><button id="mgGo">DRIVE</button></div>
@@ -199,7 +199,7 @@ function step(d){ if (order.length < 2) return; if (Math.abs(at) > .6){ queued =
 function put(e, t){ if (e.textContent !== t) e.textContent = t; }
 function render(){
   if (!isOpen()) return; looks = {}; order = cars(); var b = BODIES[S.bodyIdx], n = faults(), eng = ENGINES[S.engIdx], st = MENUS.strip("cars"); st.id = "mgStrip"; $("mgStrip").replaceWith(st); $("mgCash").textContent = fmtMoney(S.money);
-  put($("mgCount").firstChild, order.length > 1 ? "Your garage, " + order.length + " cars" : "Your garage"); $("mgCar").firstChild.innerHTML = brandLogo(b.brand, 22) + "<span></span>"; var nm = $("mgCar").firstChild.lastChild; nm.textContent = b.name; nm.style.cssText = "font:inherit;color:inherit"; put($("mgCar").lastChild, b.year + ", " + __tune.hp() + " hp" + (n ? "" : ", in good shape"));
+  put($("mgCount").firstChild, order.length > 1 ? "Your garage, " + order.length + " vehicles" : "Your garage"); $("mgCar").firstChild.innerHTML = brandLogo(b.brand, 22) + "<span></span>"; var nm = $("mgCar").firstChild.lastChild; nm.textContent = b.name; nm.style.cssText = "font:inherit;color:inherit"; put($("mgCar").lastChild, b.year + ", " + __tune.hp() + " hp" + (n ? "" : ", in good shape"));
   $("mgFix").hidden = !n; $("mgFix").style.display = n ? "" : "none"; put($("mgFix"), n === 1 ? "1 thing to fix" : n + " things to fix"); $("mgGo").style.display = document.body.classList.contains("ui-home") ? "" : "none"; ["mgPrev", "mgNext"].forEach(function(k){ $(k).style.display = order.length > 1 ? "" : "none"; });
 }
 /* where a bay is on the picture: middle and feet. A long car is longer than a short one */
