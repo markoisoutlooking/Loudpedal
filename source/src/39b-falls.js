@@ -117,7 +117,9 @@ var FALLS = (() => {
     else if (k === "over"){ if (!b.down){ b.pv -= (Math.cos(b.pit) * 5.2 + (b.pv < .3 ? 7 : 1)) * dt; b.pit = clamp(b.pit + b.pv * dt, 0, 1.2); if (b.pit >= 1.2) b.pv = Math.min(b.pv, -.4); if (b.pv < .3) b.rv += 6.5 * d * dt; } }
     if (k !== "tip"){
       if (!b.down || b.y > 0){ b.roll += b.rv * dt; b.vy -= G * dt; b.y = Math.max(0, b.y + b.vy * dt); if (b.y <= 0) b.vy = 0; if (k === "high" ? w.snap && Math.abs(b.roll) >= LIE && Math.sign(b.roll) === -d && b.y <= .02 : Math.abs(b.roll) >= LIE){ b.roll = Math.sign(b.roll) * LIE; b.rv = 0; if (!b.down){ slam(w, clamp(.35 + w.v0 / 34, .4, 1)); b.yawv = d * (.5 + Math.min(1.9, w.v0 * .055)); } } if (k === "high" && Math.abs(b.roll) > LIE) b.roll = Math.sign(b.roll) * LIE; }
-      if (b.down){ b.pit *= Math.exp(-dt * 7); b.v = Math.max(0, b.v - b.slow * dt * (.9 + .2 * Math.sin(w.t * 9 + w.seed))); w.yaw += b.yawv * dt * clamp(b.v / 6, 0, 1); b.yawv *= Math.exp(-dt * .35); if (b.v > 5 && Math.random() < dt * b.v * .10 && w.bits.length < 20) shed(w, 1); }
+      if (b.down){ b.pit *= Math.exp(-dt * 7); { /* the bike comes to rest short of a rider who lies ahead of it, never on top of them */
+          const o = w.off || k === "over" ? w.man : null, ahead = o ? mid(o) - (S.distance - w.x0) : 0, u = o ? Math.abs(vx(o)) : 0; b.hold = o && w.land && ahead > .6 && k !== "low" && k !== "land" ? clamp(b.v * b.v / 2 / Math.max(.5, ahead + u * u / 2 / Math.max(4.5, w.slowMan) - 2) / b.slow, 1, 3.2) : 1; }
+        b.v = Math.max(0, b.v - b.slow * b.hold * dt * (.9 + .2 * Math.sin(w.t * 9 + w.seed))); w.yaw += b.yawv * dt * clamp(b.v / 6, 0, 1); b.yawv *= Math.exp(-dt * .35); if (b.v > 5 && Math.random() < dt * b.v * .10 && w.bits.length < 20) shed(w, 1); }
       else b.v = Math.max(0, b.v - (k === "over" ? 4 : 2.5) * dt); }
     else b.v = Math.max(0, b.v - (b.down ? 3 : .6) * dt);
     S.speed = b.v; S.distance += b.v * dt; S.lat += w.side * clamp(b.v / Math.max(6, w.v0), 0, 1) * dt * .22; w.last = S.speed; w.ang = b.roll; w.hop = b.y; return was; }
