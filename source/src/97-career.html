@@ -136,8 +136,8 @@ function grade(e, v){ var n = 0; for (var i = 0; i < 3; i++) if (lower(e) ? v <=
 function finish(n, text, why){
   if (RUN.over) return; RUN.over = true; var e = RUN.e, was = st(e), win = 0, more = []; RUN.last = { n:n, text:text };
   if (n > was){ S.career.stars[e.id] = n; win += Math.round(cash(e) * (n - was) / 3) + (was ? 0 : cash(e)); }
-  if (win){ S.money += win; S.earned += win; refreshMoneyUI(); more.push("+" + fmtMoney(win)); }
-  if (e.boss && n > 0 && !S.career.paid[e.ch]){ S.career.paid[e.ch] = true; var c = CH[e.ch], bi = BODIES.findIndex(function(b){ return b.name === c.car; }); if (bi >= 0){ if (S.ownedBodies[bi]){ S.money += 5000; refreshMoneyUI(); more.push("+$5,000 (you already own the " + c.car + ")"); } else { S.ownedBodies[bi] = true; CARS.fresh(bi); more.push("New car: <em>" + c.car + "</em>"); } }
+  if (win){ cashIn(win); S.earned += win; more.push("+" + fmtMoney(win)); }
+  if (e.boss && n > 0 && !S.career.paid[e.ch]){ S.career.paid[e.ch] = true; var c = CH[e.ch], bi = BODIES.findIndex(function(b){ return b.name === c.car; }); if (bi >= 0){ if (S.ownedBodies[bi]){ cashIn(5000); more.push("+$5,000 (you already own the " + c.car + ")"); } else { S.ownedBodies[bi] = true; CARS.fresh(bi); more.push("New car: <em>" + c.car + "</em>"); } }
     if (c.eng && !S.ownedEngines[c.eng]){ S.ownedEngines[c.eng] = true; more.push("New engine: <em>" + ENGINES.find(function(x){ return x.id === c.eng; }).name + "</em>"); if (typeof buildEnginePicker === "function") buildEnginePicker(); } if (CH[e.ch + 1] && !CH[e.ch + 1].free) more.push("Chapter " + (e.ch + 2) + " is open: " + CH[e.ch + 1].name); }
   if (window.__saveGame) __saveGame(); if (n && typeof chirp === "function") chirp(n);
   setTimeout(function(){ $("ceName").textContent = e.name; $("ceStars").innerHTML = [0,1,2].map(function(i){ return i < n ? '<i style="animation-delay:' + (.12 + i * .22) + 's">★</i>' : "★"; }).join(""); $("ceVal").textContent = text;

@@ -256,7 +256,7 @@ function bill(j){ /* what you find out when the keys are back in the owner's han
   if (b.stars >= 4.5 && b.base){ b.tip = Math.round(j.pay * (.08 + .10 * clamp(1 - j.min / j.max, 0, 1)) / 5) * 5 + (b.sheet ? Math.round(j.pay * .06 / 5) * 5 : 0); b.why.push(j.min < j.max * .6 ? "Fast and right. They tell their friends." : "They are happy."); } return b;
 }
 var last = null;
-function give(j){ var b = bill(j), lv = level(); S.money += b.base + b.tip; S.earned = (S.earned || 0) + b.base + b.tip; refreshMoneyUI(); D.earned += b.base + b.tip; D.done++; D.marks.push(b.stars); D.marks = D.marks.slice(-20); D.rep = Math.max(0, D.rep + (b.stars >= 4 ? Math.round(b.stars * 3) : b.stars >= 3 ? 4 : -8)); D.cur = null; b.up = level() > lv; b.j = j; last = b; view = "bill"; snd(b.base ? "cash" : "no"); if (b.up) snd("unlock", { delay:.7 }); fill(); if (D.done >= D.yardAt + 3) D.yard = []; after.forEach(function(f){ try{ f(j, b); }catch(e){} }); if (window.__saveGame) __saveGame(); render(); }
+function give(j){ var b = bill(j), lv = level(); cashIn(b.base + b.tip); S.earned = (S.earned || 0) + b.base + b.tip; D.earned += b.base + b.tip; D.done++; D.marks.push(b.stars); D.marks = D.marks.slice(-20); D.rep = Math.max(0, D.rep + (b.stars >= 4 ? Math.round(b.stars * 3) : b.stars >= 3 ? 4 : -8)); D.cur = null; b.up = level() > lv; b.j = j; last = b; view = "bill"; snd(b.base ? "cash" : "no"); if (b.up) snd("unlock", { delay:.7 }); fill(); if (D.done >= D.yardAt + 3) D.yard = []; after.forEach(function(f){ try{ f(j, b); }catch(e){} }); if (window.__saveGame) __saveGame(); render(); }
 
 /* ---------- the junkyard ---------- */
 function worth(j){ var p = BODIES[j.i].price; return Math.round((5200 + p * .30) / 50) * 50; }
@@ -276,7 +276,7 @@ function price(j){ var w = worth(j), l = sick(j), p = Math.round((w - l.reduce(f
   if (l.length) p = Math.min(p, Math.round(((j.bought || j.price) * .85 + j.spent * .5) / 50) * 50);      /* still broken: nobody pays more for a wreck than you did */
   if (j.au) p = Math.min(p, Math.round((j.bought + j.spent + 4000 + w * .03) / 50) * 50);      /* auction prices are public: buyers know what you paid */
   return Math.max(200, p); }
-function sell(j){ var p = price(j); S.money += p; S.earned = (S.earned || 0) + p; refreshMoneyUI(); D.earned += p; D.saved++; D.rep += 6; D.cur = null; last = { j:j, sold:p, stars:0, why:[] }; view = "bill"; snd("car_sold"); save(); if (window.__saveGame) __saveGame(); render(); }
+function sell(j){ var p = price(j); cashIn(p); S.earned = (S.earned || 0) + p; D.earned += p; D.saved++; D.rep += 6; D.cur = null; last = { j:j, sold:p, stars:0, why:[] }; view = "bill"; snd("car_sold"); save(); if (window.__saveGame) __saveGame(); render(); }
 function own(j){ S.ownedBodies[j.i] = true; if (!S.carCond) S.carCond = {}; S.carCond[j.i] = Object.assign({}, CARS.NEW, j.c); if (S.carCustom) S.carCustom[j.i] = Object.assign({}, LOOKS.lookOf(j.i), { paint:j.paint }); if (window.USED_CARS) USED_CARS.got(j.i, j); D.saved++; D.rep += 6; D.cur = null; last = { j:j, kept:1, stars:0, why:[] }; view = "bill"; snd("unlock"); save(); if (window.__saveGame) __saveGame(); render(); }
 function race(j){ bring(j); hide(); goTo("airace"); U.sync(); U.start(true); running(); }
 
