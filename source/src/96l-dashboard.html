@@ -96,6 +96,8 @@ function paint(){
   c.save(); c.shadowColor = "rgba(0,0,0,.8)"; c.shadowBlur = 5 * Q; rr(sq, 1.5, 9); c.fillStyle = chrome(39, 60); c.fill(); c.restore(); rr(sq, 0, 8); c.fillStyle = trimT; c.fill(); c.fillStyle = lin(41, H, [[0, "rgba(255,255,255,.2)"], [.12, "rgba(255,255,255,.02)"], [1, "rgba(0,0,0,.45)"]]); c.fill();
   var well = function(q, r, floor){ rr(q, 2.5, r + 2); c.fillStyle = lin(q[1], q[1] + q[3], [[0, "#07080a"], [.7, "#20252c"], [1, "#69727e"]]); c.fill(); rr(q, 0, r); c.fillStyle = "#050608"; c.fill(); c.save(); c.clip(); if (floor){ c.fillStyle = tile(c, "mat", M.rubber, function(x, y){ return (x >> 1) % 4 === 0 ? -.12 : (y >> 1) % 6 === 0 ? .08 : 0; }, .34); c.globalAlpha = .9; c.fillRect(q[0], q[1], q[2], q[3]); c.globalAlpha = 1; c.fillStyle = lin(q[1], q[1] + q[3], [[0, "rgba(0,0,0,.95)"], [.4, "rgba(0,0,0,.72)"], [1, "rgba(0,0,0,.12)"]]); c.fillRect(q[0], q[1], q[2], q[3]); } c.strokeStyle = "rgba(0,0,0,.8)"; c.lineWidth = 5; rr(q, 1, r); c.stroke(); c.restore(); };
   well([p.bank[0] - 3, p.bank[1] - 3, p.bank[2] + 6, 78], 6);
+  /* a motorcycle has no wipers: a blank plate closes the place of their switch (99z2 takes the switch away) */
+  if (onBike() && p.hudWipe){ var bw = p.hudWipe[2], bh = p.hudWipe[3], bp = new K.Pic(bw, bh); bp.shape(box(bw / 2, bh / 2, bw / 2 - 1, bh / 2 - 1, 3.5), M.black, { soft:3, flat:.27, pop:.5, rim:.4, tex:function(x, y){ return K.grain(x, y) * .6; } }); c.drawImage(bp.done(), p.hudWipe[0], p.hudWipe[1], bw, bh); }
   /* footwells for the pedals, with a rubber mat */
   if (!p.auto) well([p.pedalClutch[0], 34, 68, H], 9, 1); var fx = p.pedalBrake[0] - 1, fw = p.pedalGas[0] + 69 - fx; well([fx, 21, fw, H], 10, 1);
   /* the socket of the start button */

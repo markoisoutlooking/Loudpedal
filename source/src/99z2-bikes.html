@@ -1,6 +1,8 @@
 <style>
 /* a motorcycle has no hood, no cabin and no doors to walk up to */
 body.on-bike [data-gs="check"],body.on-bike [data-gs="close"],body.on-bike #pCheck,body.on-bike #pClose,body.sees-bike #dSit,body.sees-bike #dClosely{ display:none !important; }
+/* nor a windshield to wipe. The switch keeps its place, so nothing next to it moves */
+body.on-bike #hudWipe{ visibility:hidden !important; pointer-events:none !important; }
 </style>
 <script>
 /* ================================================================
@@ -16,7 +18,7 @@ if (window.CAR_CHECK) CAR_CHECK.open = back(CAR_CHECK.open);
 if (window.UPCLOSE){ var up = UPCLOSE.open; UPCLOSE.open = function(o){ if (!onBike(o && o.i !== undefined ? o.i : S.bodyIdx)) return up.apply(this, arguments); }; }
 function look(){
   var on = onBike(), d = document.getElementById("uiDealer"), id = d && d.classList.contains("open") && window.DEALER && DEALER.car !== undefined ? DEALER.car : S.bodyIdx;
-  document.body.classList.toggle("on-bike", on); document.body.classList.toggle("sees-bike", onBike(id));
+  document.body.classList.toggle("on-bike", on); if (on && S.wipe){ S.wipe = 0; var w = document.getElementById("hudWipe"); if (w) w.setAttribute("aria-pressed", "false"); } document.body.classList.toggle("sees-bike", onBike(id));
   if ((on || onBike(id)) && !asked && window.LPK){ asked = true; LPK.fetch("people").catch(function(){ asked = false; }); }      /* the rider is one of the painted people */
 }
 setInterval(look, 250); look();
