@@ -128,7 +128,7 @@ setInterval(dash, 600);
 
 LIFE.on((layer, c, v) => { if (layer === "back"){ const dt = LIFE.dt; if (S.uiPaused) return; if (!home()){ if (P && P.home) P.home = false; run(dt); helper.step(dt); } inside(dt); } else if (layer === "front") helper.draw(c, v); });
 /* at home, or after the game was closed in the middle of it: the question is still there */
-setInterval(() => { if (!home()) return; if (HOSPITAL.busy || document.querySelector(".ui-overlay.open") || window.__title){ if (P && P.home) show(0); return; } if (P && !P.home){ end(); helper.off(); } const r = H.me.wait; if (!P && r && r.help) { if (r.died || r.awake === false){ H.pend(null); return HOSPITAL.admit(r, null); } begin(null, r); P.home = true; } if (P){ if (P.up && !el.classList.contains("on")) show(1); run(.1); } }, 100);
+let last = 0; setInterval(() => { const now = performance.now() / 1000, dt = Math.min(.4, now - last); last = now; if (!home()) return; if (HOSPITAL.busy || document.querySelector(".ui-overlay.open:not(#uiHome)") || window.__title){ if (P && P.home) show(0); return; } if (P && !P.home){ end(); helper.off(); } const r = H.me.wait; if (!P && r && r.help) { if (r.died || r.awake === false){ H.pend(null); return HOSPITAL.admit(r, null); } begin(null, r); P.home = true; } if (P){ if (P.up && !el.classList.contains("on")) show(1); run(dt); } }, 100);
 
 return { minutes, begin, pick, paint, figure, feel, helper, spotAt, get now(){ return P; }, get warn(){ return warn; }, get out(){ return out; }, put };
 })();
