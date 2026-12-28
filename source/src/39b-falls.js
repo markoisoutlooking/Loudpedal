@@ -21,11 +21,11 @@ var FALLS = (() => {
   /* A pose is ten angles: trunk (0 upright, + forward), neck, then near and far leg (hip bend, knee bend), near and far arm (raised, elbow bend). Limits are what a body can do */
   const LO = [0, -.55, -.35, 0, -.35, 0, -.9, 0, -.9, 0], HI = [0, .85, 2.35, 2.45, 2.35, 2.45, 3.2, 2.45, 3.2, 2.45];
   const P = {
-    slide:[-.95, .50, .50, .50, .80, 1.05, -.55, .30, .75, 1.35], fly:[.6, -.3, .55, .9, .25, .5, 2.5, .35, 2.2, .5], tuck:[1, .6, 1.7, 1.75, 1.5, 1.6, 1.3, 1.7, 1.1, 1.6], brace:[1.2, -.35, .2, .35, .05, .5, 2.0, .35, 1.75, .45],
-    back:[-1.5, .12, .22, .35, .05, .10, .45, .5, .25, .35], belly:[1.52, -.18, .05, .12, .12, .3, 2.1, 1.2, .5, .5],
+    slide:[-.95, .50, .50, .50, .80, 1.05, -.55, .30, .75, 1.35], fly:[.6, -.3, .55, .9, .25, .5, 2.5, .35, 2.2, .5], tuck:[1, .6, 1.7, 1.75, 1.5, 1.6, 1.3, 1.7, 1.1, 1.6], brace:[1.45, -.35, .06, .15, .02, .4, 2.9, .15, 2.7, .3],
+    back:[-1.5, .12, .55, 1.10, .03, .08, .30, .5, .15, .3], belly:[1.52, -.18, .03, .10, .06, .3, 2.95, .1, .35, .2],
     sit:[-.32, .30, 1.85, 1.80, 1.55, 1.35, -.62, .15, -.75, .2], hug:[.05, .45, 2.0, 1.85, 1.75, 1.6, .95, 1.9, .75, 1.75], push:[1.12, -.35, .30, .55, .15, .35, 1.35, .12, 1.25, .15], four:[1.30, -.35, 1.30, 1.50, 1.42, 1.55, 1.38, .08, 1.30, .10],
     knee:[.38, -.1, 1.78, 1.45, .28, 1.45, .85, .7, .5, .5], squat:[.80, -.35, 2.40, 2.10, 2.15, 2.05, 1.15, .45, 1.0, .5], half:[.52, -.25, 1.25, 1.10, 1.05, .95, .80, .35, .6, .4],
-    stand:[.03, .02, .06, .05, -.02, .06, .08, .16, -.04, .18], hurt:[.16, .22, .10, .10, .02, .10, .85, 2.0, .62, 1.75], bend0:[1.02, -.15, 1.28, .62, 1.10, .50, 1.45, .25, 1.35, .3], bend1:[.36, .1, .42, .20, .30, .15, 1.25, .30, 1.15, .35] };
+    stand:[.03, .02, .06, .05, -.02, .06, .08, .16, -.04, .18], hurt:[.16, .22, .10, .10, .02, .10, .28, 1.45, .42, 1.62], bend0:[1.02, -.15, 1.28, .62, 1.10, .50, 1.45, .25, 1.35, .3], bend1:[.36, .1, .42, .20, .30, .15, 1.25, .30, 1.15, .35] };
   const mixP = (a, b, t) => a.map((v, i) => i ? v + (b[i] - v) * t : v + wrap(b[0] - v) * t);
 
   /* ---- from angles to places and back ---- */
@@ -58,14 +58,19 @@ var FALLS = (() => {
     { let ax = 0, ay = 0; for (let i = 0; i < COUNT; i++){ ax += X[i] * KG[i]; ay += Y[i] * KG[i]; } ax = (cx - ax) / ALL; ay = (cy - ay) / ALL; for (let i = 0; i < COUNT; i++){ X[i] += ax; Y[i] += ay; }
       cx /= ALL; cy /= ALL; let L = 0, I = 1e-6; for (let i = 0; i < COUNT; i++){ const rx = X[i] - cx, ry = Y[i] - cy, ox = px[i] + U[i] * h - cx, oy = py[i] + V[i] * h - cy; L += KG[i] * (oy * (X[i] - (px[i] + U[i] * h)) - ox * (Y[i] - (py[i] + V[i] * h))); I += KG[i] * (rx * rx + ry * ry); } const a = -L / I, c = Math.cos(a), sn = Math.sin(a); for (let i = 0; i < COUNT; i++){ const rx = X[i] - cx, ry = Y[i] - cy; X[i] = cx + rx * c + ry * sn; Y[i] = cy - rx * sn + ry * c; } }
     for (let n = 0; n < 7; n++){ for (const [a, b, l] of BONE){ const dx = X[b] - X[a], dy = Y[b] - Y[a], q = Math.hypot(dx, dy) || 1e-6, m = (q - l) / q / (KG[a] + KG[b]), ma = m * KG[b], mb = m * KG[a]; X[a] += dx * ma; Y[a] += dy * ma; X[b] -= dx * mb; Y[b] -= dy * mb; } for (let i = 0; i < COUNT; i++) if (Y[i] < FAT[i]) Y[i] = FAT[i]; }
+    let fell = 0; for (let i = 0; i < COUNT; i++) fell += V[i] * KG[i]; fell /= ALL;
     let on = 0; for (let i = 0; i < COUNT; i++) if (Y[i] <= FAT[i] + .004) on += KG[i];
     let hit = 0; o.down = on / ALL; const flat = o.flat || 0, share = on ? Math.min(16, ALL / on) * (1 - flat) : 0, whole = on ? slow * flat * h : 0;
     for (let i = 0; i < COUNT; i++){ const was = V[i]; U[i] = clamp((X[i] - px[i]) / h, -90, 90) * .9995; V[i] = clamp((Y[i] - py[i]) / h, -14, 14) * .9995;
       if (whole) U[i] -= Math.sign(U[i]) * Math.min(Math.abs(U[i]), whole);
       if (Y[i] <= FAT[i] + .004){ if (was < -1.2) hit = Math.max(hit, -was * KG[i] / 14); if (V[i] > 0) V[i] *= .25; const c = Math.min(Math.abs(U[i]), slow * share * h + mu * Math.max(0, -was - .3)); U[i] -= Math.sign(U[i]) * c; } }
+    /* a body gives, it doesn't spring back: the road never sends it up faster than a dull knock would */
+    if (on){ let up = 0, go = 0; for (let i = 0; i < COUNT; i++){ up += V[i] * KG[i]; go += U[i] * KG[i]; } up /= ALL; go = Math.abs(go / ALL); const top = Math.max(.3, -fell * .3, Math.min(2.2, go * .14)); if (up > top) for (let i = 0; i < COUNT; i++) V[i] -= up - top; }
     /* a body that rolls along the road loses its turn quickly */
     const calm = o.down > .03 ? o.settle || 0 : 0; if (calm){ let mx = 0, my = 0, mu2 = 0, mv = 0, L = 0, I = 1e-6; for (let i = 0; i < COUNT; i++){ mx += X[i] * KG[i]; my += Y[i] * KG[i]; mu2 += U[i] * KG[i]; mv += V[i] * KG[i]; } mx /= ALL; my /= ALL; mu2 /= ALL; mv /= ALL; for (let i = 0; i < COUNT; i++){ const x = X[i] - mx, y = Y[i] - my; L += KG[i] * (y * (U[i] - mu2) - x * (V[i] - mv)); I += KG[i] * (x * x + y * y); } const flatly = Math.abs(Math.sin(turnOf(o, H, N))), w = L / I * Math.min(1, calm * h * clamp((flatly - .55) * 3, .06, 1)); for (let i = 0; i < COUNT; i++){ U[i] -= w * (Y[i] - my); V[i] += w * (X[i] - mx); } }
     o.hit = hit; }
+  /* the body always moves in steps of the same size, whatever the game's own step is: a joint pushed back in a shorter step would come out faster */
+  const steps = (w, dt) => { const a = (w.acc || 0) + dt * 240, n = Math.floor(a + 1e-6); w.acc = a - n; return Math.min(12, n); };
   const vx = o => { let a = 0; for (let i = 0; i < COUNT; i++) a += o.u[i] * KG[i]; return a / ALL; }, mid = o => { let a = 0; for (let i = 0; i < COUNT; i++) a += o.x[i] * KG[i]; return a / ALL; }, stir = o => { let a = 0; for (let i = 0; i < COUNT; i++) a += (o.u[i] * o.u[i] + o.v[i] * o.v[i]) * KG[i]; return Math.sqrt(a / ALL); };
 
   /* ---- on the bike: the pose for hands on the bars and feet on the pegs. Metres from the rear axle ---- */
@@ -90,12 +95,12 @@ var FALLS = (() => {
     const v1 = k !== "over" ? v : o.what ? clamp(o.after === undefined ? v * .25 : o.after, 0, v) : v * .84, long = v1 / mu / G, film = Math.min(1, 2.5 / Math.max(.1, long));      /* film: how much of the real time is shown */
     const w = { fall:k, kind:"spin", t:0, dur:9, up:0, v0:v, dir, turns:0, side:clamp(S.latVel || 0, -3, 3) * .5 + dir * .4, yaw0:S.yaw || 0, yaw:clamp(S.yaw || 0, -.8, .8), ang:0, hop:0, beat:0, from:S.damage, style, man, r, phase:"fall", pt:0, seed:o.seed || Math.random() * 99, face:1, mate:0,
       b:{ v:v1, y:0, vy:0, roll:0, rv:0, yawv:0, pit:0, pv:0, slow:mu * G / film, down:0 }, slowMan:muMan * G / film, muMan, what:o.what || "", bits:[], x0:S.distance, scr:null, last:v1, limp:0 };
-    const m = w.man; for (let i = 0; i < COUNT; i++){ m.u[i] = v; m.v[i] = 0; } m.aim = P.slide; m.tone = 6; w.goal = k === "low" || k === "land" ? -clamp(.7 + v * .13, 1, 4.6) : k === "high" ? clamp(.8 + v * .08, 1, 3.6) : k === "over" ? clamp(1.2 + v * .15, 1.6, 5.5) : 0;
+    const m = w.man; for (let i = 0; i < COUNT; i++){ m.u[i] = v; m.v[i] = 0; } m.aim = P.slide; m.tone = 6; w.goal = k === "low" || k === "land" ? -clamp(.7 + v * .13, 1, 4.6) : k === "high" ? clamp(1.9 + v * .07, 2, 4.2) : k === "over" ? clamp(1.2 + v * .15, 1.6, 5.5) : 0;
     /* stopping later or sooner than the bike by about that much, so both stay in the picture */
     const far = v1 * v1 / 2 / w.b.slow; w.slowMan = clamp((k === "over" ? v * v * .55 : v * v) / 2 / Math.max(.8, far + w.goal), k === "over" ? 5.5 : 3.4, 60);
     if (k === "over"){ w.b.pv = 1.7 + v * .10; fling(m, o.what ? clamp(Math.max(v1 + 2.6, v * .55), 2.6, 60) : v * 1.02, 2.1 + v * .03, 3.4 + Math.min(2.4, v * .06)); m.aim = P.fly; m.tone = 5; }
     if (k === "land"){ w.b.vy = 0; w.b.rv = dir * 2; S.shake = 1; }
-    if (k === "tip"){ w.b.slow = 2.2; w.phase = "tip"; }
+    if (k === "tip"){ w.b.slow = 2.2; w.b.v = Math.min(w.b.v, .8); w.phase = "tip"; }
     S.speed = v1; S.wreck = w; return w; }
   function fling(m, u, up, om){ const cx = mid(m), cy = m.y[N] * .5 + m.y[H] * .5; for (let i = 0; i < COUNT; i++){ m.u[i] = u + om * (m.y[i] - cy); m.v[i] = up - om * (m.x[i] - cx); } }
 
@@ -109,11 +114,12 @@ var FALLS = (() => {
     if (Math.abs(S.speed - w.last) > .4){ const lost = w.last - S.speed; b.v = Math.max(0, S.speed); if (lost > 2) slam(w, clamp(lost / 14, .3, 1)); }      /* something stopped it on the way (99a) */
     if (k === "low" || k === "land"){ if (!b.down){ b.rv += (k === "land" ? 16 : 12) * d * dt; } }
     else if (k === "high"){ if (w.t < .30){ b.roll += (d * .52 - b.roll) * Math.min(1, dt * 9); w.yaw += (d * .55 - w.yaw) * Math.min(1, dt * 7); } else if (!w.snap){ w.snap = 1; b.rv = -d * 9.5; b.vy = 2.3 + Math.min(1.6, w.v0 * .035); fling(w.man, w.v0 * 1.04, 3.3 + Math.min(1.9, w.v0 * .05), 4.6 + Math.min(1.6, w.v0 * .03)); w.man.aim = P.fly; w.man.tone = 5; w.off = 1; b.v *= .9; S.shake = 1; play("tyre_chirp", { gain:1.2 }); } else w.yaw *= Math.exp(-dt * 2); }
-    else if (k === "over"){ if (!b.down){ b.pv -= (Math.cos(b.pit) * 5.2 + (w.t > .45 ? 4.5 : 0)) * dt; b.pit = clamp(b.pit + b.pv * dt, 0, 1.25); if (b.pit >= 1.25) b.pv = Math.min(b.pv, 0); if (b.pv < .3) b.rv += 6.5 * d * dt; } }
+    else if (k === "over"){ if (!b.down){ b.pv -= (Math.cos(b.pit) * 5.2 + (b.pv < .3 ? 7 : 1)) * dt; b.pit = clamp(b.pit + b.pv * dt, 0, 1.2); if (b.pit >= 1.2) b.pv = Math.min(b.pv, -.4); if (b.pv < .3) b.rv += 6.5 * d * dt; } }
     if (k !== "tip"){
       if (!b.down || b.y > 0){ b.roll += b.rv * dt; b.vy -= G * dt; b.y = Math.max(0, b.y + b.vy * dt); if (b.y <= 0) b.vy = 0; if (k === "high" ? w.snap && Math.abs(b.roll) >= LIE && Math.sign(b.roll) === -d && b.y <= .02 : Math.abs(b.roll) >= LIE){ b.roll = Math.sign(b.roll) * LIE; b.rv = 0; if (!b.down){ slam(w, clamp(.35 + w.v0 / 34, .4, 1)); b.yawv = d * (.5 + Math.min(1.9, w.v0 * .055)); } } if (k === "high" && Math.abs(b.roll) > LIE) b.roll = Math.sign(b.roll) * LIE; }
       if (b.down){ b.pit *= Math.exp(-dt * 7); b.v = Math.max(0, b.v - b.slow * dt * (.9 + .2 * Math.sin(w.t * 9 + w.seed))); w.yaw += b.yawv * dt * clamp(b.v / 6, 0, 1); b.yawv *= Math.exp(-dt * .35); if (b.v > 5 && Math.random() < dt * b.v * .10 && w.bits.length < 20) shed(w, 1); }
-      else b.v = Math.max(0, b.v - (k === "over" ? 7 : 2.5) * dt); }
+      else b.v = Math.max(0, b.v - (k === "over" ? 4 : 2.5) * dt); }
+    else b.v = Math.max(0, b.v - (b.down ? 3 : .6) * dt);
     S.speed = b.v; S.distance += b.v * dt; S.lat += w.side * clamp(b.v / Math.max(6, w.v0), 0, 1) * dt * .22; w.last = S.speed; w.ang = b.roll; w.hop = b.y; return was; }
 
   /* the body until it lies still */
@@ -127,7 +133,10 @@ var FALLS = (() => {
     /* in the air arms go out, on the ground they pull in, then the body stretches out and slides. Who is knocked out does nothing */
     const lying = Math.abs(wrap(turnOf(m, H, N)));
     m.flat = w.slid ? .92 : w.land && since > .45 ? .85 : .5; m.settle = w.slid ? 6 : since > .35 ? clamp((since - .35) * 14, 0, 14) : 0; m.tone = still && w.land ? Math.max(.4, 4 - since * 14) : w.land ? 5.5 : 5; m.aim = !w.land ? (k === "low" || k === "land" ? P.slide : P.fly) : k === "low" || k === "land" ? (sp < 1.2 ? P.back : P.slide) : since < .55 && sp > 3 ? P.tuck : wrap(turnOf(m, H, N)) > 0 && lying > .8 ? (sp > 1.5 ? P.brace : P.belly) : sp > 1.5 ? P.slide : P.back;
-    const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n, ahead = mid(m) - bx, grip = w.slowMan * clamp(1 + (ahead - Math.max(0, w.goal) + .8) * .55, .8, 5); let hit = 0;
+    /* on the head or the shoulders with the legs in the air: nobody stands there, the road takes the top away and the rest comes over */
+    if (w.land && !w.slid && m.y[D] < m.y[H] - .3 && lying > 1.9){ m.flat = .1; m.settle = 0; const push = 18 * dt * (Math.sin(turnOf(m, H, N)) < -.25 ? -1 : 1); m.u[H] += push; m.u[KN] += push; m.u[KF] += push; m.u[N] -= push * .5; m.u[D] -= push * .5; }
+    if (w.land && m.aim[0] < 0 && !still){ const t = wrap(turnOf(m, H, N)); if (t < -.6){ const up = Math.max(0, 1.52 + t); m.aim = m.aim.slice(); if (m.aim[3] < .9) m.aim[2] = Math.min(m.aim[2], up); if (m.aim[5] < .9) m.aim[4] = Math.min(m.aim[4], up); } }      /* on the back the legs trail on the road */
+    const h = 1 / 240, n = steps(w, dt), ahead = mid(m) - bx, grip = (k === "over" || k === "high") && w.land ? clamp(sp * sp / 2 / Math.max(.6, w.b.v * w.b.v / 2 / w.b.slow + w.goal - ahead), 4.5, 60) : w.slowMan * clamp(1 + (ahead - Math.max(0, w.goal) + .8) * .55, .8, 5); let hit = 0;
     for (let i = 0; i < n; i++){ tick(m, h, w.muMan * .75, ahead < Math.min(0, w.goal) - .3 ? w.slowMan * .35 : grip); hit = Math.max(hit, m.hit); }
     if (hit > 1.6 && w.t - (w.knock || -9) > .16){ w.knock = w.t; thump(hit * .07); S.shake = Math.max(S.shake, clamp(hit * .06, .1, .7)); if (!S.uiPaused && window.FALLFX) FALLFX.dust(w, mid(m), Math.min(1, hit / 6)); }
   }
@@ -169,7 +178,7 @@ var FALLS = (() => {
     bike(w, dt); bits(w, dt); let done = false;
     if (w.phase === "fall"){ tumble(w, dt); if (w.t > 1 && w.b.v < 1.5 && (Math.abs(vx(w.man)) < .45 && w.man.down > .2 || w.t > 5.5)) plan(w); }
     else if (w.phase === "tip") tip(w, dt); else if (w.phase === "rise") rise(w, dt); else if (w.phase === "walk") walk(w, dt); else if (w.phase === "lift") done = lift(w, dt);
-    else if (w.phase === "lie"){ w.pt += dt; const m = w.man; if (w.pt < .5){ for (let i = 0; i < 2; i++) tick(m, dt / 2, .7, 20); } if (!w.told && w.pt > .7){ w.told = 1; if (window.HOSPITAL) HOSPITAL.scene(w); else w.free = 1; } if (w.free) done = true; }
+    else if (w.phase === "lie"){ w.pt += dt; const m = w.man; if (w.pt < .5) for (let n = steps(w, dt); n > 0; n--) tick(m, 1 / 240, .7, 20); if (!w.told && w.pt > .7){ w.told = 1; if (window.HOSPITAL) HOSPITAL.scene(w); else w.free = 1; } if (w.free) done = true; }
     if (w.skip && /rise|walk|lift/.test(w.phase) && w.pt + w.kn > .1) done = true;
     if (done) w.done = 1; }
   function bits(w, dt){ for (const q of w.bits){ q.t += dt; q.v -= G * dt; q.x += q.u * dt; q.y += q.v * dt; if (q.y < .02){ q.y = .02; q.v = q.v < -1.4 ? -q.v * .22 : 0; q.u -= Math.sign(q.u) * Math.min(Math.abs(q.u), 9 * dt); q.w *= Math.exp(-dt * 6); } q.a += q.w * dt; } }

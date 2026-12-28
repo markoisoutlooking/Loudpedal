@@ -87,7 +87,7 @@ var SMASH = (() => {
     if (S.flatTire && !S.blownWheel && !(S.flatFix > 0) && !(S.spikeDamage > 0)){ S.blownWheel = "f"; S.rimWear = 0.05; }   /* a flat from an older save */
     if (S.wreck) return;
     const f = FALLS.watch(dt, busy()); if (f){ FALLS.start(f); down(f.v); return; }
-    if (S.hurtNow){ S.throttle = 0; S.speed *= Math.exp(-dt * 1.6); if (v < .7 && window.HOSPITAL){ const r = S.hurtNow; S.hurtNow = null; HOSPITAL.scene(null, r); } }
+    if (S.hurtNow){ S.throttle = 0; S.brake = Math.max(S.brake, .5); S.speed *= Math.exp(-dt * 2); if (v < 1.8) S.speed = 0; if (v < 1.8 && window.HOSPITAL && !S.hurtNow.told){ S.hurtNow.told = 1; HOSPITAL.scene(null, S.hurtNow); } }
     if (S.flatTire && S.blownWheel) rim(dt, v);
     else if (!busy() && v > 21){
       /* a tire worn to the cords or run too hot can go at speed. A good one never does */
@@ -135,11 +135,12 @@ var SMASH = (() => {
     if (impact > 20 && !side && !S.flatTire && Math.random() < 0.3) blow(rear ? "r" : "f", "crash");
     const goes = v >= 9 && Math.random() <= odds * care(), lean = S.latVel || (car ? S.lat - car.lat : 0) || (Math.random() - 0.5);
     if (goes) wreck(Math.random() < (side ? 0.6 : 1) * rollOdds(v) * clamp(impact / 16, 0.4, 1.5) ? "roll" : "spin", side ? v * 0.92 : lerp(Math.abs(S.speed), v, 0.62), Math.sign(lean) || 1, true);
-    hurt({ kind:S.wreck && S.wreck.kind === "roll" ? "roll" : side ? "side" : rear ? "rear" : "front", v, dv:lost, turns:S.wreck ? S.wreck.turns : 0, side:lean, what:FALLS.what(car) || "thing" });
+    hurt({ kind:S.wreck && S.wreck.kind === "roll" ? "roll" : side ? "side" : rear ? "rear" : "front", v, dv:lost, turns:S.wreck ? S.wreck.turns : 0, side:lean, what:FALLS.what(car) || barrier() });
   }
+  const barrier = () => S.time - (S.railHitAt === undefined ? -9 : S.railHitAt) < .05 ? "rail" : "thing";
   /* a bike is knocked over by much less than a car */
   function knocked(impact, side, car, v, lost){
-    const what = FALLS.what(car) || "thing", rel = car && isFinite(car.speed) ? Math.abs(v - (car.speed || 0)) : v, dir = Math.sign(S.lat - (car ? car.lat || 0 : 0)) || 1;
+    const what = FALLS.what(car) || barrier(), rel = car && isFinite(car.speed) ? Math.abs(v - (car.speed || 0)) : v, dir = Math.sign(S.lat - (car ? car.lat || 0 : 0)) || 1;
     if (window.smFx) smFx.hit(impact, side, false); if (Math.random() > clamp((impact - (v < 5 ? 1.2 : 3)) / (v < 5 ? 3 : 6), 0, 1) * care()) return;
     if (v < 5){ FALLS.start({ kind:"tip", v:Math.max(.4, Math.abs(S.speed)), dir }); return down(v, 1); }
     const front = !side && lost > 3 && (rel > 7 || lost > v * .3); FALLS.start({ kind:front ? "over" : FALLS.kind({ v, caught:side && v > 16 && Math.random() < .4 }), v, after:Math.abs(S.speed), what:front ? what : "", rel:front ? rel : undefined, dir }); down(v, 1); }

@@ -1,6 +1,6 @@
 /* ================================================================
    HARM: what a crash does to the person at the wheel or on the bike.
-   No pictures here (61o3, 98n1) and no falling (39b): only the rules.
+   No pictures here (61o3, 98u1) and no falling (39b): only the rules.
      HARM.judge(crash)   works out injuries and the chance to live. Changes nothing
      HARM.take(crash)    the same, draws the lot once, and puts it on the driver
      HARM.me             the driver's health, saved in carsim.health.v1
@@ -40,14 +40,14 @@ var HARM = (() => {
 
   /* ---- the driver's health ---- */
   const TOTAL = { crashes:0, falls:{}, hurt:{}, worst:0, worstCar:"", visits:0, cost:0, paid:0, insured:0, nights:0, days:0, clean:0, best:0, km:0 };
-  const fresh = () => ({ v:1, inj:[], t:JSON.parse(JSON.stringify(TOTAL)), debt:0, last:null, gone:[], n:1, blur:0 });
+  const fresh = () => ({ v:1, inj:[], t:JSON.parse(JSON.stringify(TOTAL)), debt:0, last:null, gone:[], n:1, blur:0, name:"" });
   let me = fresh(), dirty = 0, wiped = 0;
   const num = (v, d) => typeof v === "number" && isFinite(v) ? v : d;
   /* an old or half save: keep what makes sense */
   function fix(o){ const f = fresh(); if (!o || typeof o !== "object" || o.v !== 1) return f;
     f.inj = (Array.isArray(o.inj) ? o.inj : []).filter(i => i && AREA[i.a] && HURT[kindOf(i.a)][i.lv - 1] && num(i.left, -1) > 0).map(i => ({ a:i.a, lv:i.lv, left:i.left, all:num(i.all, i.left), sure:num(i.sure, .6), seen:i.seen ? 1 : 0 }));
     for (const k in f.t){ const v = o.t && o.t[k]; if (typeof f.t[k] === "object"){ if (v && typeof v === "object") for (const q in v) if (isFinite(v[q])) f.t[k][q] = +v[q]; } else if (typeof v === typeof f.t[k] && (typeof v !== "number" || isFinite(v))) f.t[k] = v; }
-    f.debt = Math.max(0, num(o.debt, 0)); f.last = o.last && typeof o.last === "object" ? o.last : null; f.gone = Array.isArray(o.gone) ? o.gone.slice(-40) : []; f.n = num(o.n, 1); f.blur = clamp(num(o.blur, 0), 0, 1); return f; }
+    f.debt = Math.max(0, num(o.debt, 0)); f.last = o.last && typeof o.last === "object" ? o.last : null; f.gone = Array.isArray(o.gone) ? o.gone.slice(-40) : []; f.n = num(o.n, 1); f.name = typeof o.name === "string" ? o.name.slice(0, 16) : ""; f.blur = clamp(num(o.blur, 0), 0, 1); return f; }
   try{ me = fix(JSON.parse(localStorage.getItem(KEY) || "null")); }catch(e){ me = fresh(); }
   function save(){ if (wiped) return; dirty = 0; try{ localStorage.setItem(KEY, JSON.stringify(me)); }catch(e){} }
 
@@ -113,8 +113,8 @@ var HARM = (() => {
     if (B.wear > .05){ const x = clamp(1.5 * Math.pow(B.wear, .55) * vary(seed, 91, .2 * wide), 0, 4) * ease; if (x > .5) best.skin = { a:"skin", x, at:"road", t:0 }; }
     let inj = Object.values(best).map(b => ({ a:b.a, lv:clamp(Math.floor(b.x + .42), 0, HURT[kindOf(b.a)].length), x:Math.min(6, b.x), at:SAY[b.at] })).filter(b => b.lv > 0).sort((p, q) => q.x - p.x);
     /* people don't list every bruise: with something broken the small ones are left out */
-    const top = inj.length ? inj[0].lv : 0; inj = inj.filter((i, n) => i.lv >= (top >= 4 ? 2 : 1) && (i.lv > 1 || n < 3)).slice(0, 9);
-    return Object.assign({ inj, gear:g, blows:B.L, kind:c.kind, v:c.v, dv:c.dv, what:c.what || "road", seed }, chance(inj, c.mode)); }
+    const top = inj.length ? inj[0].lv : 0, C = chance(inj, c.mode); const both = {}; inj = inj.filter((i, n) => { const k = kindOf(i.a), twin = both[k]; both[k] = 1; return i.lv >= (top >= 4 ? 2 : 1) && (i.lv > 1 || n < 3) && !(twin && i.lv < 3); }).slice(0, 2 + top);
+    return Object.assign({ inj, gear:g, blows:B.L, kind:c.kind, v:c.v, dv:c.dv, what:c.what || "road", seed }, C); }
 
   /* the trauma formula, with what comes before the hospital put into it */
   function chance(inj, mode, now){
@@ -188,10 +188,10 @@ var HARM = (() => {
   /* a visit on foot for what is still untreated */
   function visit(){ const l = me.inj.filter(i => !i.seen); if (!l.length) return null; const r = { inj:l.map(i => ({ a:i.a, lv:i.lv, x:i.lv })), kind:"visit" }; Object.assign(r, chance(r.inj)); r.sev = Math.min(2, r.sev); r.lost = 0; return r; }
   function bury(r, b){ const t = me.t, n = Math.max(0, Math.min(b ? b.owe : 0, Math.round(S.money) - 1000)); S.money -= n; refreshMoneyUI();
-    const g = { name:r.name || S.playerName || "Driver " + me.n, when:Date.now(), v:r.v, kind:r.kind, what:r.what, bike:r.gear.bike ? 1 : 0, car:r.car, live:r.live, inj:r.inj.slice(0, 3).map(sided), days:Math.floor(t.days), km:Math.round(t.km), crashes:t.crashes, paid:n, look:r.look || null };
+    const g = { name:me.name || "Driver " + me.n, dead:r.dead || "", when:Date.now(), v:r.v, kind:r.kind, what:r.what, bike:r.gear.bike ? 1 : 0, car:r.car, live:r.live, inj:r.inj.slice(0, 3).map(sided), days:Math.floor(t.days), km:Math.round(t.km), crashes:t.crashes, paid:n, look:r.look || null };
     me.gone.push(g); const keep = me.gone.slice(-40), no = me.n + 1; me = fresh(); me.gone = keep; me.n = no; save(); return g; }
 
-  const api = { AREA, HURT, DO, FLOOR, DAY, KEEP, SAY, judge, take, odds, chance, blows, gear, ride, harm, help, bill, pay, owe, payDebt, treat, visit, bury, eff, feel, step, pass, save, fix, off, soft, nameOf, sided, kindOf,
+  const api = { AREA, HURT, DO, LOSS, FLOOR, DAY, KEEP, SAY, judge, take, odds, chance, blows, gear, ride, harm, help, bill, pay, owe, payDebt, treat, visit, bury, eff, feel, step, pass, save, fix, off, soft, nameOf, sided, kindOf,
     get me(){ return me; }, set me(v){ me = v; }, heal(){ me.inj = []; me.blur = 0; save(); }, wipe(){ wiped = 1; try{ localStorage.removeItem(KEY); }catch(e){} }, fresh };
   return api;
 })();
