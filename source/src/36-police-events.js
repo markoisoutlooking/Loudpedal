@@ -37,7 +37,7 @@ function chaseEnd(result){
   const stars = Math.max(1, Math.ceil(S.wanted - 0.001)); S.chase = false; S.chaseResult = { result, stars, time:S.chaseT, takedowns:S.takedowns };
   S.things = S.things.filter(t => t.kind !== "spikes" && t.kind !== "block" && t.kind !== "badge");
   if (result === "escaped"){
-    const pay = 350 * stars + 200 * S.takedowns; S.money += pay; S.earned += pay; refreshMoneyUI(); S.score += 500 * stars;
+    const pay = 350 * stars + 200 * S.takedowns; cashIn(pay); S.earned += pay; S.score += 500 * stars;
     say("You lost them! +" + fmtMoney(pay), true); if (typeof chirp === "function") chirp(2);
     for (const c of S.cops) c.quit = true; S.waveT = 7;
   } else {
@@ -175,7 +175,7 @@ const ROAD_EVENTS = [
   { kind:"cash", w:2, start(at){ const lanes = lanesForMode(); for (let i = 0; i < 16; i++) addThing({ kind:"cash", dist:at + i * 15, lat:lanes[Math.floor((Math.sin(i * 0.55) * 0.5 + 0.5) * (lanes.length - 0.01))], len:0.8, w:0.34, solid:false }); say("A money van sprang a leak. Grab the cash!", true); } },
   { kind:"sheep", w:2, need:() => ["drive","freeroam","mountain","coast"].includes(S.mode), start(at){ for (let i = 0; i < 6; i++) addThing({ kind:"sheep", dist:at + rnd(-6, 7), lat:-1.5 - i * 0.42, len:1.3, w:0.2, solid:true, walk:0.26 + Math.random() * 0.06, phase:Math.random() * 9 }); say("Sheep crossing! Slow down or honk."); } }
 ];
-function payEvent(n, msg){ S.money += n; S.earned += n; refreshMoneyUI(); say(msg + " +" + fmtMoney(n), true); }
+function payEvent(n, msg){ cashIn(n); S.earned += n; say(msg + " +" + fmtMoney(n), true); }
 function endEvent(){ const e = S.evt; if (!e) return; S.evt = null; S.evtT = rnd(24, 46); }
 function startEvent(kind){
   const list = ROAD_EVENTS.filter(e => kind ? e.kind === kind : e.kind !== S.evtLast && (!e.need || e.need())); if (!list.length) return;
@@ -191,7 +191,7 @@ function eventsStep(dt){
     if (t.hit){ if (t.vy !== undefined){ t.y = (t.y || 0) + t.vy * dt; t.vy -= 14 * dt; t.dist += t.vx * dt; t.rot = (t.rot || 0) + dt * 9; if (t.y < 0){ t.y = 0; t.vx *= 0.3; t.vy = 0; } } continue; }
     const over = Math.abs(rel) < (heroLenNow() + t.len) / 2 - 0.25 && Math.abs(t.lat - S.lat) < 0.19 + t.w * 0.5;
     if (!over || S.airborne) continue;
-    if (t.kind === "cash"){ t.hit = true; t.gone = true; S.money += 60; S.earned += 60; refreshMoneyUI(); if (typeof beep === "function") beep(1320, 0.06, 0.05); continue; }
+    if (t.kind === "cash"){ t.hit = true; t.gone = true; cashIn(60); S.earned += 60; if (typeof beep === "function") beep(1320, 0.06, 0.05); continue; }
     if (t.onHit){ if (!t.gone && !t.fly) t.onHit(t); continue; }
     if (!t.solid || window.SOLID && !SOLID.off && (t.kind === "block" || t.kind === "broken")) continue;      /* those two are bodies in 99a */
     if (t.kind === "sheep"){ t.lat += 0.5; t.fast = true; if (!t.told){ t.told = true; S.speed *= 0.8; say("The sheep jumped clear. Close one!"); } continue; }

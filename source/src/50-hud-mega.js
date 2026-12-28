@@ -308,10 +308,12 @@ function fmtMoney(n){ return "$" + Math.round(n).toLocaleString(); }
 /* lineup economy: jobs pay toward real cars. Messages must show payOf(n),
    the amount that really lands in the wallet. */
 const payOf = n => Math.round(n * 4);
+/* every dollar that is really earned or sold for comes in here, so a hospital bill gets its part. Refunds, loans and the debug menu go straight to S.money */
+function cashIn(n){ S.money += n; HARM.owe(n); refreshMoneyUI(); }
 function earnMoney(n, why){
   if (!n) return;
   n = payOf(n);
-  S.money += n; S.earned += n; HARM.owe(n);
+  cashIn(n); S.earned += n;
   if (S.loan > 0){ const pay = Math.min(S.loan, Math.round(n*0.25)); S.loan -= pay; S.money -= pay; }
   refreshMoneyUI();
 }
