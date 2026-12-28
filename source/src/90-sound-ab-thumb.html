@@ -241,7 +241,7 @@ applyLayout();
     dtBtns.forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.drivetrain === S.drivetrain)); });
     LOOKS.wear(LOOKS.lookOf(i), i);
     var sel = $("bodySelect"); if (sel) sel.value = String(i);
-    if (!quiet) say(BODIES[i].name + " — " + BODIES[i].trait + ". " + (onBike(i) ? "" : S.drivetrain.toUpperCase() + ", ") + BODIES[i].massKg.toLocaleString() + " kg, sounds like " + BODIES[i].snd.label +
+    if (!quiet) say(BODIES[i].name + " — " + BODIES[i].trait + ". " + (onBike(i) ? "" : S.drivetrain.toUpperCase() + ", ") + kgText(BODIES[i].massKg - (onBike(i) ? RIDER_KG : 0)) + ", sounds like " + BODIES[i].snd.label +
       " with the " + eng().name + ". Its own engine is the " +
       (ENGINES.find(function(e){ return e.id === BODIES[i].sig; }) || eng()).name + ".");
     try{ refreshSpecs(); }catch(e){}
