@@ -18,6 +18,7 @@ Read it before you start and once more before you hand over. When the owner poin
 - Traffic drove on in the speed test after the car ran dry. Test the modes when things go wrong too: no gas, dead engine, 100% damage.
 
 - Blocky people walked the streets for two days while the painted ones were in the game: a renamed start function had lost the line that loads them, and nothing failed. When something looks like a stand-in, check that the real picture loads (`LPK.report()`), from the start screen, before you draw a new one.
+- The same man in a black vest kept walking past: every spot rolled a die for its person and forgot it, and every drive rolled the same. Whoever is picked from a list must remember who is in view and who was just there.
 - A car engine went into a motorcycle, 286 hp on the dyno, two hours after the bikes came in: the store knew what fits, but Fit parts, the used engine yard, prizes, the debug menu and old saves didn't ask. A rule about what fits lives in one place that everything asks (`engineFits`, `CAR_PARTS` in 31b), and a test tries every way in.
 
 ## What the game says
@@ -42,4 +43,5 @@ Read it before you start and once more before you hand over. When the owner poin
 - Sent a first picture without looking hard at it ("that's so bad"). Look at it at phone size, then send before and after.
 - Called something fixed that was only tested without errors. Say what was played, and what wasn't tried on a phone.
 - Built on old source or wrote over someone's file. Start from the newest zip, compare again before you hand over.
+- Offered the owner money for testing, while the debug menu has had it for months. Know what the game already has before you suggest anything.
 - Used too many agents and too much usage. Few, short runs.
