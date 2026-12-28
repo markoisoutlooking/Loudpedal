@@ -246,7 +246,7 @@ function save(){
   try{
     if (window.__tune) __tune.sync();
     var bk = window.__career && __career.RUN.back;
-    var d = { v:1, eng:S.engIdx, body:S.testDriveBody >= 0 ? S.testDrivePrev : S.bodyIdx, auto:S.auto, units:S.units, sound:S.sound !== false, mode:(bk ? bk.mode : S.mode), cond:(bk ? bk.cond : S.evt && S.evt.was || S.cond), records:RECORDS, snd:{ antilag:SND.antilag }, s:{} };
+    var d = { v:1, eng:S.engIdx, body:S.testDriveBody >= 0 ? S.testDrivePrev : S.bodyIdx, auto:S.auto, units:S.units, sound:S.sound !== false, mode:(bk ? bk.mode : S.mode), cond:(bk ? bk.cond : WEA.pick()), records:RECORDS, snd:{ antilag:SND.antilag }, s:{} };
     KEEP.forEach(function(k){ if (S[k] !== undefined && S[k] !== null) d.s[k] = S[k]; });
     var j = JSON.stringify(d); if (j !== lastSave){ localStorage.setItem(KEY, j); lastSave = j; }
   }catch(e){}

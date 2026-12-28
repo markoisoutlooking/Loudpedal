@@ -11,8 +11,9 @@
    ================================================================ */
 const wetFx = window.wetFx = (() => {
   const R = Math.random, rnd = (a, b) => a + R() * (b - a), G = 9.81;
-  let air = [], mist = [], level = 0, last = 0, seenMode = "", owed = new WeakMap(), heroPool = null, mudAt = -9;
-  const raining = () => (S.cond === "rain" || S.cond === "storm") && !S.inTunnel && !["dyno", "mechanic", "meet"].includes(S.mode);
+  let air = [], mist = [], level = 0, film = 0, last = 0,      /* level: how full the puddles are, film: how wet the road is (36e) */
+      seenMode = "", owed = new WeakMap(), heroPool = null, mudAt = -9;
+  const raining = () => WEA.rain > .05;
   const busy = () => PX.low || PX.coarse > 1 || (window.__fpsNow || 60) < 42;
   const dirtMode = () => S.mode === "offroad" || S.mode === "rally";
   /* what the ground beside the road is made of */
@@ -68,16 +69,16 @@ const wetFx = window.wetFx = (() => {
   function pools(c, E, q){
     if (level > .08 && !busy() && !E.snow && !dirtMode()) sheen(c, E, q);
     for (const p of poolsIn(q.a - 6, q.b + 6)){
-      const w = Math.round(p.len * E.ppm), h = Math.max(4, Math.round(p.w * E.lanePx)), x = q.atX(p.at) - (w >> 1), y = q.latY(p.lat) - (h >> 1) + q.dyAt(p.at); if (x > q.VW || x + w < 0) continue;
+      const full = Math.round((.34 + .66 * Math.sqrt(Math.min(1, level * (.75 + .5 * pxHash(p.id * 2.3))))) * 10) / 10, w = Math.round(p.len * E.ppm * full), h = Math.max(4, Math.round(p.w * E.lanePx * (.45 + .55 * full))), x = q.atX(p.at) - (w >> 1), y = q.latY(p.lat) - (h >> 1) + q.dyAt(p.at); if (x > q.VW || x + w < 0) continue;
       const cv = poolPic(p.id % 4, w, h, !!p.mud, q.sky, q.night); const hit = hits.get(p.id), age = hit ? q.now - hit.t : 9;
-      c.globalAlpha = Math.min(1, level * 1.15) * (p.mud ? .92 : .86) * (1 - .5 * (hit ? hit.k : 0) * Math.exp(-age / .9)); c.drawImage(cv, x - 3, y - 2); c.globalAlpha = 1;      /* the tire empties it, then the water runs back */
+      c.globalAlpha = Math.min(1, level * 3.2) * (p.mud ? .92 : .86) * (1 - .5 * (hit ? hit.k : 0) * Math.exp(-age / .9)); c.drawImage(cv, x - 3, y - 2); c.globalAlpha = 1;      /* the tire empties it, then the water runs back */
       const cx = x + w / 2, cy = y + h / 2, wide = Y => w * .40 * Math.sqrt(Math.max(0, 1 - Math.pow((Y - cy) / (h * .42), 2)));
       if (!busy() && road.width > 9){                             /* a mirror: what stood above the far edge in the last picture, upside down, squashed 3 to 1, each row pushed aside by the ripples */
-        const k = road.width / q.VW, base = E.top + q.dyAt(p.at), stir = 1 + (raining() ? 1 : 0) + 5 * (hit ? hit.k * Math.exp(-age / .7) : 0); c.save(); c.imageSmoothingEnabled = false;
+        const k = road.width / q.VW, base = E.top + q.dyAt(p.at), stir = 1 + WEA.rain + 5 * (hit ? hit.k * Math.exp(-age / .7) : 0); c.save(); c.imageSmoothingEnabled = false;
         /* the band of the last picture it mirrors is copied once, small, then two rows to a ripple come from that copy: far fewer reads of the big screen picture (8: costs less on a phone) */
         const y1 = Math.ceil(cy + h * .40), Y0 = Math.ceil(cy - h * .40), top = Math.floor(base - 6 - (y1 - Y0 + 2) * 3.2) - 1, bh = Math.round(base - 6) - top + 5, bx = Math.floor(cx - w * .40 - stir - 2), bw = Math.ceil(w * .80 + stir * 2 + 4);
         if (bh > 2 && bw > 2 && top * k >= 0 && bx * k >= 0 && (bx + bw) * k <= road.width){ const M = mirCv || (mirCv = pxCanvas(8, 8)); if (M.width < bw || M.height < bh){ M.width = Math.max(M.width, bw + 16); M.height = Math.max(M.height, bh + 8); } const g = M.getContext("2d"); g.imageSmoothingEnabled = false; g.clearRect(0, 0, bw, bh); g.drawImage(road, bx * k, top * k, bw * k, bh * k, 0, 0, bw, bh);
-          for (let Y = Y0; Y <= cy + h * .40; Y += 2){ const m = Math.floor(wide(Y + .5)), i = Y - cy + h * .4, sy = base - 6 - (i + 1) * 3.2 - top, n = Y + 1 <= cy + h * .40 ? 2 : 1; if (m < 3 || sy < 0) continue; const X = Math.round(cx) - m, sx = Math.round(X + Math.sin(q.now * 4 + Y * 1.7 + p.id) * stir) - bx; if (sx < 0 || sx + 2 * m > bw) continue; c.globalAlpha = Math.min(1, level * 1.15) * (p.mud ? .20 : .52) * (1 - .35 * i / h); c.drawImage(M, sx, sy, 2 * m, n * 3.2, X, Y, 2 * m, n); } }
+          for (let Y = Y0; Y <= cy + h * .40; Y += 2){ const m = Math.floor(wide(Y + .5)), i = Y - cy + h * .4, sy = base - 6 - (i + 1) * 3.2 - top, n = Y + 1 <= cy + h * .40 ? 2 : 1; if (m < 3 || sy < 0) continue; const X = Math.round(cx) - m, sx = Math.round(X + Math.sin(q.now * 4 + Y * 1.7 + p.id) * stir) - bx; if (sx < 0 || sx + 2 * m > bw) continue; c.globalAlpha = Math.min(1, level * 3.2) * (p.mud ? .20 : .52) * (1 - .35 * i / h); c.drawImage(M, sx, sy, 2 * m, n * 3.2, X, Y, 2 * m, n); } }
         c.restore(); }
       c.fillStyle = q.night ? "rgba(132,156,196,.34)" : "rgba(244,250,254,.42)";
       for (let i = 0; i < 3; i++){ const Y = Math.round(y + h * (.34 + i * .16)), m = wide(Y), l = m * (.25 + .15 * Math.sin(q.now * 1.3 + i * 2 + p.id)); if (m > 6) c.fillRect(Math.round(cx + Math.sin(q.now * .5 + i * 2.4 + p.id) * (m - l) - l / 2), Y, Math.round(l), 1); }      /* sky moving on the water */
@@ -86,7 +87,7 @@ const wetFx = window.wetFx = (() => {
         for (let Y = Math.round(cy - h * .4); Y <= cy + h * .4; Y++){ const u = (Y - cy) / (r * .34); if (Math.abs(u) >= 1) continue; const d = r * Math.sqrt(1 - u * u); for (const X1 of [X - d, X + d]) if (Math.abs(X1 - cx) < wide(Y)) c.fillRect(Math.round(X1), Y, 2, 1); } }
       if (!raining()) continue;                                   /* rings where drops fall in */
       c.fillStyle = q.night ? "rgba(150,172,205,.40)" : "rgba(238,246,252,.46)";
-      for (let i = 0, n = Math.min(9, 2 + Math.round(p.len)); i < n; i++){ const t = q.now * 1.9 + i * .618, s = Math.floor(t), f = t - s, r = 1 + Math.round(f * 5), X = Math.round(x + w * (.16 + pxHash(s * 3.1 + i * 7 + p.id % 97) * .68)), Y = Math.round(y + h * (.3 + pxHash(s * 1.7 + i * 3) * .4)); if (f > .75) continue;
+      for (let i = 0, n = Math.round(Math.min(9, 2 + Math.round(p.len)) * Math.min(1.4, .3 + WEA.rain)); i < n; i++){ const t = q.now * 1.9 + i * .618, s = Math.floor(t), f = t - s, r = 1 + Math.round(f * 5), X = Math.round(x + w * (.16 + pxHash(s * 3.1 + i * 7 + p.id % 97) * .68)), Y = Math.round(y + h * (.3 + pxHash(s * 1.7 + i * 3) * .4)); if (f > .75) continue;
         if (f < .15){ c.fillRect(X, Y - 2, 1, 3); continue; } c.fillRect(X - r + 1, Y - 1, r * 2 - 1, 1); c.fillRect(X - r + 1, Y + 1, r * 2 - 1, 1); c.fillRect(X - r - 1, Y, 1, 1); c.fillRect(X + r + 1, Y, 1, 1); }
     }
   }
@@ -117,7 +118,7 @@ const wetFx = window.wetFx = (() => {
     } else { if (o.me) heroPool = null; d.h = 0; }
     /* loose ground: clods off the driven wheels, heavier and higher when it is soaked or they spin */
     if (dirt){
-      const sand = S.mode === "desert" || PWS.at(S.mode, o.at).near.k === "sand", snow = S.cond === "snow", mud = !sand && !snow && (level > .2 || S.mode === "offroad"), spin = o.me ? clamp((S.slip || 0) + Math.abs(S.slideA || 0), 0, 1.4) : 0, gas = o.me ? .35 + .65 * (S.throttle || 0) : .5;
+      const sand = S.mode === "desert" || PWS.at(S.mode, o.at).near.k === "sand", snow = WEA.cover() > .4, mud = !sand && !snow && (level > .2 || S.mode === "offroad"), spin = o.me ? clamp((S.slip || 0) + Math.abs(S.slideA || 0), 0, 1.4) : 0, gas = o.me ? .35 + .65 * (S.throttle || 0) : .5;
       d.m = Math.min(24, d.m + dt * (mud ? 190 : 45) * (clamp(v / 13, 0, 1.3) * (.4 + .6 * gas) + spin * .9) * few * cut);
       while (d.m >= 1){ d.m--; const a = o.axles[R() < .72 ? 0 : 1], big = R() < .22;
         drop(o.at + a - rnd(.1, .34), rnd(.05, .3), o.lat + rnd(-.03, .10), v * rnd(.05, .62) - spin * rnd(1, 6), (R() < .4 ? rnd(2.6, 5.2) : rnd(.8, 3)) + spin * 1.8 + v * .07, rnd(-.12, .34), big ? rnd(.14, .25) : rnd(.06, .13), snow ? 3 : sand ? 2 : 1, 3);
@@ -126,19 +127,19 @@ const wetFx = window.wetFx = (() => {
       if (o.me && mud && v > 8 && S.time - mudAt > 1.1 && R() < dt * (.35 + spin)){ mudAt = S.time; if (window.WIPERS && WIPERS.splash) WIPERS.splash(1 + (R() * 3 | 0), "mud"); }
       return;
     }
-    if (S.cond === "snow" && v > 5 && !["tunnel", "dyno", "mechanic", "meet"].includes(S.mode)){ d.m = Math.min(4, d.m + dt * 20 * clamp(v / 18, 0, 1.2) * few * cut); while (d.m >= 1){ d.m--; drop(o.at + o.axles[0] - .2, .1, o.lat + rnd(-.02, .08), v * rnd(.2, .7), rnd(.5, 1.8), rnd(-.05, .12), rnd(.03, .06), 3); } }
+    if (WEA.cover() > .3 && v > 5 && !["tunnel", "dyno", "mechanic", "meet"].includes(S.mode)){ d.m = Math.min(4, d.m + dt * 20 * clamp(v / 18, 0, 1.2) * few * cut); while (d.m >= 1){ d.m--; drop(o.at + o.axles[0] - .2, .1, o.lat + rnd(-.02, .08), v * rnd(.2, .7), rnd(.5, 1.8), rnd(-.05, .12), rnd(.03, .06), 3); } }
     /* wet road: a fine tail off each tread, and mist that thickens with speed */
-    if (!wet || level < .15) return;
-    const k = clamp((v - 4) / 24, 0, 1.3); if (!k) return; d.s = Math.min(8, d.s + dt * 90 * k * few * cut * level);
+    if (!wet) return;
+    const k = clamp((v - 4) / 24, 0, 1.3); if (!k) return; d.s = Math.min(8, d.s + dt * 90 * k * few * cut * film * (.55 + .45 * Math.min(1, WEA.rain * 1.6)));
     while (d.s >= 1){ d.s--; const a = o.axles[R() < .68 ? 0 : 1];
       drop(o.at + a - rnd(.12, .36), rnd(.03, .30), o.lat + rnd(-.03, .07), v * rnd(.25, .78), rnd(.4, 1.6) + k * rnd(.2, 1.9), rnd(-.06, .10), rnd(.025, .05), 0);
       if (R() < .16 + .12 * k) haze(o.at + a - .35, rnd(.12, .35), o.lat, v * rnd(.42, .66), rnd(.25, .8), .14, rnd(.45, .95) * (.6 + k * .6) * (o.size || 1), rnd(.45, .95), .16 + .26 * k, a === o.axles[0]); }
   }
   /* once per drawn frame, with where the player's wheels are on screen */
   function step(hero, e, dt){
-    if (seenMode !== S.mode){ seenMode = S.mode; hits.clear(); air = []; mist = []; level = raining() ? 1 : 0; }
+    if (seenMode !== S.mode){ seenMode = S.mode; hits.clear(); air = []; mist = []; }
     if (S.uiPaused || S.replayActive) return;
-    const wet = raining(); level = clamp(level + dt * (wet ? S.cond === "storm" ? .3 : .2 : -.03), 0, 1);      /* puddles fill in a few seconds and take half a minute to dry */
+    level = S.inTunnel ? 0 : WEA.pool; film = WEA.wetHere(); const wet = film > .15;
     if (!S.wreck && !S.airborne && !S.help){
       const X = x => (x - e.playerX) / e.ppm, near = poolsIn(S.distance - 14, S.distance + (e.VW - e.playerX) / e.ppm + 8);
       throwUp({ ref:S, me:1, dirt:S.dirtLevel || 0, at:S.distance, lat:S.lat, v:S.speed, axles:[X(hero.wxR), X(hero.wxF)] }, dt, wet, near);
@@ -179,5 +180,5 @@ const wetFx = window.wetFx = (() => {
       if (any) c.fill(); }
     c.restore();
   }
-  return { raining, pools, poolsIn, step, draw, level:() => level, count:() => [air.length, mist.length], kinds:() => air.reduce((n, p) => (n[p.kind]++, n), [0, 0, 0, 0]), clear(){ air = []; mist = []; } };
+  return { raining, pools, poolsIn, step, draw, level:() => level, film:() => film, count:() => [air.length, mist.length], kinds:() => air.reduce((n, p) => (n[p.kind]++, n), [0, 0, 0, 0]), clear(){ air = []; mist = []; } };
 })();

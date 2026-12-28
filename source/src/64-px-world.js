@@ -11,17 +11,16 @@
   const W3 = PWS, WX = W3.X, WP = W3.P, V = W3.PW.V;
   V.VW = VW; V.VH = VH; V.H0 = horizon; V.Y0 = roadY0; V.ppm = ppm; V.zoom = zoom; V.lanes = laneList; V.lanePx = lanePx;
   V.topOff = roadTopOff; V.botOff = roadBotOff; V.playerX = playerX; V.dist = dist; V.scroll = dist * ppm; V.far = PX.scrollPx * wq; V.now = now; V.ground = groundAt;
-  V.off = Math.round(dist * ppm - playerX); V.cycle = S.cond === "cycle"; V.sunT = PX.sunT || 0;
+  V.off = Math.round(dist * ppm - playerX); V.cycle = light === "cycle"; V.sunT = PX.sunT || 0;
   V.hilly = ["hill","mountain","touge","offroad","rally"].includes(S.mode);
   V.grid = ["city","taxi","delivery"].includes(S.mode); V.gridOff = V.grid ? 157.5 : 0;
   V.clear = V.grid ? (m => { const r = ((m - 150) % 180 + 180) % 180; return r < 9.5 || r > 169; }) : null;
   if (RING.on()){ const k0 = V.clear; V.clear = m => !!RING.near(m, 4.6) || !!(k0 && k0(m)); }                /* nothing stands on the drive of a place */
   W3.PW.frame++;
-  if (cond === "desert" && (S.cond === "sunset" || S.cond === "cycle" && (PX.sunT || 0) >= 0.38)) cond = "sunset";   /* deserts get dusk too */
   const E = W3.env(cond, V, S.mode);
   {
     const PWs = W3.PW, jump = PWs.cur !== E || Math.abs(dist - (PWs.ld || 0)) > 40;
-    if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; }
+    if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; PWs.long = WEA.fade(); }
     PWs.cur = E; PWs.ld = dist; /* a new place: paint one of everything first, then let variety trickle in */
     if (jump){ PWs.hurry = 45; const b0 = W3.biome(E, dist - 11), b1 = W3.biome(E, dist + 20); E.qb = -1; W3.ahead(E, b0); W3.drain(E, b0 === b1 ? 90 : 45); if (b0 !== b1){ W3.ahead(E, b1); W3.drain(E, 55); } }
     else if (PWs.hurry > 0) PWs.hurry--;
@@ -29,7 +28,7 @@
     const scene = (c, E) => { if (!isHome || !window.HOMESCENE || !HOMESCENE.draw(c, E, V, W3)) W3.scene(c, E, V); };      /* the main menu has its own view: 98q */
     V.glow = []; if (!onDyno) scene(c, E);
     if (PWs.prev && PWs.prev !== E){                          /* light changes melt into each other */
-      const t = (now - PWs.fade) / 1.4;
+      const t = PWs.mix = smooth(clamp((now - PWs.fade) / (PWs.long || 1.4), 0, 1));
       if (t >= 1 || PWs.prev.VW !== VW || PWs.prev.H0 !== horizon) PWs.prev = null;
       else {
         const fc = PWs.fadeCv || (PWs.fadeCv = document.createElement("canvas")); if (fc.width !== VW || fc.height !== VH){ fc.width = VW; fc.height = VH; }
@@ -38,11 +37,13 @@
       }
     }
     if (!jump){ if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, PWs.hurry ? 7 : PWs.slow ? 1.2 : 2); }
-    if (S.cond === "cycle"){                                  /* paint the next light before it arrives */
+    { const nx = WEA.soon(cond), E2 = nx && W3.env(nx, V, S.mode); if (E2 && E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, PWs.slow ? 1 : 2); } }      /* and the world of the weather that is coming */
+    if (light === "cycle" && !WEA.front){                     /* paint the next light before it arrives */
       const ph = PX.sunT || 0, nx = ph > 0.30 && ph < 0.38 ? "sunset" : ph > 0.44 && ph < 0.52 ? "night" : ph > 0.78 && ph < 0.86 ? "sunset" : ph > 0.92 ? "day" : null;
       if (nx){ const E2 = W3.env(S.mode === "desert" && nx === "day" ? "desert" : nx, V, S.mode); if (E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, 2.2); } }
     }
   }
+  c = RUSH.layered(c);                                        /* signs, lights and gates stand beside the road too: 61t */
   const wT = E.T[4], wz = E.z, wRoadTop = E.top, wRoadBot = E.bot;
   const atX = m => Math.round(m * ppm) - V.off;                /* metres -> screen x, same rounding as the road */
   const dyAt = m => V.hilly ? Math.round(groundAt(m) - roadY0) : 0;
@@ -66,6 +67,7 @@
       c.fillStyle = cols[i % 30]; c.fillRect(x, Math.round(wRoadTop + 4 + q * h) + dyAt(p.at + u * p.len), i % 3 ? 2 : 3, i % 4 ? 1 : 2); }
   }
 
+  if (!onDyno) weaArt.road(c, E, V);                          /* drops, wet patches and the drying road: 61t */
   if (!onDyno && !isHome) wetFx.pools(c, E, { atX, latY, dyAt, VW, now, a:V.off / ppm, b:(V.off + VW) / ppm, sky:pal.sky[pal.sky.length - 1], night:E.night });   /* puddles: 61p */
   if (!onDyno && !(isHome && window.HOMESCENE)) drawHoles(c, E, { atX, latY, dyAt, sideY, a:V.off / ppm - 2, b:(V.off + VW) / ppm + 2 });   /* potholes and their sign: 61n */
 

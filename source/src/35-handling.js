@@ -210,7 +210,7 @@ function physics(dt){
     if (Math.abs(S.slideA || 0) > 0.5) rate *= 0.84;              /* sliding: less bite, more angle */
     let wantLatVel = steerN * rate * dirSign;
     if (!BEND_MODES[S.mode]) wantLatVel -= curveSlope * speedAbs * speedAbs * 0.016 * dirSign;
-    if (S.cond === "storm") wantLatVel += Math.sin(S.time*0.7) * clamp(speedAbs/30,0,1) * 0.45; /* gusts */
+    if (WEA.wind > .3 && !S.inTunnel) wantLatVel += Math.sin(S.time*0.7) * clamp(speedAbs/30,0,1) * 0.45 * clamp((WEA.wind - .3) / .4, 0, 1); /* gusts */
     wantLatVel += SMASH.pull();                                   /* a burst tire drags to its own side: hold the wheel against it */
     if (S.hydro > 0) wantLatVel *= 0.22;
     /* a bend pushes the car wide faster and faster with speed: hold the wheel
@@ -419,9 +419,9 @@ function physics(dt){
     let desired = c.hurt ? Math.min(c.cruise, 5.5) : c.cruise;      /* somebody you hit limps on with the hazards going */
     if (S.mode === "rushhour") desired *= 0.55 + 0.45*Math.sin(S.time*0.35 + c.phase + c.dist*0.012);
     if (S.mode === "mountain" || S.mode === "touge") desired = Math.min(desired, 13 - Math.abs(curveAt(c.dist))*2.2);
-    if (S.cond === "rain" || S.cond === "storm") desired *= 0.88;
-    if (S.cond === "snow") desired *= 0.72; else if (seasonNow() === "winter") desired *= 0.92;
-    if (S.cond === "fog") desired *= 0.90;
+    desired *= 1 - 0.12 * Math.max(WEA.wetHere(c.lat), WEA.dust) - 0.05 * WEA.deep();      /* they slow down as the road gets wet, and speed up as it dries */
+    if (WEA.cover() > .3) desired *= lerp(1, 0.72, WEA.cover()); else if (seasonNow() === "winter") desired *= 0.92;
+    desired *= 1 - 0.10 * WEA.fog;
     /* city intersection: stop for red, zipper at merges (rush hour) */
     let stopGap = 1e9;
     if (S.mode === "city" || S.mode === "taxi" || S.mode === "delivery"){
@@ -635,9 +635,10 @@ function physics(dt){
   }
 
   /* puddles: good tread cuts through them up to about 60 mph, bald tires float from about 35 */
-  if (wetRoad() && speedAbs > 9){
+  const water = S.inTunnel ? 0 : WEA.pool;      /* puddles outlast the wet road */
+  if (water > .3 && speedAbs > 9){
     const puddleDist = Math.floor(S.distance / 137) * 137 + 60;
-    const puddleLat = [-0.66, 0, 0.66][Math.abs(Math.floor(S.distance/137)) % 3], floats = (15 + 12 * clamp(treadLeft(), 0, 1.3)) * (S.cond === "storm" ? 0.9 : 1);
+    const puddleLat = [-0.66, 0, 0.66][Math.abs(Math.floor(S.distance/137)) % 3], floats = (15 + 12 * clamp(treadLeft(), 0, 1.3)) * (water > .7 ? 1 - (water - .7) / 3 : 1 + (.7 - water) * .6);
     if (Math.abs(S.distance - puddleDist) < 5 && Math.abs(S.lat - puddleLat) < 0.5 && S.hydro <= 0){
       if (speedAbs > floats){
         S.hydro = clamp(0.45 + (speedAbs - floats) * 0.05, 0.45, 1.3);
@@ -757,7 +758,7 @@ function physics(dt){
   S.prevSpeedExt = S.speed;
 
   SMASH.step(dt);
-  if (typeof megaPhysics === "function") megaPhysics(dt);
+  WEA.tick(dt); if (typeof megaPhysics === "function") megaPhysics(dt);
   if (S.time - S.lastObjectiveAt > 0.25) updateObjective(false);
 }
 

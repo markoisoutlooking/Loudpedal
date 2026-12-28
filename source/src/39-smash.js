@@ -58,7 +58,7 @@ var SMASH = (() => {
   function burn(dt, E){
     const on = S.burnout;
     if (on){
-      const wet = S.cond === "rain" || S.cond === "storm" || S.cond === "snow";
+      const wet = WEA.wetHere() > .3 || WEA.cover() > .3;
       /* the wheels turn freely under power: revs follow the gas, not the road */
       const want = E.idle + (E.redline - E.idle) * clamp(0.30 + 0.56 * S.throttle, 0.3, 0.86) + Math.sin(S.time * 23) * 90;
       if (!S.fuelCut) S.rpm += (want - S.rpm) * (1 - Math.exp(-dt / 0.16));
