@@ -1,11 +1,3 @@
-<style>
-#hudNos{ position:relative; overflow:hidden; display:none; touch-action:none; }
-body.has-nos #hudNos{ display:block; }
-#hudNos i{ position:absolute; left:0; right:0; bottom:0; height:100%; background:#1d6fb8; opacity:.75; }
-#hudNos b{ position:relative; font-size:14px; font-weight:900; letter-spacing:.02em; color:#fff; }
-#hudNos.held{ border-color:#7fd0ff; } #hudNos.held i{ background:#39a9ff; opacity:1; }
-#hudNos.empty b{ color:var(--faint); }
-</style>
 <script>
 /* =====================================================================
    PERFORMANCE PARTS AND TUNING, per car. S.carTune[bodyIdx] =
@@ -28,7 +20,6 @@ var PARTS = {
   cool:  { name:"Cooling", cost:[800,1500], stages:["Bigger intercooler","Race radiator and oil cooler"], note:"Keeps power when the engine works hard, and stops it overheating." },
   e85:   { name:"Race fuel tune", cost:[700], hp:1, stages:["E85 fuel"], note:"5.5% more power. Pops more on lift-off." },
   meth:  { name:"Meth injection", cost:[1100], hp:1, stages:["Injection kit"], note:"Cools the intake for extra power until its tank is empty. Switch it on in More." },
-  nos:   { name:"Nitrous", cost:[1200,2600,4800], stages:["Small shot","Medium shot","Big shot"], note:"Adds an N2O button while you drive. Hold it with the gas down, or tap it once to leave it on. It refills slowly by itself." },
   box:   { name:"Gearbox", cost:[800,1900,4200], stages:["Short shifter","Sport gearbox","Race gearbox"], note:"Faster shifts. Each stage also lets you change the gearing more." },
   clutch:{ name:"Clutch and flywheel", cost:[600,1500], stages:["Sport clutch, light flywheel","Race clutch, lightest flywheel"], note:"The engine revs up quicker and the clutch wears more slowly." },
   diff:  { name:"Limited-slip diff", cost:[1100,2600], stages:["Sport diff","Adjustable race diff"], note:"Puts power down with less wheelspin and holds a slide better." },
@@ -64,7 +55,6 @@ var SET = {
   mix:    { name:"Fuel mix", part:"", def:100, unit:"%", lim:function(f){ return [85, 115 + 4 * (f.fuel || 0)]; } },
   cam:    { name:"Cam timing", part:"cams", def:0, unit:"°", need:"cams", lim:function(){ return [-10, 10]; } },
   rev:    { name:"Rev limit", part:"", def:100, unit:"%", lim:function(){ return [80, 100]; } },
-  shot:   { name:"Nitrous shot", part:"nos", def:50, unit:"", need:"nos", lim:function(){ return [0, 100]; } },
   launch: { name:"Launch revs", part:"", def:52, unit:"%", lim:function(){ return [25, 85]; } },
   final:  { name:"Final drive", part:"box", def:100, unit:"%", lim:by("box", pm(100, [6,12,20,25])) },
   spacing:{ name:"Gear spacing", part:"box", def:100, unit:"%", lim:by("box", pm(100, [0,4,8,12])) },
@@ -86,8 +76,8 @@ for (var gi = 1; gi <= 8; gi++) SET["g" + gi] = { name:"Gear " + gi, part:"box",
 var PRESETS = [
   { id:"std", name:"Standard", note:"Every setting back to normal.", set:{} },
   { id:"grip", name:"Corners", note:"Stiff, low, lots of downforce, leaned-in wheels.", set:{ stiff:78, height:22, wing:85, psi:33, bal:8, lock:55, bias:57, final:104, boost:108, camber:-26, toe:-2, thr:70 } },
-  { id:"drag", name:"Drag strip", note:"Hard launch, short gears, soft tires, upright wheels.", set:{ boost:140, timing:6, final:110, psi:27, stiff:35, wing:10, lock:90, launch:60, shot:85, camber:-6, toe:1, thr:90, tcs:30 } },
-  { id:"top", name:"Top speed", note:"Long gears, low and slippery.", set:{ boost:140, timing:5, final:88, wing:0, height:15, psi:35, shot:15, camber:-8, toe:0 } },
+  { id:"drag", name:"Drag strip", note:"Hard launch, short gears, soft tires, upright wheels.", set:{ boost:140, timing:6, final:110, psi:27, stiff:35, wing:10, lock:90, launch:60, camber:-6, toe:1, thr:90, tcs:30 } },
+  { id:"top", name:"Top speed", note:"Long gears, low and slippery.", set:{ boost:140, timing:5, final:88, wing:0, height:15, psi:35, camber:-8, toe:0 } },
   { id:"drift", name:"Drift", note:"Loose tail, locked diff, lots of front camber.", set:{ bal:45, lock:100, bias:48, psi:36, stiff:70, wing:20, final:108, boost:115, camber:-34, toe:-4, thr:85, tcs:30 } },
   { id:"rally", name:"Dirt and snow", note:"Soft, tall, low tire pressure, gentle throttle.", set:{ stiff:20, height:85, psi:26, bal:15, lock:65, wing:45, final:106, camber:-14, toe:1, thr:35, tcs:20 } }
 ];
@@ -103,6 +93,7 @@ function rec(i){
   ["own","fit","set"].forEach(function(k){ if (!t[k] || typeof t[k] !== "object") t[k] = {}; });
   if (!t.tires) t.tires = { street:1 };
   if (t.own.brake || t.fit.brake) splitBrakes(t);
+  if ("nos" in t.own || "nos" in t.fit) dropNitrous(t, i);
   if (!TIRES[t.tire] || !t.tires[t.tire]) t.tire = "street";
   return t;
 }
@@ -112,6 +103,12 @@ function splitBrakes(t){
   ["own","fit"].forEach(function(k){ var o = OLD_BRAKES[clamp(t[k].brake | 0, 0, 3)]; Object.keys(o).forEach(function(p){ t[k][p] = Math.max(t[k][p] || 0, o[p]); }); delete t[k].brake; });
   if ((t.fit.disc || 0) > (t.own.disc || 0)) t.fit.disc = t.own.disc || 0;
   if (t.set && typeof t.set.bias === "number" && !t.own.cal) delete t.set.bias;
+}
+/* nitrous is gone from the game. A save that had it gets back what it cost */
+function dropNitrous(t, i){
+  var k = { Exotic:3, Special:1.5, Sport:1.5 }[BODIES[i].tier] || 1, back = [0,1200,3800,8600][clamp(t.own.nos | 0, 0, 3)] * k;
+  delete t.own.nos; delete t.fit.nos; delete t.set.shot; if (t.wait) delete t.wait.nos;
+  if (back){ S.money += back; refreshMoneyUI(); }
 }
 function now(){ return rec(S.bodyIdx); }
 function range(t, k){ return SET[k].lim(t.fit, SET[k].part); }
@@ -152,7 +149,7 @@ function usefulSet(k, t){
 function fitTune(t){
   var f = t.fit, V = function(k){ return val(t, k); }, L = function(p, a){ return a[Math.min(f[p] || 0, a.length - 1)]; };
   var ev = eng().electric, M = S.mod, st = (V("stiff") - 50) / 50, h = (V("height") - 50) / 50, psi = V("psi") - 32,
-      b = (V("bias") - 58) / 12, lk = f.diff ? (V("lock") - 50) / 50 : 0, shot = V("shot") / 100, tim = ev ? 0 : V("timing"), mix = ev ? 100 : V("mix");
+      b = (V("bias") - 58) / 12, lk = f.diff ? (V("lock") - 50) / 50 : 0, tim = ev ? 0 : V("timing"), mix = ev ? 100 : V("mix");
   S.tireSet = t.tire; S.tirePressure = V("psi"); S.suspStiff = Math.max(0.01, V("stiff") / 100); S.suspHeight = V("height") / 100; S.aeroAngle = V("wing") / 100;
   S.turboSize = f.turbo === 1 ? 0 : f.turbo === 2 ? 2 : 1; S.intercooler = !!f.cool; S.e85 = !!f.e85 && !ev; S.methKit = !!f.meth; if (!f.meth || ev) S.methOn = false;
   S.crackleMap = ev ? 0 : f.ecu || 0; S.weightStage = f.weight || 0; S.rollCage = !!f.cage; S.harness = !!f.cage;
@@ -175,7 +172,6 @@ function fitTune(t){
   M.bal = V("bal") / 50; M.trail = 1 - b * 0.8; M.diff = L("diff", [1, 1.08, 1.15]) * (1 + lk * 0.40);
   M.aero = L("aero", [1, 1.5, 2.1, 2.8]); M.aeroDrag = L("aero", [1, 1.8, 2.8, 4]); M.drag = 1 + h * 0.04 + psi * -0.002;
   M.road = 1 - h * 0.03; M.rough = 1 + h * 0.09 - st * 0.08 - psi * 0.006;
-  M.nos = f.nos ? 1 + L("nos", [0, 0.20, 0.32, 0.48]) * (0.6 + 0.8 * shot) : 1; M.nosUse = 100 / (L("nos", [5, 5, 6, 7]) * (1.5 - shot));
   /* Dec 26: plugs, fuel, mounts, bracing, light wheels, driveshaft; camber, toe, throttle map, traction slip */
   if (!ev){ M.power *= L("ign", [1, 1.012, 1.025]) * L("fuel", [1, 1.008, 1.018]); M.heat = Math.max(0, M.heat - L("fuel", [0, 1.5, 3])); }
   M.shift *= L("mounts", [1, 0.9, 0.8]); M.trac *= L("mounts", [1, 1.02, 1.04]); M.rough *= L("mounts", [1, 1.04, 1.10]) * L("rims", [1, 1.01, 1.02]);
@@ -205,7 +201,6 @@ function absorb(){
 }
 function apply(){
   fitTune(now()); cur = S.bodyIdx; last = gifts();
-  document.body.classList.toggle("has-nos", S.mod.nos > 1); if (!(S.mod.nos > 1)) S.nosHeld = false;
 }
 /* saves from before parts were per car: every car you own keeps what you had bought */
 function migrate(){
@@ -341,7 +336,7 @@ function stats(t){
 /* ---------- changing things ---------- */
 function clone(t){ return JSON.parse(JSON.stringify(t)); }
 function withPart(p, n){ var t = clone(now()); if (p === "tire"){ t.tires[n] = 1; t.tire = n; } else t.fit[p] = n; return t; }
-function fitPart(p, n){ var t = now(); if (p === "tire"){ if (!t.tires[n]) return false; if (t.tire !== n) S.tireWear = 0; t.tire = n; } else { if (!owns(t, p, n)) return false; t.fit[p] = n; } delete waiting(t)[p]; if (p === "nos" && n) S.nos = 100; apply(); try{ refreshSpecs(); }catch(e){} return true; }
+function fitPart(p, n){ var t = now(); if (p === "tire"){ if (!t.tires[n]) return false; if (t.tire !== n) S.tireWear = 0; t.tire = n; } else { if (!owns(t, p, n)) return false; t.fit[p] = n; } delete waiting(t)[p]; apply(); try{ refreshSpecs(); }catch(e){} return true; }
 /* stages build on each other: the price of stage 3 includes stages you skipped */
 function costTo(p, n){ var t = now(), c = 0; if (p === "tire") return t.tires[n] ? 0 : price(p, n); if (owns(t, p, n)) return 0; if (PARTS[p].pick) return price(p, n); for (var i = (t.own[p] || 0) + 1; i <= n; i++) c += price(p, i); return c; }
 /* a part you buy goes on the shelf (t.wait says which are new) until someone puts it in the car */
@@ -354,34 +349,17 @@ function stock(p, n){
 function waiting(t){ t = t || now(); if (!t.wait || typeof t.wait !== "object") t.wait = {}; return t.wait; }
 function buy(p, n){
   if (!stock(p, n)) return false;
-  fitPart(p, n); if (p === "nos") S.nos = 100; if (typeof chirp === "function") chirp(2); return true;
+  fitPart(p, n); if (typeof chirp === "function") chirp(2); return true;
 }
 function setTo(k, v){ var t = now(), r = range(t, k); t.set[k] = clamp(Math.round(v), r[0], r[1]); apply(); }
 function preset(id){ var p = PRESETS.find(function(x){ return x.id === id; }); if (!p) return; now().set = Object.assign({}, p.set); apply(); }
-function max(){ var t = now(); Object.keys(PARTS).forEach(function(p){ var n = PARTS[p].stages.length; t.own[p] = PARTS[p].pick ? 3 : n; t.fit[p] = n; }); Object.keys(TIRES).forEach(function(s){ t.tires[s] = 1; }); t.tire = "slick"; S.nos = 100; apply(); }
+function max(){ var t = now(); Object.keys(PARTS).forEach(function(p){ var n = PARTS[p].stages.length; t.own[p] = PARTS[p].pick ? 3 : n; t.fit[p] = n; }); Object.keys(TIRES).forEach(function(s){ t.tires[s] = 1; }); t.tire = "slick"; apply(); }
 
 /* before a save is loaded: what the game started with is not this car's record, so sync must not write it over the save.
    While the page is still loading a timer can already have run apply() for the starter car. */
 function forget(){ last = null; }
 window.__tune = { hp:hp, power:power, inCar:inCar, carHp:carHp, forget:forget, PARTS:PARTS, TIRES:TIRES, SET:SET, PRESETS:PRESETS, now:now, rec:rec, range:range, val:val, owns:owns, useful:useful, usefulSet:usefulSet, costTo:costTo, buy:buy, stock:stock, waiting:waiting, price:price, fit:fitPart, withPart:withPart, set:setTo, preset:preset, engine:function(t){ return sandbox(t, eng); }, inside:sandbox,  stats:stats, curve:curve, gearSpeeds:gearSpeeds, partsBack:partsBack, sync:sync, apply:apply, max:max };
 
-/* ---------- the nitrous button, next to the indicators ---------- */
-var nb = document.createElement("button"); nb.className = "sig-btn"; nb.id = "hudNos"; nb.setAttribute("aria-label", "Nitrous, hold"); nb.innerHTML = "<i></i><b>N2O</b>"; $("signalPad").appendChild(nb);
-/* hold it, or tap once to leave it on until you tap again, lift off the gas or run out */
-var downAt = 0, latch = false;
-bindHold(nb, function(){ downAt = performance.now(); if (latch){ latch = false; S.nosHeld = false; downAt = 0; } else if (S.nos > 3) S.nosHeld = true; },
-  function(){ if (downAt && S.nosHeld && performance.now() - downAt < 260) latch = true; else S.nosHeld = latch = false; });
-window.addEventListener("keydown", function(e){ if (e.code === "KeyN" && !e.repeat && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && S.mod.nos > 1) S.nosHeld = true; });
-window.addEventListener("keyup", function(e){ if (e.code === "KeyN") S.nosHeld = false; });
-var was = false, lvl = -1;
-setInterval(function(){
-  if (!(S.mod.nos > 1)) return;
-  if (latch && (!S.nosHeld || S.throttle < 0.3 && !S.uiPaused)) S.nosHeld = latch = false;
-  var on = S.nosOn && !S.uiPaused, p = Math.round(S.nos);
-  if (on && !was){ S.shake = Math.max(S.shake, 0.22); }
-  if (p !== lvl){ lvl = p; nb.firstChild.style.height = p + "%"; nb.classList.toggle("empty", p < 4); }
-  was = on;
-}, 90);
 setInterval(sync, 1000);
 /* after the whole page has loaded: a timer can fire before the save is read on a slow phone, and the first car then loses its engine and parts */
 document.addEventListener("DOMContentLoaded", function(){ if (!last){ if (!S.carTune || !Object.keys(S.carTune).length) migrate(); apply(); } });
