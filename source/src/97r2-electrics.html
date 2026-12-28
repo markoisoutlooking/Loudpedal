@@ -20,6 +20,7 @@ var X = REAL, tell = X.tell, put = X.put;
 /* ---------- sizes: alternator amps and battery amp hours ---------- */
 function size(){
   var b = BODIES[S.bodyIdx] || {}, E = eng(), big = effMass() > 2600; if (E.electric) return { alt:130, ah:45, old:false, name:"Converter" };
+  if (onBike()) return X.old() ? { alt:38, ah:18, old:true, name:"Alternator" } : { alt:32, ah:9, old:false, name:"Alternator" };      /* on the end of the crank, and a battery you lift with one hand */
   if (X.old()) return { alt:E.cyl >= 8 ? 63 : 45, ah:55, old:true, name:"Alternator" };
   return { alt:big ? 200 : b.tier === "Exotic" ? 180 : E.cyl <= 4 ? 110 : 150, ah:E.diesel ? 95 : big ? 100 : E.cyl <= 4 ? 60 : 75, old:false, name:"Alternator" };
 }
@@ -32,7 +33,7 @@ var FUSE = {
   abs:{ a:25, name:"ABS", col:"#e8e8e8", sign:"The ABS lamp stays on." }, stop:{ a:10, name:"Brake lights", col:"#e2362b", sign:"The brake lights are out." }
 };
 var dead = function(k){ return !!(X.R && X.R.fuse.indexOf(k) >= 0); };
-function burn(k, why){ var r = X.R; if (!r || dead(k)) return false; if (k === "fan" && X.old() && S.temp > 0 && !electricFan()) return false; r.fuse.push(k); if (window.sfx) sfx("relay_click"); tell("fuse" + k, 5, "A fuse burned out. " + (why || FUSE[k].sign), true); if (X.byName.obd) X.byName.obd.look(); return true; }
+function burn(k, why){ var r = X.R; if (!r || dead(k) || onBike() && !BIKE_CARE.fuse(k)) return false; if (k === "fan" && X.old() && S.temp > 0 && !electricFan()) return false; r.fuse.push(k); if (window.sfx) sfx("relay_click"); tell("fuse" + k, 5, "A fuse burned out. " + (why || FUSE[k].sign), true); if (X.byName.obd) X.byName.obd.look(); return true; }
 function change(k){ var r = X.R; if (!r) return; r.fuse = r.fuse.filter(function(q){ return q !== k; }); }
 var electricFan = function(){ return !X.old() || !!eng().electric; };
 
@@ -42,11 +43,11 @@ function loads(r){
   if (on) add("ecu", E.diesel ? "Injection and computer" : z.old ? "Ignition" : "Computers and ignition", z.old ? 5 : E.diesel ? 26 : 17);
   if (on && !E.electric && !z.old) add("pump", "Fuel pump", dead("pump") ? 0 : 7);
   var li = headlightsOn(PX.dark) && (key || z.old && S.headlights === "on"); if (li){ add("lamps", "Headlights", (dead("lampL") ? 0 : 1) * (z.old ? 5 : 3) + (dead("lampR") || S.headlightOut ? 0 : 1) * (z.old ? 5 : 3) + 4); }
-  if (key && S.wipe) add("wiper", "Wipers", dead("wiper") ? 0 : (S.wipe > 1 ? 7 : 4) + 6 * r.frost); if (S.brake > .1 && key) add("stop", "Brake lights", dead("stop") ? 0 : z.old ? 4 : 1.5);
+  if (key && S.wipe) add("wiper", "Wipers", dead("wiper") ? 0 : (S.wipe > 1 ? 7 : 4) + 6 * r.frost); if (S.brake > .1 && key) add("stop", onBike() ? "Brake light" : "Brake lights", dead("stop") ? 0 : z.old ? 4 : 1.5);
   if (S.hazard || S.signal) add("blink", "Turn signals", z.old ? 3 : 1); if (S.honking) add("horn", "Horn", dead("horn") ? 0 : 8);
-  var cl = X.byName.climate, q = cl && cl.now ? cl.now : null; if (q && on){ add("blower", "Heater fan", dead("blower") ? 0 : 3 + 17 * q.fan * q.fan); add("glass", "Windshield heating", q.glass ? 14 : 0); add("ac", "A/C clutch", q.comp ? 4 : 0); add("seat", "Seat heating", X.D.cabin.seat * 2.4); if (q.ptc) add("ptc", "Electric heater", 24); }
+  var cl = X.byName.climate, q = cl && cl.now ? cl.now : null; if (q && on && !onBike()){ add("blower", "Heater fan", dead("blower") ? 0 : 3 + 17 * q.fan * q.fan); add("glass", "Windshield heating", q.glass ? 14 : 0); add("ac", "A/C clutch", q.comp ? 4 : 0); add("seat", "Seat heating", X.D.cabin.seat * 2.4); if (q.ptc) add("ptc", "Electric heater", 24); }
   var co = X.byName.cooling; if (co && co.fanOn && electricFan() && !dead("fan")) add("fan", "Cooling fan", co.fanOn > 1 ? 32 : 18);
-  if (S.look && S.look.glow && key) add("glow", "Light under the car", 3); if (key) add("radio", "Radio", dead("radio") ? 0 : 3); if (S.absPulse) add("abs", "ABS pump", dead("abs") ? 0 : 22);
+  if (S.look && S.look.glow && key) add("glow", "Light under the car", 3); if (key && !onBike()) add("radio", "Radio", dead("radio") ? 0 : 3); if (S.absPulse) add("abs", "ABS pump", dead("abs") ? 0 : 22);
   if (X.start.glow()) add("glowp", "Glow plugs", 75);
   return L;
 }

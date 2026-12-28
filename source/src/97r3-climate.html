@@ -37,7 +37,7 @@ var cool = X.sys("cooling", {
       /* hot air outside, and a radiator full of mud or snow */
       var heat = clamp((o - 27) / 14, 0, 1.4) * .10 + clamp((S.dirtLevel || 0) - .7, 0, .3) * .5; if (heat && S.temp > 88 && S.temp < 116 && S.load > .4) S.temp += d * heat;
       if (r.level < .75 && S.temp > 84) S.temp += d * .5 * (1 - r.level);
-      if (S.temp > boilAt(r) - 6){ r.level = Math.max(0, r.level - d * .012); tell("boil", 45, "The coolant is boiling out. Stop and let it cool.", true); if (r.level < .35 && !S.coolantLow) S.coolantLow = true; }
+      if (S.temp > boilAt(r) - 6 && !BIKE_CARE.air()){ r.level = Math.max(0, r.level - d * .012); tell("boil", 45, "The coolant is boiling out. Stop and let it cool.", true); if (r.level < .35 && !S.coolantLow) S.coolantLow = true; }
       r.coolAge = Math.min(3, r.coolAge + d * 1.1e-5 * (1 + (S.temp > 100 ? 3 : 0))); r.belt = Math.min(3, r.belt + d * 1.4e-5 * (1 + 1.5 * clamp(S.rpm / E.redline - .7, 0, .3) / .3)); if (r.coolAge > 1) r.level = Math.max(.3, r.level - d * 4e-6);
       if (r.belt > 1.35 && !S.beltBroken && Math.random() < d * .0012 * (r.belt - 1) * (S.rpm > E.redline * .7 ? 3 : 1)) __engine.snapBelt();
       if (r.belt > .85 && S.temp < 40 && X.start.just() && X.start.just().t < 4 && Math.random() < d * .7 && window.sfx) sfx("belt_chirp", { gain:.6 });
@@ -59,6 +59,7 @@ var isAC = function(){ return !X.old() && cab.ac; };
 X.sys("climate", {
   now:N,
   slow:function(d, r){
+    if (onBike()){ N.fan = N.heat = 0; N.comp = N.glass = N.ptc = false; r.frost = r.fog = 0; r.tCabin = X.air(); put("load", "ac", 0); chip("frost"); return; }      /* no cabin, no glass, no heater */
     var E = eng(), on = S.engineOn && !(S.cranking > 0), o = X.air(), t = r.tCabin, v = Math.abs(S.speed), EL = X.byName.electrics, want = cab.want, off = cab.mode === "off", top = S.topDown ? 1 : 0, water = E.electric ? 58 : S.temp;
     N.heat = clamp((water - 32) / 40, 0, 1); var err = want - t, need = clamp(Math.abs(err) / 9, .12, 1), icy = r.frost > .03 || r.fog > .12;
     N.glass = on && icy && !X.old() && !off; N.ptc = on && !X.old() && (E.diesel || E.electric) && err > 5 && water < 60 && !off; var glassWish = cab.mode === "glass" || cab.mode === "auto" && icy;
