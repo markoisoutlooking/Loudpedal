@@ -74,14 +74,15 @@ var FALLS = (() => {
   const vx = o => { let a = 0; for (let i = 0; i < COUNT; i++) a += o.u[i] * KG[i]; return a / ALL; }, mid = o => { let a = 0; for (let i = 0; i < COUNT; i++) a += o.x[i] * KG[i]; return a / ALL; }, stir = o => { let a = 0; for (let i = 0; i < COUNT; i++) a += (o.u[i] * o.u[i] + o.v[i] * o.v[i]) * KG[i]; return Math.sqrt(a / ALL); };
 
   /* ---- on the bike: the pose for hands on the bars and feet on the pegs. Metres from the rear axle ---- */
-  const SEAT = { superbike:{ hip:[.38, .93], t:.86, hand:[1.05, .94], foot:[.47, .49], mid:.705 }, cruiser:{ hip:[.42, .79], t:.17, hand:[.98, 1.10], foot:[1.02, .43], mid:.84 } };
+  const sport = style => { const B = BIKES.of(style); return !B || !!B.sport; };
+  function seat(style){ const B = BIKES.of(style) || BIKES.of("superbike"), J = B.pose({ tuck:B.sport ? .27 : .14, down:0 }); return { hip:[J.hip[0], J.hip[1] - .03], t:J.lean, hand:J.hand, foot:[J.far[0] + (B.sport ? .06 : -.02), J.far[1] + .025], mid:B.B[0] / 2 }; }      /* from the bike's own pose (61i, 61j), so any bike seats its rider right */
   function two(ax, ay, bx, by, l1, l2, s){ const dx = bx - ax, dy = by - ay, d = clamp(Math.hypot(dx, dy), .06, (l1 + l2) * .998), a = Math.atan2(dx, -dy), q = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), e = Math.PI - Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1)); return [a + s * q, e]; }
-  function riding(style){ const s = SEAT[style] || SEAT.superbike, [hx, hy] = s.hip, t = s.t, nx = hx + Math.sin(t) * TRUNK, ny = hy + Math.cos(t) * TRUNK, l = two(hx, hy, s.foot[0], s.foot[1], THIGH, SHIN, 1), a = two(nx, ny, s.hand[0], s.hand[1], UPPER, FORE, -1); return { p:[t, style === "superbike" ? -.5 : -.1, l[0] + t, l[1], l[0] + t, l[1], a[0] + t, a[1], a[0] + t, a[1]], x:hx - s.mid, y:hy }; }
+  function riding(style){ const s = seat(style), [hx, hy] = s.hip, t = s.t, nx = hx + Math.sin(t) * TRUNK, ny = hy + Math.cos(t) * TRUNK, l = two(hx, hy, s.foot[0], s.foot[1], THIGH, SHIN, 1), a = two(nx, ny, s.hand[0], s.hand[1], UPPER, FORE, -1); return { p:[t, sport(style) ? -.5 : -.1, l[0] + t, l[1], l[0] + t, l[1], a[0] + t, a[1], a[0] + t, a[1]], x:hx - s.mid, y:hy }; }
 
   /* ---- which fall it is ---- */
   function kind(o){
     const v = o.v; if (v < 4.2) return "tip"; if (o.air) return "land"; if (o.front) return "over";
-    if (o.lock) return o.grip > .82 && !o.lean && BODIES[S.bodyIdx].style === "superbike" && v > 8 ? "over" : "low";      /* a locked front wheel: with grip and upright the tail comes up, else it folds under */
+    if (o.lock) return o.grip > .82 && !o.lean && sport(BODIES[S.bodyIdx].style) && v > 8 ? "over" : "low";      /* a locked front wheel: with grip and upright the tail comes up, else it folds under */
     if (o.caught) return "high"; return "low"; }
   /* what was hit, from the thing itself */
   const what = c => !c ? "" : c.kind === "wreck" || c.style === undefined && c.kind ? "thing" : /truck|bus|box|semi|firetruck|ambulance|van/.test(c.style || c.kind || "") ? "truck" : "car";
@@ -90,7 +91,7 @@ var FALLS = (() => {
   /* o: { kind, v (before), after (of the bike once it has hit), dir, what, rel, side, seed, lot, quiet } */
   function start(o){
     const style = BODIES[S.bodyIdx].style, k = o.kind, v = Math.max(k === "tip" ? .2 : 3, o.v), dir = o.dir < 0 ? -1 : 1, R = riding(style), man = place(body(), R.p, R.x, R.y);
-    const mu = snow() ? .24 : (style === "superbike" ? .43 : .55) * (slick() ? .80 : loose() ? 1.15 : 1), muMan = snow() ? .32 : (slick() ? .55 : loose() ? .62 : .68);
+    const mu = snow() ? .24 : (sport(style) ? .43 : .55) * (slick() ? .80 : loose() ? 1.15 : 1), muMan = snow() ? .32 : (slick() ? .55 : loose() ? .62 : .68);
     const harm = window.HARM || typeof HARM === "object" && HARM, r = harm && !o.quiet ? harm.take(Object.assign({ kind:k, v, what:o.what || (k === "over" ? "road" : ""), rel:o.rel, side:dir, wet:slick() || snow(), dirt:loose(), seed:o.seed, lot:o.lot, force:o.force })) : null;
     const v1 = k !== "over" ? v : o.what ? clamp(o.after === undefined ? v * .25 : o.after, 0, v) : v * .84, long = v1 / mu / G, film = Math.min(1, 2.5 / Math.max(.1, long));      /* film: how much of the real time is shown */
     const w = { fall:k, kind:"spin", t:0, dur:9, up:0, v0:v, dir, turns:0, side:clamp(S.latVel || 0, -3, 3) * .5 + dir * .4, yaw0:S.yaw || 0, yaw:clamp(S.yaw || 0, -.8, .8), ang:0, hop:0, beat:0, from:S.damage, style, man, r, phase:"fall", pt:0, seed:o.seed || Math.random() * 99, face:1, mate:0,
@@ -203,5 +204,5 @@ var FALLS = (() => {
   /* off a ramp and down again: crooked, or with the brake or the bars held over */
   function landed(v, flips, clean){ const risk = S.assist === "casual" ? .3 : 1, bad = (!clean && flips > .18 ? 1 : 0) + (S.brake > .4 ? .55 : 0) + clamp((Math.abs(S.steer) - .25) * 1.3, 0, .6); return Math.random() < bad * risk ? { kind:"land", v, dir:Math.sign(S.steer) || 1 } : null; }
 
-  return { H, N, D, KN, AN, KF, AF, EN, WN, EF, WF, COUNT, FAT, M, P, body, place, read, riding, kind, what, start, core, watch, landed, floor, mid, stir, loose, slick, snow, tick, SEAT };
+  return { H, N, D, KN, AN, KF, AF, EN, WN, EF, WF, COUNT, FAT, M, P, body, place, read, riding, kind, what, start, core, watch, landed, floor, mid, stir, loose, slick, snow, tick };
 })();
