@@ -504,6 +504,7 @@ const TAKE = window.TAKE = (() => {
     const t = own();
     if (lock){ if (t.throttle < .05) lock = false; else t.throttle = 0; }
     if (S.pull || S.help || window.ROADSIDE && ROADSIDE.stopping()) t.throttle = 0;
+    if (S.pull && S.pull.roll) t.clutch = 1;              /* it drives itself to a spot: the foot is on the clutch */
     return t;
   };
   function letGo(){
@@ -772,7 +773,7 @@ function physicsCore(dt){
   }
   /* friction + pumping loss = engine braking when you lift off */
   const friction = S.engineOn
-    ? 10 + 14*wBear + S.rpm*(0.0055*(E.rub || 1) + 0.0035*(S.cold || 0)) + (autoThrottle < 0.05 ? S.rpm*0.011 : 0)
+    ? engLoss(E, S.rpm) + 14*wBear + S.rpm*0.0035*(S.cold || 0) + (autoThrottle < 0.05 ? S.rpm*0.011 : 0)
     : 26 + S.rpm*0.02;
 
   /* clutch torque transfer (slip across the plates) */
