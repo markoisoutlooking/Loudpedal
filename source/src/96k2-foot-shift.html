@@ -1,0 +1,67 @@
+<!-- ============ 96k2: A MOTORCYCLE'S GEAR LEVER ============
+     A bike has no H gate and no reverse. The gears sit in one row, 1 N 2 3 4 5 6,
+     and the left foot moves them one at a time: toe up for the next one, toe down
+     for the one below. FOOT holds the rules and the art; the lever itself, its
+     touches and its clutch live in 96c-realism.html with the car's.
+
+     up(g), down(g)  the gear a push up or down gives, or null at the end of the row.
+                     Standing still, a push up from 1st stops in neutral, as most
+                     bikes are built to; rolling, it goes straight to 2nd.
+     Automatic: a bike that shifts itself still has no reverse, only N and D. -->
+<script>
+(function(){
+"use strict";
+var rolling = function(){ return Math.abs(S.speed) > 1; };
+function up(g, n){ return g === 1 ? (rolling() ? 2 : 0) : g === 0 ? 2 : g < n ? g + 1 : null; }
+function down(g){ return g === 1 ? null : g === 0 || g === 2 ? 1 : g - 1; }
+/* the row as it is painted on the left, top to bottom; cell(y) is the gear under a touch at y (0 to 1) */
+function row(n){ var a = []; for (var g = n; g > 1; g--) a.push(g); return a.concat(0, 1); }
+function cell(y, n){ var a = row(n); return a[Math.max(0, Math.min(a.length - 1, Math.floor(y * a.length)))]; }
+var LADDER = 25 / 98;                                                   /* the part of the plate the row takes, from the left */
+
+var W = 196, H = 136, PX = 172, PY = 68, REACH = 80, bases = {}, arms = {}, was = "";
+var LOOK = {
+  superbike:{ plate:"carbon", arm:"black", peg:"steel" },
+  cruiser:  { plate:"chrome", arm:"chrome", peg:"rubber" } };
+function paint(o){
+  var K = CONTROLS.kit, M = K.M, Q = K.Q, T = LOOK[o.style] || LOOK.superbike, id = [o.style, o.g, o.up, o.down, o.n].join(); if (bases[id]) return bases[id]; if (Object.keys(bases).length > 30) bases = {};
+  var p = new K.Pic(W, H), sport = T.plate === "carbon", out = K.box(W / 2, H / 2, W / 2 - .5, H / 2 - .5, 16), inn = K.box(W / 2, H / 2, W / 2 - 4, H / 2 - 4, 13), a = row(o.n), h = (H - 20) / a.length, i, y, on;
+  p.shape(out, sport ? M.dark : M.steel, { soft:4, chrome:!sport, flat:.4 });
+  p.shape(inn, sport ? M.carbon : M.black, { soft:3, flat:sport ? .4 : .34, tex:sport ? K.weave : function(x, y){ return (y >> 3) % 3 === 0 ? -.12 : (y >> 3) % 3 === 1 ? .05 : 0; }, ink:.5 });
+  /* the row of gears: a slim display let into the plate */
+  p.shape(K.box(28, H / 2, 17.5, H / 2 - 8, 6), M.slot, { soft:3, inset:1, flat:.16, pop:1.1 });
+  for (i = 0; i < a.length; i++){ y = 10 + h * (i + .5); on = a[i] === o.g; var green = a[i] === 0;
+    if (on){ p.glow(K.box(28, y, 13, h / 2 - 2, 3), green ? K.GREEN : K.AMBER2, 5, .6); p.shape(K.box(28, y, 14.5, h / 2 - 1, 3), M.black, { soft:2, flat:.44 }); }
+    K.say(p, a[i] || "N", 28, y, Math.min(17, h * .98), on ? green ? { c:[190, 255, 205], low:K.GREEN, lit:K.GREEN } : { c:[255, 232, 160], low:K.AMBER2, lit:K.AMBER2 } : { c:green ? [96, 150, 112] : [138, 146, 158], low:null }); }
+  /* the opening the lever works in: a curved slot round its shaft */
+  var arc = function(x, y){ var dx = PX - x, dy = y - PY, r = Math.hypot(dx, dy), t = Math.max(-.46, Math.min(.46, Math.atan2(dy, dx))); return Math.hypot(PX - Math.cos(t) * REACH - x, PY + Math.sin(t) * REACH - y) - 7; };
+  p.shape(function(x, y){ return arc(x, y) - 2.2; }, M.steel, { soft:2, chrome:1, dim:sport ? .62 : 1 }); p.shape(arc, M.slot, { soft:4, flat:.12, inset:1, pop:1.2, ink:0 });
+  /* bolts of the engine cover */
+  [[184, 14], [184, H - 14], [156, 14], [156, H - 14]].forEach(function(q){ K.screw(p, q[0], q[1]); });
+  /* what the next push gives */
+  [[o.up, 16, -1], [o.down, H - 16, 1]].forEach(function(q){ var g = q[0], cy = q[1], d = q[2], x0 = 112, col = g === null ? [70, 76, 86] : g === 0 ? K.GREEN : [255, 200, 90];
+    p.fill(K.poly([[x0 - 8, cy - d * 4], [x0 + 8, cy - d * 4], [x0, cy + d * 5.5]], .6), [0, 0, 0], .7); p.fill(K.poly([[x0 - 7, cy - d * 4], [x0 + 7, cy - d * 4], [x0, cy + d * 4.5]], .6), col, g === null ? .6 : 1);
+    if (g !== null) K.say(p, g || "N", 131, cy, 19, { c:g ? K.WHITE : [190, 255, 205], low:g ? K.GREY : K.GREEN }); });
+  return bases[id] = p.done(); }
+function arm(o){                                                        /* the lever at one of its positions, drawn fresh so its light stays put */
+  var K = CONTROLS.kit, M = K.M, T = LOOK[o.style] || LOOK.superbike, st = Math.round(o.y * 7), id = [o.style, st, o.bad].join(); if (arms[id]) return arms[id];
+  var p = new K.Pic(W, H), t = st / 7 * .3, at = function(r, off){ return [PX - Math.cos(t) * r - Math.sin(t) * (off || 0), PY + Math.sin(t) * r - Math.cos(t) * (off || 0)]; }, chrome = T.arm === "chrome", m = chrome ? M.steel : M.dark, q = at(REACH), k = at(REACH * .55, 3), e = at(12), i, a;
+  var body = K.any([K.cap(PX, PY, k[0], k[1], 9, 6), K.cap(k[0], k[1], q[0], q[1], 6, 5)]);
+  p.shadow(body, 3, 7, 8, .6); p.shape(body, m, { soft:chrome ? 4 : 5, chrome:chrome, flat:.46, pop:1, rim:.5 });
+  if (!chrome){ var s0 = at(24, 1), s1 = at(REACH - 22, 2); p.shape(K.cap(s0[0], s0[1], s1[0], s1[1], 2.6, 2), M.slot, { soft:2, inset:1, flat:.24, ink:0 }); }
+  /* the clamp on the shaft */
+  p.shape(K.circ(PX, PY, 13), m, { soft:4, chrome:chrome, flat:.44, pop:1 }); p.shape(K.circ(PX, PY, 7), M.steel, { soft:2, chrome:1 }); p.shape(K.circ(PX, PY, 4), M.slot, { soft:2, inset:1, flat:.2 });
+  for (i = 0; i < 12; i++){ a = i * .5236 + t; p.rect(PX + Math.cos(a) * 5.4 - .5, PY + Math.sin(a) * 5.4 - .5, 1, 1, [20, 24, 30], .8); }
+  /* the toe peg, seen end on: a ribbed rubber or knurled alloy barrel */
+  var R = 17, ribs = function(x, y){ var b = Math.atan2(y / K.Q - q[1], x / K.Q - q[0]), r = Math.hypot(x / K.Q - q[0], y / K.Q - q[1]); return r > R - 5 ? Math.sin((b - t) * 18) > 0 ? .1 : -.16 : 0; };
+  p.shadow(K.circ(q[0], q[1], R), 3, 7, 8, .66); p.shape(K.circ(q[0], q[1], R), o.bad ? M.red : M.rubber, { soft:6, flat:.44, pop:1.1, tex:ribs, rim:.5 });
+  p.shape(K.circ(q[0], q[1], R - 6), T.peg === "steel" ? M.steel : M.black, { soft:T.peg === "steel" ? 4 : 3, flat:.52, chrome:T.peg !== "steel" ? 0 : 0, pop:1 });
+  p.shape(K.circ(q[0], q[1], 4), M.slot, { soft:2, inset:1, flat:.2 }); p.shine(function(x, y){ return Math.max(K.circ(q[0], q[1], R - 1.5)(x, y), y - q[1] + 6); }, q[1] - R, q[1] - 2, .22);
+  return arms[id] = p.done(); }
+/* o: style, n gears, g the gear that is in, up, down, y how far the lever is pushed (-1 up to 1 down), bad = just refused */
+function draw(cv, c, o){
+  var Q = CONTROLS.kit.Q; if (cv.width !== W * Q || cv.height !== H * Q){ cv.width = W * Q; cv.height = H * Q; }
+  c.setTransform(Q, 0, 0, Q, 0, 0); c.imageSmoothingEnabled = false; c.clearRect(0, 0, W, H); [paint(o), arm(o)].forEach(function(im){ c.drawImage(im, 0, 0, W, H); }); }
+window.FOOT = { up:up, down:down, row:row, cell:cell, LADDER:LADDER, draw:draw, fresh:function(){ bases = {}; arms = {}; } };
+})();
+</script>
