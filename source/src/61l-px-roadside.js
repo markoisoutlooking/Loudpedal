@@ -46,7 +46,7 @@ function rsPuppet(c, x, y, K, o, m, t){
   const wk = o.walk !== undefined, step = o.walk || m.step || 0; z.b += ((wk ? 1 : 0) - z.b) * e(10); z.f += (o.dir - z.f) * e(12); z.k += ((o.kneel ? 1 : 0) - z.k) * e(6); z.lean += ((o.lean || 0) + (o.kneel ? .2 : 0) - z.lean) * e(7); z.look += ((o.look || 0) - z.look) * e(6);
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), b = z.b, gait = Math.cos(step * Math.PI * 2), P = R.rig(mix(mix([-.2, 50], [0, 48.4 + Math.cos((step - .3) * Math.PI * 4) * 1.1], b), [-1, 27], z.k), z.lean + .06 * b, Math.sin(t * 1.9) * .3);
   z.near = mix(z.near, o.near || (wk ? P.swing(P.shN, -.42 * gait) : [-1, 47.6]), e(wk ? 18 : 10)); z.far = mix(z.far, o.far || (wk ? P.swing(P.shF, .42 * gait) : [7, 47.8]), e(wk ? 18 : 10));
-  P.fN = mix(mix([-2.8, 4, 0], R.foot(step), b), [15, 4, 0], z.k); P.fF = mix(mix([5.4, 4, 0], R.foot(step + .5), b), [-21, 6, 1.15], z.k); P.near = z.near; P.far = z.far; P.tip = z.lean * .5 + z.look; P.fistN = !!(m.has || m.busy); P.fistF = !!m.busy; P.who = m.crew ? "crew" : "driver"; P.bright = true; if (m.crew) P.rag = .05;
+  P.fN = mix(mix([-2.8, 4, 0], R.foot(step), b), [15, 4, 0], z.k); P.fF = mix(mix([5.4, 4, 0], R.foot(step + .5), b), [-21, 6, 1.15], z.k); P.near = z.near; P.far = z.far; P.tip = z.lean * .5 + z.look; P.fistN = !!(m.has || m.busy); P.fistF = !!m.busy; P.who = m.who || (m.crew ? "crew" : "driver"); P.bright = true; if (m.crew) P.rag = .05;
   const face = (z.f < 0 ? -1 : 1) * Math.max(.4, Math.abs(z.f)); return R.body(c, x, y, K, face, P, o.held && (g => { c.save(); c.scale(1 / (face * K), 1 / K); c.translate(-x, -y); c.imageSmoothingEnabled = false; o.held(x + g[0] * K * face, y - g[1] * K, z.f < 0 ? -1 : 1); c.restore(); }));
 }
 /* an orange beacon that turns */

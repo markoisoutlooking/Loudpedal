@@ -50,9 +50,19 @@ function tape(c, E, l, x, y, k, t){ if (!L.has("f4_film")) return; var z = E.z, 
 function marshal(c, E, l, x, y, k, t){ if (!L.has("marshal1_flag")) return; var near = Math.abs(x - E.VW * .4) < E.VW * .6 && Math.abs(S.speed || 0) > 3, q = near ? (k & 1 ? "marshal1_flag" : "marshal2_flag") : "marshal1_idle"; L.draw(c, q, L.at(q, t + k), x + 24 * E.z, y + 1, E.ppm * .88, { night:E.G.lit > .5 }); }
 P.people.anim = spot; P.crowd.anim = group; P.tape.anim = tape; P.marsh.anim = marshal;
 L.live = function(m){ return m === "crowd" ? L.pack("fans") : L.pack("street"); };
-/* ---- crossing the street ---- */
+/* ---- crossing the street ----
+   v.side: seen from the side (rear camera). A picture that is still being unpacked: the last one of the same person.
+   No pictures at all yet: the painted puppet of the shops walks for them, never a figure of blocks */
+function id(p){ return "s" + CR[Math.floor((p.phase || 0) * 7919) % 10] + "_"; }
 L.ped = function(c, x, y, p, ppm, v, run){
-  if (!L.has("s0_to")) return false; var w = CR[Math.floor((p.phase || 0) * 7919) % 10], t = S.time || v.now, k = p.state !== "cross" || p.still ? "s" + w + "_two" : "s" + w + ((p.to || 0) < p.lat ? "_away" : "_to"); return L.draw(c, k, L.at(k, t * (run ? 1.9 : 1) + p.phase), x, y, ppm, { night:v.night, dy:p.jump ? Math.sin(Math.min(1, p.jt / .5) * Math.PI) * .30 * ppm : 0 }); };
+  var t = S.time || v.now, go = p.state === "cross" && !p.still, up = (p.to || 0) < p.lat, dy = p.jump ? Math.sin(Math.min(1, p.jt / .5) * Math.PI) * .30 * ppm : 0, k = id(p) + (!go ? "two" : v.side ? "walk" : up ? "away" : "to");
+  if (L.ready(k)) p.pic = k; else if (p.pic && L.ready(p.pic)) k = p.pic; else return puppet(c, x, y - dy, p, ppm, t, go, up);
+  return L.draw(c, k, L.at(k, t * (run ? 1.9 : 1) + p.phase), x, y, ppm, { night:v.night, dy:dy, flip:!!v.side && go && up }); };
+function puppet(c, x, y, p, ppm, t, go, up){
+  if (typeof rsPuppet !== "function" || !window.SHOP_ROOM || !SHOP_ROOM.atlas()) return false; c.fillStyle = "rgba(6,8,12,.30)"; c.beginPath(); c.ellipse(x, y, .24 * ppm, .06 * ppm, 0, 0, 7); c.fill();
+  return rsPuppet(c, x, y, 1.72 * ppm / 100, { dir:up ? -1 : 1, walk:go ? t * 1.1 + p.phase : undefined }, p.man || (p.man = { who:["street", "old", "driver"][Math.floor(p.phase * 7919) % 3] }), t); }
+/* unpack the pictures of the people ahead before they come into view */
+L.on(function(layer){ if (layer === "back") (S.peds || []).forEach(function(p){ if (Math.abs(p.dist - S.distance) < 140){ var b = id(p); L.want(b + "two", b + "to", b + "away"); } }); });
 /* ---- the car meet ---- */
 var flash = 0;
 L.on(function(layer, c, v, hero){
