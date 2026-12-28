@@ -153,7 +153,7 @@ function physics(dt){
     } else S.ghostDist = 0;
   }
 
-  HARM.feel(dt); HARM.step(dt);                                  /* what still hurts: 39a */
+  PAIN.step(dt); HARM.step(dt);  /* what still hurts: 39a, 39d */
   if (S.wreck) SMASH.core(dt); else physicsCore(dt);
   /* staged: an automatic is held on the line until you press the gas */
   if (S.auto && S.throttle < 0.10 && Math.abs(S.distance - (S.d0 || 0)) < 3 &&
