@@ -12,7 +12,7 @@ frame.addEventListener("load", async function(){
     for (let i = 0; i < 100; i++){ try { if (run("typeof S !== 'undefined' && !!window.__tune && !!window.HOSPITAL && !!window.REAL")) break; } catch (error) {} await new Promise(r => setTimeout(r, 50)); }
     /* every kind of fall, on both bikes: the rider comes off, nothing floats or stretches, and it ends with them back on the bike */
     const bad = JSON.parse(run(`(() => { const out = []; HARM.wipe(); S.mode = "highway"; S.cond = "day";
-      for (const style of ["superbike", "cruiser"]) for (const [kind, mph, what] of [["low",30],["low",90],["high",35],["high",75],["over",30],["over",60],["over",45,"car"],["land",40],["tip",2]]) for (let seed = 1; seed < 4; seed++){
+      for (const style of BODIES.filter(b => b.bike).map(b => b.style)) for (const [kind, mph, what] of [["low",30],["low",90],["high",35],["high",75],["over",30],["over",60],["over",45,"car"],["land",40],["tip",2]]) for (let seed = 1; seed < 4; seed++){
         equipBody(BODIES.findIndex(b => b.style === style), true); SMASH.reset(); HARM.heal(); const v = mph / 2.237, name = style + " " + kind + " " + mph + (what ? " into a " + what : "") + " #" + seed; S.speed = v; S.distance = 500; S.lat = 0;
         const w = FALLS.start({ kind, v, dir:1, seed, what:what || "", after:what ? v * .1 : undefined, quiet:1 }); w.r = { sev:1, care:0, died:false, inj:[] }; let t = 0, off = 0, phases = {}, high = 0;
         while (!w.done && t < 20){ FALLS.core(1 / 60, w); t += 1 / 60; phases[w.phase] = 1; const m = w.man, gap = Math.abs(FALLS.mid(m) - (S.distance - w.x0)); off = Math.max(off, gap); high = Math.max(high, Math.max(...m.y));

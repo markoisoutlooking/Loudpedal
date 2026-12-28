@@ -52,7 +52,7 @@ var KIND = ["foot", "car", "race", "superbike", "cruiser"], first = 95000;
 function id(as){ var n = KIND.indexOf(as); if (n < 0) n = 0; if (made[n]) return made[n]; if (!window.FOLK || !window.SHOP_ROOM || !SHOP_ROOM.atlas || !SHOP_ROOM.atlas()) return null; var k = "folk" + (first + rev * KIND.length + n); FOLK.add(k, dress(KIND[n])); FOLK.tidy(k); return made[n] = k; }
 var RACES = /^(airace|autocross|championship|drag|drift|hill|pinkslip|rally|runway|stunt|tandem|topspeed)$/;
 /* show: the screen of 96h8 says for a moment how to dress */
-function now(){ if (api.show) return api.show; var b = BODIES[S.bodyIdx]; return onBike(S.bodyIdx) ? b.style : RACES.test(S.mode) ? "race" : "car"; }
+function now(){ if (api.show) return api.show; var b = BODIES[S.bodyIdx]; return onBike(S.bodyIdx) ? BIKES.of(b.style).dress : RACES.test(S.mode) ? "race" : "car"; }
 
 /* ---------- painted on top of the finished parts, in the dots of the sheet: the head is about 64 wide and 78 high ---------- */
 var rgb = function(h){ return [1, 3, 5].map(function(i){ return parseInt(h.substr(i, 2), 16); }); }, sh = function(h, k){ return "rgb(" + rgb(h).map(function(v){ return Math.max(0, Math.min(255, Math.round(v * k + (k > 1 ? (k - 1) * 26 : 0)))); }).join() + ")"; };
