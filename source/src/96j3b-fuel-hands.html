@@ -1,0 +1,224 @@
+<script>
+/* =====================================================================
+   FUELING BY HAND at the gas station (96j the rules, 96j3 the picture).
+     FUEL_DOOR.of(r)      where this body has its filler and what covers it.
+                          r: what 96j3 car() answers, in its dots
+     FUEL_DOOR.paint(...) draws it, from shut to open
+     FUEL_HANDS(K)        the work itself. K is what 96j3 hands over. One finger
+                          does each step (the moves are in 97t0-hands)
+   A new body gets a line in AT.
+   ===================================================================== */
+window.FUEL_DOOR = (function(){
+"use strict";
+var TAU = Math.PI * 2, INK = "#0c0e13";
+/* where: from the rear (r) or front (f) wheel, how far in front of it, how far under the belt line, in metres. Then what covers it:
+   flap (nothing written: a door in body color) - flip (a chrome lid that flips up) - twist (a flat race cap) - tank (a screw cap on the tank itself) - hatch (a black plate of a bus).
+   1 at the end: newer cars have no cap behind the door, only a lid the nozzle pushes in.
+   Every place was looked for in the painted body, clear of windows, edges, seams and the wheel arch, and never on a door. A body that isn't here gets the first line */
+var AT = {
+  "":["r", .30, .36], truck:["m", .46, .47, "tank"], bus:["r", .93, .74, "hatch"], foodtruck:["r", .66, .77],
+  hatch:["r", .26, .40], coupe:["r", .30, .34], muscle:["r", .14, .45, "flip"], supercar:["r", .08, .17], pickup:["r", .56, .74], jdm:["r", .26, .39],
+  police:["r", .26, .42], lowrider:["r", .18, .41], monster:["r", .82, 1.18], sedan:["r", .19, .30], wagon:["r", -.08, .44], crossover:["r", .09, .33, "", 1],
+  suv:["r", -.16, .65], minivan:["r", .02, .43], van:["f", -1.18, .47], taxi:["r", .15, .41], pickup2:["r", .69, .53], van2:["f", -1.18, .53], drift:["r", .33, .34],
+  gt:["f", -.31, .38], track:["r", .04, .25, "twist"], vanta:["r", .05, .05], hyperion:["r", .05, .16], kei:["r", .03, .47], classic:["r", .11, .29, "flip"],
+  roadster:["r", .22, .34], rally:["r", .04, .35], luxury:["r", .23, .49, "", 1], perfwagon:["r", .30, .31], evhatch:["r", .37, .33], driftpickup:["r", .67, .36],
+  buggy:["f", -.66, .22, "flip"], armored:["r", -.15, .70], limo:["r", .29, .26], trackhyper:["r", .04, .17, "twist"], evhyper:["r", .05, .16],
+  vintage:["r", .14, .51, "flip"], muscle_drop:["r", .03, .41, "flip"], muscle_long:["r", .36, .51, "flip"], muscle_quarter:["r", .20, .35, "twist"],
+  muscle_mk2:["r", .26, .39], pickup_street:["r", .78, .56], pickup_crew:["r", .38, .80, "", 1], pickup_ridge:["r", .54, .85], pickup_volt:["f", -.05, .32],
+  jdm_tour:["r", .11, .38], jdm_sprint:["r", .26, .38], jdm_attack:["r", .11, .31, "twist"], jdm_neo:["r", .30, .28], supercar_aperta:["r", .08, .17],
+  supercar_gara:["r", .04, .18, "twist"], supercar_terra:["r", .16, .26], supercar_elettra:["r", .15, -.15], gt_cabrio:["f", -.31, .38], gt_brake:["r", .34, .47],
+  gt_four:["r", .05, .41], gt_ring:["f", -.42, .40, "twist"], hatch_cabrio:["r", .26, .39], hatch_estate:["r", .29, .38], hatch_pick:["r", .26, .40],
+  hatch_cup:["r", .26, .36]
+};
+/* the tank caps of the bikes, in the metres of 61j. key: a lid with a lock. screw: a cap that screws off. door: a lid you press, with the cap under it */
+var CAP = { race:[.90, 1.035, "key"], endurance:[.86, 1.075, "key"], fighter:[.87, 1.06, "key"], bobber:[1.0, 1.012, "screw"], bagger:[1.02, .99, "door"], chopper:[.95, 1.10, "screw"] };
+var bodyNow = function(){ return BODIES[S.bodyIdx] || BODIES[0]; };
+function of(r, L, PM){
+  var b = bodyNow(), B = BIKES.of(b.style); if (B){ var K = BIKES.KIND[b.style], c = CAP[K.look] || CAP[K.sport ? "race" : "bobber"], k = L / K.len; return { x:(c[0] - K.x0) * k, y:c[1] * k, k:c[2], bike:1 }; }
+  var a = AT[b.style] || AT[b.style.split("_")[0]] || AT[""], k = a[3] || "flap", up = k === "tank" || b.style === "bus";      /* the truck and the bus: up from the road */
+  return { x:a[0] === "m" ? r.wxR + (r.wxF - r.wxR) * a[1] : (a[0] === "f" ? r.wxF : r.wxR) + a[1] * PM, y:up ? a[2] * PM : r.beltY - a[2] * PM, k:eng().electric && k !== "hatch" ? "flap" : k, no:!!a[4], low:k === "tank" };
+}
+var S0 = 5.3;      /* half a door, in dots: 19 cm */
+/* door: 0 shut to 1 open. cap: { off: 0 to 1, rot }. o: { ev, dsl, col, shade, n: night, t: time, lamp } */
+function paint(g, x, y, d, st, o){
+  var sh = o.shade, col = typeof o.col === "string" && o.col[0] === "#" ? o.col : "#8a9099", R = function(a, b, w, h, f){ g.fillStyle = f; g.fillRect(x + a, y + b, w, h); }, disc = function(a, b, r, f){ g.fillStyle = f; g.beginPath(); g.arc(x + a, y + b, r, 0, 7); g.fill(); }, box = function(a, b, w, h, q, f, line){ g.beginPath(); if (g.roundRect) g.roundRect(x + a, y + b, w, h, q); else g.rect(x + a, y + b, w, h); if (f){ g.fillStyle = f; g.fill(); } if (line){ g.strokeStyle = line; g.stroke(); } };
+  var k = d.k, u = st.door || 0, off = st.off || 0, rot = st.rot || 0, i;
+  /* the neck, with nothing on it: a zinc rim, a dark pipe, and the sprung lid the nozzle pushes in */
+  var neck = function(r){ disc(0, 0, r + 1.1, INK); disc(0, 0, r + .7, "#aeb8c4"); disc(-.3, -.35, r + .3, "#e4eaf0"); disc(0, 0, r, "#07080b"); g.fillStyle = "#23272f"; g.beginPath(); g.arc(x, y + .3, r * .72, .15, Math.PI - .15); g.fill(); };
+  /* a black screw cap with a grip across it, seen from the front, turned by rot */
+  var knob = function(a, b, r, w){ g.save(); g.translate(x + a, y + b); if (w) g.scale(w, 1); g.fillStyle = INK; g.beginPath(); g.arc(0, 0, r + .7, 0, 7); g.fill(); g.rotate(rot); for (i = 0; i < 12; i++){ var q = i / 12 * TAU; g.fillStyle = i % 2 ? "#2b303a" : "#434b58"; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, q, q + TAU / 12 + .02); g.fill(); } g.fillStyle = "#353c48"; g.beginPath(); g.arc(0, 0, r * .74, 0, 7); g.fill(); g.fillStyle = INK; g.fillRect(-r * .80, -r * .30, r * 1.6, r * .60); g.fillStyle = "#5d6776"; g.fillRect(-r * .74, -r * .22, r * 1.48, r * .30); g.fillStyle = "#3f4754"; g.fillRect(-r * .74, r * .02, r * 1.48, r * .18); g.restore(); };
+  var strap = function(ax, ay, bx, by){ g.lineCap = "round"; [[1.5, INK], [.8, "#3a414d"]].forEach(function(z){ g.strokeStyle = z[1]; g.lineWidth = z[0]; g.beginPath(); g.moveTo(x + ax, y + ay); g.quadraticCurveTo(x + ax + 1, y + by, x + bx, y + by); g.stroke(); }); };
+  if (k === "tank"){      /* the screw cap sticks out of the side of the tank, on its neck, with a chain */
+    disc(0, 0, 5.4, INK); disc(0, 0, 4.7, "#8c96a2"); disc(-.4, -.5, 4.2, "#c9d1da"); neck(3.2); if (off < .98) knob(-off * 3, off * 7, 4.3); else knob(-3.4, 8.2 + Math.sin(o.t * 2) * .15, 4, .72); if (off > .1){ g.strokeStyle = "#59626e"; g.setLineDash([.8, .5]); g.lineWidth = .7; g.beginPath(); g.moveTo(x - 4.6, y + 2); g.quadraticCurveTo(x - 7, y + 6, x - 3.4, y + 7 * Math.min(1, off * 1.2)); g.stroke(); g.setLineDash([]); } return; }
+  if (k === "twist"){ disc(0, 0, 6, INK); disc(0, 0, 5.3, "#7b8692"); neck(3.5); g.save(); g.globalAlpha *= 1 - off * .0; var tx = -off * 12, ty = off * 5; g.translate(tx, ty); disc(0, 0, 4.9, INK); disc(0, 0, 4.4, "#aeb8c4"); disc(-.5, -.6, 3.7, "#dfe5ec"); disc(0, 0, 3.1, "#b7c0ca"); g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = INK; g.fillRect(-3.4, -.8, 6.8, 1.6); g.fillStyle = "#c8281f"; g.fillRect(-3, -.45, 6, .9); g.restore(); g.restore(); if (off > .1) strap(-3.8, 2.6, -8.5, 5); for (i = 0; i < 6; i++) disc(Math.cos(i * 1.047 + .5) * 5.3, Math.sin(i * 1.047 + .5) * 5.3, .42, "#2f3743"); return; }
+  if (k === "flip"){ disc(0, 0, 5.9, INK); disc(0, 0, 5.2, "#8fa3b5"); disc(-.4, -.5, 4.7, "#eef4f9"); neck(3.4); var c0 = Math.cos(u * 2.0); g.save(); g.translate(x, y - 4.6); g.scale(1, Math.max(.16, Math.abs(c0))); var up = c0 < 0 ? -1 : 1; g.translate(0, 4.6 * up); g.fillStyle = INK; g.beginPath(); g.arc(0, 0, 5.1, 0, 7); g.fill(); var q0 = g.createLinearGradient(0, -5, 0, 5); if (up > 0){ q0.addColorStop(0, "#ffffff"); q0.addColorStop(.45, "#9fb0c0"); q0.addColorStop(.55, "#e6e0d4"); q0.addColorStop(1, "#6b7888"); } else { q0.addColorStop(0, "#59626e"); q0.addColorStop(1, "#8793a0"); } g.fillStyle = q0; g.beginPath(); g.arc(0, 0, 4.5, 0, 7); g.fill(); g.strokeStyle = "rgba(40,48,60,.7)"; g.lineWidth = .5; g.beginPath(); g.arc(0, 0, up > 0 ? 3 : 3.5, 0, 7); g.stroke(); if (up > 0){ g.fillStyle = "#2f3743"; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); } g.restore(); disc(-1.6, -4.9, .7, INK); disc(1.6, -4.9, .7, INK); return; }
+  /* a door: its seam when shut, the pocket and the inside of the door when open */
+  var w = k === "hatch" ? 7.4 : S0, h = k === "hatch" ? 6.4 : S0, rr = k === "hatch" ? .8 : 1.8, face = k === "hatch" ? "#1b1f26" : null; g.lineWidth = .8;
+  if (u > .02){ box(-w, -h, w * 2, h * 2, rr, INK); box(-w + .7, -h + .7, w * 2 - 1.4, h * 2 - 1.4, rr * .8, "#1a1d23"); g.fillStyle = "rgba(255,255,255,.05)"; g.fillRect(x - w + .7, y + h - 2, w * 2 - 1.4, 1.3);
+    if (o.ev){ box(-3.4, -3.9, 6.8, 7.8, 2, "#0a0c10", "#59626e"); [[-1.5, -2.1], [1.5, -2.1], [0, -.6], [-1.3, 1.9], [1.3, 1.9]].forEach(function(p, j){ disc(p[0], p[1], j > 2 ? 1.05 : .7, "#8793a0"); disc(p[0], p[1], j > 2 ? .6 : .36, "#0a0c10"); }); disc(w - 1.6, -h + 1.8, .75, o.lamp || "#e9f4ff"); }
+    else { neck(3.1); if (!d.no){ if (off < .6) knob(-off * 2, off * 9, 3.5); else { strap(-1.6, 3, -2.6, h + 1.2); knob(-2.6 + Math.sin(o.t * 2.1) * .25, h + 3.8, 3.1, .8); } } else { g.fillStyle = "#c8281f"; g.fillRect(x - 1.7, y - h + 1, 3.4, .7); } } }
+  /* the door hangs on its front edge and swings out towards the nose */
+  var a = u * 2.35, cw = Math.cos(a), W2 = w * 2 * Math.abs(cw), X0 = cw >= 0 ? w - W2 : w; if (W2 < .7) W2 = .7; var lift = Math.sin(a) * 1.1;
+  g.beginPath(); g.moveTo(x + w, y - h); g.lineTo(x + (cw >= 0 ? w - W2 : w + W2), y - h - lift); g.lineTo(x + (cw >= 0 ? w - W2 : w + W2), y + h + lift); g.lineTo(x + w, y + h); g.closePath();
+  if (u < .02){ if (face){ g.fillStyle = face; g.fill(); } box(-w, -h, w * 2, h * 2, rr, null, face ? "#0a0c10" : sh(col, -.55)); g.fillStyle = "rgba(255,255,255," + (o.n > .5 ? .10 : .24) + ")"; g.fillRect(x - w + 1.2, y + h + .4, w * 2 - 2.4, .5); g.fillStyle = "rgba(6,8,12,.30)"; g.beginPath(); g.ellipse(x - w + 2.2, y, .8, 1.9, 0, 0, 7); g.fill(); return; }
+  g.fillStyle = cw >= 0 ? face || sh(col, -.10 - u * .35) : face || sh(col, -.45); g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke(); g.fill();
+  if (cw < -.3){ var mx = x + w + W2 / 2; g.save(); g.translate(mx, y); g.scale(-cw, 1); g.fillStyle = o.ev ? "#0f3b5c" : o.dsl ? "#0f5430" : "#f4f1e8"; g.fillRect(-3.6, -2.6, 7.2, 3.2); g.font = "800 2.3px 'Barlow Game',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = o.ev || o.dsl ? "#ffffff" : "#c8281f"; g.fillText(o.ev ? "CCS" : o.dsl ? "DIESEL" : "GAS", 0, -.9); g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(-3.6, 2, 7.2, .5); g.fillRect(-3.6, 3.2, 5, .5); g.restore(); }
+}
+/* the filler in the top of a bike's tank. st: lid 0 to 1, off 0 to 1 (a screw cap), key: 0 none, 1 in the lock, rot, turn */
+function paintTank(g, x, y, d, st, o){
+  var e = function(a, b, rx, ry, f){ g.fillStyle = f; g.beginPath(); g.ellipse(x + a, y + b, rx, ry, 0, 0, 7); g.fill(); }, u = st.door || 0, off = st.off || 0;
+  var open = d.k === "screw" ? off > .05 : d.k === "door" ? off > .05 : u > .05; e(0, .4, 4.9, 1.7, INK); e(0, .2, 4.3, 1.35, "#8793a0"); e(-.3, 0, 3.9, 1.15, "#dfe5ec"); if (open){ e(0, 0, 3, .85, "#07080b"); }
+  if (d.k === "key"){ var a = u * 1.9; g.save(); g.translate(x + 4.1, y - .3); g.rotate(a); g.fillStyle = INK; g.fillRect(-9, -2, 9.4, 2.9); g.fillStyle = "#59626e"; g.fillRect(-8.4, -1.4, 8.2, 1.8); g.fillStyle = "#c3ccd6"; g.fillRect(-8.4, -1.5, 8.2, .6); if (st.key){ g.translate(-4.4, -1.4); g.scale(Math.cos(st.rot || 0) * .75 + .25, 1); g.fillStyle = INK; g.fillRect(-1, -3.4, 2, 3.6); g.fillStyle = "#e6c26a"; g.fillRect(-.45, -2.4, .9, 2.4); g.fillStyle = INK; g.fillRect(-2, -5.8, 4, 3.4); g.fillStyle = "#1f232b"; g.fillRect(-1.4, -5.2, 2.8, 2.3); g.fillStyle = "#c8281f"; g.fillRect(-.5, -4.6, 1, 1); } g.restore(); return; }
+  if (d.k === "door" ){ g.save(); g.translate(x + 5, y - .2); g.rotate(u * 1.9); g.fillStyle = INK; g.fillRect(-10.6, -1.9, 11, 2.6); g.fillStyle = o.shade(typeof o.col === "string" && o.col[0] === "#" ? o.col : "#8a9099", -.12); g.fillRect(-10, -1.3, 9.8, 1.5); g.fillStyle = "rgba(255,255,255,.4)"; g.fillRect(-10, -1.4, 9.8, .4); g.restore(); if (u < .5) return; }
+  /* a chrome cap that screws out and is put down on the tank behind */
+  var lift = Math.sin(Math.min(1, off) * Math.PI) * 7, cx = -off * 9.5, cy = (d.k === "door" ? -1.2 : -1.6) - lift + off * 1.7, i; g.save(); g.translate(x + cx, y + cy); g.fillStyle = INK; g.fillRect(-3.8, -1.9, 7.6, 3.4); var q = g.createLinearGradient(-3.4, 0, 3.4, 0); q.addColorStop(0, "#6b7888"); q.addColorStop(.3, "#ffffff"); q.addColorStop(.6, "#9fb0c0"); q.addColorStop(1, "#4b5563"); g.fillStyle = q; g.fillRect(-3.3, -1.4, 6.6, 2.4); g.fillStyle = "rgba(30,36,46,.55)"; for (i = 0; i < 7; i++){ var z = Math.sin(i * .9 + (st.rot || 0)); if (Math.cos(i * .9 + (st.rot || 0)) > -.1) g.fillRect(z * 3.1 - .2, -1.2, .4, 2); } g.fillStyle = "rgba(255,255,255,.7)"; g.fillRect(-3, -1.5, 6, .4); g.restore();
+}
+return { of:of, paint:function(g, x, y, d, st, o){ g.save(); (d.bike ? paintTank : paint)(g, x, y, d, st, o); g.restore(); }, AT:AT, CAP:CAP };
+})();
+
+/* ---------- what is on the end of the hose: f gas (black), dsl (green, wider), ev. x, y: the middle of the grip. into: how far the spout is out of sight ---------- */
+window.FUEL_GUN = function(g, x, y, ang, f, o){
+  o = o || {}; var INK = "#0b0d12", F = function(p, c){ g.beginPath(); p.forEach(function(q, i){ if (q.length === 4) g.quadraticCurveTo(q[0], q[1], q[2], q[3]); else g[i ? "lineTo" : "moveTo"](q[0], q[1]); }); g.closePath(); g.lineJoin = "round"; g.lineWidth = 1.3; g.strokeStyle = INK; g.stroke(); g.fillStyle = c; g.fill(); }, L = function(p, w, c, w2){ g.lineCap = "round"; g.lineJoin = "round"; [[w + 1.1, INK], [w, c]].forEach(function(z){ g.strokeStyle = z[1]; g.lineWidth = z[0]; g.beginPath(); p.forEach(function(q, i){ if (q.length === 4) g.quadraticCurveTo(q[0], q[1], q[2], q[3]); else g[i ? "lineTo" : "moveTo"](q[0], q[1]); }); g.stroke(); }); };
+  g.save(); g.translate(x, y); if (o.flip) g.scale(-1, 1); g.rotate(ang);
+  if (f === "ev"){ var E = g.createLinearGradient(0, -5, 0, 5); E.addColorStop(0, "#ffffff"); E.addColorStop(.5, "#dfe5ec"); E.addColorStop(1, "#9aa5b2"); if (!o.into) { F([[5, -3.4], [10.6, -3.2], [10.6, 3.6], [5, 3.6]], "#15181e"); g.fillStyle = "#59626e"; g.fillRect(9.6, -2.2, 1, 1.5); g.fillRect(9.6, .8, 1, 1.8); } F([[-11, 5.6], [-12.4, 2.6], [-9, -.6], [-4.6, -4.6], [2, -5], [6, -4.2], [6, 4.4], [1.5, 4.4], [-.4, 1.4], [-4.4, 1.4], [-8, 5.6]], E); g.fillStyle = "#14171d"; g.fillRect(3.6, -4.4, 1.7, 8.2); g.fillStyle = "#35d0ff"; g.fillRect(-3.4, -3.6, 5.4, .9); g.fillStyle = "rgba(10,14,20,.35)"; g.fillRect(-7.6, 1.2, 1, 2.4); g.restore(); return; }
+  var green = f === "dsl", A = green ? ["#5fc98a", "#1f8a4c", "#0f5430"] : ["#59616e", "#2a2f38", "#14171d"], q = g.createLinearGradient(0, -5, 0, 4), len = green ? 1 : .8; q.addColorStop(0, A[0]); q.addColorStop(.4, A[1]); q.addColorStop(1, A[2]);
+  /* spout with its spring, guard and lever */
+  g.save(); if (o.into){ g.beginPath(); g.rect(-30, -30, 30 + (o.long || 11 - o.into * 6), 60); g.clip(); } L([[5, -2], [10, -2.4, 15, .8]], 2.6 * len + .3, "#aeb8c4"); g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = .5; g.beginPath(); g.moveTo(6, -2.8); g.quadraticCurveTo(10, -3.2, 14, -.5); g.stroke(); g.strokeStyle = "#59626e"; g.lineWidth = .45; for (var i = 0; i < 5; i++){ g.beginPath(); g.moveTo(6 + i * .8, -3.4); g.lineTo(6.3 + i * .8, -.7); g.stroke(); } g.restore();
+  L([[-8.6, 1.6], [-8.4, 7.4, -3, 7], [1.6, 6.6, 2.6, 1]], .9, "#4b5563"); L([[-6.6, 5.2 - (o.on ? 1.6 : 0)], [-2, 3.6 - (o.on ? 1.5 : 0)], [2, .9]], 1.1, "#dfe5ec"); if (o.latch){ g.strokeStyle = "#ffc82e"; g.lineWidth = .8; g.beginPath(); g.moveTo(-3.6, 3); g.lineTo(-3.2, 6.4); g.stroke(); }
+  F([[-12.6, 3.4], [-11.6, -1.6], [-8, -4.4], [0, -5, 4.4, -4], [5.6, -3], [5.4, .8], [1.6, 2], [-5, 1.6], [-8.4, 2.2], [-10.2, 6]], q); g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect(-7, -4, 9, .6); F([[3.4, -4.4], [6.2, -3.9], [6.2, 1.3], [3.6, 1.6]], "#23272f"); g.fillStyle = green ? "#0f5430" : "#c8281f"; g.fillRect(-5.6, -2.8, 6.4, 2.6); g.fillStyle = "#ffffff"; g.font = "800 2.2px 'Barlow Game',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(green ? "DIESEL" : "GAS", -2.4, -1.4);
+  g.restore();
+};
+
+window.FUEL_HANDS = function(K){
+"use strict";
+var HO = window.ROAD_HANDS, H = null, T = null, g = null, dt = 0, tm = 0, hor = 0, gy = 0, geo = null, SND = K.snd, ev = K.ev, INK = "#0c0e13", bits = K.bit;
+var seg = function(u, a, b){ u = clamp((u - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }, mix = function(a, b, u){ return a + (b - a) * u; }, mix2 = function(a, b, u){ return [mix(a[0], b[0], u), mix(a[1], b[1], u)]; };
+/* the two hooks of the pump: gas on its right side, diesel on its left. A charger has one */
+function hook(f){ return f === "dsl" ? { x:31, y:hor + 12, hx:35, hy:hor - 11, stand:12, dir:1 } : { x:93, y:hor + 12, hx:89, hy:hor - 11, stand:118, dir:-1 }; }
+var need = function(){ return ev() ? "ev" : eng().diesel ? "dsl" : "gas"; }, NAME = { gas:"gas", dsl:"diesel", ev:"charger" };
+
+/* ---------- start and stop ---------- */
+function start(t){
+  T = t; H = T.hand = { i:-1, u:0, bt:0, st:{ door:0, off:0, rot:0, key:0 }, f:need(), need:need(), gx:0, gy:0, ang:0, where:"hook", inn:0, sq:false, latch:false, auto:false, over:0, spill:0, px:0, dir:-1, step:0, plane:0, k:0, rider:1, want:0, warn:"", msg:"", L:[], z:null };
+  T.held = T.auto = false; H.bike = !!BIKES.of(BODIES[S.bodyIdx].style); H.L = null; K.sfx("relay_click", { gain:.4 }); }
+function end(){ HO.end(); if (T) T.hand = null; H = null; }
+function sayOf(){ var s = H && H.L && H.L[H.i]; return !H ? "" : H.msg || (s ? typeof s.say === "function" ? s.say() : s.say : ""); }
+/* back to the pump, or away. "" when nothing speaks against it, else what is wrong; hard: it can't be done at all */
+function leave(){
+  if (!H) return null; var s = H.st, d = geo && geo.d, plug = H.where === "in", hand = H.where === "hand";
+  if (plug && ev()) return { t:"It won't go while it's plugged in.", hard:1 };
+  if (H.bike && (plug || hand)) return { t:"Hang the nozzle up first.", hard:1 };
+  if (H.bike && (s.key || H.rider < .5 && (s.door > .3 || s.off > .3))) return { t:s.key ? "Your key is still in the tank cap." : "The tank is still open.", hard:1 };
+  if (plug || hand) return { t:"The hose is still in the tank.", hose:1 }; if (d && !d.bike && s.off > .3 && !d.no) return { t:"The gas cap is still off.", cap:1 }; if (s.door > .3) return { t:ev() ? "The charge door is open." : "The fuel door is open.", door:1 }; return null; }
+
+/* ---------- the steps ---------- */
+function build(){
+  var d = geo.d, L = [], P = function(a, b){ return function(){ return [geo.x + (a || 0), geo.y + (b || 0)]; }; }, st = H.st, gun0 = function(){ var h = hook(H.f); return [h.x, h.y]; }, tick = function(n, o){ SND.play(n, o); };
+  var side = function(dx){ return function(){ return geo.x + (dx || -24); }; };
+  /* nozzle: where it goes and how it lies when it is in */
+  if (H.bike) bikeOpen(L, P, st); else {
+    L.push({ id:"out", say:"", walk:1, d:.1, plane:1, at:side(-REACH) });
+    if (d.k === "flap" || d.k === "hatch") L.push(ev() ? { id:"door", say:"Press the charge door", d:.7, at:side(-REACH), h:{ k:"drag", at:P(-4, 0), to:P(12, 0) }, hand:P(-3, 2), f:function(u){ st.door = u; }, z:function(){ tick("g_cap", { gain:.4, rate:1.4 }); } }
+      : { id:"door", say:"Open the fuel door", d:.8, at:side(-REACH), h:{ k:"drag", at:P(-4, 0), to:P(12, 0) }, hand:function(){ return [geo.x + mix(-4, 13, st.door), geo.y + 1]; }, f:function(u){ st.door = u; }, z:function(){ tick("g_cap", { gain:.35, rate:1.3 }); } });
+    if (!ev()){
+      if (d.k === "flip") L.push({ id:"door", say:"Flip the cap up", d:.8, at:side(-REACH), h:{ k:"drag", at:P(0, 4), to:P(0, -11) }, hand:function(){ return [geo.x - 1, geo.y + mix(4, -10, st.door)]; }, f:function(u){ st.door = u; }, z:function(){ tick("g_cap", { gain:.5 }); } });
+      else if (d.k === "twist") L.push({ id:"cap", say:"Twist the cap off", d:1.0, at:side(-REACH), h:{ k:"turn", at:P(), dir:-1, n:.55 }, hand:P(-2, 1), f:function(u){ st.rot = -u * 1.6; st.off = seg(u, .8, 1); }, z:function(){ tick("g_cap", { gain:.5 }); } });
+      else if (!d.no) L.push({ id:"cap", say:d.k === "tank" ? "Unscrew the tank cap" : "Turn the cap left", d:1.5, at:side(-REACH), h:{ k:"turn", at:P(), dir:-1, n:d.k === "tank" ? 2 : 1.3 }, hand:P(-2, 1), f:function(u){ st.rot = -u * 8; st.off = seg(u, .86, 1); }, z:function(){ tick("g_cap", { gain:.5 }); tick("g_drip", { gain:.12, rate:1.4 }); } }); }
+  }
+  var toPump = function(){ return hook(H.f).stand; };
+  if (!ev()) L.push({ id:"pick", say:function(){ return "Take the right nozzle"; }, d:.7, at:function(){ return hook(H.auto ? need() : "gas").stand; }, face:-1, far:1, h:{ k:"pick", free:1, pts:function(){ var a = hook("gas"), b = hook("dsl"); return [[a.x, a.y - 4, "Gas"], [b.x, b.y - 4, "Diesel"]]; } }, a:function(){ H.f = H.auto ? need() : H.f; }, z:function(){ H.f = H.auto ? need() : HO.pick === 1 ? "dsl" : "gas"; } });
+  L.push({ id:"carry", say:function(){ return ev() ? "Carry the plug to the car" : H.bike ? "Bring it over to the tank" : "Carry it to the filler"; }, d:1.9, a:function(){ H.lift = 0; H.carry = 1; }, at:function(u){ return mix(toPump(), geo.x - (H.bike ? 8 : AWAY), seg(u, .06, .84)); }, first:toPump, h:{ k:"drag", at:gun0, to:P(-10, -1) }, f:carry, end:function(){ return Math.abs(H.px - (geo.x - (H.bike ? 8 : AWAY))) < 2 && H.inn >= 1 || H.wrong > 0; }, z:function(){ H.carry = 0; H.where = "in"; if (H.wrong) return; tick(ev() ? "g_plug" : "g_in", { gain:.6 }); } });
+  if (ev()) L.push({ id:"charge", say:function(){ return T.full ? "It's full" : S.fuel > 0 ? "Charging. Wait here, or go to the shop" : "Charging"; }, at:side(-AWAY), idle:1, a:function(){ T.auto = true; T.note = ""; tick("g_plug", { gain:.3, rate:1.4, delay:.4 }); K.render(); }, f:function(){}, stay:1, end:function(){ return T.full && H.bt > 1 || H.unplug || H.auto && T.full; }, z:function(){ T.auto = false; H.unplug = 0; K.render(); } });
+  else L.push({ id:"squeeze", say:function(){ return T.broke ? "That's all your cash. Let go and hang it up" : H.over > .3 ? "Let go, it's running over" : H.latch ? "It runs by itself and clicks off" : H.bike ? S.fuel > 88 ? "Nearly there. Let go before it runs over" : "Hold to squeeze, and stop yourself" : T.units > 0 && !H.sq ? "Hold for more, or hang it up" : "Hold to squeeze"; }, at:side(H.bike ? -8 : -AWAY), gun:1, h:{ k:"hold", at:H.bike ? P(-8, -10) : P(-14, 3), got:function(){ return S.fuel / 100; } }, a:function(){ T.note = ""; H.done = 0; K.render(); }, stay:1, f:squeeze, end:function(){ return H.done; }, z:function(){ H.sq = false; H.latch = false; T.flow = Math.min(T.flow, .2); K.render(); } });
+  if (H.bike) L.push({ id:"wipe", skip:function(){ return !H.spill; }, say:"Wipe the gas off the paint", d:1.6, at:side(-8), gun:1, h:{ k:"rub", at:P(6, 7), n:5 }, hand:function(){ return [geo.x + 6 + Math.sin(HO.on ? HO.beat(tm) : tm * 9) * 5, geo.y + 6]; }, rag:1, f:function(u){ H.wet = 1 - u; }, z:function(){ H.spill = 0; H.wet = 0; } });
+  L.push({ id:"back", say:ev() ? "Unplug it and hang it up" : "Hang it back up", d:1.7, at:function(u){ return mix(geo.x - (H.bike ? 8 : AWAY), toPump(), seg(u, .12, .95)); }, h:{ k:"drag", at:P(-10, -1), to:gun0 }, gun:1, a:function(){ H.carry = 1; }, f:back, end:function(){ return Math.abs(H.px - toPump()) < 3; }, z:function(){ H.carry = 0; H.where = "hook"; H.inn = 0; tick(ev() ? "g_plug" : "g_lift", { gain:.5, rate:.9 }); K.paper(); } });
+  if (H.bike) bikeShut(L, P, st); else {
+    if (!ev()){
+      if (d.k === "twist") L.push({ id:"capon", say:"Put the cap on and twist it shut", d:1.0, at:side(-REACH), h:{ k:"turn", at:P(), dir:1, n:.55 }, hand:P(-2, 1), f:function(u){ st.off = 1 - seg(u, 0, .2); st.rot = -(1 - u) * 1.6; }, z:function(){ tick("g_cap", { gain:.6 }); } });
+      else if (d.k !== "flip" && !d.no) L.push({ id:"capon", say:"Turn the cap right until it clicks", d:1.4, at:side(-REACH), h:{ k:"turn", at:P(), dir:1, n:d.k === "tank" ? 1.8 : 1.2 }, hand:P(-2, 1), f:function(u){ st.off = 1 - seg(u, 0, .16); st.rot = u * 8; }, z:function(){ [0, .13, .26].forEach(function(q){ tick("g_click", { gain:.4, rate:1.5, delay:q }); }); } }); }
+    if (d.k === "flip") L.push({ id:"shut", say:"Press it shut", d:.7, at:side(-REACH), h:{ k:"drag", at:P(0, -11), to:P(0, 4) }, hand:function(){ return [geo.x - 1, geo.y + mix(4, -10, st.door)]; }, f:function(u){ st.door = 1 - u; }, z:function(){ tick("g_cap", { gain:.6, rate:.8 }); } });
+    else if (d.k === "flap" || d.k === "hatch") L.push({ id:"shut", say:"Push the door shut", d:.7, at:side(-REACH), h:{ k:"drag", at:P(12, 0), to:P(-4, 0) }, hand:function(){ return [geo.x + mix(-4, 13, st.door), geo.y + 1]; }, f:function(u){ st.door = 1 - u; }, z:function(){ tick("g_in", { gain:.5, rate:1.2 }); } });
+    L.push({ id:"in", say:"", walk:1, d:.1, plane:-1, at:side(-REACH) }); }
+  return L; }
+/* bikes. Sport bikes have the ignition key in the lid of the tank, so nothing starts while it is open */
+function bikeOpen(L, P, st){ var d = geo.d, k = d.k, ign = function(){ return [geo.x + geo.L * .155, geo.y - 5]; }, sd = function(){ return geo.x - 8; };
+  L.push({ id:"off", say:"", d:.9, at:sd, f:function(u){ H.rider = 1 - seg(u, .35, .65); H.stand = seg(u, 0, .4); }, z:function(){ SND.play("g_in", { gain:.3, rate:.8 }); } });
+  if (k === "key"){ L.push({ id:"key", say:"Put the key in the tank cap", d:.9, at:sd, h:{ k:"drag", at:ign, to:P(0, -4) }, hand:function(){ return mix2(ign(), [geo.x, geo.y - 4], H.u); }, held:"key", f:function(){ st.key = 0; }, z:function(){ st.key = 1; K.sfx("relay_click", { gain:.5 }); } });
+    L.push({ id:"turn", say:"Turn the key", d:.7, at:sd, h:{ k:"turn", at:P(0, -4), dir:1, n:.3 }, hand:P(0, -4), f:function(u){ st.rot = u * 1.57; }, z:function(){ SND.play("g_click", { gain:.4, rate:1.6 }); } });
+    L.push({ id:"door", say:"Lift the lid", d:.7, at:sd, h:{ k:"drag", at:P(-4, -1), to:P(6, -15) }, hand:function(){ return [geo.x + mix(-4, 5, st.door), geo.y - 1 - Math.sin(st.door * 1.6) * 9]; }, f:function(u){ st.door = u; } }); return; }
+  if (k === "door") L.push({ id:"door", say:"Lift the tank door", d:.7, at:sd, h:{ k:"drag", at:P(-5, -1), to:P(7, -15) }, hand:function(){ return [geo.x + mix(-5, 5, st.door), geo.y - 1 - Math.sin(st.door * 1.6) * 9]; }, f:function(u){ st.door = u; }, z:function(){ SND.play("g_cap", { gain:.35, rate:1.3 }); } });
+  L.push({ id:"cap", say:"Unscrew the tank cap", d:1.4, at:sd, h:{ k:"turn", at:P(0, -2), dir:-1, n:1.3 }, hand:function(){ return [geo.x - st.off * 9, geo.y - 3 - Math.sin(st.off * 3.14) * 7]; }, f:function(u){ st.rot = -u * 8; st.off = seg(u, .8, 1); }, z:function(){ SND.play("g_cap", { gain:.5 }); } }); }
+function bikeShut(L, P, st){ var k = geo.d.k, ign = function(){ return [geo.x + geo.L * .155, geo.y - 5]; }, sd = function(){ return geo.x - 8; };
+  if (k === "key"){ L.push({ id:"shut", say:"Press the lid shut", d:.7, at:sd, h:{ k:"drag", at:P(6, -15), to:P(-4, -1) }, hand:function(){ return [geo.x + mix(-4, 5, st.door), geo.y - 1 - Math.sin(st.door * 1.6) * 9]; }, f:function(u){ st.door = 1 - u; }, z:function(){ SND.play("g_click", { gain:.6 }); st.rot = 0; } });
+    L.push({ id:"keyback", say:"Take the key back to the ignition", d:.9, at:sd, h:{ k:"drag", at:P(0, -4), to:ign }, hand:function(){ return mix2([geo.x, geo.y - 4], ign(), H.u); }, held:"key", f:function(){ st.key = 0; }, z:function(){ K.sfx("relay_click", { gain:.5 }); } }); }
+  else { L.push({ id:"capon", say:"Screw the cap back on", d:1.3, at:sd, h:{ k:"turn", at:P(0, -2), dir:1, n:1.2 }, hand:function(){ return [geo.x - st.off * 9, geo.y - 3 - Math.sin(st.off * 3.14) * 7]; }, f:function(u){ st.off = 1 - seg(u, 0, .2); st.rot = u * 8; }, z:function(){ SND.play("g_cap", { gain:.6 }); } });
+    if (k === "door") L.push({ id:"shut", say:"Shut the tank door", d:.6, at:sd, h:{ k:"drag", at:P(7, -15), to:P(-5, -1) }, hand:function(){ return [geo.x + mix(-5, 5, st.door), geo.y - 1 - Math.sin(st.door * 1.6) * 9]; }, f:function(u){ st.door = 1 - u; }, z:function(){ SND.play("g_in", { gain:.4, rate:1.3 }); } }); }
+  L.push({ id:"on", say:"", d:.9, at:sd, f:function(u){ H.rider = seg(u, .35, .65); H.stand = 1 - seg(u, .6, 1); } }); }
+
+/* the nozzle on its way. The last bit pushes it in, if it fits */
+/* how far from the filler you stand: with your bare hand, and with the nozzle in it */
+var REACH = 25, AWAY = 41;
+var restAt = function(){ return H.bike ? [geo.x - 6.6, geo.y - 11.4] : ev() ? [geo.x - 5, geo.y] : [geo.x - 11, geo.y - .5]; }, restAng = function(){ return H.bike ? 1.02 : ev() ? .02 : .10; };
+function inHand(){ return H.bike && H.px > hook(H.f).stand + 30 ? [H.px + 6, gy - 66] : [H.px + H.dir * 21, gy - 48]; }
+function carry(u){
+  var h = hook(H.f); H.where = "hand"; H.lift = Math.min(1, (H.lift || 0) + dt * 5); if (H.lift < .3 && !H.took){ H.took = 1; SND.play(ev() ? "g_plug" : "g_lift", { gain:.55, rate:ev() ? 1.3 : 1 }); if (T.sum === 0) SND.play("g_card", { gain:.30, delay:.05 }); }
+  var near = Math.abs(H.px - (geo.x - (H.bike ? 8 : AWAY))) < 7, go = near && u > .8 ? 1 : 0; H.reach = clamp((H.reach || 0) + (go ? dt * 2.6 : -dt * 4), 0, 1); var e = seg(H.reach, 0, .7), a = mix2([h.x, h.y], inHand(), seg(H.lift, 0, 1)), R = restAt(), out = H.bike ? [R[0] - 3, R[1] - 11] : [R[0] - 6, R[1] - 2], p = mix2(a, out, e), n = seg(H.reach, .7, 1);
+  /* a diesel spout is wider than the neck of a gas tank. A gas spout would go into a diesel tank: there the label stops you */
+  var bad = H.f !== H.need; if (bad && H.reach > .8){ if (!H.wrong){ H.wrong = .001; SND.play("g_in", { gain:.5, rate:1.5 }); H.msg = H.f === "dsl" ? "It won't go in. The diesel spout is too wide" : "The label says diesel only"; } H.wrong += dt; p = mix2(p, R, .3 + Math.sin(Math.min(1, H.wrong * 3) * 9.4) * .06); H.gx = p[0]; H.gy = p[1]; H.ang = restAng(); if (H.wrong > 1.9){ H.goback = 1; } return; }
+  H.inn = n; p = mix2(p, R, n); H.gx = p[0]; H.gy = p[1]; H.ang = mix(mix(-1.25, H.bike ? .3 : -.05, seg(H.lift, 0, 1)), restAng(), e); }
+function back(u){ var h = hook(H.f); if (u < .03 && H.where === "in"){ var r = restAt(); H.gx = r[0]; H.gy = r[1]; H.ang = restAng(); H.reach = 1; H.lift = 1; return; } if (H.where === "in"){ H.where = "hand"; H.inn = 0; SND.play("g_cap", { gain:.35 }); if (!ev()) H.drip = 1; T.inCar = false; }
+  H.reach = Math.max(0, H.reach - dt * 2.4); var near = Math.abs(H.px - h.stand) < 4 && u > .9; H.lift = clamp(H.lift + (near ? -dt * 4 : dt * 5), 0, 1); var p = mix2(mix2([h.x, h.y], inHand(), seg(H.lift, 0, 1)), restAt(), seg(H.reach, 0, 1)); H.gx = p[0]; H.gy = p[1]; H.ang = mix(mix(-1.25, -.05, seg(H.lift, 0, 1)), restAng(), H.reach); }
+function squeeze(){
+  if (H.over > .3) H.spill = 1; var r = restAt(), was = H.sq; H.gx = r[0]; H.gy = r[1] + (H.sq ? .3 : 0); H.ang = restAng(); H.inn = 1;
+  if (H.auto && !H.done){ H.sq = !(T.full || H.bike && S.fuel >= 99.9 || T.broke); if (!H.sq && H.bt > .8) H.done = 1; } else if (H.latch){ H.sq = !T.full; if (T.full) H.latch = false; } else H.sq = HO.held && !T.stop; if (!HO.held) T.stop = 0;
+  if (was && !H.sq){ T.settle && T.settle(); H.over = 0; } if (!H.bike && T.full && !H.sq && !HO.held){ H.fullT = (H.fullT || 0) + dt; if (H.fullT > .7) H.done = 1; } if (T.broke && !HO.held){ H.fullT = (H.fullT || 0) + dt; if (H.fullT > .9) H.done = 1; } if (H.bike && !H.sq && S.fuel > 99){ H.fullT = (H.fullT || 0) + dt; if (H.fullT > .7) H.done = 1; } }
+
+/* ---------- one frame. geo: { x, y: the filler, d: what it is, cl: left end of the car, L: its length, r } ---------- */
+function frame(ctx, o){
+  if (!H) return; g = ctx; dt = o.dt; tm = o.tm; hor = o.hz; gy = o.gy; geo = o.geo; if (!H.L){ H.L = build(); H.px = geo.cl + geo.L * (H.bike ? .5 : .55); if (H.bike) H.px = geo.x - 8; next(); }
+  var s = H.L[H.i]; if (!s) return; H.bt += dt; var u, goal;
+  if (H.auto && HO.on && !H.fingerOnly){ HO.end(); H.free = 1; }
+  var go = H.began || H.wt > 0 || ready(s); if (s.h && !H.auto && !HO.on && !H.began && go){ H.began = 1; HO.begin(hands(s)); }
+  if (s.h && !H.auto) u = H.began ? HO.step(dt) : 0; else { if (go) H.wt += dt; u = s.d ? clamp(H.wt / s.d, 0, 1) : 0; }
+  H.u = u; if (s.f && (H.began || H.wt > 0 || s.gun)) s.f(u, dt);
+  if (H.goback){ H.goback = 0; H.wrong = 0; H.msg = ""; H.reach = 0; H.carry = 0; HO.end(); H.took = 0; H.where = "hook"; SND.play("g_lift", { gain:.4, rate:.9 }); for (var j = 0; j < H.L.length; j++) if (H.L[j].id === "pick"){ H.i = j - 1; break; } next(); return; }
+  if (s.walk) walkRound(s); else { goal = s.at(u); walk(goal, s); }
+  if (H.wrong) return; var fin = s.stay ? s.end() : s.walk ? H.there : u >= 1 && (!s.end || s.end()); if (fin) { if (s.z) s.z(); next(); } }
+function ready(s){ return s.walk || s.first === undefined && (!s.at || Math.abs(H.px - s.at(0)) < 3) || s.first !== undefined && Math.abs(H.px - s.first()) < 3 || s.h && s.h.free; }
+function hands(s){ var h = Object.assign({}, s.h), c = function(f){ return f && function(){ return K.scr(f()); }; }; h.at = c(s.h.at); h.to = c(s.h.to); if (s.h.pts) h.pts = function(){ return s.h.pts().map(function(p){ var q = K.scr(p); return [q[0], q[1], p[2]]; }); }; return h; }
+function next(){ HO.end(); H.i++; while (H.L[H.i] && H.L[H.i].skip && H.L[H.i].skip()) H.i++; H.bt = H.wt = H.u = 0; H.began = 0; H.there = 0; H.fullT = 0; H.path = null; H.warn = ""; var s = H.L[H.i]; if (!s){ var t = T; end(); t.idle = 0; K.over(); return; } if (s.a) s.a(); K.render(); }
+function walk(goal, s){ var d = goal - H.px, fast = 118 * (Math.abs(d) > 120 ? 1.7 : 1), go = clamp(d, -dt * fast, dt * fast); H.wk = Math.abs(d) > .8; if (H.wk){ H.px += go; H.step += Math.abs(go) / 62; H.dir = d < 0 ? -1 : 1; } else { H.px = goal; H.dir = s.face || (s.carry || s.id === "back" && H.u > .5 || s.id === "pick" ? hook(H.f).dir : 1); if (s.id === "carry" && H.u < .06) H.dir = hook(H.f).dir; } }
+/* round the end of the car that is nearer to the filler: first behind the car, then in front of it. Never more than about three steps are shown behind it */
+function walkRound(s){
+  if (!H.path){ var tail = geo.x - geo.cl < geo.L * .62, e = tail ? geo.cl - 16 : geo.cl + geo.L + 16, inside = tail ? Math.min(geo.cl + geo.L * .55, e + 150) : Math.max(geo.cl + geo.L * .45, e - 110), near = geo.x - REACH; H.path = s.plane > 0 ? [[inside, -1], [e, -1], [e, 1], [near, 1]] : [[near, 1], [e, 1], [e, -1], [inside, -1]]; H.pi = 1; if (s.plane > 0){ H.px = inside; H.plane = -1; } }
+  var p = H.path[H.pi], d = p[0] - H.px, v = 128 * (H.auto || H.hurry ? 2 : 1.15), go = clamp(d, -dt * v, dt * v); H.wk = true; if (Math.abs(d) > .5){ H.px += go; H.step += Math.abs(go) / 62; H.dir = d < 0 ? -1 : 1; } else { H.plane = p[1]; H.pi++; if (H.pi >= H.path.length){ H.there = 1; H.wk = false; H.dir = 1; } } }
+
+/* ---------- you: the player's own driver ---------- */
+function person(back){ if (H && back) H.Q = null;
+  if (!H || H.i < 0 || !H.L || !H.L[H.i]) return; if (H.bike ? !back : (H.plane < 0) !== !!back) return; var M = window.SHOP_ROOM; if (!M || !M.rig || !M.atlas()) return;
+  var s = H.L[H.i], KK = 1.04, low = !H.bike && geo.d.low && !H.wk && H.plane > 0 && Math.abs(H.px - geo.x) < AWAY + 12, y = H.bike ? gy + 2 : H.plane < 0 ? gy - 2 : gy + 14, al = H.bike ? clamp(1 - H.rider * 1.6, 0, 1) : 1; if (al <= .01) return;
+  var P = function(p){ return [(p[0] - H.px) / KK * H.dir, (y - p[1]) / KK]; }, z = H.z || (H.z = { b:0, f:H.dir, lean:0, look:0, k:0, near:[-1, 47.6], far:[7, 47.8] }), e = function(r){ return 1 - Math.exp(-dt * r); }, mx = function(a, b, u){ return a.map(function(v, i){ return v + (b[i] - v) * u; }); };
+  var wk = H.wk, o = { lean:0, look:0 }; if (H.where === "hand" || H.carry && H.where === "hook" && H.lift > 0){ o.near = P(H.bike ? mix2([H.gx - 6, H.gy + 1], [H.gx - 5, H.gy - 4], H.reach || 0) : [H.gx - 5, H.gy + 2]); o.fist = 1; o.lean = H.reach ? .16 * H.reach : .02; o.look = .16; if (H.reach > .5) o.far = [16, 60]; }
+  else if (!wk && s.hand && (H.began || H.auto)){ o.near = P(s.hand()); o.fist = s.id !== "door"; o.look = H.bike ? .34 : .22; o.lean = H.bike ? .16 : .12; if (s.rag) o.rag = 1; o.item = s.held; }
+  else if (!wk && s.id === "squeeze"){ o.near = P(H.bike ? [H.gx - 5, H.gy - 4] : [H.gx - 4, H.gy + 3]); o.fist = 1; o.lean = H.bike ? .20 : .14; o.look = H.bike ? .42 : .26; o.far = H.bike ? P([geo.x + 14, geo.y + 2]) : [14 + Math.sin(tm * .8) * .4, 61]; }
+  else if (!wk && s.id === "pick"){ o.look = .1; } else if (!wk && s.idle){ o.look = .1 + Math.sin(tm * .5) * .08; } if (low){ o.lean = Math.max(o.lean, .22); o.far = [19, 31]; }
+  z.b += ((wk ? 1 : 0) - z.b) * e(10); z.f += (H.dir - z.f) * e(13); z.k += ((low ? 1 : 0) - z.k) * e(7); z.lean += (o.lean - z.lean) * e(7); z.look += (o.look - z.look) * e(6);
+  var b = z.b, gait = Math.cos(H.step * Math.PI * 2), Q = M.rig(mx(mx([-.2 + Math.sin(tm * .7) * .3, 50], [0, 48.4 + Math.cos((H.step - .3) * Math.PI * 4) * 1.1], b), [-1, 27], z.k), z.lean + .06 * b, Math.sin(tm * 1.9) * .3), near = o.near; if (near){ var dx = near[0] - Q.shN[0], dy = near[1] - Q.shN[1], n = Math.hypot(dx, dy) || 1; near = [near[0] - dx / n * 4.4, near[1] - dy / n * 4.4]; }
+  z.near = mx(z.near, near || (wk ? Q.swing(Q.shN, -.42 * gait) : [-1, 47.6]), e(o.near ? 26 : wk ? 18 : 11)); z.far = mx(z.far, o.far || (wk ? Q.swing(Q.shF, .42 * gait) : [7, 47.8]), e(wk ? 16 : 9)); Q.near = z.near; Q.far = z.far; Q.fN = mx(mx([-2.8, 4, 0], M.foot(H.step), b), [15, 4, 0], z.k); Q.fF = mx(mx([5.4, 4, 0], M.foot(H.step + .5), b), [-21, 6, 1.15], z.k); Q.tip = z.lean * .5 + z.look; Q.fistN = !!o.fist; Q.fistF = false; Q.rag = null; Q.who = H.bike && window.DRIVER && DRIVER.id(BIKES.of(BODIES[S.bodyIdx].style).dress) || "driver";      /* the helmet stays on */
+  H.Q = H.bike && (o.near || H.where === "hand") ? [Q, y, KK, al] : null;
+  g.save(); g.globalAlpha = al; g.fillStyle = "rgba(4,6,10,.36)"; g.beginPath(); g.ellipse(H.px + 2, y, 18, 2.6, 0, 0, 7); g.fill(); M.body(g, H.px, y, KK, (z.f < 0 ? -1 : 1) * Math.max(.72, Math.abs(z.f)), Q, function(grip, piece){ if (o.rag) piece("rag", [grip[0], grip[1] + 2], Math.sin(tm * 8) * .3); }); g.restore(); }
+/* over everything: at a bike you stand behind it, so your arm comes over the tank. Then the key in your fingers, gas on the tank */
+function over(){
+  if (H && H.Q){ var q = H.Q; q[0].only = "arm"; g.save(); g.globalAlpha = q[3]; SHOP_ROOM.body(g, H.px, q[1], q[2], H.z.f < 0 ? -1 : 1, q[0], null); g.restore(); q[0].only = ""; H.Q = null; }
+  if (!H || !H.L || !H.L[H.i]) return; var s = H.L[H.i]; if (s.held === "key" && s.hand && (H.began || H.auto)){ var p = s.hand(); g.save(); g.translate(p[0], p[1]); g.fillStyle = INK; g.fillRect(-1.1, -.4, 2.2, 5); g.fillStyle = "#e6c26a"; g.fillRect(-.5, 0, 1, 4); g.fillStyle = INK; g.fillRect(-2.2, -4, 4.4, 4); g.fillStyle = "#1f232b"; g.fillRect(-1.6, -3.4, 3.2, 2.8); g.fillStyle = "#c8281f"; g.fillRect(-.6, -2.6, 1.2, 1.2); g.restore(); }
+  if (H.over > .3){ H.wet = 1; if (Math.random() < dt * 60) bits({ x:geo.x + (Math.random() - .3) * 6, y:geo.y, vx:4 + Math.random() * 12, vy:-6 + Math.random() * 6, g:190, t:0, l:1, s:1.3, fade:0, c:"#e8b04a", floor:gy + 6, ring:5 }); if (!H.spl || tm - H.spl > .5){ H.spl = tm; SND.play("g_drip", { gain:.5, rate:.8 }); } }
+  if (H.wet > .02){ g.save(); g.globalAlpha = .75 * H.wet; g.strokeStyle = "#ffe0a0"; g.lineCap = "round"; [[3, 8, 1.6], [7, 12, 1.1], [-2, 6, .9]].forEach(function(q){ g.lineWidth = q[2]; g.beginPath(); g.moveTo(geo.x + q[0], geo.y + 1.5); g.quadraticCurveTo(geo.x + q[0] + 2, geo.y + q[1] * .6, geo.x + q[0] + 1.6, geo.y + q[1]); g.stroke(); }); g.restore(); }
+  if (H.drip){ H.drip = 0; for (var i = 0; i < 3; i++) bits({ x:H.gx + 13, y:H.gy + 3, vx:2, vy:i * 9, g:240, t:0, l:1.4, s:1.2, fade:0, c:"#e8b04a", floor:gy + 9 + i, ring:5 }); SND.play("g_drip", { gain:.35 }); } }
+/* where to look: [x, y, how near] */
+function aim(){
+  if (!H || !H.L || !H.L[H.i]) return null; var s = H.L[H.i], h = hook(H.f), x = geo.x, y = geo.y; if (s.walk || s.id === "off" || s.id === "on") return [x - 20, gy - 74, 1.35]; if (s.id === "pick") return [70, hor + 2, 1.75]; if (s.id === "carry" || s.id === "back"){ var w = Math.abs(x - h.x) + 120; return H.reach > .2 && s.id === "carry" ? [x - 16, y - 2, 2.3] : [(x + h.x) / 2, Math.min(gy - 58, (y + h.y) / 2 + 12), clamp(440 / w, 1, 1.7)]; }
+  if (s.id === "squeeze" || s.id === "wipe") return [x - 6, y - (H.bike ? 8 : -4), H.bike ? 2.1 : 2.3]; if (s.id === "charge") return [x - 14, gy - 66, 1.5]; return [x - 6, y - (H.bike ? 6 : 1), 2.7]; }
+function down(x, y){ if (!H) return false; if (H.L && H.L[H.i] && H.L[H.i].walk) H.hurry = 1; return HO.on ? HO.down(x, y) : false; }
+return { start:start, end:end, frame:frame, person:person, over:over, aim:aim, leave:leave, hook:hook, say:sayOf, down:down, move:function(x, y){ if (H && HO.on) HO.move(x, y); }, up:function(){ if (H) HO.up(); }, hands:function(c, s){ if (H && HO.on && !H.auto) HO.draw(c, s, tm); }, get on(){ return H; }, id:function(){ return H && H.L && H.L[H.i] ? H.L[H.i].id : ""; } };
+};
+</script>

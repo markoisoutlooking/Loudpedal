@@ -205,6 +205,7 @@ function body(c, x, y, k, face, q, held){
   var down = function(p, q){ return Math.atan2(-(q[0] - p[0]), -(q[1] - p[1])); };
   var leg = function(h, f, dark){ var j = bend(h, f, 23.4, 22.6, 1); piece("boot", j[1], f[2], dark); piece("thigh", h, down(h, j[0]), dark); piece("shin", j[0], down(j[0], j[1]), dark); };
   var arm = function(p, A, dark, fist){ piece("upper", p, down(p, A[0]), dark); piece(fist ? "fist" : "fore", A[0], down(A[0], A[1]), dark); };
+  if (q.only === "arm"){ arm(q.shN, aN, false, q.fistN); c.restore(); return true; }      /* the hand once more, over what it holds */
   arm(q.shF, aF, true, q.fistF); leg([hip[0] + 1.6, hip[1] - 1], q.fF, true); piece("hip", [hip[0] + .4, hip[1] - 1], q.lean * .4); leg([hip[0] - .8, hip[1] - 1], q.fN, false);
   var nk = T([1, 29.6 + q.breath]); piece("head", nk, q.tip, false, q.mask ? .74 : 0); if (q.mask) piece("mask", [nk[0] + .6, nk[1] + .8], q.tip);
   piece("torso", T([0, .4 + q.breath * .5]), q.lean); if (q.rag !== null) piece("rag", [hip[0] - 6.4, hip[1] - 1], q.rag);
