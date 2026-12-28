@@ -11,17 +11,16 @@
   const W3 = PWS, WX = W3.X, WP = W3.P, V = W3.PW.V;
   V.VW = VW; V.VH = VH; V.H0 = horizon; V.Y0 = roadY0; V.ppm = ppm; V.zoom = zoom; V.lanes = laneList; V.lanePx = lanePx;
   V.topOff = roadTopOff; V.botOff = roadBotOff; V.playerX = playerX; V.dist = dist; V.scroll = dist * ppm; V.far = PX.scrollPx * wq; V.now = now; V.ground = groundAt;
-  V.off = Math.round(dist * ppm - playerX); V.cycle = S.cond === "cycle"; V.sunT = PX.sunT || 0;
+  V.off = Math.round(dist * ppm - playerX); V.cycle = light === "cycle"; V.sunT = PX.sunT || 0;
   V.hilly = ["hill","mountain","touge","offroad","rally"].includes(S.mode);
   V.grid = ["city","taxi","delivery"].includes(S.mode); V.gridOff = V.grid ? 157.5 : 0;
   V.clear = V.grid ? (m => { const r = ((m - 150) % 180 + 180) % 180; return r < 9.5 || r > 169; }) : null;
   if (RING.on()){ const k0 = V.clear; V.clear = m => !!RING.near(m, 4.6) || !!(k0 && k0(m)); }                /* nothing stands on the drive of a place */
   W3.PW.frame++;
-  if (cond === "desert" && (S.cond === "sunset" || S.cond === "cycle" && (PX.sunT || 0) >= 0.38)) cond = "sunset";   /* deserts get dusk too */
   const E = W3.env(cond, V, S.mode);
   {
     const PWs = W3.PW, jump = PWs.cur !== E || Math.abs(dist - (PWs.ld || 0)) > 40;
-    if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; }
+    if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; PWs.long = WEA.fade(); }
     PWs.cur = E; PWs.ld = dist; /* a new place: paint one of everything first, then let variety trickle in */
     if (jump){ PWs.hurry = 45; const b0 = W3.biome(E, dist - 11), b1 = W3.biome(E, dist + 20); E.qb = -1; W3.ahead(E, b0); W3.drain(E, b0 === b1 ? 90 : 45); if (b0 !== b1){ W3.ahead(E, b1); W3.drain(E, 55); } }
     else if (PWs.hurry > 0) PWs.hurry--;
@@ -29,7 +28,7 @@
     const scene = (c, E) => { if (!isHome || !window.HOMESCENE || !HOMESCENE.draw(c, E, V, W3)) W3.scene(c, E, V); };      /* the main menu has its own view: 98q */
     V.glow = []; if (!onDyno) scene(c, E);
     if (PWs.prev && PWs.prev !== E){                          /* light changes melt into each other */
-      const t = (now - PWs.fade) / 1.4;
+      const t = PWs.mix = smooth(clamp((now - PWs.fade) / (PWs.long || 1.4), 0, 1));
       if (t >= 1 || PWs.prev.VW !== VW || PWs.prev.H0 !== horizon) PWs.prev = null;
       else {
         const fc = PWs.fadeCv || (PWs.fadeCv = document.createElement("canvas")); if (fc.width !== VW || fc.height !== VH){ fc.width = VW; fc.height = VH; }
@@ -38,11 +37,13 @@
       }
     }
     if (!jump){ if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, PWs.hurry ? 7 : PWs.slow ? 1.2 : 2); }
-    if (S.cond === "cycle"){                                  /* paint the next light before it arrives */
+    { const nx = WEA.soon(cond), E2 = nx && W3.env(nx, V, S.mode); if (E2 && E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, PWs.slow ? 1 : 2); } }      /* and the world of the weather that is coming */
+    if (light === "cycle" && !WEA.front){                     /* paint the next light before it arrives */
       const ph = PX.sunT || 0, nx = ph > 0.30 && ph < 0.38 ? "sunset" : ph > 0.44 && ph < 0.52 ? "night" : ph > 0.78 && ph < 0.86 ? "sunset" : ph > 0.92 ? "day" : null;
       if (nx){ const E2 = W3.env(S.mode === "desert" && nx === "day" ? "desert" : nx, V, S.mode); if (E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, 2.2); } }
     }
   }
+  c = RUSH.layered(c);                                        /* signs, lights and gates stand beside the road too: 61t */
   const wT = E.T[4], wz = E.z, wRoadTop = E.top, wRoadBot = E.bot;
   const atX = m => Math.round(m * ppm) - V.off;                /* metres -> screen x, same rounding as the road */
   const dyAt = m => V.hilly ? Math.round(groundAt(m) - roadY0) : 0;
@@ -66,6 +67,7 @@
       c.fillStyle = cols[i % 30]; c.fillRect(x, Math.round(wRoadTop + 4 + q * h) + dyAt(p.at + u * p.len), i % 3 ? 2 : 3, i % 4 ? 1 : 2); }
   }
 
+  if (!onDyno) weaArt.road(c, E, V);                          /* drops, wet patches and the drying road: 61t */
   if (!onDyno && !isHome) wetFx.pools(c, E, { atX, latY, dyAt, VW, now, a:V.off / ppm, b:(V.off + VW) / ppm, sky:pal.sky[pal.sky.length - 1], night:E.night });   /* puddles: 61p */
   if (!onDyno && !(isHome && window.HOMESCENE)) drawHoles(c, E, { atX, latY, dyAt, sideY, a:V.off / ppm - 2, b:(V.off + VW) / ppm + 2 });   /* potholes and their sign: 61n */
 
@@ -174,10 +176,10 @@
     for (let i = 0; i < 5; i++) put(WP.cone, x - 90 + i * 45, latY(0.66) + 12, 0);
     if (M === "ambulance"){ const L2 = Math.round(4.3 * ppm), o = wk ? W3.car(E, 41 + wk.i, wk.style, wk.col, L2, { damage:wk.dmg }) : W3.car(E, 41, "hatch", "#94a3b8", L2, { damage:70 }); if (o) PX.late.push([o.cv, x - (L2 >> 1), latY(0.75), o.ax, o.ay]); if (Math.floor(now * 2) % 2){ box(x - L2 * 0.48, latY(0.75) - 14, 5, 3, "#ffb52e"); box(x + L2 * 0.44, latY(0.75) - 14, 5, 3, "#ffb52e"); } if (!resc) put(WP.people, x + 90, wRoadTop - 4, 1); }
   } }      /* the burning house itself is drawn in 65, by PXFIRE.house (61o2) */
-  if (M === "parking"){ const x0 = atX(-19), x1 = atX(-9), y0 = latY(0.45) - 2, y1 = latY(1.25), ok = S.parkHold > 0 || S.parkDone, col = ok ? "#7affa8" : "#46d880";
-    for (let k = -4; k < 6; k++){ const x = atX(-9 + k * 10); box(x, y0, 2, y1 - y0, wT.c("#d8d8d0")); } box(atX(-50), y1, 100 * ppm, 2, wT.c("#d8d8d0"));
+  if (M === "parking"){ const pk = PARK_AT(), x0 = atX(pk - 5), x1 = atX(pk + 5), y0 = latY(0.45) - 2, y1 = latY(1.25), ok = S.parkHold > 0 || S.parkDone, col = ok ? "#7affa8" : "#46d880";
+    for (let k = -4; k < 6; k++){ const x = atX(pk + 5 + k * 10); box(x, y0, 2, y1 - y0, wT.c("#d8d8d0")); } box(atX(pk - 36), y1, 100 * ppm, 2, wT.c("#d8d8d0"));
     c.globalAlpha = 0.16 + 0.08 * Math.sin(now * 3); box(x0, y0, x1 - x0, y1 - y0, col); c.globalAlpha = 1; box(x0, y0, x1 - x0, 2, col); box(x0, y1 - 1, x1 - x0, 2, col); box(x0, y0, 2, y1 - y0, col); box(x1, y0, 2, y1 - y0, col); W3.text({ g:c, ax:0, ay:0 }, "P", (x0 + x1) / 2 - 6, y0 + 4, col, 3);
-    const L2 = Math.round(4.4 * ppm); [[-34, "sedan", "#5b6470"], [6, "hatch", "#7f3a34"], [22, "crossover", "#3f5a78"]].forEach((q, i) => { const o = W3.car(E, 50 + i, q[1], q[2], L2), x = atX(q[0]) ; if (o && onScr(x, 160)) PX.late.push([o.cv, x - (L2 >> 1), latY(-1.05), o.ax, o.ay]); }); }
+    const L2 = Math.round(4.4 * ppm); [[-34, "sedan", "#5b6470"], [6, "hatch", "#7f3a34"], [22, "crossover", "#3f5a78"]].forEach((q, i) => { const o = W3.car(E, 50 + i, q[1], q[2], L2), x = atX(q[0] + pk + 14); if (o && onScr(x, 160)) PX.late.push([o.cv, x - (L2 >> 1), latY(-1.05), o.ax, o.ay]); }); }
   if (M === "meet"){ const st = ["jdm","muscle","supercar","coupe","hatch","pickup"], cl = ["#3f64a8","#a83a34","#c8a03c","#6a4a98","#3a8a80","#c8ccd0"], L2 = Math.round(4.5 * ppm * 0.9);
     every(7.4, 2, 160, (x, k) => { const i = ((k % 6) + 6) % 6; if (((k % 7) + 7) % 7 === 3){ put(WP.tents, x, wRoadTop - 8, i % 4, 3); return; } const o = W3.car(E, 60 + i, st[i], cl[i], L2, { spoiler:i % 2 === 0 }); if (o) PX.late.push([o.cv, x - (L2 >> 1), wRoadTop - 4, o.ax, o.ay]); });
     if (!(window.LIFE && LIFE.has("f4_film"))) every(6.1, 1, 60, (x, k) => put(WP.crowd, x, wRoadTop - 1 + Math.round(Math.sin(now * 3 + k) * (S.hype || 0) / 60), ((k % 6) + 6) % 6));

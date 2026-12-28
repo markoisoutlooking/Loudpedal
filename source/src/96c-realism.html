@@ -134,7 +134,7 @@ effRatio = function(g){ return on ? ratioOf(g) * (inCore ? spin() : 1) : baseRat
 
 /* full-throttle shift point: where the next gear pulls harder than this one.
    The engine's own friction (10-core-physics) grows with the revs and eats most of what a small, high-revving engine makes up there */
-function pull(E, r){ return torqueAt(E, r) - 10 - r * .0055 * (E.rub || 1); }
+function pull(E, r){ return torqueAt(E, r) - engLoss(E, r); }
 function bestShift(g){
   var E = eng(), top = E.redline - 180; if (g >= gearsOf()) return E.redline + 9999;
   var a = ratioOf(g), b = ratioOf(g + 1);
@@ -194,11 +194,12 @@ function freely(g){ var c = S.clutchPedal; S.clutchPedal = 1; try{ prevReq(g); }
 var prevReq = requestGear;
 requestGear = function(g){
   var E = eng(), cur = S.pendingGear !== null ? S.pendingGear : S.gear;
+  if (g < 0 && onBike()) return refuse("A motorcycle has no reverse. You push it back with your feet.");
   if (!on) return prevReq(g);
   if (E.electric){ g = Math.sign(g); if (S.auto) return prevReq(g); if (g !== cur){ if (g && Math.sign(S.speed) === -g && Math.abs(S.speed) > 1) return refuse("Stop first, then change direction."); freely(g); } return; }
   if (S.auto){ if (g > 0) S.gear = Math.max(1, S.gear); return prevReq(g); }
   if (g === cur) return;
-  if (g > gearsOf()) return refuse("This car has " + gearsOf() + " gears.");
+  if (g > gearsOf()) return refuse((onBike() ? "This bike has " : "This car has ") + gearsOf() + " gears.");
   if (g < 0 && Math.abs(S.speed) > .6) return refuse("Stop fully before Reverse. It has no synchro.", .01);
   if (g === 0){ prevReq(0); S.shiftTimer = Math.min(S.shiftTimer, .05); return; }
   if (hasPaddles()){
@@ -222,7 +223,7 @@ shiftBy = function(d){
     var g = clamp(S.gear + d, 1, gearsOf()); if (eng().electric || g === S.gear) return;
     if (d < 0 && rpmIn(g) > eng().redline) return refuse("Too fast for " + NTH[g] + ". The gearbox refused.");
     holdUntil = S.time + 6;
-  } else if (on && !S.auto && d > 0 && cur() >= gearsOf()) return;
+  } else if (on && foot()){ footStep(-d); return; } else if (on && !S.auto && d > 0 && cur() >= gearsOf()) return;
   prevBy(d);
 };
 /* ---- starting ---- */
@@ -361,7 +362,7 @@ var LAY = {
   solo:  { t:0,   s:134, lcd:3,   led:181, mini:[200, 244], odo:[222, 24], al:[7, 262],  lamp:5 },
   screen:{ t:0,   s:0,   al:[17, 251], lamp:86 }
 };
-function lit(){ return ["night","storm","sunset","fog"].indexOf(S.cond) >= 0 || S.inTunnel || S.headlights === "on"; }
+function lit(){ return ["night","storm","sunset","fog"].indexOf(S.cond) >= 0 || WEA.night() || WEA.gloom > .8 || S.inTunnel || S.headlights === "on"; }
 function pal(k){
   var f = FACE[k], q = { face:f[0], mark:f[1], needle:f[2], rim:[f[3], f[4]], red:f[5] };
   if (lit() && k[1] !== "_"){ q.mark = f[6]; if (bright(f[0])){ q.face = mix(f[0], "#0a0a0c", .8); q.needle = "#ff5a3c"; } }
@@ -428,7 +429,7 @@ function drawDash(now){
   cx.clearRect(0, 0, W, H); cx.drawImage(bg, 0, 0);
   var g = effGear(), gt = g < 0 ? "R" : g === 0 ? "N" : E.electric || S.auto && BOXES.cur().type === "cvt" ? "D" : String(g), blink = !!S.pendingGear && !S.auto && Math.floor(now / 90) % 2;
   var sp = String(Math.round(wheel < .5 ? 0 : wheel)), mode = E.electric ? "" : S.auto && S.autoSel === 1 ? (S.time < holdUntil ? "MAN" : "AUTO") : "";
-  var eco = E.electric ? (regen ? "REGEN" : Math.round(Math.max(0, powNow)) + " KW") : mph ? Math.round(econ) + " MPG NOW" : Math.round(econ * .425) + " KM/L NOW";
+  var eco = E.electric ? (regen ? "REGEN" : Math.round(Math.max(0, powNow)) + " KW") : mph ? Math.round(econ) + " MPG NOW" : Math.round(econ * .425) + " KM/L NOW"; var word = window.STARTS && STARTS.word; if (word) eco = "   " + word;
   if (lay === "screen"){
     var hot = E.electric ? 2 : E.redline / 1000 / tMax;
     for (i = 0; i < 54; i++){ var h = 6 + Math.round(i / 53 * 7), f = i / 53, o = f <= nT && nT > .005; cx.fillStyle = o ? (E.electric && f < 1 / 6 ? "#37d07a" : f >= hot - .02 ? P.red : S.fuelCut ? P.red : P.mark) : mix(P.mark, P.face, .86); cx.fillRect(27 + i * 4, 19 - h, 3, h); }
@@ -453,7 +454,7 @@ function drawDash(now){
       var X = L.lcd; cx.fillStyle = S.fuelCut ? "#ff6a5c" : "#8dffb0"; if (!blink) text5(cx, gt, X + 5, 13, 2);
       cx.fillStyle = "#4c9a66"; text3(cx, mode, X + 3, 32); cx.fillStyle = "#1f3b2b"; cx.fillRect(X + 21, 13, 1, 24);
       cx.fillStyle = "#8dffb0"; text5(cx, sp, X + 59 - sp.length * 12, 13, 2); cx.fillStyle = "#4c9a66"; text3(cx, mph ? "MPH" : "KMH", X + 61, 22);
-      text3(cx, L.s && !L.t && !E.electric ? Math.round(S.rpm / 50) * 50 + " RPM" : eco, X + 25, 32);
+      if (word) cx.fillStyle = "#b6ffcd"; text3(cx, word ? eco : L.s && !L.t && !E.electric ? Math.round(S.rpm / 50) * 50 + " RPM" : eco, X + 25, 32);
     }
   }
   /* lamps */
@@ -506,8 +507,29 @@ function setGate(n){ COL = GATE[n][0]; SLOT = GATE[n][1]; } setGate(6);
 function slotGear(c, d){ for (var k in SLOT) if (SLOT[k][0] === c && SLOT[k][1] === d) return +k; return 0; }
 var K = { x:49, y:MID }, drag = null, lever = "";
 var isAuto = function(){ return S.auto || eng().electric; };
+/* a motorcycle shifts with the foot, one gear at a time, and has no reverse: the rules and the art are FOOT in 96k2-foot-shift.html */
+var foot = function(){ return onBike() && !isAuto(); }, pads = function(){ return hasPaddles() && !onBike(); }, FY = { y:0, at:0, kick:0, done:false };
+var axes = function(){ return onBike() ? [-99, 30, 68] : AX; };         /* where R, N and D sit on an automatic's plate */
+function footStep(d){ var c = cur(), g = d < 0 ? FOOT.up(c, gearsOf()) : FOOT.down(c); FY.kick = d; FY.at = performance.now(); if (g === null) return false; requestGear(g); return cur() === g; }
+function footTap(x, y){
+  if (x > FOOT.LADDER * 98) return footStep(y < MID ? -1 : 1);
+  var c = cur(), g = FOOT.cell(y / 68, gearsOf()), a = FOOT.row(gearsOf()); if (g === c) return;
+  if (!g && c < 3){ FY.kick = c === 1 ? -.5 : .5; FY.at = performance.now(); return requestGear(0); }      /* neutral is half a push away from 1st and 2nd */
+  footStep(a.indexOf(g) < a.indexOf(c) ? -1 : 1);
+}
+function moveFoot(dt){
+  var to = 0, now = performance.now();
+  if (drag && drag.moved){
+    to = clamp((drag.p[1] - drag.p0[1]) / 13, -1, 1);
+    if (Math.abs(to) < .45) FY.done = false;                            /* let it come back before the next one, like the real ratchet */
+    if (drag.blocked && (Math.abs(to) < .45 || pedalIn() > .5)) drag.blocked = false;
+    if (Math.abs(to) > .92 && !FY.done && !drag.blocked){ if (footStep(Math.sign(to)) || (to < 0 ? FOOT.up(cur(), gearsOf()) : FOOT.down(cur())) === null) FY.done = true; else drag.blocked = true; }
+    if (drag.blocked) to = Math.sign(to) * .45;
+  } else { FY.done = false; if (now - FY.at < 130) to = FY.kick * (now - refusedAt < 350 ? .45 : 1); }
+  FY.y += clamp(to - FY.y, -dt * 14, dt * 14);
+}
 function home(){
-  if (isAuto()){ var s = S.auto ? S.autoSel : Math.sign(S.gear); return [AX[s + 1], 17]; }
+  if (isAuto()){ var s = S.auto ? S.autoSel : Math.sign(S.gear); return [axes()[s + 1], 17]; }
   var g = S.pendingGear !== null ? S.pendingGear : S.gear, q = SLOT[g]; return q ? [COL[q[0]], q[1] < 0 ? TOP : BOT] : [49, MID];
 }
 function posOf(e){
@@ -520,13 +542,14 @@ lv.addEventListener("pointerdown", function(e){ e.preventDefault(); if (drag) re
 lv.addEventListener("pointermove", function(e){ if (!drag || e.pointerId !== drag.id) return; e.preventDefault(); drag.p = posOf(e); if (Math.hypot(drag.p[0] - drag.p0[0], drag.p[1] - drag.p0[1]) > 5) drag.moved = true; });
 var drop = function(e){
   if (!drag || e.pointerId !== drag.id) return; var d = drag; drag = null; if (e.type === "pointercancel") return;
-  if (isAuto()){ var i = 0; AX.forEach(function(v, k){ if (Math.abs(v - d.p[0]) < Math.abs(AX[i] - d.p[0])) i = k; }); requestGear(i - 1); return; }
+  if (foot()){ if (!d.moved) footTap(d.p[0], d.p[1]); return; }
+  if (isAuto()){ var i = 0, A = axes(); A.forEach(function(v, k){ if (Math.abs(v - d.p[0]) < Math.abs(A[i] - d.p[0])) i = k; }); requestGear(i - 1); return; }
   if (!d.moved) requestGear(gearAt(d.p[0], d.p[1])); else if (Math.abs(K.y - MID) < 9 && cur() !== 0) requestGear(0);
 };
 lv.addEventListener("pointerup", drop); lv.addEventListener("pointercancel", drop); lv.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 function moveLever(dt){
-  var to, sp = dt * 420;
-  if (drag && drag.moved && isAuto()){ K.x += (clamp(drag.p[0], AX[0], AX[2]) - K.x) * .6; K.y = 17; return; }
+  if (foot()) return moveFoot(dt); var to, sp = dt * 420, A = axes();
+  if (drag && drag.moved && isAuto()){ K.x += (clamp(drag.p[0], A[onBike() ? 1 : 0], A[2]) - K.x) * .6; K.y = 17; return; }
   if (drag && drag.moved){
     /* the gate: sideways only in neutral, up and down only in a slot. Every
        choice has some slack in it, so a finger resting on an edge can't flip it back and forth */
@@ -557,10 +580,11 @@ function moveLever(dt){
 var PLATE = { rubber:["#23262b","#2b2f35","#3b4048","#e9ecf1"], metal:["#5b626c","#656d78","#8a93a0","#f4f6fa"], chrome:["#8d949e","#a3aab4","#dfe3e8","#17191d"], gated:["#aab0b8","#bcc2ca","#eef1f4","#17191d"], wood:["#5a3518","#6b4220","#8f5c30","#f6e3c4"], carbon:["#15171a","#1f2226","#33373d","#e9ecf1"] };
 var KNOB = { ball:["#23272f","#3e4653","#ffffff"], white:["#d9d4c6","#f6f3ea","#17191d"], eight:["#0d0e11","#2a2d33","#ffffff"], wood:["#6b3a17","#9a5c2a","#fff1d8"], metal:["#8a919b","#c9ced6","#17191d"], truck:["#1b1d21","#343941","#ffc82e"], tall:["#a81f16","#e0483a","#ffffff"] };
 function drawLever(){
-  var au = isAuto(), sp = spec(), n = au ? 0 : gearsOf(), h = au ? 34 : 68, id = S.bodyIdx + "/" + n;
+  var au = isAuto(), sp = spec(), n = au ? 0 : gearsOf(), h = au ? 34 : 68, id = S.bodyIdx + "/" + n + (onBike() ? "b" : "");
   if (lv._id !== id){ lv._id = id; if (n) setGate(n); if (!window.CONTROLS){ lv.width = 98; lv.height = h; } lever = ""; if (!S.auto && S.gear > gearsOf()) S.gear = gearsOf(); K.x = home()[0]; K.y = home()[1]; }
-  var bad = performance.now() - refusedAt < 350, g = S.auto ? S.autoSel : cur(), k = [Math.round(K.x), Math.round(K.y), g, S.gear, bad].join(); if (k === lever) return; lever = k;
-  if (window.CONTROLS){ CONTROLS.lever(lv, lc, { auto:au, id:id, sp:sp, tint:FACE[sp[0]][6], g:g, x:K.x, y:K.y, bad:bad, ax:AX, col:COL, slot:SLOT, top:TOP, mid:MID, bot:BOT }); return; }   /* the art is in 96k-controls.html */
+  var bad = performance.now() - refusedAt < 350, g = S.auto ? S.autoSel : cur(), k = [Math.round(K.x), Math.round(K.y), g, S.gear, bad, foot() && [Math.round(FY.y * 7), FOOT.up(g, n)]].join(); if (k === lever) return; lever = k;
+  if (foot() && window.CONTROLS){ CONTROLS.wear({ sp:sp, tint:FACE[sp[0]][6] }); FOOT.draw(lv, lc, { style:BODIES[S.bodyIdx].style, n:n, g:g, up:FOOT.up(g, n), down:FOOT.down(g), y:FY.y, bad:bad }); return; }
+  if (window.CONTROLS){ CONTROLS.lever(lv, lc, { auto:au, id:id, sp:sp, tint:FACE[sp[0]][6], g:g, x:K.x, y:K.y, bad:bad, ax:axes(), bike:onBike(), col:COL, slot:SLOT, top:TOP, mid:MID, bot:BOT }); return; }   /* the art is in 96k-controls.html */
   var c = lc, pl = PLATE[sp[2]], kn = KNOB[sp[3]], hi = bright(pl[0]), i, x, y;
   c.clearRect(0, 0, 98, h); c.fillStyle = "#07080b"; c.fillRect(1, 0, 96, h); c.fillRect(0, 1, 98, h - 2); c.fillStyle = pl[0]; c.fillRect(1, 1, 96, h - 2); c.fillStyle = pl[1];
   if (sp[2] === "carbon"){ for (y = 1; y < h - 1; y += 2) for (x = 1 + (y >> 1) % 2 * 2; x < 97; x += 4) c.fillRect(x, y, 2, 2); }
@@ -597,7 +621,7 @@ function size(){
   cv.style.width = W * k + "px"; cv.style.height = H * k + "px"; document.documentElement.style.setProperty("--rl-h", (b.classList.contains("rl-cock") ? 0 : Math.round(H * k)) + "px");
 }
 function apply(){
-  var c = document.body.classList; c.toggle("realism", on); c.toggle("rl-seq", on && hasPaddles()); if (on && S.gear > gearsOf()) S.gear = gearsOf(); size(); lever = ""; faceKey = ""; refreshGearUI(); sync(); keep(); if (window.__box && window.__realism) __box.fit();
+  var c = document.body.classList; c.toggle("realism", on); c.toggle("rl-seq", on && pads()); if (on && S.gear > gearsOf()) S.gear = gearsOf(); size(); lever = ""; faceKey = ""; refreshGearUI(); sync(); keep(); if (window.__box && window.__realism) __box.fit();
 }
 var row = document.createElement("div");
 row.innerHTML = '<div class="ui-setting"><div class="lab"><b>Realistic driving</b><span>Real dials, a gear lever, and an engine that can stall. Off brings back the simple dash and shifting.</span></div><button class="ui-btn" id="rlOn"></button></div>' +
@@ -612,9 +636,9 @@ var fT = 0;
   requestAnimationFrame(frame); now = now || 0; var dt = clamp((now - fT) / 1000, 0, .05); fT = now;
   var dials = on && S.gaugeStyle !== "minimal"; if (document.body.classList.contains("rl-dials") !== dials) document.body.classList.toggle("rl-dials", dials);
   var seated = false; if (document.body.classList.contains("rl-cock") !== seated) document.body.classList.toggle("rl-cock", seated);
-  var seq = on && hasPaddles(); if (document.body.classList.contains("rl-seq") !== seq) document.body.classList.toggle("rl-seq", seq);
+  var seq = on && pads(); if (document.body.classList.contains("rl-seq") !== seq) document.body.classList.toggle("rl-seq", seq);
   if (!on || document.body.classList.contains("ui-home")) return;
-  if (dials) drawDash(now); if (seated) drawSeat(); if (!hasPaddles() || isAuto()){ moveLever(dt); drawLever(); }
+  if (dials) drawDash(now); if (seated) drawSeat(); if (!pads() || isAuto()){ moveLever(dt); drawLever(); }
 })();
 apply();
 window.carGears = function(){ return on ? gearsOf() : 6; }; window.carShift = function(){ return on ? .6 * BOXES.time(spec()[8]) : 1; };

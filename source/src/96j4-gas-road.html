@@ -5,7 +5,7 @@
 "use strict";
 var D = window.PWS && PWS.P && PWS.P.gas || typeof PWS !== "undefined" && PWS.P.gas; if (!D) return;
 var old = D.b, pic = {}, key = "", X0 = -11.6, TOP = 8.0, PM = 36, NAME = { night:"rnight", sunset:"rdusk", rain:"rgrey", storm:"rgrey", fog:"rgrey", snow:"rgrey" };
-function cond(){ var c = S.cond; if (c === "cycle"){ var p = ((S.time || 0) % 240) / 240; c = p < .38 ? "day" : p < .52 ? "sunset" : p < .86 ? "night" : "sunset"; } return c; }
+function cond(){ var c = WEA.night() ? "night" : S.cond; if (c === "cycle"){ var p = ((S.time || 0) % 240) / 240; c = p < .38 ? "day" : p < .52 ? "sunset" : p < .86 ? "night" : "sunset"; } return c; }
 function img(n){ var i = pic[n], P = window.GAS_PICS; if (!i && P && P[n]){ i = pic[n] = new Image(); i.src = P[n]; } return i && i.complete && i.naturalWidth ? i : null; }
 D.b = function(E, L, v, seed){
   var c = cond(), im = img(NAME[c] || "rday"), s = E.s[L]; if (!im || L < 4) return old(E, L, v, seed);

@@ -73,7 +73,7 @@ X.sys("climate", {
     r.cabinFilter = Math.min(3, r.cabinFilter + d * 1.3e-5 * (S.mode === "desert" || S.offroad ? 5 : 1));
 
     /* ================= 3. the glass ================= */
-    var wetRoad = S.cond === "rain" || S.cond === "storm" || S.cond === "snow", glassT = lerp(o, t, .38) + (N.glass ? 9 : 0) + (N.fan * (glassWish ? 16 : 5) * (N.heat + (N.ptc ? .3 : 0))) - clamp(v / 30, 0, 1) * 2;
+    var wetRoad = WEA.wetHere() > .25 || WEA.cover() > .25, glassT = lerp(o, t, .38) + (N.glass ? 9 : 0) + (N.fan * (glassWish ? 16 : 5) * (N.heat + (N.ptc ? .3 : 0))) - clamp(v / 30, 0, 1) * 2;
     /* breath and wet shoes make the cabin damp; fresh air and the A/C take it away */
     N.wet = clamp(N.wet + d * ((wetRoad ? .012 : .006) - N.fan * .018 * (o < t ? 1 : .4) - comp * .05 - (top ? .5 : 0)), .22, .96);
     var gap = X.dewOf(Math.max(t, 1), N.wet) - glassT; r.fog = clamp((r.fog || 0) + d * clamp(gap * .013, -.16, .06) - d * (cab.mode === "glass" ? .05 : 0) * N.fan, 0, 1); if (glassT < 0 && r.fog > .5) r.frost = Math.min(1, r.frost + d * .003);

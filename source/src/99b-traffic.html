@@ -56,7 +56,7 @@ function think(c, P){
 }
 API.step = function(dt, me){
   var T = S.traffic, i, c, want = trafficWanted(), front = 0; LANES = lanesForMode(); EDGE = typeof tarmacEdge === "function" ? tarmacEdge() : 1.16; tick++; var thinkNow = tick % 10 === 0 || !OBS.length;
-  var city = S.mode === "city" || S.mode === "taxi" || S.mode === "delivery", wet = S.cond === "rain" || S.cond === "storm", ice = S.cond === "snow", mu = ice ? .42 : wet ? .74 : 1, hurt = S.time - crash < 9;
+  var city = S.mode === "city" || S.mode === "taxi" || S.mode === "delivery", wet = WEA.wetHere() > .3, ice = WEA.cover() > .4, mu = ice ? .42 : wet ? .74 : 1, hurt = S.time - crash < 9;
   for (i = 0; i < T.length; i++) if (T[i].dist > S.distance - 32) front++;
   S.trafficTimer -= dt; if (front < want && S.trafficTimer <= 0){ spawnTraffic(); S.trafficTimer = (S.mode === "rushhour" ? .55 : 1.15) * (want > 10 ? .4 : 1); }
   /* life behind you too: when you are slow, cars come up from behind */

@@ -40,7 +40,7 @@ X.sys("tires", {
     if (aids() && worst > .20 && X.street()) { tell("tpms", 260, "Tire pressure is low: " + BIKE_CARE.tire(r.psi.indexOf(low(r)), NAMES).toLowerCase() + ", " + Math.round(hot(r, r.psi.indexOf(low(r)))) + " psi.", false); }
     /* nails lie on building sites, in the junkyard and on the shoulder */
     if (v > 4 && X.street() && !S.flatTire && CR() < km * .010 * (Math.abs(S.lat) > 1.05 ? 6 : 1)){ i = Math.floor(CR() * 4); if (!r.nail[i]) r.nail[i] = .3 + .7 * CR(); }
-    if (S.lockF > .8 && v > 8 && !(S.cond === "rain" || S.cond === "snow" || S.cond === "storm")) r.flatSpot[CR() < .5 ? 0 : 1] = Math.min(1, r.flatSpot[0] + d * .16);
+    if (S.lockF > .8 && v > 8 && WEA.wetHere() < .2 && WEA.cover() < .2) r.flatSpot[CR() < .5 ? 0 : 1] = Math.min(1, r.flatSpot[0] + d * .16);
     /* shocks: every hard landing takes something */
     if (S.airborne) r.air0 = 1; else if (r.air0){ r.air0 = 0; r.shocks = Math.min(1, r.shocks + .02); r.mounts = Math.min(1, r.mounts + .01); } if (S.offroad || /^(offroad|rally)$/.test(S.mode)) r.shocks = Math.min(1, r.shocks + km * .0025); r.shocks = Math.min(1, r.shocks + km * .00035);
     put("grip", "shocks", 1 - .10 * clamp((r.shocks - .35) / .6, 0, 1) * clamp(v / 22, 0, 1)); if (r.shocks > .7) tell("shock", 500, onBike() ? "It keeps bobbing after every bump. The fork and shock are worn out." : "It keeps bouncing after every bump. The shocks are worn out.", false);
@@ -62,7 +62,7 @@ var film = 0, squeal = 0, judder = 0;
 X.sys("brakes", {
   boil:boil, film:function(){ return film; },
   slow:function(d, r){
-    var v = Math.abs(S.speed), b = S.brake, t = S.brakeTemp || 40, wetR = S.cond === "rain" || S.cond === "storm";
+    var v = Math.abs(S.speed), b = S.brake, t = S.brakeTemp || 40, wetR = WEA.wetHere() > .3;
     /* the discs carry water when it rains; braking and heat wipe it off */
     film = clamp(film + d * ((wetR && v > 6 ? .10 : -.05) - (b > .08 && v > 2 ? 1.6 : 0) - clamp((t - 90) / 120, 0, 1)), 0, 1);
     if (r.rust > 0 && b > .1 && v > 2){ r.rust = Math.max(0, r.rust - d * .16 * b * clamp(v / 12, .3, 1.5)); if (r.rust > .25 && S.time - squeal > 6){ squeal = S.time; if (window.sfx) sfx("scrape_metal", { gain:.16, rate:.8 }); tell("rust", 900, "Rust on the discs from standing. A few stops scrape it off.", false); } }

@@ -678,20 +678,22 @@ function camNow(){ return CAM_MIX[S.camera] || CAM_MIX._; }
 /* tyres, road, wind, weather, brakes, traffic */
 function updateAmbience(E, body, sm, dtA, now, amb, camWind){
   const spd = Math.abs(sm.speed), kmh = spd*3.6;
-  const wet = S.cond === "rain" || S.cond === "storm", snow = S.cond === "snow";
+  const wet = WEA.wetHere(), snow = WEA.cover() > .4;      /* wet: 0 to 1 */
+  if (window.WEA_SND) WEA_SND.mix(amb, kmh);      /* rain, thunder, storm wind, water under the tires: 98t7 */
   const dirt = S.offroad || /^(offroad|rally|monster|desert)$/.test(S.mode);
   setP(A.windFilter.frequency, 260 + kmh*3.6, 0.15);
   const buffet = S.topDown ? 1 + 0.45*Math.sin(S.time*11.3)*clamp(kmh/90, 0, 1) : 1 + 0.10*Math.sin(S.time*1.7);
   const w = amb*Math.pow(kmh/215, 1.9)*(S.topDown ? 1.7 : 1)*buffet*camWind;
-  setP(A.windGain.gain, Math.min(0.26, w*0.20), 0.13);
-  setP(A.windHiF.frequency, 700 + kmh*3.4, 0.15); setP(A.windHiG.gain, Math.min(0.11, w*0.065), 0.13);
+  const real = window.RUSH && RUSH.sound(sm, amb, camWind) ? 0.3 : 1;                  /* the wind of this body: 61t, 99v5 */
+  setP(A.windGain.gain, Math.min(0.26, w*0.20)*real, 0.13);
+  setP(A.windHiF.frequency, 700 + kmh*3.4, 0.15); setP(A.windHiG.gain, Math.min(0.11, w*0.065)*real, 0.13);
 
   /* squeal: from tyre slip, or from cornering near the grip limit */
   const lat = clamp((Math.abs(S.latAccel || 0)/9.81 - 0.76)/0.30, 0, 1)*clamp((spd - 7)/12, 0, 1);
   A.latSm = (A.latSm || 0) + (lat - (A.latSm || 0))*(1 - Math.exp(-dtA/(lat > (A.latSm || 0) ? 0.16 : 0.07)));
   const moving = clamp(spd/4, 0, 1), spin = S.burnout ? 1 : moving;
   const slide = Math.max(clamp((sm.slip - 0.22)/0.6, 0, 1)*spin, A.latSm*0.65, (S.slideF || 0)*0.75, S.slideR || 0, (S.spinW || 0)*0.9);
-  const grip = dirt ? 0.05 : snow ? 0.06 : wet ? 0.30 : 1;
+  const grip = dirt ? 0.05 : snow ? 0.06 : 1 - 0.70*wet;
   if (!A.sq && A.smp && A.smp.buffers.squeal){
     const s = AC.createBufferSource(), g = AC.createGain(); g.gain.value = 0;
     s.buffer = A.smp.buffers.squeal; s.loop = true; s.connect(g); g.connect(A.ambBus); s.start(); A.sq = { s, g };
@@ -700,17 +702,17 @@ function updateAmbience(E, body, sm, dtA, now, amb, camWind){
     setP(A.sq.s.playbackRate, 0.80 + slide*0.16 + (S.spinW || 0)*0.12 - (S.slideF || 0)*0.07 + clamp(spd/60, 0, 1)*0.14 + Math.sin(S.time*5.3)*0.02, 0.06);
     setP(A.sq.g.gain, amb*Math.pow(slide, 1.3)*0.62*grip, slide > 0.05 ? 0.045 : 0.03);
   }
-  setP(A.tyreFilter.frequency, 640 + slide*420 + (wet ? 500 : 0), 0.06);
+  setP(A.tyreFilter.frequency, 640 + slide*420 + 500*wet, 0.06);
   setP(A.tyreGain.gain, amb*Math.min(0.22, slide*0.24*(dirt || snow ? 0.8 : 1)), 0.05);
 
-  setP(A.roadFilter.frequency, (dirt ? 240 : 330) + kmh*2.6 + (wet ? 420 : 0) - (snow ? 120 : 0), 0.15);
-  setP(A.roadGain.gain, amb*Math.min(0.30, Math.pow(kmh/160, 1.3)*0.17*(dirt ? 1.5 : 1)*(wet ? 1.25 : 1)*camWind), 0.12);
+  setP(A.roadFilter.frequency, (dirt ? 240 : 330) + kmh*2.6 + 420*wet - (snow ? 120 : 0), 0.15);
+  setP(A.roadGain.gain, amb*Math.min(0.30, Math.pow(kmh/160, 1.3)*0.17*(dirt ? 1.5 : 1)*(1 + 0.25*wet)*camWind), 0.12);
   setP(A.looseF.frequency, 620 + kmh*4, 0.1);
-  setP(A.looseG.gain, amb*(dirt ? clamp(kmh/70, 0, 1)*0.22*(0.55 + 0.65*Math.random()) : wet ? clamp(kmh/140, 0, 1)*0.13 : snow ? clamp(kmh/110, 0, 1)*0.08 : 0), 0.05);
-  setP(A.rainGain.gain, amb*(S.cond === "storm" ? 0.16 : S.cond === "rain" ? 0.095 : 0), 0.4);
-  if ((S.cond === "storm" || S.cond === "rain") && !S.inTunnel){       /* single drops hitting the car, faster with speed */
+  setP(A.looseG.gain, amb*(dirt ? clamp(kmh/70, 0, 1)*0.22*(0.55 + 0.65*Math.random()) : snow ? clamp(kmh/110, 0, 1)*0.08 : clamp(kmh/140, 0, 1)*0.13*wet), 0.05);
+  setP(A.rainGain.gain, amb*0.16*Math.pow(WEA.rain, 1.1), 0.4);
+  if (WEA.rain > .02){       /* single drops hitting the car, faster with speed */
     if (!A.drops) A.drops = bankLoop("raindrops", A.ambBus);
-    if (A.drops){ setP(A.drops.g.gain, amb*(S.cond === "storm" ? 0.62 : 0.40)*(S.camera === "cockpit" ? 1.5 : 1), 0.3); setP(A.drops.s.playbackRate, 1 + clamp(kmh/200, 0, 0.6), 0.3); }
+    if (A.drops){ setP(A.drops.g.gain, amb*0.62*(window.WEA_SND && WEA_SND.full ? .3 : 1)*Math.pow(WEA.rain, .9)*(S.camera === "cockpit" ? 1.5 : 1), 0.3); setP(A.drops.s.playbackRate, 1 + clamp(kmh/200, 0, 0.6), 0.3); }
   } else if (A.drops){ bankStop(A.drops, 0.5); A.drops = null; }
   if (amb){
     if (S.offroad && spd > 5 && Math.random() < dtA*3.2){ thump(84 + Math.random()*40, 0.07 + Math.random()*0.05, 0.11); haptic("bump", Math.random()); }
@@ -833,12 +835,11 @@ function sndTone(freq, dur, gain, type, delay, freqEnd, pan, bus){
   o.start(t0); o.stop(t0+dur+0.05);
 }
 function beep(freq, dur, gain){ sndTone(freq||880, dur||0.09, gain||0.05, "sine", 0, null, 0, "ui"); }
-/* one click on each blink edge, a little higher when the lamp comes on. The car's year decides what clicks
-   (BLINK, 31a): a metal strip snapping, a relay, or the tock a computer plays through a speaker. Sounds and levels: 24-sfx.
-   Measured 5 dB or more over the car's own engine, idling and flat out: any quieter and a phone hides it */
+/* one soft click on each blink edge: a dull relay behind the dash. The car's year picks the relay, the car itself how high it
+   sounds and how far the "off" drops (BLINK, 31a), so no two cars click alike. Recipes and levels: 24-sfx */
 function relayClick(on, kind){
-  const f = BLINK.of(BLINK.mine()); if (kind === undefined) kind = f.kind;
-  sfx(["blink_strip", "relay_click", "blink_chip"][kind], { rate:(.9 + f.hz * .07) * (on ? 1.06 : .84), gain:kind === 1 ? 1.6 : 1 });
+  const f = BLINK.of(BLINK.mine()), k = kind === undefined ? f.kind : kind, r = () => Math.random() - .5;
+  sfx(["blink_old", "blink_mid", "blink_new"][k], { rate:(.9 + f.tone * .24) * (on ? 1 : .78 + f.tone * 7 % 1 * .12) * (1 + r() * .03), gain:1 + r() * .2 });
 }
 function honk(dur, truck, opt){
   if (!AC || !A || !S.sound) return;

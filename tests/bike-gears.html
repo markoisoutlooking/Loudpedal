@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A motorcycle's weight and gears</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const save = JSON.stringify({ v:1, eng:0, body:0, auto:false, units:"mph", sound:true, mode:"drive", cond:"day", records:{}, snd:{}, s:{ money:68427, engFactory:true, engSecond:true, ownedEngines:{ i4t:true, dsl:true, v8:true }, ownedBodies:{ 0:true, 64:true, 65:true } } });
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.BOXES && !!window.__tune && !!window.FOLK"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }; say = () => {};
+      /* weight with a rider, and what it does with it: real ones of the kind */
+      for (const [i, own, kg, z, top] of [[64, "sb4", 275, [2.8, 3.4], [178, 192]], [65, "vtwin", 410, [4.1, 5], [115, 130]], [66, "sb4", 288, [2.9, 3.6], [174, 188]], [67, "sb4", 272, [2.8, 3.4], [150, 168]], [68, "vtwin", 462, [4.4, 5.4], [104, 116]], [69, "vtwin", 368, [4.1, 5.2], [106, 118]]]){ const n = BODIES[i].name; equipBody(i, true);
+        const at = id => { const k = S.engIdx; S.engIdx = ENGINES.findIndex(e => e.id === id); const m = effMass(); S.engIdx = k; return m; }, st = __tune.stats();
+        ok(Math.abs(at(own) - kg) < 1, "The " + n + " weighs " + Math.round(at(own)) + " kg with its rider");
+        for (const id of BIKE_ENGINES) ok(Math.abs(at(id) - at(own) - (ENGINE_FACTS[id].kg - ENGINE_FACTS[own].kg)) < .5, "The " + n + " with the " + id + " is not heavier by what that engine weighs more");
+        ok(st.t60 >= z[0] && st.t60 <= z[1], "The " + n + " takes " + st.t60 + " s to 60"); ok(st.top >= top[0] && st.top <= top[1], "The " + n + " tops out at " + Math.round(st.top)); }
+      /* the gears: one at a time, neutral between 1st and 2nd, no reverse */
+      equipBody(64, true); S.auto = false; S.engineOn = true; S.speed = 0;
+      const put = g => { S.gear = g; S.pendingGear = null; }, got = () => S.pendingGear !== null ? S.pendingGear : S.gear, by = (from, d, v) => { put(from); S.speed = v; S.clutchPedal = 1; sliderState.clutch.value = 1; shiftBy(d); return got(); };
+      ok(by(1, 1, 0) === 0, "Standing still, up from 1st is not neutral"); ok(by(0, 1, 0) === 2, "Up from neutral is not 2nd"); ok(by(0, -1, 0) === 1, "Down from neutral is not 1st"); ok(by(1, -1, 0) === 1, "There is something below 1st");
+      ok(by(1, 1, 8) === 2, "Rolling, up from 1st is not 2nd"); ok(by(2, -1, 5) === 1, "Down from 2nd is not 1st"); ok(by(5, 1, 40) === 6, "Up from 5th is not 6th"); ok(by(6, 1, 50) === 6, "There is something above 6th");
+      for (const auto of [false, true]){ S.auto = auto; S.speed = 0; put(auto ? 1 : 0); S.autoSel = 0; requestGear(-1); ok(got() >= 0 && S.autoSel >= 0, "A motorcycle has a reverse gear" + (auto ? " with an automatic" : "")); }
+      S.auto = false; put(2); S.speed = 0; S.clutchPedal = 0; sliderState.clutch.value = 0; requestGear(3); ok(got() === 2, "A gear goes in without the clutch"); S.gearboxDmg = 0;
+      ok(PARK_AT() > 0, "A bike would have to reverse into the parking box"); ok(!document.body.classList.contains("rl-seq"), "A bike shows a car's paddles");
+      /* in a car's reverse, then on a bike */
+      equipBody(0, true); ok(PARK_AT() < 0, "A car no longer reverses into the parking box"); S.auto = false; S.speed = 0; S.clutchPedal = 1; sliderState.clutch.value = 1; put(0); requestGear(-1); ok(got() === -1, "A car has lost its reverse"); S.clutchPedal = 0; sliderState.clutch.value = null; put(-1); equipBody(64, true);
+      return bad; })()`);
+    await new Promise(done => setTimeout(done, 700));
+    if (run("onBike() && S.gear < 0")) bad.push("A bike sits in the car's reverse");
+    show(bad.length ? "FAIL\n" + bad.join("\n") : "PASS");
+  } catch (error) { show("FAIL\n" + (error.stack || error)); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:k=>k==="carsim.save.v1"?' + JSON.stringify(save).replace(/</g, "\\u003c") + ':null,setItem:()=>{},removeItem:()=>{}}});window.__raf = []; window.requestAnimationFrame = f => window.__raf.push(f);';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>

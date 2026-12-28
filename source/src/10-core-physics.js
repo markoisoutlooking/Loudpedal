@@ -504,6 +504,7 @@ const TAKE = window.TAKE = (() => {
     const t = own();
     if (lock){ if (t.throttle < .05) lock = false; else t.throttle = 0; }
     if (S.pull || S.help || window.ROADSIDE && ROADSIDE.stopping()) t.throttle = 0;
+    if (S.pull && S.pull.roll) t.clutch = 1;              /* it drives itself to a spot: the foot is on the clutch */
     return t;
   };
   function letGo(){
@@ -539,7 +540,7 @@ function requestGear(g){
   S.pendingGear = g;
   S.lastShiftDir = Math.sign(g - S.gear) || (g<0?-1:1);
   S.lastShiftAt = S.time;
-  S.shiftTimer = (S.shiftGrind ? 0.42 : 0.20 * S.mod.shift) * (1 + S.gearboxDmg * 1.7);   // torque cut; worn gearbox shifts slower
+  S.shiftTimer = (S.shiftGrind ? 0.42 : 0.20 * S.mod.shift) * (1 + S.gearboxDmg * 1.7 + HARM.eff("shift") * 1.6);   // torque cut; worn gearbox shifts slower
   if (S.shiftGrind){ audioGrind(); S.shake = Math.max(S.shake, 0.5); S.gearboxDmg = Math.min(1, S.gearboxDmg + 0.10); say("Grind! Gearbox damage " + Math.round(S.gearboxDmg*100) + "% — shifts get slower. Clutch first!"); }
   refreshGearUI();
 }
@@ -554,7 +555,7 @@ function shiftBy(dir){
   requestGear(clamp(cur + dir, -1, 8));
 }
 function autoShiftTo(g, isDown){
-  S.pendingGear = g; S.shiftTimer = 0.30 * S.mod.shift * (1 + S.gearboxDmg * 1.2); S.shiftGrind = false;
+  S.pendingGear = g; S.shiftTimer = 0.30 * S.mod.shift * (1 + S.gearboxDmg * 1.2 + HARM.eff("shift") * 1.3); S.shiftGrind = false;
   S.lastShiftDir = isDown ? -1 : 1; S.lastShiftAt = S.time;
   if (isDown) S.blipUntil = S.time + 0.38;    // automatic rev-match blip
   refreshGearUI();
@@ -772,7 +773,7 @@ function physicsCore(dt){
   }
   /* friction + pumping loss = engine braking when you lift off */
   const friction = S.engineOn
-    ? 10 + 14*wBear + S.rpm*(0.0055*(E.rub || 1) + 0.0035*(S.cold || 0)) + (autoThrottle < 0.05 ? S.rpm*0.011 : 0)
+    ? engLoss(E, S.rpm) + 14*wBear + S.rpm*0.0035*(S.cold || 0) + (autoThrottle < 0.05 ? S.rpm*0.011 : 0)
     : 26 + S.rpm*0.02;
 
   /* clutch torque transfer (slip across the plates) */
@@ -946,7 +947,7 @@ function physicsCore(dt){
   /* oil warms after the coolant, and thick cold oil shows high pressure */
   S.oilTemp = clamp((S.oilTemp ?? 70) + (((S.engineOn ? Math.min(92, S.temp + 9) + S.load*26 + Math.max(0,S.temp-100)*0.7 : typeof engineAmbient === "function" ? engineAmbient() : 24)) - (S.oilTemp ?? 70)) * (1 - Math.exp(-dt/(S.engineOn ? 26 : 110))), -20, 150);
   S.oilPressure = S.engineOn ? clamp((0.85 + S.rpm/1900 + clamp((60 - S.oilTemp)/50, 0, 1.4)*1.5) * (1 - 0.42*wBear) * (window.ENGINE_BUILD && !E.electric ? ENGINE_BUILD.fx().oilP : 1) - Math.max(0,(S.oilTemp||90)-112)*0.028 - Math.max(0,S.temp-112)*0.02 - ((S.oilLevel??1)<0.45?1.25:(S.oilLevel??1)<0.7?0.45:0), 0, 5.8) : 0;
-  S.voltage = clamp((S.battery||12.6) + (S.engineOn && !S.beltBroken ? 1.7 : 0) - (S.cond==="night"||S.cond==="storm"?0.25:0), 9.5, 14.8);
+  S.voltage = clamp((S.battery||12.6) + (S.engineOn && !S.beltBroken ? 1.7 : 0) - (WEA.night() || WEA.gloom > 1.3 ? 0.25 : 0), 9.5, 14.8);
   if (S.engineOn && S.oilPressure < 1.0 && S.rpm > 1600 && Math.random() < dt*0.8)
     say("Oil pressure low! Check the oil in the Garage before it eats a bearing.");
   if (S.engineOn && autoThrottle < 0.08 && S.rpm < E.idle + 500 && (S.tuneMix||100) > 106)

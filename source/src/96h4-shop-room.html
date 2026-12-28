@@ -19,7 +19,7 @@ function add(c, fn){ c.save(); c.globalCompositeOperation = "lighter"; fn(); c.r
 setTimeout(function(){ ["atlas", "room", "room_n", "day", "night"].forEach(img); }, 2500);
 
 /* ---------- the time and weather picked in the game ---------- */
-function sky(){ var k = S.cond; if (k === "cycle"){ var p = ((S.time || 0) % 240) / 240; k = p < .38 ? "day" : p < .52 ? "sunset" : p < .86 ? "night" : "sunset"; } return LIGHT[k] ? k : "day"; }
+function sky(){ var k = WEA.night() ? "night" : S.cond; if (k === "cycle"){ var p = ((S.time || 0) % 240) / 240; k = p < .38 ? "day" : p < .52 ? "sunset" : p < .86 ? "night" : "sunset"; } return LIGHT[k] ? k : "day"; }
 /* room: light that is everywhere; lamp: how much the lamps matter; sun: light through the door; thing: light on cars and people */
 var LIGHT = {
   day:    { room:"#f1f3f8", lamp:.10, sun:["255,244,214", .30], thing:"#ffffff" }, desert:{ room:"#f8efe2", lamp:.10, sun:["255,232,184", .34], thing:"#fff8ee" },
