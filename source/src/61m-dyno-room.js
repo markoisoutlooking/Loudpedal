@@ -11,7 +11,7 @@
      dynoBack(c, o) dynoFront(c, g, hero)     the game's own dyno
      DYR.shopBack(c, o) DYR.shopFront(c, g)   the same room for a customer's car
    ================================================================ */
-const DYR = { fan:0, wall:0, air:0, last:0, load:0, key:"", cv:null, flash:0, warn:0, dim:0, fx:[], pops:[], jet:-9, smoke:0, was:{} };
+const DYR = { fan:0, wall:0, air:0, last:0, load:0, key:"", cv:null, flash:0, warn:0, dim:0, fx:[], pops:[], smoke:0, was:{} };
 const DYP = (() => {                                              /* the pictures: [left, top, width, height in metres, columns, frames, data] */
   const im = {}; let asked = false, left = 0;
   const want = () => { if (asked) return; asked = true; for (const k in DYNO_PICS){ left++; const i = new Image(), ok = () => { if (im[k]) return; im[k] = i; left--; }; i.onload = () => i.decode ? i.decode().then(ok, ok) : ok(); i.onerror = () => { left--; }; i.src = "data:image/webp;base64," + DYNO_PICS[k][6]; } };
@@ -148,15 +148,13 @@ DYR.front = function(c, g, s, ex){
   /* the fume catcher behind the tail, and what goes into it */
   const tail = g.x - g.left, cx = tail - m * .84; if (!s.electric && ex){ const px = Math.min(ex[0], tail + m * .12), py = clamp(ex[1], Y(-1.0), Y(-.14)), mouth = cx + m * .27, sw = Math.sin(now * 31) * DYR.load * m * .010;
     const w = px - mouth + m * .10; if (s.on){ const a = .22 + .5 * s.rk; c.save(); c.globalAlpha = a; const i = DYP.im.stream, q = DYNO_PICS.stream, fw = i.naturalWidth / q[4], fh = i.naturalHeight / 3, n = Math.floor(now * (12 + 22 * s.rk)) % 24, hh = m * .30; c.translate(px, py); c.rotate(Math.atan2(py - Y(-.34), px - mouth) * .9); c.drawImage(i, n % 8 * fw, Math.floor(n / 8) * fh, fw, fh, -w, -hh / 2, w, hh); c.restore(); }
-    /* flames: short bangs when the gas shuts, a steady blue one on nitrous or full boost near the red line */
+    /* flames: short bangs when the gas shuts, a steady blue one on full boost near the red line */
     const hot = s.on ? s.blue * clamp((s.rk - .55) * 3, 0, 1) : 0; if (hot > .05) dyAdd(c, hot * (.75 + .25 * Math.sin(now * 60)), () => DYP.put(c, "fblue", now * 34 % 16, px, py, m, .9)); if (hot > .3) dyGlow(c, px, py, m * .4, "120,150,255", hot * .35);
     DYR.pops = DYR.pops.filter(q => { const u = now - q.t; if (u < 0) return true; if (!q.hit){ q.hit = 1; DYR.flash = Math.max(DYR.flash, q.g); } const n = u * 30; if (n >= 18) return false; dyAdd(c, 1, () => DYP.put(c, "fpop", n, px, py, m, .55 + .75 * q.g)); dyGlow(c, px - m * .3, py, m * 1.1 * q.g, "255,140,40", (1 - n / 18) * .6); return true; }); if (DYR.flash > .1) dyGlow(c, tail + m * .2, py - m * .3, m * 1.5, "255,130,40", DYR.flash * .30); DYP.put(c, "cone", 0, cx + sw, Y(0), m); }
   else if (!s.electric) DYP.put(c, "cone", 0, cx, Y(0), m);
   /* tires that work against the rollers smoke */
   if (s.heat > .05 && DYR.load > .45){ DYR.smoke += dt * (2.5 + 9 * s.heat) * DYR.load; while (DYR.smoke > 1){ DYR.smoke--; const live = (g.ax || []).filter((x, i) => s.live(i)); if (live.length && DYR.fx.length < 14) DYR.fx.push({ t:now, x:live[Math.floor(Math.random() * live.length)] - g.x, k:.7 + Math.random() * .8, a:.30 + .5 * s.heat }); } }
   DYR.fx = DYR.fx.filter(q => { const n = (now - q.t) * 21; if (n >= 28 || n < 0) return false; c.globalAlpha = q.a * Math.min(1, n / 3) * Math.min(1, (28 - n) / 9); DYP.put(c, "tsmoke", n, g.x + q.x - n * m * .012, Y(.03), m, q.k); return true; }); c.globalAlpha = 1;
-  /* nitrous lines are cleared through the top of the hood before the run */
-  { const n = (now - DYR.jet) * 24; if (n >= 0 && n < 24){ const q = pxSolidBox(BODIES[S.bodyIdx].style, {}); c.globalAlpha = .92; DYP.put(c, "jet", n, X(g.right / m - .95), Y(-q.h * g.L / m * .60), m); c.globalAlpha = 1; } }
   c.restore();
 };
 /* ---------- the game's own dyno ---------- */
@@ -166,13 +164,13 @@ function dynoBack(c, o){
   /* what happened since the last frame */
   const r = D ? D.now() : { hp:0, tq:0 }, runs = D ? D.runs() : [], n = runs[runs.length - 1], live = D && D.live, auto = D ? D.auto : "", snd = window.DYNO_SND || { hit(){}, loops(){} }, top = n ? n.hp : 0;
   if (W.car !== S.bodyIdx || W.eng !== E.id || now - W.at > 1){ W.car = S.bodyIdx; W.eng = E.id; W.no = n ? n.no : 0; W.done = null; W.busy = busy; W.th = 0; W.hpTop = Math.max(top, 120); DYR.pops = []; DYR.fx = []; }
-  W.at = now; if (auto === "wait" && W.auto !== "wait"){ W.done = null; snd.hit("dy_arm"); snd.hit("dy_horn", .8, .25); if (D.nos){ DYR.jet = now + .55; snd.hit("dy_purge", 1, .55); } } W.auto = auto;
+  W.at = now; if (auto === "wait" && W.auto !== "wait"){ W.done = null; snd.hit("dy_arm"); snd.hit("dy_horn", .8, .25); } W.auto = auto;
   if (n && n.no !== W.no){ W.no = n.no; const c0 = runs[runs.length - 2], best = runs.length > 1 && runs.slice(0, -1).every(q => q.eng !== n.eng || q.hp < n.hp); W.done = { at:now, r:n, diff:c0 && c0.eng === n.eng ? n.hp - c0.hp : undefined, best, c0 }; snd.hit(best ? "dy_best" : "dy_done", 1, .85); snd.hit("dy_print", .55, 1.9); }
   if (W.busy && !busy) snd.hit("dy_down", .8); if (W.busy !== busy && busy) snd.hit("dy_strap", .6, .9); W.busy = busy; if (live) W.hpTop = Math.max(W.hpTop, r.hp); if (W.done && (now - W.done.at > 9 || busy)) W.done = null;
   W.th = S.throttle > W.th ? S.throttle : lerp(W.th, S.throttle, 1 - Math.exp(-dt * 9));
   const b = W.done ? { mode:"done", at:W.done.at, hp:W.done.r.hp, tq:D.tq(W.done.r.tq), now:W.done.r.nm, red:W.done.r.red, old:W.done.c0 && W.done.c0.nm, oldRed:W.done.c0 && W.done.c0.red, diff:W.done.diff, best:W.done.best } : live ? { mode:"run", hp:r.hp, tq:r.tq, rpm:S.rpm, red:E.redline, now:live.nm.map((q, i) => live.n[i] ? q / live.n[i] : 0), old:n && n.nm, oldRed:n && n.red } : auto === "wait" ? { mode:"wait" } : { mode:"idle", hp:n ? n.hp : 0, tq:n ? D.tq(n.tq) : 0, now:n && n.nm, red:n ? n.red : E.redline, name:bd.name, sub:E.name };
   b.tqU = D ? D.tqU() : "Nm"; b.red = b.red || E.redline; b.bike = !!g.bike;
-  g.s = { on:!!S.engineOn, busy, rk, v:S.dynoV || 0, dist:S.dynoDist || 0, live:i => g.bike ? !i : S.drivetrain === "awd" || (S.drivetrain === "fwd") === (i === 1), board:b, electric:!!E.electric, heat:clamp((W.hpTop - 170) / 480, .06, 1) * (busy || S.throttle > .8 ? 1 : 0), blue:S.nosOn ? 1 : E.turbo ? clamp((S.boost || 0) / E.turbo.maxBoost - .4, 0, 1) * clamp((W.hpTop - 300) / 300, 0, 1) : 0 };
+  g.s = { on:!!S.engineOn, busy, rk, v:S.dynoV || 0, dist:S.dynoDist || 0, live:i => g.bike ? !i : S.drivetrain === "awd" || (S.drivetrain === "fwd") === (i === 1), board:b, electric:!!E.electric, heat:clamp((W.hpTop - 170) / 480, .06, 1) * (busy || S.throttle > .8 ? 1 : 0), blue:E.turbo ? clamp((S.boost || 0) / E.turbo.maxBoost - .4, 0, 1) * clamp((W.hpTop - 300) / 300, 0, 1) : 0 };
   snd.loops(g.s, S.throttle); DYR.back(c, g, g.s); if (!g.bike) DYR.strap(c, g, -1, true); DYR.strap(c, g, 1, true); return g;
 }
 function dynoFront(c, g, hero){
