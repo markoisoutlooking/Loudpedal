@@ -1,0 +1,36 @@
+<script>
+/* =====================================================================
+   CAR CHECK, underneath: a bus, a truck, a monster truck, a buggy and a car with its engine behind the seats.
+   97r8c has a painted floor for ordinary cars, engine in the nose. These are built differently, so they show their own:
+   the solid car of "Your car up close" (99u) goes up and you look at it from below, with its own frame, axles, wheels and engine where it really is.
+   The picture is made once and kept until something on the car changes.
+   ===================================================================== */
+(function(){
+"use strict";
+var A = CHECK_ART, X = REAL, was = A.under2, V = null, key = "", checked = -9, eye = { x:0, y:0 }, TAU = Math.PI * 2, HIGH = 5200;
+function own(){ var b = BODIES[S.bodyIdx] || {}; if (onBike() || !window.UPSCENE || !window.REALBAY_ON) return false; return /^(bus|truck|foodtruck|monster|buggy)$/.test(b.style) || /^(supercar|track|vanta|hyperion|roadster)/.test(b.style); }
+function make(R, W, H){
+  UPCAR.fine = 1.1; var m; try{ m = UPSCENE.ready(S.bodyIdx, { level:clamp(R.level, 0, 1) }); }finally{ UPCAR.fine = 0; } var D = Math.min(2, 1300 / W), s = m.C.s, y = s.sill + HIGH, z = P3.T(s, "hw", 500), pts = [[0, y, z], [1000, y, z], [0, y, -z], [1000, y, -z]];
+  m.C.wheels.forEach(function(w){ [-1, 1].forEach(function(d){ pts.push([w.ax + d * w.r * .9, HIGH + w.r * .4, w.z], [w.ax, HIGH, w.z + d * w.tw * .5]); }); });
+  return { i:S.bodyIdx, e:eng().id, m:m, W:W, H:H, D:D, w:Math.round(W * D), h:Math.round(H * D), pts:pts, k:1000 / m.len, T:[500, y, 0], step:0, t:0 };
+}
+function work(v){
+  if (v.step) return; var K = REALBAY_ON, m = v.m, w = v.w, h = v.h, P = UPC.PL; UPC.size(w, h); UPC.shade(null); UPC.scale(m.len / 1000); K.light(); P.id = "under"; P.dir = [.22, -.80, .46]; P.up = .22; P.dn = .74; P.key = .78; P.amb = .92;
+  K.aim([0, -1.02, 3.6], v.k, v.T, v.pts, w * .04, h * .05, w * .92, h * .90); var n = UPC.draw(UPSCENE.list(m, { lift:HIGH, rpm:0, turn:.3 }), { ms:v.now ? 900 : 16, glass:.6, noBg:1 }); v.t++; if (n && v.t < 90){ v.pic = K.copy(w, h); return; }
+  v.pic = K.copy(w, h); K.shade(UPC.cx, w, h); v.pic = K.copy(w, h); v.at = {}; var a = m.R.low || {}, up = HIGH + m.C.stance; for (var k in a){ var q = UPC.spot(a[k][0], a[k][1] + up, a[k][2]); if (q) v.at[k] = [q[0] / v.D, q[1] / v.D]; } v.step = 1;
+}
+A.under2 = function(c, W, H, t, R, o){
+  if (!own()) return was(c, W, H, t, R, o); var now = performance.now(); if (now - checked > 700 || !V || V.i !== S.bodyIdx || V.e !== eng().id){ checked = now; var k = REALBAY_ON.sign(R) + R.under; if (k !== key || !V || V.W !== W || V.H !== H){ key = k; try{ V = make(R, W, H); }catch(e){ V = { none:1, W:W, H:H, i:S.bodyIdx, e:eng().id }; if (window.console) console.error("under", e); } } }
+  if (V.none) return was(c, W, H, t, R, o); if (!V.step){ V.now = !!o.now; work(V); }
+  var K = A.kit(c, 0, 0); A.room(A.kit(c, (W - 300) / 2, (H - 208) / 2), W, H, true, (H - 208) / 2 + 150, 7); c.fillStyle = "rgba(4,6,10,.58)"; c.fillRect(0, 0, W, H); if (!V.pic) return []; c.drawImage(V.pic, 0, 0, W, H); if (!V.at) return [];
+  /* salt dries white on it; what leaks gathers, drips and falls towards you */
+  var i, u, HOT = [], at = V.at, LK = X.service.LEAKS(R), sel = null, bad = LK.filter(function(l){ return !l.ok; }); if (R.salt > .1) for (i = 0; i < 160 * R.salt; i++) K.disc(W * (.08 + .84 * pxHash(i * 2.9)), H * (.2 + .6 * pxHash(i * 6.3)), .6 + pxHash(i) * .7, "rgba(230,236,242,.6)");
+  if (R.shocks > .35) for (i = 0; i < 4; i++){ var q = at["sh" + i]; if (!q) continue; c.fillStyle = "rgba(20,10,4,.5)"; c.beginPath(); c.ellipse(q[0], q[1], 8, 10, 0, 0, TAU); c.fill(); if (R.shocks > .6){ u = (t * .4 + i * .25) % 1; K.ball(q[0] + 2, q[1] + 8 + u * u * 40, 1.6 + u, "#2a1a0c"); } HOT.push({ id:"sh", x:q[0] - 14, y:q[1] - 16, w:28, h:32 }); }
+  LK.forEach(function(l, j){ var p = at["l_" + l.id]; if (!p) return; var r = 7 + l.n * 13, on = o.pick === "l_" + l.id, g = c.createRadialGradient(p[0], p[1], 1, p[0], p[1], r); g.addColorStop(0, l.col); g.addColorStop(.6, l.col + "99"); g.addColorStop(1, l.col + "00"); c.fillStyle = g; c.beginPath(); c.ellipse(p[0], p[1], r * 1.2, r * .8, .2, 0, TAU); c.fill(); for (i = 0; i < 2; i++){ u = (t * (.28 + l.n * .3) + j * .37 + i * .5) % 1; if (u < .5) K.ball(p[0] + i * 4, p[1] + 2 + u * 3, .8 + u * 3.4, l.col); else { var f = (u - .5) * 2; c.globalAlpha = 1 - f * .8; K.ball(p[0] + i * 4 + f * 3, p[1] + 4 + f * f * 60, 2.5 + f * 5, l.col); c.globalAlpha = 1; } } if (on) sel = p; HOT.push({ id:"l_" + l.id, x:p[0] - 18, y:p[1] - 16, w:36, h:34 }); if (!l.ok && !on) A.mark(K, p[0] + 12, p[1] - 12, t, l.n > .6 ? "#ff5a4a" : "#ffc82e"); });
+  /* the lamp in your hand */
+  var go = sel || (bad.length && at["l_" + bad[Math.floor(t / 3) % bad.length].id]) || [W / 2 + Math.sin(t * .42) * W * .3, H / 2 + Math.sin(t * .7) * H * .14]; if (!eye.x) eye = { x:go[0], y:go[1] }; eye.x += (go[0] - eye.x) * .07; eye.y += (go[1] - eye.y) * .07; var rr = Math.max(W * .36, 170), lg = c.createRadialGradient(eye.x, eye.y, rr * .15, eye.x, eye.y, rr); lg.addColorStop(0, "rgba(4,6,12,0)"); lg.addColorStop(1, "rgba(4,6,12,.28)"); c.fillStyle = lg; c.fillRect(0, 0, W, H); K.glow(eye.x, eye.y, rr * .6, "255,236,196", .16);
+  if (sel){ c.strokeStyle = "#ffffff"; c.lineWidth = 1.2; c.setLineDash([5, 3]); c.lineDashOffset = -t * 8; c.beginPath(); c.arc(sel[0], sel[1], 22, 0, TAU); c.stroke(); c.setLineDash([]); } return HOT;
+};
+if (window.LPK) LPK.onLeave(["uiCheck"], function(){ V = null; });
+})();
+</script>
