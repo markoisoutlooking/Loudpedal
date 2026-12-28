@@ -139,7 +139,7 @@ var HARM = (() => {
     r.died = r.sev >= 3 && !soft() && !DBG.god && (c.lot === undefined ? Math.random() : c.lot) >= r.live;
     r.inj.forEach(i => { const k = kindOf(i.a), d = HURT[k][i.lv - 1][1], had = me.inj.find(j => j.a === i.a), n = nameOf(i); t.hurt[n] = (t.hurt[n] || 0) + 1; if (k === "head" && i.lv === 2) me.blur = 1;
       if (had){ had.left = had.all = Math.max(had.left + d * .4, d); had.lv = Math.max(had.lv, i.lv); had.sure = .5; had.seen = 0; } else me.inj.push({ a:i.a, lv:i.lv, left:d, all:d, sure:.45 + .1 * hash(r.seed + i.x), seen:0 }); });
-    if (r.inj.length) t.clean = 0; r.care = r.died || r.sev >= 3 ? 1 : 0; dirty = 1; return r; }
+    if (r.inj.length) t.clean = 0; r.care = r.died || r.sev >= 3 ? 1 : 0; save(); return r; }
 
   /* driving heals: a day for every minute and a half on the road */
   let acc = 0;
