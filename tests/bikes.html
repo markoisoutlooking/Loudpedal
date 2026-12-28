@@ -34,8 +34,10 @@ frame.addEventListener("load", async function(){
         const name = BODIES[i].name; pull = { throttle:1, brake:0, clutch:0 }; go(i); let t = 0; while (t < 15 && S.speed < 26.82){ step(); t += 1 / 120; }
         ok(t < slow, name + " takes " + t.toFixed(1) + " s to 60 mph");
         pull = { throttle:0, brake:1, clutch:0 }; let x = S.distance; for (t = 0; t < 12 && S.speed > .3; t += 1 / 120) step(); x = S.distance - x; ok(x > 25 && x < 78, name + " stops from 60 mph in " + Math.round(x) + " m");
-        pull = { throttle:0, brake:0, clutch:0 }; go(i); S.speed = 24; SMASH.wreck("roll", 24, 1); ok(S.wreck && S.wreck.kind === "spin", name + " rolls over like a car");
-        for (t = 0; t < 12 && S.wreck; t += 1 / 120) step(); ok(!S.wreck && S.speed < 1 && S.damage > 5, name + " never gets up after a fall");
+        pull = { throttle:0, brake:0, clutch:0 };
+        /* now and then the rider is hurt too badly to get up and waits for help (falls.html, injuries.html): that is no fault, fall again */
+        for (let n = 0; n < 12; n++){ S.wreck = null; go(i); S.speed = 24; SMASH.wreck("roll", 24, 1); ok(S.wreck && S.wreck.kind === "spin", name + " rolls over like a car"); for (t = 0; t < 12 && S.wreck; t += 1 / 120) step(); if (!(S.wreck && S.wreck.phase === "lie" && S.wreck.stay)) break; }
+        ok(!S.wreck && S.speed < 1 && S.damage > 5, name + " never gets up after a fall");
         const c = document.createElement("canvas"); c.width = 400; c.height = 300; const ink = o => { const g = c.getContext("2d"); g.clearRect(0, 0, 400, 300); const r = pxCar(g, 100, 280, 200, BODIES[i].style, BODIES[i].paint, Object.assign({ time:1, lenM:2, seed:1 }, o)); return [g.getImageData(0, 0, 400, 300).data.filter((v, q) => q % 4 === 3 && v > 200).length, r]; };
         /* it rides at a steady speed, also while it steers: the wheels and the rider move from picture to picture, and stop with the bike */
         const g = c.getContext("2d", { willReadFrequently:true }), was = performance.now, clock = was.call(performance); let ms = clock; Object.defineProperty(performance, "now", { configurable:true, value:() => ms });

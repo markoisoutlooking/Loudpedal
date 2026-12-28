@@ -1,0 +1,89 @@
+<script>
+/* =====================================================================
+   WHAT A MOTORCYCLE NEEDS. The same record as a car (REAL.R), other parts:
+   Sport bike: a chain that dries, stretches and wants the right slack.
+   Cruiser: a toothed belt, never oiled, which wants a look at its slack.
+   Two tires with their own pressures, fork seals and shock, a clutch on a
+   cable. No drive belt, thermostat on the air-cooled one, axle oil, drive
+   joints, wipers, heater, A/C or cabin, so those never age on a bike.
+   BIKE_CARE: what is on this bike, the numbers a garage would measure, the
+   faults the scanner words in its own way, and the 24 points (97r9b).
+   Jobs, codes and fuses stay in 97r4, 97r7 and 97r2.
+   ===================================================================== */
+window.BIKE_CARE = (function(){
+"use strict";
+var X = REAL, tell = X.tell, put = X.put, snd = function(n, o){ if (window.sfx) try{ sfx(n, o); }catch(e){} };
+var sport = function(){ return !!(BIKES.of((BODIES[S.bodyIdx] || {}).style) || {}).sport; }, belt = function(){ return onBike() && !sport(); }, air = function(){ return onBike() && !eng().electric && !sport(); };
+/* inch pounds and millimetres from the makers' books: a chain hangs 30 mm between its two ends of travel, a belt gives 10 when you push it */
+var WANT = { chain:30, belt:10 }, mm = function(r){ return Math.round(r.slack * (belt() ? WANT.belt : WANT.chain)); };
+/* a chain is done when it has grown by 1.5 percent; a belt when its teeth crack */
+var grown = function(r){ return r.chain * 1.5; };
+var FUSES = { sport:["fan", "lampL", "lampR", "horn", "pump", "abs", "stop"], cruiser:["lampL", "horn", "pump", "stop"] }, fuses = function(){ return FUSES[sport() ? "sport" : "cruiser"]; };
+var tight = 0, was = 0, jump = 0;
+/* what a bike doesn't have stays as new, and each axle has one tire: the two numbers of a pair are kept the same */
+var pair = function(l, f){ l[0] = l[1] = f(l[0], l[1]); l[2] = l[3] = f(l[2], l[3]); };
+function settle(r){
+  r.belt = r.wiper = r.cabinFilter = r.diffOil = r.cv = r.frost = r.fog = r.toe = r.frozen = r.under = r.heater = 0; r.gas = r.washer = 1; if (r.salt > .3) r.salt = .3; S.beltBroken = false; if (sport()) r.boxOil = Math.min(r.boxOil, r.oilAge * .8); if (air()){ r.level = 1; r.mix = .5; r.coolAge = r.thermo = 0; S.coolantLow = false; }
+  if (r.fuse.length) r.fuse = r.fuse.filter(function(k){ return fuses().indexOf(k) >= 0; }); if (!r.two){ r.two = 1; var f = r.psi[0] < 33 ? .95 : 1; r.psi = [psi(0) * f, psi(0) * f, psi(1) * f, psi(1) * f]; }
+  pair(r.psi, Math.min); pair(r.tread, Math.max); pair(r.nail, Math.max); pair(r.flatSpot, Math.max);
+}
+/* cold, one rider: front and rear */
+var psi = function(rear){ return sport() ? rear ? 42 : 36 : rear ? 40 : 36; };
+X.sys("bike", {
+  slow:function(d, r){
+    if (!onBike()){ put("torque", "chain", 1); put("shift", "cable", 1); return; } settle(r);
+    var v = Math.abs(S.speed), km = v > .5 && S.mode !== "dyno" ? v * d / 1000 : 0, on = S.engineOn && !(S.cranking > 0), wet = S.cond === "rain" || S.cond === "storm" || S.cond === "snow", dirt = S.offroad || /^(offroad|rally|desert)$/.test(S.mode), load = S.load || 0, b = belt(), dry = b ? 0 : clamp((.45 - r.lube) / .45, 0, 1), snug = clamp((.62 - r.slack) / .4, 0, 1);
+    if (!b) r.lube = Math.max(0, r.lube - km / 70 * (wet ? 3.2 : 1) * (dirt ? 3.5 : 1));
+    var wear = km / (b ? 5200 : 1100) * (1 + 3.4 * dry + 3 * snug) * (.7 + load) * (dirt ? b ? 3 : 1.8 : 1); r.chain = Math.min(2, r.chain + wear); r.slack = Math.min(3, r.slack + wear * (b ? .35 : 1.5) + (S.slip > .5 && v > 2 ? d * .0006 : 0));
+    /* a dry or stretched chain eats some of the power; a loose one hits when the gas goes on and off */
+    put("torque", "chain", 1 - .030 * dry - .025 * clamp(r.chain - .9, 0, 1) - .012 * snug); var loose = clamp((r.slack - 1.7) / 1.1, 0, 1), gas = S.throttle > .25 && on;
+    if (loose > .05 && v > 2 && gas !== was && S.time - tight > .7){ tight = S.time; S.shake = Math.max(S.shake, .10 + .16 * loose); snd(b ? "relay_click" : "metal_drop", { gain:.12 + .2 * loose }); } was = gas;
+    if (r.chain > 1.35 && r.slack > 2.2 && load > .8 && v < 22 && on){ if (S.time - jump > 2.5 && Math.random() < d * .9){ jump = S.time; S.shake = Math.max(S.shake, .5); snd("crunch", { gain:.5 }); tell("jump", 90, (b ? "The belt" : "The chain") + " just jumped a tooth. Go easy on the gas and have it changed.", true); } } put("grip", "jump", S.time - jump < .35 && jump ? .7 : 1);
+    if (!b && r.lube < .12 && km) tell("dry", 700, "The chain runs dry. You can hear it: it wants some lube.", false); if (loose > .35) tell("slack", 800, (b ? "The belt" : "The chain") + " hangs too loose. It jerks when you go on and off the gas.", false); if (snug > .5 && km) tell("snug", 800, (b ? "The belt" : "The chain") + " is too tight. That wears it out and hurts the bearings.", false);
+    /* the clutch cable grows: the lever gets lazy and shifts take longer */
+    if (S.gear !== r.gearWas){ if (!S.auto) r.hbStretch = Math.min(1, r.hbStretch + .0007); r.gearWas = S.gear; } put("shift", "cable", 1 + .55 * clamp((r.hbStretch - .45) / .55, 0, 1)); if (r.hbStretch > .8) tell("cable", 900, "The clutch lever has a lot of play. Its cable wants adjusting.", false);
+  },
+  /* a chain that stands in the wet after a ride loses some of its film */
+  back:function(r, m){ if (onBike() && !belt() && X.hum() > .85) r.lube = Math.max(0, r.lube - Math.min(m / 60, 24) * .004); }
+});
+
+/* ---------- the jobs, with a bike's own names, prices and reasons ---------- */
+var Q = X.service, J = Q.JOBS, id = Q.get, ON = function(){ return onBike(); }, no = function(){ return false; };
+var left = function(age, life){ return age >= 1 ? "Overdue." : "Good for about " + X.farText((1 - age) * life) + "."; };
+var MINE = {
+  belt:{ on:no }, diff:{ on:no }, rotate:{ on:no }, wiper:{ on:no }, cabin:{ on:no }, acgas:{ on:no }, under:{ on:no }, starter:{ cost:160, parts:85 }, thermo:{ on:function(){ return !air(); }, cost:85, parts:24 }, coolant:{ on:function(){ return !air(); }, cost:70, parts:20 }, box:{ on:function(){ return air(); }, name:"Gearbox and primary oil", cost:85, parts:32, why:"This engine keeps the oil for its gears and its clutch apart from the engine's own." },
+  oil:{ cost:95 }, air:{ cost:40, parts:22 }, plugs:{ cost:75, parts:34 }, fuelf:{ cost:60, parts:24 }, battery:{ cost:120, parts:85 }, alt:{ cost:240, parts:130, why:"It sits on the end of the crank and makes the power for everything." }, fluid:{ cost:60, parts:14, why:"It soaks up water from the air. Water boils when the brakes get hot, and the lever comes back to the bar." }, skim:{ name:"True up the discs", cost:80, say:function(r){ return r.warp > .3 ? "Uneven, the lever shakes." : r.glaze > .4 ? "Glazed, smooth as glass." : "Straight and clean."; } },
+  plug:{ say:function(r){ return "A nail in the " + (r.nail[2] > r.nail[0] ? "rear" : "front") + " tire. It loses air slowly."; }, run:function(r){ r.nail = [0, 0, 0, 0]; r.psi = r.psi.map(function(p, i){ return Math.max(p, psi(i > 1)); }); } },
+  shocks:{ name:"Fork seals and shock", cost:260, parts:95, say:function(r){ return r.shocks > .6 ? "Oil runs down the fork. It dives and bobs." : r.shocks > .35 ? "A thin ring of oil on the fork." : "Dry and firm."; }, why:"The seals keep the oil in the fork. Without it the front dives and lets go on bumps." }
+};
+J.forEach(function(j){ var m = MINE[j.id]; if (!m) return; ["name", "cost", "parts", "say", "why", "run", "on"].forEach(function(k){ if (!(k in m)) return; var a = j[k], b = m[k]; Object.defineProperty(j, k, { get:function(){ return k === "on" ? function(){ return (!a || a()) && (!onBike() || b()); } : onBike() ? b : a; } }); }); });
+var chainOn = function(){ return onBike() && !belt(); }, beltOn = function(){ return belt(); }, tune = function(r){ r.slack = 1; };
+J.unshift(
+  { id:"lube", name:"Clean and oil the chain", on:chainOn, cost:25, parts:9, at:function(r){ return clamp((1 - r.lube) / .72, 0, 1.4); }, say:function(r){ return r.lube > .7 ? "Clean, with a film of oil." : r.lube > .3 ? "Getting dry." : "Dry. It squeaks and wears fast."; }, why:"Every link turns twice a round. Without oil they grind each other away.", run:function(r){ r.lube = 1; } },
+  { id:"slack", get name(){ return belt() ? "Set the belt" : "Set the chain"; }, on:ON, cost:30, parts:0, at:function(r){ return Math.max((r.slack - 1) / .72, (1 - r.slack) / .42); }, say:function(r){ return mm(r) + " mm of play, it wants " + (belt() ? WANT.belt : WANT.chain) + "."; }, get why(){ return "Too loose and it jerks and can jump off, too tight and it pulls on the bearings."; }, run:tune },
+  { id:"chain", get name(){ return belt() ? "Drive belt and pulleys" : "Chain and sprockets"; }, on:ON, get cost(){ return belt() ? 390 : 230; }, get parts(){ return belt() ? 240 : 145; }, at:function(r){ return r.chain; }, say:function(r){ return belt() ? r.chain > 1 ? "Cracks between the teeth." : pc(r.chain) + " used." : grown(r).toFixed(1) + "% longer than new. The limit is 1.5%."; }, get why(){ return belt() ? "It lasts for years, but a stone between the teeth can end it." : "Worn links climb the teeth. A new chain on old sprockets is ruined in no time, so they go together."; }, run:function(r){ r.chain = 0; r.lube = 1; r.slack = 1; } },
+  { id:"cable", name:"Clutch cable", on:ON, cost:20, parts:0, at:function(r){ return r.hbStretch / .8; }, say:function(r){ return play(r).toFixed(0) + " mm of play at the lever, it wants 2 to 3."; }, why:"Too much play and the clutch never lets go all the way. Too little and it slips.", run:function(r){ r.hbStretch = .05; } }
+);
+var pc = function(v){ return Math.round(clamp(v, 0, 9) * 100) + "%"; }, play = function(r){ return 2 + r.hbStretch * 14; };
+/* what a bike leaves on the floor */
+var leaks0 = Q.LEAKS; Q.LEAKS = function(r){ var l = leaks0(r); if (!onBike() || !r) return l; l = l.filter(function(q){ return !/^(diff|ac)$/.test(q.id) && !(q.id === "coolant" && air()) && !(q.id === "box" && !air()); }); if (r.shocks > .5) l.push({ id:"fork", n:clamp(r.shocks - .3, .1, .7), col:"#b8903a", name:"Fork oil", from:"the fork seals" }); return l; };
+
+/* ---------- fault codes a bike words in its own way: name, what, do, which job ---------- */
+var CODES = {
+  P0118:["Coolant temperature high input", "The cooling can't keep up.", "Check the coolant and the fan.", "coolant"], P0420:["Catalyst below threshold", "The catalyst in the exhaust doesn't clean as it should. Oil and misfires kill it.", "Fix what burns oil first.", "pistons"], P0560:["System voltage", "The voltage on the bike is too low.", "Look at battery and alternator.", "battery"], P0562:["Charging system", "The alternator doesn't keep up.", "New alternator.", "alt"], P0700:["Gear position", "The gearbox has stored a fault of its own.", "Look for the other code.", ""], P0730:["Wrong gear ratio", "The clutch slips: the revs don't fit the speed.", "Set the cable, then look at the clutch.", "cable"],
+  C0035:["Wheel speed, front", "The front wheel turns differently from the rear one.", "A soft tire or a flat spot.", "psi"], C0750:["Tire pressure", "One tire is far below what it should be.", "Pump it up and look for a nail.", "psi"], C0221:["Brake temperature", "The front brakes got hot enough to boil their fluid.", "New brake fluid.", "fluid"], C1145:["Lean sensor", "The bike pulls to one side.", "Have the wheels lined up.", "align"]
+};
+
+/* ---------- the inspection: what a tester looks at on a motorcycle ---------- */
+var dead = function(k){ return X.byName.electrics.dead(k); }, dep = function(R, i){ return CHECK_ART.depth(R, i); }, tr = function(R, i){ var d = dep(R, i); return d < 1.7 ? 0 : d < 3 ? 1 : 2; }, pr = function(R, i){ var w = X.byName.tires.want(i), p = R.psi[i]; return p < w * .65 ? 0 : Math.abs(p - w) > w * .13 ? 1 : 2; };
+var POINTS = [
+  ["Headlight", function(){ return S.headlightOut || dead("lampL") && (dead("lampR") || !sport()) ? 0 : dead("lampL") || dead("lampR") ? 1 : 2; }], ["Brake light, both levers", function(){ return dead("stop") ? 0 : 2; }], ["Turn signals", function(){ return 2; }], ["Horn", function(){ return dead("horn") ? 0 : 2; }], ["Mirrors", function(){ return S.damage > 55 ? 1 : 2; }], ["Throttle snaps back", function(){ return 2; }],
+  ["Front brake lever", function(R){ return R.fluidWater > 4 ? 0 : R.fluidWater > 3 ? 1 : 2; }], ["Clutch lever and cable", function(R){ return R.hbStretch > .95 ? 0 : R.hbStretch > .6 ? 1 : 2; }], ["Front tire, tread", function(R){ return tr(R, 0); }], ["Rear tire, tread", function(R){ return tr(R, 2); }], ["Front tire, pressure", function(R){ return pr(R, 0); }], ["Rear tire, pressure", function(R){ return pr(R, 2); }],
+  ["Nails, cuts, flat spots", function(R){ return Math.max.apply(0, R.nail) > 0 || S.flatTire ? 0 : Math.max.apply(0, R.flatSpot) > .4 ? 1 : 2; }], ["Brake pads", function(){ return S.brakesOut || S.pads >= 1 ? 0 : S.pads > CHASSIS.THIN ? 1 : 2; }], ["Brake discs", function(R){ return S.discs > .8 || R.warp > .6 ? 0 : S.discs > .5 || R.warp > .3 ? 1 : 2; }], ["Fork seals and shock", function(R){ return R.shocks > .8 ? 0 : R.shocks > .5 ? 1 : 2; }], ["Steering head, line of wheels", function(){ return Math.abs(S.align) > .5 ? 0 : Math.abs(S.align) > .1 ? 1 : 2; }],
+  ["Chain or belt, slack", function(R){ return R.slack > 2.4 || R.slack < .35 ? 0 : R.slack > 1.65 || R.slack < .6 ? 1 : 2; }], ["Chain or belt, wear", function(R){ return R.chain > 1.3 ? 0 : R.chain > .9 || !belt() && R.lube < .25 ? 1 : 2; }], ["Leaks", function(R){ var l = Q.LEAKS(R).filter(function(q){ return !q.ok; }); return l.some(function(q){ return q.id === "brake" || q.n > .7; }) ? 0 : l.length ? 1 : 2; }], ["Exhaust smoke", function(){ var w = CARS.now(); return S.pistonBroken || (w.wPiston || 0) > 30 ? 0 : S.plugFoul > .6 || (w.wPiston || 0) > 14 ? 1 : 2; }], ["Battery and charging", function(R){ return S.battery < 11.4 ? 0 : R.batAge > 1 || R.alt > .85 ? 1 : 2; }], ["Fairing and frame", function(){ return S.damage > 70 ? 0 : S.damage > 30 ? 1 : 2; }], ["Oil and coolant", function(R){ return S.oilLevel < .3 ? 0 : S.oilLevel < .55 || !air() && R.level < .6 ? 1 : 2; }]
+];
+/* what the lists call a tire */
+var tire = function(i, names){ return onBike() ? i > 1 ? "Rear" : "Front" : names[i]; };
+return { sport:sport, belt:belt, air:air, WANT:WANT, mm:mm, grown:grown, play:play, psi:psi, tire:tire, fuses:fuses, fuse:function(k){ return fuses().indexOf(k) >= 0; }, CODES:CODES, POINTS:POINTS, settle:settle };
+})();
+</script>
