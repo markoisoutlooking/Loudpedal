@@ -44,7 +44,7 @@ DYR.board = function(b, now){
   const top = () => { let t = 80; [[b.now, b.red], [b.old, b.oldRed || b.red]].forEach(q => (q[0] || []).forEach((n, i) => { t = Math.max(t, n, hpAt(n, i, q[1])); })); return t * 1.08; };
   if (b.mode === "run"){
     const k = clamp(b.rpm / b.red, 0, 1.02), hot = k > .9; for (let i = 0; i < 34; i++) F(3 + i * 5, 3, 4, 7, i / 34 < k ? i > 30 ? "#ff3b2e" : i > 26 ? "#ff9a1f" : i > 20 ? "#ffd21f" : "#38d98a" : "#12171e");
-    T(num(b.hp), 56, 42, b.hp > 999 ? 28 : 38, hot && now % .2 < .1 ? "#ffffff" : "#ffd21f", "right"); T("HP", 58, 42, 13, "#c99a10"); T(num(b.tq) + " " + b.tqU, 63, 59, 15, "#4fb8ff", "right"); plot(78, 14, 92, 32, top()); F(78 + 92 * Math.min(1, k), 14, 1, 32, "#ffffff"); T(num(b.rpm / 10) + "0 RPM", 170, 60, 14, hot ? "#ff6a5c" : "#9fb0c2", "right");
+    T(num(b.hp), 56, 42, b.hp > 999 ? 28 : 38, hot && now % .2 < .1 ? "#ffffff" : "#ffd21f", "right"); T("HP", 58, 42, 13, "#c99a10"); T(num(b.tq) + " " + b.tqU, 63, 59, 15, "#4fb8ff", "right"); plot(78, 14, 92, 32, top()); F(78 + 92 * Math.min(1, k), 14, 1, 32, "#ffffff"); T(num(Math.round(b.rpm / 10) * 10) + " RPM", 170, 60, 14, hot ? "#ff6a5c" : "#9fb0c2", "right");
   } else if (b.mode === "wait"){
     const on = now % .5 < .3; for (let i = -3; i < 14; i++){ c.fillStyle = "#c98a00"; for (const y of [0, 62]){ c.beginPath(); const x = i * 16 + now * 26 % 16; c.moveTo(x, y + 10); c.lineTo(x + 8, y + 10); c.lineTo(x + 14, y); c.lineTo(x + 6, y); c.fill(); } } if (on) T("STAND CLEAR", 87, 36, 25, "#ff4b3e", "center"); T(b.bike ? "DRUM STARTING" : "ROLLERS STARTING", 87, 55, 15, "#ffd21f", "center");
   } else if (b.mode === "done"){
