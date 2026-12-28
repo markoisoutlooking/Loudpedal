@@ -56,7 +56,7 @@ var fair = function(){ return S.boost > 0.05 && !eng().electric ? 1 / (1 - clamp
 var hpOf = function(nm, rpm){ return nm * rpm / 9549 * 1.341; };
 var metric = function(){ return S.units !== "mph"; }, tq = function(nm){ return metric() ? nm : nm * 0.73756; }, tqU = function(){ return metric() ? "Nm" : "lb-ft"; };
 var fmt = function(n){ return Math.round(n).toLocaleString("en-US"); }, r100 = function(n){ return fmt(Math.round(n / 100) * 100); };
-var loss = function(){ return S.drivetrain === "awd" ? 0.80 : 0.85; };
+var loss = function(){ return S.drivetrain === "awd" && !onBike() ? 0.80 : 0.85; };
 
 /* ---------- the run ---------- */
 function setup(){                                         /* what is on the car that changes the power */
@@ -110,7 +110,7 @@ function advice(r){
   if (S.engDmg > 5) o.push("Engine wear costs " + Math.round(S.engDmg * 0.45) + "% power."); if (S.plugFoul > 0.6) o.push("Dirty spark plugs cost power.");
   if (E.electric) o.push("Full pull from a standstill."); else {
     var lim = r.tq * 0.9, a = r.nm.findIndex(function(v){ return v >= lim; }), b = N; while (b > 0 && r.nm[b] < lim) b--;
-    o.push(r.whp + " hp at the wheels. Strongest pull from " + r100(a / N * red) + " to " + r100(b / N * red) + " rpm.");
+    o.push(r.whp + " hp at the " + (onBike() ? "back wheel" : "wheels") + ". Strongest pull from " + r100(a / N * red) + " to " + r100(b / N * red) + " rpm.");
     o.push(hr < red * 0.95 ? "Shift soon after " + r100(hr) + " rpm." : "Rev it to the red line before you shift."); }
   if (r.hot > 7) o.push("On the road, hot boost air can take off about " + r.hot + " hp. " + ((K.now().fit.cool || 0) ? "" : "Better cooling gets it back."));
   return o.join(" ");

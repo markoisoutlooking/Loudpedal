@@ -418,7 +418,7 @@ function wreck(c, cx, gy, L, w, e){
 }
 /* from straight above, nose up, for the parking view */
 function top(c, x, y, L, yaw){ L = Math.round(L); const b = BODIES[S.bodyIdx], a = pxSolidAsk(b.style, S.look.paint, L, { rider:true }), r = hold(["top", b.style, L, S.look.paint, people() ? 1 : 0].join("|"), () => P3.render(a.s, a.color, L, Object.assign({}, a.o, { turn:0, tilt:1.5, level:0, pers:0 }))), m = r.at(500, 0, 0); c.save(); c.translate(x, y); c.rotate(yaw - Math.PI / 2); c.drawImage(r.cv, -m[0], -r.cv.height / 2); c.restore(); }
-return { of, live:w => LIVE.get(w), wreck, top, road, ride:live, out, slices, man:{ who, limbPic, wearPic } };      /* man: the limbs, for a fall (61o3) */
+return { of, live:w => LIVE.get(w), wreck, top, road, ride:live, out, slices, Sheet, KIND, ramp, man:{ who, limbPic, wearPic } };      /* man: the limbs, for a fall (61o3) */
 })();
 /* the hooks: a bike takes its own road, a car goes on as before */
 P3.slices = (f => function(s, color, L, o){ return s.bike ? BIKES.slices(s, color, L, o) : f(s, color, L, o); })(P3.slices);

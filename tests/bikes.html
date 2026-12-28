@@ -19,6 +19,8 @@ frame.addEventListener("load", async function(){
     if (!ready) throw new Error("The game did not finish loading");
     run("window.LPK && LPK.fetch('people')"); let painted = false; for (let i = 0; i < 100 && !painted; i++){ await new Promise(done => setTimeout(done, 50)); painted = run("!!(SHOP_ROOM.atlas && SHOP_ROOM.atlas())"); }
     if (!painted) throw new Error("The rider's pictures did not load");
+    run("window.LPK && LPK.fetch('dyno')"); let room = false; for (let i = 0; i < 200 && !room; i++){ await new Promise(done => setTimeout(done, 50)); room = run("DYP.ready"); }
+    if (!room) throw new Error("The dyno room did not load");
     const bad = run(`(() => {
       const bad = [], ok = (v, t) => { if (!v) bad.push(t); };
       window.say = () => {};
@@ -48,6 +50,12 @@ frame.addEventListener("load", async function(){
         const a = ink({ rider:false }), b = ink({ rider:true }); ok(a[0] > 3000 && b[0] > a[0] * 1.15, name + " has no picture or no rider"); ok([b[1].noseX, b[1].wxF, b[1].wxR, b[1].roofY].every(isFinite), name + " gives back a place that is not a number");
       }
       go(0); S.speed = 24; SMASH.wreck("roll", 24, 1); ok(S.wreck.kind === "roll" && !S.wreck.up, "A car no longer rolls");
+      /* on the dyno only the back wheel turns, on one drum; the front one stands in its clamp. Cars keep their two sets of rollers */
+      { const was = performance.now; let ms = was.call(performance), drums = 0, sets = 0, clamps = 0; Object.defineProperty(performance, "now", { configurable:true, value:() => ms }); const put = DYP.put; DYP.put = function(c, id){ if (id === "drum") drums++; if (id === "roll") sets++; return put.apply(this, arguments); }; const cl = DYR.clamp; DYR.clamp = function(){ clamps++; return cl.apply(this, arguments); };
+        document.body.classList.remove("ui-home");
+        for (const i of bikes.concat(BODIES.findIndex(b => b.style === "sedan"))){ go(i); setMode("dyno"); Object.assign(S, { engineOn:true, drivetrain:"awd", dynoV:20, dynoDist:0, speed:0, wreck:null, uiPaused:false, throttle:0 }); drums = sets = clamps = 0; const name = BODIES[i].name, bike = !!BIKES.of(BODIES[i].style); let a = null; for (let n = 0; n < 12; n++){ ms += 1000 / 60; S.dynoDist += .12; drawPixelRoad(); if (n === 5 && bike) a = BIKES.live(S).w.map(q => q.a); }
+          if (bike){ const b = BIKES.live(S).w.map(q => q.a); ok(a[0] !== b[0], name + " has a back wheel that stands still on the dyno"); ok(a[1] === b[1], name + " turns its front wheel in the clamp on the dyno"); ok(drums === 12 && !sets && clamps === 12, name + " is not on a motorcycle's dyno (" + [drums, sets, clamps] + ")"); } else ok(drums === 48 && sets === 24 && !clamps, name + " lost its rollers (" + [drums, sets, clamps] + ")"); }
+        DYP.put = put; DYR.clamp = cl; Object.defineProperty(performance, "now", { configurable:true, value:was.bind(performance) }); }
       return bad;
     })()`);
     show(bad.length ? "FAIL: " + bad.join("; ") : "PASS: both motorcycles ride with turning wheels and a moving rider, stop, fall and get up, and cars still roll");
