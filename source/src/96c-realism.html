@@ -429,7 +429,7 @@ function drawDash(now){
   cx.clearRect(0, 0, W, H); cx.drawImage(bg, 0, 0);
   var g = effGear(), gt = g < 0 ? "R" : g === 0 ? "N" : E.electric || S.auto && BOXES.cur().type === "cvt" ? "D" : String(g), blink = !!S.pendingGear && !S.auto && Math.floor(now / 90) % 2;
   var sp = String(Math.round(wheel < .5 ? 0 : wheel)), mode = E.electric ? "" : S.auto && S.autoSel === 1 ? (S.time < holdUntil ? "MAN" : "AUTO") : "";
-  var eco = E.electric ? (regen ? "REGEN" : Math.round(Math.max(0, powNow)) + " KW") : mph ? Math.round(econ) + " MPG NOW" : Math.round(econ * .425) + " KM/L NOW";
+  var eco = E.electric ? (regen ? "REGEN" : Math.round(Math.max(0, powNow)) + " KW") : mph ? Math.round(econ) + " MPG NOW" : Math.round(econ * .425) + " KM/L NOW"; var word = window.STARTS && STARTS.word; if (word) eco = "   " + word;
   if (lay === "screen"){
     var hot = E.electric ? 2 : E.redline / 1000 / tMax;
     for (i = 0; i < 54; i++){ var h = 6 + Math.round(i / 53 * 7), f = i / 53, o = f <= nT && nT > .005; cx.fillStyle = o ? (E.electric && f < 1 / 6 ? "#37d07a" : f >= hot - .02 ? P.red : S.fuelCut ? P.red : P.mark) : mix(P.mark, P.face, .86); cx.fillRect(27 + i * 4, 19 - h, 3, h); }
@@ -454,7 +454,7 @@ function drawDash(now){
       var X = L.lcd; cx.fillStyle = S.fuelCut ? "#ff6a5c" : "#8dffb0"; if (!blink) text5(cx, gt, X + 5, 13, 2);
       cx.fillStyle = "#4c9a66"; text3(cx, mode, X + 3, 32); cx.fillStyle = "#1f3b2b"; cx.fillRect(X + 21, 13, 1, 24);
       cx.fillStyle = "#8dffb0"; text5(cx, sp, X + 59 - sp.length * 12, 13, 2); cx.fillStyle = "#4c9a66"; text3(cx, mph ? "MPH" : "KMH", X + 61, 22);
-      text3(cx, L.s && !L.t && !E.electric ? Math.round(S.rpm / 50) * 50 + " RPM" : eco, X + 25, 32);
+      if (word) cx.fillStyle = "#b6ffcd"; text3(cx, word ? eco : L.s && !L.t && !E.electric ? Math.round(S.rpm / 50) * 50 + " RPM" : eco, X + 25, 32);
     }
   }
   /* lamps */

@@ -68,7 +68,7 @@ N.marks = function(){
 /* what matters most now: the job, where you asked to go, an empty tank, a dead car, then the next place */
 N.next = function(M){
   M = M || N.marks(); var j = M.filter(function(q){ return !q.ring; })[0]; if (j) return j;
-  var A = M.filter(function(q){ return q.gap > -7; }); if (N.dest){ var g = RING.at(N.dest, S.distance - 25) - S.distance, p = RING.by[N.dest]; return { id:N.dest, icon:icon(p), name:p.name, gap:g, kind:"dest", side:1, ring:1 }; }
+  var A = M.filter(function(q){ return q.gap > -20; }); if (N.dest){ var g = RING.at(N.dest, S.distance - 25) - S.distance, p = RING.by[N.dest]; return { id:N.dest, icon:icon(p), name:p.name, gap:g, kind:"dest", side:1, ring:1 }; }
   var low = S.fuel < 16, gas = A.filter(function(q){ return q.icon === "gas"; })[0]; if (low && gas) return Object.assign({}, gas, { kind:"alarm", name:"Gas, tank is low" });
   if (S.engBlown || S.pistonBroken || S.boxBroken){ var w = RING.at("shop", S.distance - 7) - S.distance; return { id:"shop", icon:"lift", name:"Workshop", gap:w, kind:"alarm", side:1, ring:1 }; }
   return A[0] || null;
@@ -99,13 +99,13 @@ function rr(x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y,
 function fit(t, w, size, f){ c.font = f(size); while (size > 10 && c.measureText(t).width > w){ size -= .5; c.font = f(size); } }
 /* one face of the sign: colour of what it leads to, its picture, how far, its name */
 function face(q, a, dy, sc){
-  var h = 39, col = COL[q.kind] || COL.place, dark = q.kind === "dest", ink = dark ? "#15130a" : "#fff", near = q.gap < 75 && q.gap > -7 && q.side && Math.abs(S.speed) > .5; c.save(); c.globalAlpha = a; c.translate(0, dy);
+  var h = 39, col = COL[q.kind] || COL.place, dark = q.kind === "dest", ink = dark ? "#15130a" : "#fff", going = OUT.busy ? OUT.place === q.id : !!(S.pull && S.pull.ph === "in" && q.icon === "gas"), near = q.gap < 75 && q.gap > -7 && q.side && Math.abs(S.speed) > .5; c.save(); c.globalAlpha = a; c.translate(0, dy);
   c.fillStyle = "#0a0d12"; rr(0, 0, W, h, 5); c.fill(); c.fillStyle = col[0]; rr(1, 1, W - 2, h - 2, 4.5); c.fill(); c.fillStyle = col[1]; c.fillRect(5, 1.6, W - 10, 1); c.strokeStyle = dark ? "rgba(20,18,8,.55)" : "rgba(255,255,255,.80)"; c.lineWidth = 1; rr(3, 3, W - 6, h - 6, 3); c.stroke();
   pic(q.icon, 6, 3.5, 32, a); c.globalAlpha = a; var x = 44, sw = 0, right = W - 34;
   if (sc){ c.font = "italic 800 13.5px " + F1; sw = c.measureText(sc).width; }
-  c.textBaseline = "alphabetic"; c.fillStyle = ink; c.textAlign = "left"; var t = near ? "Now, left" : q.gap < 0 ? far(-q.gap) : far(q.gap); if (near && (S.time * 3 | 0) % 2) c.globalAlpha = a * .45; c.font = "italic 800 20px " + F1; c.fillText(t, x, 20); var tw = c.measureText(t).width; c.globalAlpha = a;
+  c.textBaseline = "alphabetic"; c.fillStyle = ink; c.textAlign = "left"; var t = going ? "Pulling in" : q.side && q.gap < -5 ? "Just passed" : near ? "Now, left" : q.gap < 0 ? far(-q.gap) : far(q.gap); if (near && (S.time * 3 | 0) % 2) c.globalAlpha = a * .45; c.font = "italic 800 20px " + F1; c.fillText(t, x, 20); var tw = c.measureText(t).width; c.globalAlpha = a;
   if (sc && x + tw + 8 + sw < right){ c.font = "italic 800 13.5px " + F1; c.textAlign = "right"; c.fillStyle = dark ? "#4a3d00" : "#ffe27a"; c.fillText(sc, right - 2, 19); c.textAlign = "left"; }
-  c.fillStyle = ink; fit(q.name + (q.side && q.gap > 0 && !near ? ", on the left" : ""), right - x - 2, 13.5, function(s){ return "700 " + s + "px " + F2; }); c.fillText(q.name + (q.side && q.gap > 0 && !near ? ", on the left" : ""), x, 33.5);
+  c.fillStyle = ink; fit(q.name + (q.side && q.gap > 0 && !near && !going ? ", on the left" : ""), right - x - 2, 13.5, function(s){ return "700 " + s + "px " + F2; }); c.fillText(q.name + (q.side && q.gap > 0 && !near && !going ? ", on the left" : ""), x, 33.5);
   c.restore();
 }
 /* the little folded map: this can be tapped */

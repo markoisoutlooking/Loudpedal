@@ -35,6 +35,8 @@ Read it before you start and once more before you hand over. When the owner poin
 - The same picture on two buttons, and old speedometer and key icons left in some places. Search the whole game for the old one.
 - White tire smoke hid the crash. None in crashes. Burnouts and skids may smoke.
 - Flames that looked like stickers. Fire and fumes are one cloud, from the pipe, by muffler and condition.
+- The next blinker click was loud enough but sharp, and nearly the same in 45 of 64 cars ("kinda annoying", "it shouldn't be universal"). A sound that repeats must be soft, belong to its car, and be heard by the owner as samples first.
+- Pull in dragged the car sideways into the wall when it stood past the door. Try every place from before, at and past the spot, standing and rolling.
 - The blinker clicks played but nobody could hear them on the phone: 40 dB under the engine. Measure a new sound against the running engine, idling and flat out, before you call it done.
 - The same startup rev on every engine. Each engine starts, idles and pulls its own way.
 
