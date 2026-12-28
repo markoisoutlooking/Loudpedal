@@ -96,6 +96,7 @@ function applyHudSize(v){
 function enginePower(E, mine){ return window.__tune ? __tune.power(mine || E.id === eng().id ? null : E) : peakStats(E); }
 function buildEnginePicker(){
   $("enginePicker").innerHTML = ENGINES.map((e,i)=>{
+    if (!engineFits(e.id)) return "";
     const p = enginePower(e);
     return `<button class="engine-btn" data-eng="${i}" aria-pressed="${i===S.engIdx}">
       <b>${e.name}</b><span>${e.short} · ${p.pp} hp · ${p.pt} Nm</span></button>`;
@@ -461,10 +462,19 @@ const sliderUI = {
   brake: { el:$("pedalBrake"),  thumb:document.querySelector("#pedalBrake .thumb"),  val:document.querySelector("#pedalBrake .pval") },
   gas:   { el:$("pedalGas"),    thumb:document.querySelector("#pedalGas .thumb"),    val:document.querySelector("#pedalGas .pval") }
 };
+/* a label is only written when its words change, and in the text it already has */
+function putText(el, t, html){
+  t = String(t);
+  if (html){                                     /* "12 <small>bar</small>": mostly just the number changes */
+    const was = el._html, k = t.indexOf("<"), n = el.firstChild; if (was === t) return; el._html = t;
+    if (was && k > 0 && was.slice(was.indexOf("<")) === t.slice(k) && n && n.nodeType === 3) n.nodeValue = t.slice(0, k); else el.innerHTML = t;
+  }
+  else if (el.textContent !== t){ const n = el.firstChild; if (n && n.nodeType === 3 && !n.nextSibling) n.nodeValue = t; else el.textContent = t; }      /* a new text node costs a full style pass (the :has() rules), new words in the old one do not */
+}
 function refreshSliderUI(name, value){
   const ui = sliderUI[name], st = sliderState[name];
   const pct = Math.round(clamp(value,0,1)*100);
-  ui.val.textContent = pct + "%";
+  putText(ui.val, pct + "%");
   ui.el.setAttribute("aria-valuenow", String(pct));
   /* thumb follows the finger while dragging; otherwise it sits where that
      pedal value lives on the adaptive curve */
@@ -504,7 +514,7 @@ function refreshHUDCore(){
   const mf = $("miniFuel"); if (mf) mf.style.width = clamp(S.fuel,0,100)+"%";
   const mw = $("miniWarn");
   if (mw){ const w = S.celReason || (S.temp>105 ? "TEMP HIGH" : S.fuel<12 ? "LOW FUEL" : "");
-    if (mw.textContent !== w) mw.textContent = w; }
+    putText(mw, w); }
   /* temp pill: blue cold / normal / amber 105 / red 115 */
   {
     const pill = $("tempPill");
@@ -512,7 +522,7 @@ function refreshHUDCore(){
       const cls = "temp-pill" + (S.temp > 115 ? " over" : S.temp > 105 ? " hot" : S.temp >= 70 ? " warm" : "");
       if (pill.className !== cls) pill.className = cls;
       const tv = S.tempUnit === "F" ? Math.round(S.temp*9/5+32) + "°F" : Math.round(S.temp) + "°C";
-      const el = $("tempPillVal"); if (el && el.textContent !== tv) el.textContent = tv;
+      const el = $("tempPillVal"); if (el) putText(el, tv);
       const fill = $("tempPillFill"); if (fill) fill.style.width = clamp((S.temp-40)/90,0,1)*100 + "%";
     }
     const fp = $("fuelPill");
@@ -520,7 +530,7 @@ function refreshHUDCore(){
       const cls = "fuel-pill" + (S.fuel < 6 ? " crit" : S.fuel < 16 ? " low" : "");
       if (fp.className !== cls) fp.className = cls;
       const fv = Math.round(S.fuel) + "%";
-      const el = $("fuelPillVal"); if (el && el.textContent !== fv) el.textContent = fv;
+      const el = $("fuelPillVal"); if (el) putText(el, fv);
       const fill = $("fuelPillFill"); if (fill) fill.style.width = clamp(S.fuel,0,100) + "%";
     }
     /* telltales: only lit = needs attention; arrows blink with the lamps */
@@ -553,8 +563,8 @@ function refreshHUDCore(){
     syncSig("signalLeftBtn", S.signal === -1); syncSig("signalRightBtn", S.signal === 1);
     syncSig("hazardBtn", S.hazard);
   }
-  $("rpmVal").textContent = String(Math.round(S.rpm / 10) * 10);
-  $("speedVal").textContent = String(Math.round(dispSpeed));
+  putText($("rpmVal"), String(Math.round(S.rpm / 10) * 10));
+  putText($("speedVal"), String(Math.round(dispSpeed)));
 
   const nearRed = S.engineOn && S.rpm > E.redline - 450;
   if (shiftDot){
@@ -563,27 +573,27 @@ function refreshHUDCore(){
   }
 
   if (E.turbo){
-    $("boostVal").innerHTML = S.boost.toFixed(2) + " <small>bar</small>";
+    putText($("boostVal"), S.boost.toFixed(2) + " <small>bar</small>", true);
     $("boostMeter").style.width = clamp(S.boost/E.turbo.maxBoost*100,0,100) + "%";
   } else {
     const vac = S.engineOn ? (-0.65 + S.throttle*0.62) : 0;
-    $("boostVal").innerHTML = vac.toFixed(2) + " <small>bar</small>";
+    putText($("boostVal"), vac.toFixed(2) + " <small>bar</small>", true);
     $("boostMeter").style.width = (S.engineOn ? clamp((vac+0.7)/0.7*100,0,100) : 0) + "%";
   }
-  $("tempVal").innerHTML = Math.round(S.temp) + " <small>°C</small>";
+  putText($("tempVal"), Math.round(S.temp) + " <small>°C</small>", true);
   $("tempMeter").style.width = clamp((S.temp-20)/110*100,0,100) + "%";
-  $("loadVal").innerHTML = Math.round(clamp(S.load,0,1)*100) + " <small>%</small>";
+  putText($("loadVal"), Math.round(clamp(S.load,0,1)*100) + " <small>%</small>", true);
   $("loadMeter").style.width = clamp(S.load*100,0,100) + "%";
-  $("accelVal").innerHTML = S.lastAccel ? S.lastAccel.toFixed(2) + " <small>s</small>"
-                            : S.accelBest ? S.accelBest.toFixed(2) + " <small>s best</small>" : "— <small>s</small>";
+  putText($("accelVal"), S.lastAccel ? S.lastAccel.toFixed(2) + " <small>s</small>"
+                            : S.accelBest ? S.accelBest.toFixed(2) + " <small>s best</small>" : "— <small>s</small>", true);
   $("tripMeter").style.width = clamp((Math.abs(S.distance)%1000)/10,0,100) + "%";
 
   $("barClutch").style.width = (S.clutchPedal*100)+"%";
   $("barBrake").style.width = (S.brake*100)+"%";
   $("barThrottle").style.width = (S.throttle*100)+"%";
-  $("clutchOut").textContent = Math.round(S.clutchPedal*100)+"%";
-  $("brakeOut").textContent = Math.round(S.brake*100)+"%";
-  $("throttleOut").textContent = Math.round(S.throttle*100)+"%";
+  putText($("clutchOut"), Math.round(S.clutchPedal*100)+"%");
+  putText($("brakeOut"), Math.round(S.brake*100)+"%");
+  putText($("throttleOut"), Math.round(S.throttle*100)+"%");
   const dragVal = (name, phys) => {
     const st = sliderState[name];
     /* finger-held or springing back (clutch return): show the slider
@@ -606,10 +616,10 @@ function refreshHUDCore(){
   $("chipLimiter").hidden = !S.fuelCut;
   $("chipSpin").hidden = S.slip < 0.32;
   $("chipBoost").hidden = !(E.turbo && S.boost > E.turbo.maxBoost*0.55);
-  $("chipBoost").textContent = "BOOST " + S.boost.toFixed(2) + " BAR";
+  putText($("chipBoost"), "BOOST " + S.boost.toFixed(2) + " BAR");
   $("chipMatch").hidden = S.time > S.matchMsgUntil;
   $("chipHot").hidden = S.temp < 105;
-  $("chipHot").textContent = S.temp > 115 ? "OVERHEATING " + Math.round(S.temp) + "°C" : "ENGINE HOT " + Math.round(S.temp) + "°C";
+  putText($("chipHot"), S.temp > 115 ? "OVERHEATING " + Math.round(S.temp) + "°C" : "ENGINE HOT " + Math.round(S.temp) + "°C");
   if (S.pendingGear !== null) refreshGearUI();
 }
 
@@ -846,7 +856,7 @@ ENGINES.push(
     turbo:null, cdA:0.62, clutchMax:460, voice:{ bright:0.8, rumble:1.2, burble:0.9 } },
   { id:"sb4", name:"Superbike Four", short:"1.0L Superbike I4",
     desc:"1.0L superbike inline-4 · nothing down low, then a scream to 13,500",
-    cyl:4, idle:1300, redline:13500, inertia:0.06, mass:940,
+    cyl:4, idle:1300, redline:13500, inertia:0.06, mass:940, rub:0.35,   /* friction against a car engine: small, light parts */
     finalDrive:6.30, ratios:[3.10,3.20,2.20,1.66,1.34,1.12,0.95],
     curve:[[1200,55],[3500,82],[6000,102],[9000,118],[11000,117],[12500,108],[13500,92]],
     turbo:null, cdA:0.60, clutchMax:360, voice:{ bright:1.8, rumble:0.35, burble:0.25 } },
@@ -868,7 +878,8 @@ ENGINES.push(
 /* cars that got a new engine of their own later on; an older save keeps the one it had */
 const OLD_ENGINE = { "Luxury Sedan":"v8", Vintage:"v8", "Dune Buggy":"flat6", "Drift Special":"rotary", Hyperion:"scv8", "Courier Box":"dsl", "City Bus":"dsl", "Armored SUV":"dsl", "Trail SUV":"dsl", "Metro Sedan":"i4t" };
 const factoryEngine = i => (BODIES[i] || BODIES[0]).sig;
-const engineOk = id => !!S.ownedEngines[id] || factoryEngine(S.bodyIdx) === id;
+const engineMine = id => !!S.ownedEngines[id] || factoryEngine(S.bodyIdx) === id;
+const engineOk = id => engineFits(id) && engineMine(id);      /* yours, and it goes in what you drive (31b) */
 
 /* Lineup: every model is buyable in the showroom (Garage), with its
    own silhouette, price tier, handling (mass / drivetrain / grip /
@@ -1195,7 +1206,7 @@ function resetMode(announce){
   S.topSpeed = 0; S.driftChain = 0; S.airY = 0; S.airVy = 0; S.airborne = false;
   S.parkHold = 0; S.parkDone = false; S.hydro = 0;
   S.brakeTemp = S.brakeTempR = 40; S.looseUntil = -9; S._attitude = 0; S.slideA = 0; S.shiftW = 0; S.rollVel = 0; S.lockF = S.lockR = S.slideF = S.slideR = S.spinW = 0;
-  S.nos = 100; S.nosHeld = false; S.yawVel = 0; S.roll = 0; S.latAccel = 0; S.flip = 0; S.flipVel = 0; S.airTime = 0;
+  S.yawVel = 0; S.roll = 0; S.latAccel = 0; S.flip = 0; S.flipVel = 0; S.airTime = 0;
   if (typeof resetMegaMode === "function") resetMegaMode();
   if (typeof resetRoadLife === "function") resetRoadLife();
   SMASH.reset();
@@ -1287,7 +1298,9 @@ function parkedSlot(idx){
   const h = Math.sin(idx * 127.1 + 311.7) * 43758.5453;
   const frac = h - Math.floor(h);
   if (frac < 0.45 || Math.abs(idx * 41 + 24 - (S.fuelStationAt || -99)) < 17 || RING.near(idx * 41 + 24, 13)) return null;      /* nobody parks across a gas station or the drive of a place */
-  return { dist: idx * 41 + 20 + frac * 9, bay: idx * 41 + 20 + frac * 9, lat: -1.14,
+  const at = idx * 41 + 20 + frac * 9, light = nextCityLight(at - 17).dist;
+  if (Math.abs(light - at) < 17) return null;      /* nor on a crossroads: half the side street, the corner and the bay */
+  return { dist: at, bay: at, lat: -1.14,
            style: frac > 0.8 ? "hatch" : frac > 0.62 ? "crossover" : "sedan",
            color: ["#8a939e","#7f1d1d","#1e3a5f","#c8ccd2","#365314","#5b6470"][idx % 6 < 0 ? (idx % 6) + 6 : idx % 6] };
 }

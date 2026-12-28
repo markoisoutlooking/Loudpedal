@@ -22,7 +22,8 @@ const TRUNK = {
   coolant: { name:"Coolant",     price:16, max:2, gas:1, does:"Tops up a leaking radiator for a few miles." },
   oil:     { name:"Motor oil",   price:28, max:2, gas:1, does:"One jug brings low oil back up by half." }
 };
-const trunkN = k => { if (!S.trunk || typeof S.trunk !== "object") S.trunk = {}; const n = S.trunk[k]; return typeof n === "number" && isFinite(n) ? n : k === "spare" ? 1 : 0; };
+const trunkN = k => { if (k === "spare" && onBike()) return 0;      /* a bike carries none */
+  if (!S.trunk || typeof S.trunk !== "object") S.trunk = {}; const n = S.trunk[k]; return typeof n === "number" && isFinite(n) ? n : k === "spare" ? 1 : 0; };
 const trunkAdd = (k, n) => { const v = clamp(trunkN(k) + n, 0, TRUNK[k].max); S.trunk[k] = v; if (window.__saveGame) __saveGame(); };
 const carLen = () => (BODIES[S.bodyIdx] || {}).len || 4.6;
 const farLane = () => Math.min(...lanesForMode()), nearLane = () => Math.max(...lanesForMode());
@@ -87,7 +88,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
     { id:"engine", dead:1, test:() => S.engDmg >= 100, title:"Engine is finished", text:"Nothing here can fix that. It needs the workshop.", job:"engine" },
     { id:"parts", test:() => hurtParts().length > 0, title:() => { const p = hurtParts()[0]; return p.id === "belt" ? "Belt snapped" : p.broken ? "Broken: " + p.name.toLowerCase() : p.name + " worn"; }, text:() => { const l = hurtParts(); return l[0].id === "belt" ? "No charging and no cooling. It will overheat if you drive on." : l[0].sign + "." + (l.length > 1 ? " " + (l.length - 1) + " more to fix." : ""); },
       many:hurtParts, own:{ name:"" }, call:{ name:"" }, done:() => { const l = hurtParts(); return l.length ? "Fixed. Still wrong: " + l.map(p => p.name.toLowerCase()).join(", ") + "." : "Fixed. The engine is healthy again."; }, at:0.40, prop:"box", tool:"ratchet", job:"engine" },
-    { id:"flat", test:() => S.flatTire || S.spikeDamage > 0, title:"Flat tire", text:"The car pulls and slides until it's changed.",
+    { id:"flat", test:() => S.flatTire || S.spikeDamage > 0, title:"Flat tire", text:() => onBike() ? "It wobbles and slides until it's changed." : "The car pulls and slides until it's changed.",
       own:{ item:"spare", name:"Fit your spare", does:"From the trunk" }, call:{ name:"Call the tire van", does:"Brings a tire and fits it", cost:140 },
       fix:() => { S.flatTire = false; S.spikeDamage = 0; S.flatFix = 0; }, done:"The new wheel is on.", at:-0.28, prop:"tire", job:"tires", tool:"impact_gun" },
     { id:"brakes", test:() => S.brakesOut, title:"The brakes failed", text:"The pedal does nothing. Only the handbrake still works.",
@@ -190,21 +191,26 @@ const ROADSIDE = window.ROADSIDE = (() => {
     /* a word about the next station when it matters */
     if (GAS.on() && S.fuel < 22 && told !== S.fuelStationAt && GAS.gap() > 60 && GAS.gap() < 900){ told = S.fuelStationAt; say((gas() ? "Low on gas. Station in " : "Low charge. Charger in ") + roadFar(GAS.gap()) + "."); }
   }
+  /* a car that moves over points that way, and its front wheels lead it there and back. Backwards the nose goes the other way */
+  function nose(p, l0, dt){
+    if (!(dt > 0)) return; const v = Math.max(1.2, Math.abs(S.speed)), to = clamp(Math.atan2((S.lat - l0) / dt * 3.4, v), -.30, .30) * (S.speed < 0 ? -1 : 1), was = p.yaw || 0; p.yaw = was + (to - was) * (1 - Math.exp(-dt * 9)); S.yaw = Math.abs(p.yaw) < .004 ? 0 : p.yaw;
+    const turn = clamp((p.yaw - was) / dt * 2.6 / v * (S.speed < 0 ? -1 : 1), -.6, .6) / .6; p.steer = (p.steer || 0) + (turn - (p.steer || 0)) * (1 - Math.exp(-dt * 12)); S.steer = p.steer;
+  }
   function pull(dt){
     const p = S.pull; if (p.step) return p.step(dt);       /* out of, or into, a place: 99v1 */
-    S.latVel = 0; S.yaw = 0; S.startGrace = 0.5;
+    S.latVel = 0; S.yaw = 0; S.startGrace = 0.5; const l0 = S.lat;
     if (p.ph === "in"){
       /* along the road to where the way in begins, then over to the pump */
-      if (!p.over){ if (rollTo(p, p.from, 4, dt, farLane())){ p.over = 1; p.d0 = S.distance; p.l0 = S.lat; } return; }
-      const there = rollTo(p, p.to, 0, dt), k = clamp((S.distance - p.d0) / (p.to - p.d0), 0, 1); S.lat = p.roll.lat = p.l0 + (p.lat - p.l0) * k * k * (3 - 2 * k); S.yaw = (p.lat - p.l0) * k * (1 - k) * 1.1;
-      if (there){ S.lat = p.lat; S.speed = 0; S.brake = 0; S.signal = 0; S.pull = null; neutral(); S.engineOn = false; S.stalled = false; refreshStartUI(); hold(); if (window.GASUI) GASUI.open(); }
+      if (!p.over){ if (rollTo(p, p.from, 4, dt, farLane())){ p.over = 1; p.d0 = S.distance; p.l0 = S.lat; } nose(p, l0, dt); return; }
+      const there = rollTo(p, p.to, 0, dt), k = clamp((S.distance - p.d0) / (p.to - p.d0), 0, 1); S.lat = p.roll.lat = p.l0 + (p.lat - p.l0) * k * k * (3 - 2 * k); nose(p, l0, dt);
+      if (there){ S.yaw = 0; S.steer = 0; S.lat = p.lat; S.speed = 0; S.brake = 0; S.signal = 0; S.pull = null; neutral(); S.engineOn = false; S.stalled = false; refreshStartUI(); hold(); if (window.GASUI) GASUI.open(); }
       return; }
     /* it pulls out once the engine runs, not before */
     if (!S.engineOn && !eng().electric && S.fuel > 0 && !S.engBlown && (p.w = (p.w || 0) + dt) < 20){ S.speed = 0; return; }
-    p.t += dt; const k = clamp((p.t - 0.3) / 1.6, 0, 1), e = k * k * (3 - 2 * k); S.lat = p.l0 + (p.lat - p.l0) * e; if (p.t < 1.9) S.speed = Math.min(S.speed + dt * 4, 4.5 * e + 0.2);
-    if (p.t > 1.9){ S.pull = null; S.signal = 0; if (S.auto && S.engineOn) requestGear(1); if (!S.auto && S.fuel > 0) inFirst(); }
+    p.t += dt; const k = clamp((p.t - 0.3) / 1.6, 0, 1), e = k * k * (3 - 2 * k); S.lat = p.l0 + (p.lat - p.l0) * e; if (p.t < 1.9) S.speed = Math.min(S.speed + dt * 4, 4.5 * e + 0.2); nose(p, l0, dt);
+    if (p.t > 1.9){ S.yaw = 0; S.steer = 0; S.pull = null; S.signal = 0; if (S.auto && S.engineOn) requestGear(1); if (!S.auto && S.fuel > 0) inFirst(); }
   }
-  const api = { LIST, fixed, towed, stopping:() => halt > 0, left(){ still = -2; S.hazard = false; }, add(c){ if (c.id === "piston" || c.id === "belt" && c.job === "belt") return; LIST.unshift(Object.assign({ dead:1 }, c)); }, cause, needed:() => free() && !S.help && !!cause(), options, start, cancel, step, say2,
+  const api = { nose, LIST, fixed, towed, stopping:() => halt > 0, left(){ still = -2; S.hazard = false; }, add(c){ if (c.id === "piston" || c.id === "belt" && c.job === "belt") return; LIST.unshift(Object.assign({ dead:1 }, c)); }, cause, needed:() => free() && !S.help && !!cause(), options, start, cancel, step, say2,
     open(){ if (!api.needed()) return; if (Math.abs(S.speed) > 1.2){ if (!halt){ halt = .001; TAKE.letGo(); if (!S.auto) neutral(); } return; } halt = 0; if (window.ROADCALL && ROADCALL.open()) return; if (window.HELPUI) HELPUI.open(); },
     label(){ const c = cause(); return c ? say2(c.title) + " · Get help" : ""; } };
   return api;

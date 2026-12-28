@@ -51,11 +51,11 @@ var mk = function(tag, cls, text){ var e = document.createElement(tag); if (cls)
 var isOpen = function(){ return UI.classList.contains("open"); };
 var CATS = [
   { id:"engine", name:"Engines", pic:["engine", "v8"] }, { id:"gearbox", name:"Gearboxes", pic:["gearbox", "manual"] }, { id:"power", name:"Engine parts", pic:["forged", 1], list:["ecu","air","exh","cams","forged","ign","fuel","cool","e85"] },
-  { id:"boost", name:"Turbo and nitrous", pic:["turbo", 2], list:["kit","turbo","nos","meth"] }, { id:"drive", name:"Gears and clutch", pic:["box", 2], list:["box","clutch","diff","mounts","drv"] }, { id:"brakes", name:"Brakes", pic:["cal", 1], list:["cal","disc","pads","duct"] },
+  { id:"boost", name:"Turbo and boost", pic:["turbo", 2], list:["kit","turbo","meth"] }, { id:"drive", name:"Gears and clutch", pic:["box", 2], list:["box","clutch","diff","mounts","drv"] }, { id:"brakes", name:"Brakes", pic:["cal", 1], list:["cal","disc","pads","duct"] },
   { id:"tire", name:"Tires", pic:["tire", "sport"] }, { id:"body", name:"Body and springs", pic:["susp", 3], list:["susp","brace","rims","weight","aero","cage"] }, { id:"used", name:"Used and extras", pic:["nav", 5] } ];
 var cat = null, part = null, sel = null, note = "", sold = 0, boxed = "", tv = null, see = false, clerk = { x:0, to:0 }, zoom = null, came = 0, swap = null, base = {};
 function catOf(k){ return CATS.find(function(c){ return c.id === k || c.list && c.list.indexOf(k) >= 0; }); }
-function sells(c){ return c.id === "engine" ? ENGINE_LIST.order() : c.id === "gearbox" ? eng().electric ? [] : ["manual","auto"] : c.id === "tire" ? Object.keys(T.TIRES) : (c.list || []).filter(T.useful); }
+function sells(c){ return c.id === "engine" ? ENGINE_LIST.order().filter(function(id){ return engineFits(id); }) : c.id === "gearbox" ? eng().electric ? [] : ["manual","auto"] : c.id === "tire" ? Object.keys(T.TIRES) : (c.list || []).filter(T.useful); }
 /* engines, gearboxes and tires are things of one kind; the other pages hold parts that come in stages */
 function flat(c){ return c && !c.list; }
 function has(k, n){ if (k === "pipe") return TUNE_MORE.ownsN(n); return W.yours(k).indexOf(n) >= 0; }
@@ -72,6 +72,7 @@ function engPrice(id){ return (ENGINE_SHOP[id] || { price:900 }).price; }
 function state(k, n){ return waitsNew(k, n) ? "On your shelf, new" : n === W.inCar(k) ? tired(k, n) ? "In the car, worn" : "In the car" : has(k, n) ? "On your shelf" : fmtMoney(price(k, n)); }
 function buy(k, n){
   if (!bodyOwned(S.bodyIdx)){ tell("This is a test drive. Buy the car first."); return false; }
+  if (k === "engine" && !engineFits(n)){ tell("That is a car engine. It doesn't fit a motorcycle."); return false; }
   var c = price(k, n); if (!c) return true; if (S.money < c){ snd("no"); tell("You need " + fmtMoney(c - S.money) + " more."); return false; }
   if (k === "engine"){ if (!spendMoney(c, W.choiceName(k, n))) return false; if (has(k, n)) T.waiting().new_engine = n; S.ownedEngines[n] = true; T.waiting().engine = n; buildEnginePicker(); renderShop(); }
   else if (k === "gearbox"){ if (has(k, n)){ if (!spendMoney(c, "a new gearbox")) return false; T.waiting().new_gearbox = n; T.waiting().gearbox = n; } else if (!BOX.stockUp(n)) return false; }
@@ -110,7 +111,7 @@ function shelf(B){
   var c = cat, l = sells(c);
   if (c.id === "used"){ extras().forEach(function(x){ var free = x.can(); item(B, x.id, 1, x.name, "", free ? fmtMoney(x.price) : x.id === "ext" ? "Full" : "Yours", !free, null, function(){ show(x.id, 1); }); }); var j = junkFix(); item(B, "nav", 5, "Used part", j ? "Fits your car" : "Nothing worn", j ? "$180" : "", false, null, function(){ show("junk", 1); }); return; }
   if (c.id === "engine"){ var n = 0; try{ n = USED_ENGINES.mine ? USED_ENGINES.mine().length : 0; }catch(e){} var y = item(B, "nav", 5, "Used engines", n ? "You have " + n : "Cheap, test first", "Go", false, null, function(){ USED_ENGINES.open(); }); y.dataset.yard = "1"; }
-  if (!l.length){ var p = mk("p", "w-text", "Electric cars have one speed, so there is no gearbox to swap."); p.style.cssText = "width:300px;padding:14px;background:rgba(9,11,15,.9);align-self:center"; B.appendChild(p); return; }
+  if (!l.length){ var p = mk("p", "w-text", onBike() ? "Nothing here fits a motorcycle." : "Electric cars have one speed, so there is no gearbox to swap."); p.style.cssText = "width:300px;padding:14px;background:rgba(9,11,15,.9);align-self:center"; B.appendChild(p); return; }
   if (flat(c)) l.forEach(function(n){ var e = c.id === "engine" && ENGINES.find(function(x){ return x.id === n; }), own = has(c.id, n); item(B, c.id, n, W.choiceName(c.id, n), e ? (n === eng().id ? __tune.power() : __tune.power(e)).pp + " hp" : c.id === "tire" ? { street:"All round", sport:"+10% grip", slick:"+16% dry", rain:"+24% wet", winter:"For snow", offroad:"For dirt" }[n] || "" : n === "auto" ? "Shifts itself" : "You shift", own ? n === W.inCar(c.id) ? "In car" : "Yours" : fmtMoney(price(c.id, n)), own, null, function(){ show(c.id, n); }); });
   else l.forEach(function(k){ var P = T.PARTS[k], n = W.inCar(k), max = P.pick ? 0 : P.stages.length, have = T.now().own[k] || 0, next = P.pick ? [1, 2].find(function(x){ return !T.owns(T.now(), k, x); }) : have < max ? have + 1 : 0, dots = P.pick ? [1, 2].filter(function(x){ return T.owns(T.now(), k, x); }).length : have; item(B, k, next || n || 1, W.kindName(k), "", next ? fmtMoney(T.costTo(k, next)) : "Yours", !next, [dots, P.stages.length], function(){ show(k, next || n); }); });
 }

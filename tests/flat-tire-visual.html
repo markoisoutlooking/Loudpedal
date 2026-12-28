@@ -75,5 +75,5 @@ fetch(gameSrc, { cache: "no-store" }).then(response => {
     'window.requestAnimationFrame = () => 0;';
   frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
   document.body.appendChild(frame);
-}).catch(error) => { document.getElementById("result").textContent = "FAIMÚ " + error.message; });
+}).catch(error => { document.getElementById("result").textContent = "FAIL: " + error.message; });
 </script>

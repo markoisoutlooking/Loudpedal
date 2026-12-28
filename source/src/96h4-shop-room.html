@@ -53,7 +53,8 @@ function room(){                                              /* two ray traced 
 }
 /* ---------- what the pump guy and the shop guy wear. The p_ pieces come in red and navy; dress() recolors them and adds the rest ---------- */
 var WEAR = "race", SHEET = 624, sheets = {}, OUTFIT = {
-  driver:{ shirt:"#24272e", trim:"#c9342a", pants:"#3a4a63", boots:"#e6e2d8", cap:"#3a271b", beanie:1, bare:1, sleeve:1, band:"#c9342a" },          /* the player */
+  driver:{ shirt:"#24272e", trim:"#c9342a", pants:"#3a4a63", boots:"#e6e2d8", cap:"#3a271b", beanie:1, bare:1, sleeve:1, band:"#c9342a" },          /* the player, until their own person (96h7b) can be painted */
+  walker:{ shirt:"#3f5a48", trim:"#d8d3c4", pants:"#3a4a63", boots:"#e6e2d8", cap:"#3a271b", beanie:1, bare:1, sleeve:1 },   /* somebody crossing the street */
   crew:  { shirt:"#e8741c", trim:"#eceadc", pants:"#2c3a55", boots:"#3b3026", cap:"#e8741c", brim:"#c45a10", stripe:"#eef0c4", sleeve:1 },   /* roadside help */
   red:   null,
   race:  { shirt:"#2b2f38", trim:"#ffc82e", pants:"#2b2f38", boots:"#3a3d44", cap:"#23262d", brim:"#ffc82e", stripe:"#ffc82e", headset:1 },
@@ -137,16 +138,17 @@ var cars = [];
 function polish(cv, m, gy){
   var c = cv.getContext("2d"), w = cv.width, h = cv.height, g, sil = mk(w, h), z = sil.getContext("2d"), r = Math.max(1, Math.round(w / 420)), i;
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-atop"; g = c.createLinearGradient(0, m, 0, gy); g.addColorStop(0, "rgba(255,255,255,.26)"); g.addColorStop(.22, "rgba(255,255,255,.04)"); g.addColorStop(.52, "rgba(10,12,30,0)"); g.addColorStop(.86, "rgba(8,10,26,.36)"); g.addColorStop(1, "rgba(4,6,16,.55)"); c.fillStyle = g; c.fillRect(0, 0, w, h);
-  /* the ceiling lamps slide along the shoulder */
+  /* the ceiling lamps slide along the shoulder. Next to a car or a bike they would light the bare air, so what is there is kept to its own shape */
+  z.drawImage(cv, 0, 0);
   c.globalCompositeOperation = "overlay"; for (i = 0; i < 5; i++){ var x = w * (.12 + i * .19); g = c.createRadialGradient(x, 0, 1, x, 0, w * .10); g.addColorStop(0, "rgba(255,255,255,.55)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.save(); c.translate(0, gy * .56); c.scale(1, .16); c.fillStyle = g; c.fillRect(x - w * .1, -w * .1, w * .2, w * .2); c.restore(); }
-  z.drawImage(cv, 0, 0); z.globalCompositeOperation = "source-in"; z.fillStyle = "#0a0c12"; z.fillRect(0, 0, w, h);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "destination-in"; c.drawImage(sil, 0, 0); z.globalCompositeOperation = "source-in"; z.fillStyle = "#0a0c12"; z.fillRect(0, 0, w, h);
   c.globalCompositeOperation = "destination-over"; [[-r, 0], [r, 0], [0, -r], [0, r], [-r, -r], [r, -r], [-r, r], [r, r]].forEach(function(q){ c.drawImage(sil, q[0], q[1]); }); c.restore();
   var col = LIGHT[sky()].thing; if (col !== "#ffffff"){ z.globalCompositeOperation = "copy"; z.drawImage(cv, 0, 0); c.save(); c.globalCompositeOperation = "multiply"; c.fillStyle = col; c.fillRect(0, 0, w, h); c.globalCompositeOperation = "destination-in"; c.drawImage(sil, 0, 0); c.restore(); }
 }
 function car(L, spec){                                              /* L in canvas dots; spec {} is the player's car, { i, paint, look } another one */
   spec = spec || {}; L = Math.max(24, Math.min(1000, Math.round(L / 2) * 2)); var i = spec.i === undefined ? S.bodyIdx : spec.i, own = spec.i === undefined, b = BODIES[i], re = own || spec.look ? P3D.real(i) : {}, key = [L, i, own ? JSON.stringify(S.look) : spec.look ? JSON.stringify(spec.look) : spec.paint, P3D.code(re.hurt || null), Math.round((re.dirt || 0) * 8), re.flat ? re.flat.at + Math.round(re.flat.wear * 9) : "", spec.rot || 0, spec.lit ? 1 : 0, sky()].join(), had = cars.find(function(q){ return q.key === key; }); if (had) return had;
-  var o = own ? LOOKS.opts(S.look, i) : spec.look ? LOOKS.opts(spec.look, i) : {}, f = pxSolidFit(b.style, o, L, 1e9, 1e9), m = 14, cv = mk(L + m * 2, Math.ceil(f.b.h * f.L) + m * 2), c = cv.getContext("2d"), gy = cv.height - m;
-  var at = pxCar(c, Math.round(cv.width / 2 + f.off), gy, Math.round(f.L), b.style, own ? S.look.paint : spec.paint, Object.assign({}, o, { wheelRot:.6 + (spec.rot || 0) * TAU / 30, time:0, bounce:0, seed:7, lights:!!spec.lit, lenM:b.len }, re));
+  var o = own ? LOOKS.opts(S.look, i) : spec.look ? LOOKS.opts(spec.look, i) : {}, f = pxSolidFit(b.style, spec.rot === undefined ? o : Object.assign({ rider:true }, o), L, 1e9, 1e9), m = 14, cv = mk(L + m * 2, Math.ceil(f.b.h * f.L) + m * 2), c = cv.getContext("2d"), gy = cv.height - m;
+  var at = pxCar(c, Math.round(cv.width / 2 + f.off), gy, Math.round(f.L), b.style, own ? S.look.paint : spec.paint, Object.assign({}, o, { wheelRot:.6 + (spec.rot || 0) * TAU / 30, time:0, bounce:0, seed:7, lights:!!spec.lit, lenM:b.len, rider:!own && spec.rot !== undefined }, re));
   polish(cv, m, gy); var q = { key:key, cv:cv, h:gy, m:m, L:f.L, fit:f, at:at }; cars.unshift(q); if (cars.length > 18) cars.pop(); return q;
 }
 /* the car between x0 and x1, its wheels up above the floor, with the floor's reflection and what is under it */
@@ -197,7 +199,7 @@ function rig(hip, lean, breath){
   return { hip:hip, lean:lean, breath:breath, T:T, shN:T([-3.6, 25.6 + breath]), shF:T([3, 25.2 + breath]), tip:0, rag:null, swing:function(q, a){ var o = [q[0] + Math.sin(a) * 15.2, q[1] - Math.cos(a) * 15.2]; return [o[0] + Math.sin(a + .42) * 13, o[1] - Math.cos(a + .42) * 13]; } };
 }
 function body(c, x, y, k, face, q, held){
-  var folk = window.FOLK && FOLK.has(q.who) ? q.who : "", light = q.bright, size = folk ? FOLK.size(folk) : [1, 1], at0 = people(folk ? "red" : q.who || WEAR, q.bright), hip = q.hip, T = q.T, aN = bend(q.shN, q.near, 15.2, 13, -1), aF = bend(q.shF, q.far, 15.2, 13, -1); if (!at0) return false;
+  var mine = (q.who || WEAR) === "driver" && window.DRIVER && DRIVER.id(DRIVER.show || "foot"), folk = mine || (window.FOLK && FOLK.has(q.who) ? q.who : ""), light = q.bright, size = folk ? FOLK.size(folk) : [1, 1], at0 = people(folk ? "red" : q.who || WEAR, q.bright), hip = q.hip, T = q.T, aN = bend(q.shN, q.near, 15.2, 13, -1), aF = bend(q.shF, q.far, 15.2, 13, -1); if (!at0) return false;
   c.save(); c.translate(x, y); c.scale(face * k * size[0], k * size[1]); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
   var piece = function(n, p, a, dark, from){ if (folk && FOLK.piece(c, folk, n, p, a, dark, light)) return; var q = P.at["p_" + n + (dark ? "2" : "")], j = JOINT[n]; if (!q) return; from = Math.round((from || 0) * q[3]); c.save(); c.translate(p[0], -p[1]); c.rotate(a); c.drawImage(at0, q[0], q[1] - SHEET + from, q[2], q[3] - from, -j[0], -j[1] + from / PER, q[2] / PER, (q[3] - from) / PER); c.restore(); };
   var down = function(p, q){ return Math.atan2(-(q[0] - p[0]), -(q[1] - p[1])); };
@@ -226,7 +228,7 @@ return { parts:{ P:P, JOINT:JOINT, PER:PER, img:img }, outfits:OUTFIT, polish:po
    ===================================================================== */
 (function(){
 "use strict";
-var old = PART_ART.item, made = {}, SHADE = { cal:["grayscale(1) brightness(.8)", "", "hue-rotate(48deg) brightness(1.25)", "hue-rotate(212deg) brightness(1.15)"], susp:["grayscale(1) brightness(.62)", "hue-rotate(-45deg)", "hue-rotate(165deg)", ""], nos:["", "", "hue-rotate(50deg)", "hue-rotate(140deg)"] };
+var old = PART_ART.item, made = {}, SHADE = { cal:["grayscale(1) brightness(.8)", "", "hue-rotate(48deg) brightness(1.25)", "hue-rotate(212deg) brightness(1.15)"], susp:["grayscale(1) brightness(.62)", "hue-rotate(-45deg)", "hue-rotate(165deg)", ""] };
 var STAGE = ["grayscale(1) brightness(.72)", "", "sepia(.55) hue-rotate(175deg) saturate(1.7) brightness(1.08)", "sepia(.75) saturate(2.1) hue-rotate(-8deg) brightness(1.1)"];
 var HUE = [0, 215, 45, 140, 270, null, 22];
 function engine(id){ var E = ENGINES.find(function(e){ return e.id === id; }) || eng(), l = bayLayout(E), h = HUE[ENGINES.indexOf(E) % 7]; return [l === "electric" ? "e_ev" : l === "rotary" ? "e_rotary" : l === "flat" ? "e_flat" : l === "v" ? /super|blown|blower/i.test(E.name + " " + (E.short || "")) ? "e_blown" : E.cyl >= 10 ? "e_v12" : E.cyl === 8 ? "e_v8" : "e_v6" : E.cyl >= 5 ? "e_i6" : "e_i4", h === null ? "saturate(.12)" : h ? "hue-rotate(" + h + "deg)" + (h === 45 ? " brightness(1.35)" : "") : ""]; }

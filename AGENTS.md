@@ -1,7 +1,7 @@
 # Loud Pedal: guide for AI agents and people
 Loud Pedal is a realistic 2D pixel driving game that runs in a phone's browser, held sideways. It is plain HTML and JavaScript with no framework. Read this page before you change anything, then `MISTAKES.md` (faults the owner already pointed out) and `LOOK.md` (sizes, colors and shapes). It works for any coding agent: ChatGPT, Codex, Gemini, Cursor, Copilot, Claude or others.
 
-`main` holds the newest game, the build of December 27, 2026. Start from it. The pull requests numbered 2 to 6 were made for an older layout, so don't build on them.
+`main` holds the newest game, the build of December 28, 2026. Start from it. The pull requests numbered 2 to 6 were made for an older layout, so don't build on them.
 
 ## Where things are
 - `source/src/`: the real source, 300 numbered files that are joined in name order. All of them share one global scope, so a later file can wrap a function from an earlier one.
@@ -21,7 +21,7 @@ node split/build-voice.mjs src out/      # adds voice.js, always run it second
 cd out && python3 -m http.server 8000    # open http://localhost:8000 at about 870 x 302
 ```
 
-- Three lines that start with `!` are expected: `30z-brand-pics.js`, `uiCareerEnd` and `uiModes`. Read any other line that starts with `!`.
+- Four lines that start with `!` are expected: `30z-brand-pics.js`, `98x0b-menu-lamps.html`, `uiCareerEnd` and `uiModes`. Read any other line that starts with `!`.
 - From an unchanged `main`, `out/` is the same as the built game at the top, byte for byte.
 - For one big file: `mkdir -p dist && ./build.sh` writes `dist/Loud_Pedal.html`.
 - Opening `index.html` straight from a folder doesn't load every part, so serve it.
@@ -71,7 +71,7 @@ Can't open pull requests? Give the changed files and the same notes to the owner
 - A short settings list, the rest under Advanced.
 - Low usage and good work: short runs, no extra helpers.
 - A bug hunt before each publish, unless the owner says to skip it.
-- Gone for good: UFO event, underglow, tire smoke. Dropped plans: endurance race, winter trip, tow truck job.
+- Gone for good: UFO event, underglow, tire smoke, nitrous. Dropped plans: endurance race, winter trip, tow truck job.
 
 ## Don't break
 - This repo is public. Never put a key, an email address or a private link in a file, an issue or a pull request.
@@ -122,19 +122,32 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - One power number per car, on the start screen and in the garage, Tune, engine panel, dealer, parts store, workshop and service book. Read it from `__tune.power()`, `__tune.inCar(id)` or `__tune.carHp(i)` in `92-tuning.html`, and never show `peakStats()`: it leaves out the turbo's full boost
 - The car leaves every place straight in its lane, also when the player steers during the drive out
 - Nothing covers the near lane any more, in any mode. The near side of the road only holds things under 0.9 m, far enough out that their top stays below the wheels in that lane. Anything taller goes on the far side, behind the cars, and so do road works (`SET` and `nearAt` in `99c-stuff.html`)
+- People wait to cross on the far side only, and walk on until their head is below the wheels in the near lane (`OFF` in `99e-people-react.html`, `tests/people-far-side.html`)
+- The superbike engine pulls a car away on light gas. In a car it gets a shorter final drive, set by the car's weight (`of()` in `92b-gearboxes.html`, `tests/auto-launch-dead-piston.html`)
 - A turbo is only blamed on the player after they turn the key
 - The camera stays close and keeps one distance at every speed. The owner tried a wide view and a small step back and wants neither, so don't add a speed zoom. The land is laid out in metres (`PW_TM`, `PW_SM` in `61c-px-scenery.js`), so a place looks the same in every camera and view: keep it that way. What is further ahead shows as signs at the edge. A radius on the road must never go below zero
 - Crash damage shows at the hit, on your car and on everyone else's, and a bent car drives worse until it is mended (`99a1-dents.html`, `61o`, `50a`, `39`). No tire smoke in a crash
 - The dyno reads the same power as every other screen for a healthy car (`fair()` in `96g-dyno.html`)
 - The Pause menu has six buttons and More (`99z-select.html`). One banner at a time over the road, danger first, and other messages wait their turn (`98y-one-at-a-time.html`)
 - "You switched it off" only follows the player's own key (`S.keyOff`, set in `toggleEngine`)
-- A car in the next lane only warns when it is close and moving over. Parked cars in City stand in painted bays
+- A car in the next lane only warns when it is close and moving over. Parked cars in City stand in painted bays, and never on a crossroads (`parkedSlot` in `30`, `tests/city-parking.html`)
+- Whatever turns while you watch keeps its wheels alive: out of a place and into one, in a slide, in a spin, and other cars too. `smTurn` (`61o`) draws the turning car from pictures made with `open` (`61d`), which leave the wheels out; `smWheels` puts live ones in that roll as far as the car goes (`S.pull.big.rot`, from `99v1`) and steer (`tests/turning-wheels.html`)
 - A broken or empty car is pushed out of the garage into the lane. A manual leaves in 1st, not in neutral, and stands on its brake at a start on a hill. People wait beside the doorway (`99v0`, `99v1`, `58`, `99e`)
 - Settings, Manual shifting, Lever: the player shifts every car that has gears. By car: each car keeps its own gearbox (`92a-gearbox.html`)
+- Light, rain and dashboard speed: darks and lights have their own tint per weather (`lo`, `hi` in `61b-px-palette.js`), cars take the color of the air and reflect in a wet road (`PXL.air`, `PXL.wet` in `61j`), puddles react to tires (`61p`). Weather moves by `PX.air`, added up per frame: never use time x speed, it jumps. Write a label that changes while driving with `putText()` (`30`): a new text node costs a full style pass
 - No keyboard keys in any text. Write new text for thumbs
 - Home gets only the packs it needs next. A map marker without its picture shows a drawn one (`lpk.js`, `99v3-nav.html`)
 
-**Just joined, build on them:** the real cars in the rear camera and maps (`99v4-around.html`: one list, `AROUND.list()`), how a run starts (`99v4-starts.html`: lamps, flag or go when ready; no countdown), the metal emblems (`98x0`), the way from the garage into a career or crew race (`OUT.first()` in `99v1`), the flat tire (`97t1`).
+- People on the street, in the stands and in the rear camera are the painted ones (`LIFE`, `98u5`). Whatever a place needs loads while you are there, however the drive began (`sweep` in `source/split/lpk.js`, `tests/street-people.html`). `FOLK.mini`, the block figure, is only the last resort: don't use it for anything new
+- Two motorcycles, a superbike and a cruiser, at the end of the cars list (`31b-bikes.js`). `onBike(i)` says whether a car is one. `61i-px-bikes.js` draws and moves them, with the player (`DRIVER`) as the rider. Every part is painted once (`piece`, `wheel`, `limbPic`) and then only moved: `move()` holds the springs, `hang()` says where each part sits. Up to about .4 of yaw it stays the moving side view, turned a little; beyond that `turned()` shows it from its real angle with live wheels, and one view fades into the other. They fall over instead of rolling (`39`, `BIKES.wreck`), and `99z2-bikes.html` shuts what they don't have: car check, up close, sit in. New cars go below them, never between. Check with `tests/bikes.html`
+- Nobody walks past twice (`98u6-crowd.html`, `tests/crowd-variety.html`). There are 46 painted people. `LIFE.cast(key, pool)` gives a spot its person, keeps them while they are in view and sends them to the back of the line. `LIFE.paint` shows them in other clothes, hair and skin, each part on its own, so the painting keeps its light. It works a little per frame, before they come into view. Draw anybody on the street through these two. The crossings have ten people of their own, because only those were painted from the front and the back
+- A bike takes only motorcycle engines (`BIKE_ENGINES`) and no car parts or car settings (`CAR_PARTS`, `CAR_SETTINGS`), all in `31b-bikes.js`. `engineOk(id)` says whether an engine is yours and fits what you drive, `engineMine(id)` only whether it is yours. `rec()` in `92-tuning.html` takes the rest off a bike, whoever put it there, also in an old save. New ways to hand out an engine or a part need nothing more. Check with `tests/bike-parts.html`
+- A bike has its own share of what a part adds (`BIKE_ROOM` and the second list of each `add()` and `times()` in `fitTune()`, `92-tuning.html`), so that with every part on it makes what a real one does. In the workshop it stands on a scissor table (`SHOP_ROOM.bikeLift`, `96h4b-bike-lift.html`), never on a car's two posts, and `SHOP_ROOM.bikeSpot` says where each job sits on it. No windshield means no wiper switch: a blank plate takes its place. Check with `tests/bike-real.html`
+- The player is one person, `DRIVER` (`96h7b-driver.html`, saved in `carsim.driver.v1`), made on the Driver screen (`96h8`). Ask `DRIVER.id(as)` for their name among the painted people, dressed for `foot`, `car`, `race`, `superbike` or `cruiser`; in the shop scenes they are who `"driver"`. `DRV` (`61t`) sits them in a car: only a picture asked for with `driver:true` has them, so traffic never does. A new car seats them by its glass; give it a line in `OWN` or `TALL` if they sit wrong. Never keep a picture of them without `DRIVER.rev` in its key. Check with `tests/your-driver.html`
+
+- An engine swap on a motorcycle has its own scene (`96h2b-bike-swap.html`): on stands, bodywork off, the engine out below the superbike's frame or out at the side of the cruiser's. Parts are painted with the bikes' own painter (`BIKES.Sheet`). A job may bring its own hand games as `plan`. Check with `tests/engine-swap.html`
+
+**Just joined, build on them:** the real cars in the rear camera and maps (`99v4-around.html`: one list, `AROUND.list()`), how a run starts (`99v4-starts.html`: five lamps on top of the gauges, red ones go out, green ones mean go when you like; no countdown, nobody with a flag), the dash lamps (`98x0`, `98x0b`, `98x0c`, moved by `98x1`: every icon in the game is one, drawn in code, so a new button gets a lamp too), pulling in (`rollTo()` in `58` drives the car to any door or pump, backs up when it is past, and `canPull()` says from where it is offered), the way from the garage into a career or crew race (`OUT.first()` in `99v1`), the flat tire (`97t1`).
 
 Before any new content, area 6 makes room.
 
@@ -145,23 +158,20 @@ Area 1, driving and physics
 2. A turbo kit adds a lot of power, but the Classic's time to 60 mph hardly changes, because grip holds it back. That is true to life, so tell the player that it needs better tires.
 
 Area 2, engine, gearbox and sound
-1. Hurt engine, 2: with one dead piston and 30% damage, 40 to 100 mph isn't reached in 40 seconds. One dead cylinder of eight should cost about a fifth of the power.
-2. The superbike engine in the Classic with an automatic gearbox needs 40 seconds to 57 mph. Give it shorter gearing.
-3. Cold engine, 6: a newly fitted engine feels weak for its first minute and nothing says why. One short note is enough.
+1. Cold engine, 6: a newly fitted engine feels weak for its first minute and nothing says why. One short note is enough.
 
 Area 3, car art, light and damage
 1. Not tested yet: cars standing on the ground at the gas station, at the auction and in a roll.
 2. Not tested yet: a night crash with traffic or police cars, in the tunnel and in a storm.
-3. A pale, see-through block was seen once at the right edge of the screen on a phone. The cause isn't known.
+3. A pale, see-through block was seen once at the right edge of the screen on a phone. Likely found: the beam of the lighthouse on the coast ended in a square edge while the tower was out of view. It now fades out (`pwLight.anim` in `61c`). Reopen this if it is seen anywhere but the coast.
 4. Not rated yet: a blown tire and bare rims up close.
 5. Leave the car drawings alone, 8. They are the best part of the game.
-6. New: turn signals follow the car's year. Every place that shows one asks `BLINK` in `31a-years.js` (`me()`, `car(o)`, `lv(style, t)`), so don't write a flash of your own. Rain takes dirt off (`50-hud-mega.js`, `wetFx.raining()` in `61p-px-wet.js`). The three clicks are in `24-sfx.js`; they were too quiet to hear on a phone at first, so measure a new sound against a running engine.
+6. New: turn signals follow the car's year. Every place that shows one asks `BLINK` in `31a-years.js` (`me()`, `car(o)`, `lv(style, t)`), so don't write a flash of your own. Rain takes dirt off (`50-hud-mega.js`, `wetFx.raining()` in `61p-px-wet.js`). The click is a soft relay behind the dash, picked by the owner from samples (`blink_old`, `blink_mid`, `blink_new` in `24-sfx.js`), and every car has its own pitch (`BLINK.of(style).tone`). Measure a new sound against a running engine: heard, but never sharp.
 
 Area 4, world, navigation, traffic and weather
 1. Potholes, 4: in Mountain and Desert the steering is bent within 20 seconds. Make them rarer, or let only hard hits bend it.
-2. People, 5: some stand in the lane.
-3. Traffic lights, 6: in City, "light is red" comes seconds after the start.
-4. The guide says "on the left" for the far side of the road, which is the driver's left. Check that a player understands it.
+2. Traffic lights, 6: in City, "light is red" comes seconds after the start.
+3. The guide says "on the left" for the far side of the road, which is the driver's left. Check that a player understands it.
 
 Area 5, garage, shop, tuning and dealer
 1. One quarter mile time per car: the Pico shows 14.3 seconds in Tune and 13.7 at the strip. Use one source for both, as the power number now does. Also show how much power a hurt engine has lost.

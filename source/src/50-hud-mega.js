@@ -42,18 +42,18 @@ function refreshHUD(light){
   refreshHUDCore();
   if (light) return;
   const E = eng();
-  $("statFuelKey").textContent = E.electric ? "Battery" : "Fuel";
-  $("statFuel").textContent = Math.round(S.fuel) + "%";
+  putText($("statFuelKey"), E.electric ? "Battery" : "Fuel");
+  putText($("statFuel"), Math.round(S.fuel) + "%");
   $("statFuelMeter").style.width = S.fuel + "%";
   $("statFuelBox").classList.toggle("warn", S.fuel < 18);
-  $("statDamage").textContent = Math.round(S.damage) + "%";
+  putText($("statDamage"), Math.round(S.damage) + "%");
   $("statDamageMeter").style.width = S.damage + "%";
   $("statDamageBox").classList.toggle("warn", S.damage > 40);
-  $("statTires").textContent = Math.round(S.tireTemp) + "°C · " + Math.round((1-S.tireWear)*100) + "%";
+  putText($("statTires"), Math.round(S.tireTemp) + "°C · " + Math.round((1-S.tireWear)*100) + "%");
   $("statTireMeter").style.width = clamp(S.tireTemp/1.4,0,100) + "%";
-  $("statGearbox").textContent = Math.round((1-S.gearboxDmg)*100) + "%";
+  putText($("statGearbox"), Math.round((1-S.gearboxDmg)*100) + "%");
   $("statGearboxMeter").style.width = ((1-S.gearboxDmg)*100) + "%";
-  $("statScore").textContent = String(Math.round(S.score));
+  putText($("statScore"), String(Math.round(S.score)));
   $("statScoreMeter").style.width = clamp((S.score % 1000)/10, 0, 100) + "%";
   const r = rec();
   let bestKey = "Best", bestVal = "—", bestPct = 0;
@@ -64,13 +64,13 @@ function refreshHUD(light){
   else if (S.mode === "delivery"){ bestKey = "To go"; bestVal = Math.round(S.deliveryLeft)+"m"; bestPct = clamp((900-S.deliveryLeft)/9,0,100); }
   else if (S.mode === "hill"){ bestKey = "Hill best"; bestVal = Math.round(S.hillBest)+"m"; bestPct = clamp(S.distance/10,0,100); }
   else { bestKey = "0–60 best"; bestVal = r.zero60 ? r.zero60.toFixed(2)+"s" : "—"; bestPct = clamp(Math.abs(S.speed)*2.237/0.6,0,100); }
-  $("statModeKey").textContent = bestKey;
-  $("statMode").textContent = bestVal;
+  putText($("statModeKey"), bestKey);
+  putText($("statMode"), bestVal);
   $("statModeMeter").style.width = bestPct + "%";
 
   $("chipFuel") && ($("chipFuel").hidden = S.fuel >= 18);
   $("chipDrift") && ($("chipDrift").hidden = S.driftChain < 40);
-  if ($("chipDrift")) $("chipDrift").textContent = "DRIFT +" + Math.round(S.driftChain);
+  if ($("chipDrift")) putText($("chipDrift"), "DRIFT +" + Math.round(S.driftChain));
   $("chipHydro") && ($("chipHydro").hidden = S.hydro <= 0);
   $("chipOffroad") && ($("chipOffroad").hidden = !S.offroad);
   $("policeFlash").style.opacity =
@@ -321,14 +321,14 @@ function spendMoney(n, what){
 }
 function refreshMoneyUI(){
   const m = fmtMoney(S.money);
-  if ($("chipMoney")) $("chipMoney").textContent = m;
-  if ($("statMoney")) $("statMoney").textContent = m;
+  if ($("chipMoney")) putText($("chipMoney"), m);
+  if ($("statMoney")) putText($("statMoney"), m);
   if ($("statMoneyMeter")) $("statMoneyMeter").style.width = clamp(S.money/120,0,100) + "%";
-  if ($("shopMoney")) $("shopMoney").textContent = m;
+  if ($("shopMoney")) putText($("shopMoney"), m);
   if ($("loanBtn")) $("loanBtn").disabled = S.loan >= 12000;
-  if ($("shopDebt")) $("shopDebt").textContent = S.loan > 0 ? "Loan: " + fmtMoney(S.loan) + " (auto-repays 25% of earnings)" : "No loan";
-  if ($("shopLicense")) $("shopLicense").textContent = "License: " +
-    (S.license.S ? "S" : S.license.A ? "A" : S.license.B ? "B" : "Learner");
+  if ($("shopDebt")) putText($("shopDebt"), S.loan > 0 ? "Loan: " + fmtMoney(S.loan) + " (auto-repays 25% of earnings)" : "No loan");
+  if ($("shopLicense")) putText($("shopLicense"), "License: " +
+    (S.license.S ? "S" : S.license.A ? "A" : S.license.B ? "B" : "Learner"));
 }
 function onCrash(impact, sideSwipe, mechanical){
   if (DBG.god) return;   /* god mode: no bills, no damage */
@@ -345,6 +345,7 @@ function onCrash(impact, sideSwipe, mechanical){
 const _selectEngine = selectEngine;
 selectEngine = function(i){
   const e = ENGINES[i];
+  if (!engineFits(e.id)){ say(e.name + " is a car engine. It doesn't fit a motorcycle.", true); return; }
   if (!engineOk(e.id)){
     const info = ENGINE_SHOP[e.id];
     say(e.name + " is locked — " + fmtMoney(info.price) + ", or pass License " + info.lic + ".", true);
@@ -475,7 +476,7 @@ function partHealth(){
     { id:"body", name:"Bodywork", health:1-S.damage/100, desc:"Damage " + Math.round(S.damage) + "%" + (S.headlightOut?" · headlight out":"") + (S.dirtLevel>0.3?" · dirty":""), cost:Math.max(1,Math.round(S.damage*20*(S.insurance?0.25:1)) + (S.headlightOut?40:0)), need:S.headlightOut || S.engineFire,
       fix:()=>{ S.damage=0; S.headlightOut=false; S.engineFire=false; S.burnt=0; } },
     { id:"fuel", name:eng().electric?"Charge":"Fuel", health:S.fuel/100, desc:eng().electric?"Charge here or at a charging stop.":"Fill up here or at a gas station.", cost:fuelCost(), act:fuelCost()?(eng().electric?"Charge":"Fill up"):"Free top-up",
-      fix:()=>{ if (fuelCost() || S.fuel > 90) S.fuel=100; else S.fuel=Math.max(S.fuel,30); S.nos=100; } }
+      fix:()=>{ if (fuelCost() || S.fuel > 90) S.fuel=100; else S.fuel=Math.max(S.fuel,30); } }
   ];
 }
 /* the Mechanic tab itself is drawn in 55-mechanic.js */
@@ -1540,7 +1541,7 @@ function megaPhysics(dt){
       S.barnFound = true; $("barnText").textContent = "You found it. The barn is empty now.";
       const prize = [()=>{earnMoney(900,"barn");return fmtMoney(payOf(900)) + " in a toolbox";},
         ()=>{S.ownedLooks["finish:shift"]=true;return "a colour-shift paint finish, yours in the garage";},
-        ()=>{S.turboSize=2;return "a big turbo, fitted free";}][Math.floor(Math.random()*3)]();
+        ()=>{S.turboSize=2;return "a big turbo, fitted free";}][Math.floor(Math.random()*(onBike() ? 2 : 3))]();
       say("Barn find: " + prize + "!", true); chirp(3);
     };
   }
@@ -1864,7 +1865,8 @@ function drawBackupCam(){
     for (let i=0;i<4;i++){ ctx.beginPath(); ctx.moveTo(W*(0.14+i*0.24),10); ctx.lineTo(W*(0.14+i*0.24),H-10); ctx.stroke(); }
     ctx.fillStyle = S.parkDone ? "rgba(53,208,127,.8)" : "rgba(53,208,127,.4)";
     ctx.fillRect(W*0.62,H*0.10,W*0.24,H*0.30);
-    drawCarTop(ctx, W/2 + S.lat*W*0.20, H*0.58 + clamp(S.distance,-20,10)*H*0.012, H*0.52, S.look.paint, { yaw:-S.yaw*0.7 });
+    if (onBike()) BIKES.top(ctx, W/2 + S.lat*W*0.20, H*0.58 + clamp(S.distance,-20,10)*H*0.012, H*0.26, -S.yaw*0.7);
+    else drawCarTop(ctx, W/2 + S.lat*W*0.20, H*0.58 + clamp(S.distance,-20,10)*H*0.012, H*0.52, S.look.paint, { yaw:-S.yaw*0.7 });
   } else {
     const g = ctx.createLinearGradient(0,0,0,H);
     g.addColorStop(0,"#2c3e5c"); g.addColorStop(0.45,"#4b5058"); g.addColorStop(1,"#22262e");
@@ -1926,11 +1928,11 @@ refreshHUD = function(){
       el.className = i < lit ? (i<3?"on-g":i<6?"on-a":"on-r") : "";
     });
   }
-  if ($("rdBoost")) $("rdBoost").textContent = (E.turbo ? S.boost.toFixed(2)+" bar" : "NA") +
-    " · pk " + (S.boostPeak||0).toFixed(2);
-  if ($("rdOil")) $("rdOil").textContent = (S.oilPressure||0).toFixed(1) + " bar · " + Math.round(S.temp) + "°C";
-  if ($("rdVolt")) $("rdVolt").textContent = (S.voltage||12.6).toFixed(1) + " V · " + (S.gForce||0).toFixed(2) + "g";
-  if ($("rdOdo")) $("rdOdo").textContent = S.carKm.toFixed(1) + " km · " + S.trip.toFixed(1);
+  if ($("rdBoost")) putText($("rdBoost"), (E.turbo ? S.boost.toFixed(2)+" bar" : "NA") +
+    " · pk " + (S.boostPeak||0).toFixed(2));
+  if ($("rdOil")) putText($("rdOil"), (S.oilPressure||0).toFixed(1) + " bar · " + Math.round(S.temp) + "°C");
+  if ($("rdVolt")) putText($("rdVolt"), (S.voltage||12.6).toFixed(1) + " V · " + (S.gForce||0).toFixed(2) + "g");
+  if ($("rdOdo")) putText($("rdOdo"), S.carKm.toFixed(1) + " km · " + S.trip.toFixed(1));
   const wl = $("warnLights");
   if (wl && megaHudTick % 6 === 0){
     const warns = [
@@ -1945,7 +1947,7 @@ refreshHUD = function(){
       ["FIRE", !!S.engineFire, "on"],
       ["FLAT", !!S.flatTire, "on"]
     ];
-    wl.innerHTML = warns.map(w=>'<span class="' + (w[1]?w[2]:"") + '">' + w[0] + '</span>').join("");
+    putText(wl, warns.map(w=>'<span class="' + (w[1]?w[2]:"") + '">' + w[0] + '</span>').join(""), true);
   }
   const dash = document.querySelector(".dash");
   if (dash) dash.classList.toggle("redline-flash", S.rpm > E.redline - 250 && S.engineOn && Math.floor(S.time*7)%2===0);

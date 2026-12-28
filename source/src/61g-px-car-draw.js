@@ -5,8 +5,8 @@ const P3_VIEW = { turn:.56, tilt:.12, size:150, ms:5 }, P3_PIC = new Map(), P3_H
 function pxSolidAsk(style, color, L, o){
   const s = C3[style] || C3.sedan, kit = Object.assign({}, o.kit); if (o.spoiler !== false) kit.stock = 1; if (o.roofCargo && !kit.roof) kit.roof = "rack"; if (o.flat) kit.flat = o.flat.at === "fr" ? "fr" : o.flat.at === "f" ? "f" : "r";
   const q = Math.round((o.yaw || 0) / .08) * .08, turn = clamp((s.turn || P3_VIEW.turn) + (s.pro && q < 0 ? q * 1.25 : q), -.5, s.pro ? .92 : 1.15), dirt = Math.min(6, Math.round((o.dirt || 0) * 6)) / 6, hurt = P3D.of(o, style, color), dmg = P3D.code(hurt);
-  const kitKey = pxKitKey(kit) + (kit.stock || "") + (kit.flat ? "~" + kit.flat : ""), id = [style, color, kitKey, o.finish || "", o.tint === undefined ? "" : o.tint, o.tintCol || "", o.lampCol || "", [o.tailCol || "", o.tailFx || "", o.cabCol || ""].join(), o.px || 1].join("|");
-  return { s, id, key:id + "|" + L + "|" + turn.toFixed(2) + "|" + dirt + "|" + dmg, color, L, o:{ turn, tilt:s.tilt || P3_VIEW.tilt, level:1, pers:s.pers !== undefined ? s.pers : s.pro ? .30 : 0, near:P3.T(s, "hw", 500), kit, kitKey, finish:o.finish, tint:o.tint, tintCol:o.tintCol, lampCol:o.lampCol, tailCol:o.tailCol, tailFx:o.tailFx, cabCol:o.cabCol, dirt, damage:dmg, hurt } };
+  const kitKey = pxKitKey(kit) + (kit.stock || "") + (kit.flat ? "~" + kit.flat : ""), id = [style, color, kitKey, o.finish || "", o.tint === undefined ? "" : o.tint, o.tintCol || "", o.lampCol || "", [o.tailCol || "", o.tailFx || "", o.cabCol || ""].join(), o.px || 1].join("|") + (o.driver ? "|d" : "");
+  return { s, id, key:id + "|" + L + "|" + turn.toFixed(2) + "|" + dirt + "|" + dmg, color, L, o:{ turn, tilt:s.tilt || P3_VIEW.tilt, level:1, pers:s.pers !== undefined ? s.pers : s.pro ? .30 : 0, near:P3.T(s, "hw", 500), kit, kitKey, finish:o.finish, tint:o.tint, tintCol:o.tintCol, lampCol:o.lampCol, tailCol:o.tailCol, tailFx:o.tailFx, cabCol:o.cabCol, cabin:o.driver ? 1 : 0, dirt, damage:dmg, hurt } };
 }
 function pxSolidKeep(a, r){ r.L = a.L; r.id = a.id; r.turn = a.o.turn; r.dirt = a.o.dirt; r.dmg = a.o.damage; P3_PIC.set(a.key, r); if (P3_PIC.size > P3_VIEW.size) P3_PIC.delete(P3_PIC.keys().next().value); return r; }
 function pxSolidPic(a, live){
@@ -70,14 +70,13 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   const slope = o.slopePitch || 0, pitch = Math.round(clamp(o.pitch || 0, -.035, .055) * L / 2) * 2 / L, cx = x + L / 2, hw = P3.T(s, "hw", 500) + (s.wz || 0);
   c.save(); if (fit !== 1){ c.translate(cx, gy); c.scale(fit, fit); c.translate(-cx, -gy); c.imageSmoothingEnabled = true; } if (slope){ c.translate(cx, gy); c.transform(1, slope, 0, 1, 0, 0); c.translate(-cx, -gy); }
   pxPlant(c, s, at, U, o.ground === undefined ? 1 : o.ground);
-  if (o.wet){ c.save(); c.globalAlpha = .14; c.fillStyle = color; for (let i = 0; i < 4; i++) c.fillRect(Math.round(x + L * (.06 + i * .03)), Math.round(gy + (3 + i * 2) * U), Math.round(L * (.86 - i * .1)), U); c.restore(); }
   const sag = o.flat && !o.off ? smSag(r, px, wr, wk, o) : null;      /* a burst tire: that corner stands on its rim (61o) */
   c.save(); if (sag) c.transform(1, sag.m, 0, 1, 0, -sag.m * sag.x);
   c.translate(cx, gy + bob); if (pitch) c.transform(1, -pitch, 0, 1, 0, 0); c.translate(-cx, -gy);
   /* exhaust: flames start at the pipe ends and go behind the car when its tail points away */
   const tips = p3Tips(s, a.o.kit).map(q => { const p = at(...q.p), e = at(q.p[0] + q.d[0] * 100, q.p[1] + q.d[1] * 100, q.p[2] + q.d[2] * 100), dx = e[0] - p[0], dy = e[1] - p[1], n = Math.hypot(dx, dy) || 1; return { p, u:[dx / n, dy / n], far:clamp(n / (100 * k), .7, 1), at:q.d[0] < -.9 ? a.o.turn > 0 ? 0 : 1 : q.d[1] < .5 ? 2 : 1, off:q.p[2] < 0 && q.d[1] < .5 }; });
   const fire = when => { if (o.flame && !o.plume) tips.forEach((q, i) => { if (q.at !== when || q.off) return; EXF.tongue(c, q.p[0], q.p[1], q.u[0], q.u[1], L, U, { far:q.far, i, night:o.night }); }); };
-  fire(0); c.drawImage(r.cv, px, py); fire(1);
+  fire(0); c.drawImage(r.cv, px, py); if (o.driver) DRV.draw(c, r, s, px, py, false, o.night && !s.open ? .84 : 1); fire(1);
   const glow = (p, col, R) => { let ms = [1, .62, .3]; if (R * k > 14){ ms = [1, .9, .8, .7, .6, .5, .4, .3, .2]; col = col.replace(/,\s*([\d.]+)\)$/, (q, v) => "," + (v * .36).toFixed(3) + ")"); } for (const m of ms) pxDisc(c, Math.round(p[0]), Math.round(p[1]), Math.max(1, Math.round(R * k * m)), col); }, B = s.beam, tY = (s.tail.y0 + s.tail.y1) / 2, hT = P3.T(s, "hw", 14), front = a.o.turn > -.1;
   const sig = o.hazard || o.signal ? o.blink !== undefined ? o.blink : BLINK.lv(style, o.time) : 0, ga = c.globalAlpha, lc = o.lampCol ? pxRGB(o.lampCol).join() : "255,243,205", tc = o.tailCol ? pxRGB(o.tailCol).join() : "255,48,36", dead = P3D.dark(HU), deadT = HU ? [HU[2] > 2, HU[2] > 3] : [0, 0];
   /* every lamp has a place on the car. Right is the side nearest the player; a lamp shows only when its end of the car faces us */
@@ -95,7 +94,7 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   if (s.police && o.police !== 0){ const fl = Math.floor((o.time || 0) * 4) % 2 === 0, lp = [at(411, s.police[1] + 10, 56), at(411, s.police[1] + 10, -56)], w = Math.round(52 * k), h = Math.max(2, Math.round(20 * k)); [["#ff3b30", "#7a1414", "rgba(255,60,50,.14)"], ["#3b82f6", "#173a7a", "rgba(60,120,255,.14)"]].forEach((q, i) => { const on = fl === !i, p = lp[i]; c.fillStyle = on ? q[0] : q[1]; c.fillRect(Math.round(p[0] - w / 2), Math.round(p[1] - h / 2), w, h); if (on) glow(p, q[2], 90); }); }
   c.restore();
   /* o.bare leaves the wheels to the caller (the Looks screen takes them off and puts them on); out.wheels says how to draw each one */
-  if (!o.bare) r.wheels.forEach((w, i) => { const heat = o.brakeHeat ? o.brakeHeat[i] : 0, sp = i ? spF : spR, st = i ? 1 - Math.abs(clamp(o.steer || 0, -1, 1)) * .10 : 1; c.save(); c.translate(px + Math.round(w[0]), py + Math.round(w[1])); c.transform(Math.max(.2, r.sq * st), r.slope * r.sq, 0, 1, 0, 0);
+  if (!o.bare) r.wheels.forEach((w, i) => { const heat = o.brakeHeat ? o.brakeHeat[i] : 0, sp = i ? spF : spR, st = i ? clamp(Math.cos(a.o.turn + clamp(o.steer || 0, -1, 1) * .38) / Math.max(.3, Math.cos(a.o.turn)), .55, 1.12) : 1;      /* a steered front wheel shows more of its side, or less */ c.save(); c.translate(px + Math.round(w[0]), py + Math.round(w[1])); c.transform(Math.max(.2, r.sq * st), r.slope * r.sq, 0, 1, 0, 0);
     const off = sag && sag.i === i; if (off) PX_BARE = 1;
     pxDrawWheel(c, 0, 0, Math.max(2, Math.round(wr * (w[2] || 1))), sp.rot, wk, rim, cal, sp.smear, heat, 1, i, o.rimSize, o.brk); if (s.pro && wr > 7) pxWheelDepth(c, Math.max(2, Math.round(wr * (w[2] || 1))), (PX_RIMS[wk] || PX_RIMS.five).rr * (o.rimSize || 1)); PX_BARE = 0; if (off) smRags(c, wr, sag.rr, sp.rot, o.flat.wear, o.speed, U); else pxTread(c, 0, wr * (w[2] || 1), wr, o.ground === undefined ? 1 : o.ground);
     if (dirt > .1){ c.globalAlpha = dirt * .55; pxDisc(c, 0, 0, Math.round(wr * (off ? sag.rr : .96)), "#5f4a31"); }

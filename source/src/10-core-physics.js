@@ -86,10 +86,9 @@ const S = {
   boost:0, temp:78, load:0, slip:0, distance:0,
   fuelCut:false, shake:0, lastShiftDir:0, lastShiftAt:-9, matchMsgUntil:0,
   prevThrottle:0, prevEngagement:1, time:0,
-  nos:100, nosHeld:false, nosOn:false,
   /* what the fitted parts and the tune do to the car; worked out in 92-tuning.html, neutral here */
   mod:{ power:1, inertia:1, clutch:1, shift:1, brake:1, fade:0, discMass:1, brakeAir:1, feel:0, bias:0, racePads:false, cool:0, heat:0, trac:1, lat:1, turn:1, resp:1, roll:1,
-        bal:0, trail:1, diff:1, aero:1, aeroDrag:1, drag:1, road:1, rough:1, vmax:92, nos:1, nosUse:20 },
+        bal:0, trail:1, diff:1, aero:1, aeroDrag:1, drag:1, road:1, rough:1, vmax:92 },
   accelStart:null, accelBest:null, overrevWarned:false
 };
 /* engine parts change the engine itself: its curve, red line and turbo (S.engFit comes from 92-tuning.html) */
@@ -509,7 +508,7 @@ const TAKE = window.TAKE = (() => {
     return t;
   };
   function letGo(){
-    lock = true; S.throttle = 0; S.nosHeld = false;
+    lock = true; S.throttle = 0;
     for (const name of ["gas","brake"]){ const st = sliderState[name]; if (st.pointer === null && st.touch == null){ if (st.stopReturn) st.stopReturn(); st.value = null; st.raw = 0; if (st.paint) st.paint(); } }
   }
   function stop(){
@@ -670,10 +669,6 @@ function physicsCore(dt){
   else if (S.launchTimer > 0.9) engagement = 1;
   if (S.shiftTimer > 0) engagement = 0;
 
-  /* nitrous: held button, needs gas, a gear and something left in the bottle */
-  S.nosOn = S.nosHeld && S.mod.nos > 1 && S.nos > 0 && S.engineOn && (gear > 0 || S.mode === "dyno") && autoThrottle > 0.5 && !S.launchHold;
-  S.nos = S.nosOn ? Math.max(0, S.nos - dt * S.mod.nosUse) : S.nosHeld ? S.nos : Math.min(100, S.nos + dt * 2.5);
-  if (S.nos <= 0) S.nosHeld = false;
   const BF = window.ENGINE_BUILD && !E.electric ? ENGINE_BUILD.fx() : null, inertia = E.inertia * S.mod.inertia * (BF ? BF.inertia : 1);
   /* what is worn inside, 0 new to 1 finished. Each part goes wrong in its own way:
      rings lose pressure low down and burn oil, valves lose it at the top, a gasket leaks heat and coolant,
@@ -753,7 +748,7 @@ function physicsCore(dt){
     S.lug = !E.electric && !S.auto && gear > 1 && engagement > 0.6 ? clamp((lugAt - S.rpm) / 420, 0, 1) * clamp((autoThrottle - 0.25) / 0.5, 0, 1) : 0;
     const lugF = S.lug > 0 ? 1 - S.lug * (0.22 + 0.30 * Math.max(0, Math.sin(S.time * S.rpm / 60 * 2 * Math.PI * (E.cyl || 4) / 8))) : 1;
     const misfireF = deadF * worn * knockF * lugF * (S.plugFoul > 0.6 && Math.random() < 0.16 ? 0.55 : 1);
-    if (!S.fuelCut) engTorque = Math.pow(autoThrottle, 0.78) * torqueAt(E, Math.max(S.rpm, 500)) * boostFactor * coldFactor * hotFactor * limpFactor * powerFactor() * vtecF * softLimF * misfireF * (S.nosOn ? S.mod.nos : 1);
+    if (!S.fuelCut) engTorque = Math.pow(autoThrottle, 0.78) * torqueAt(E, Math.max(S.rpm, 500)) * boostFactor * coldFactor * hotFactor * limpFactor * powerFactor() * vtecF * softLimF * misfireF;
     if (E.diesel && autoThrottle > 0.72 && S.rpm > 1400 && Math.random() < dt*9)
       smoke.push({ x: roadW/2+(Math.random()-0.5)*roadW*0.3, y: roadH*0.95, r:12+Math.random()*16, life:1, vx:(Math.random()-0.5)*24, dark:true });
     /* idle governor (stronger in automatic, where the converter loads it at a stop) */
@@ -778,7 +773,7 @@ function physicsCore(dt){
   }
   /* friction + pumping loss = engine braking when you lift off */
   const friction = S.engineOn
-    ? 10 + 14*wBear + S.rpm*(0.0055 + 0.0035*(S.cold || 0)) + (autoThrottle < 0.05 ? S.rpm*0.011 : 0)
+    ? 10 + 14*wBear + S.rpm*(0.0055*(E.rub || 1) + 0.0035*(S.cold || 0)) + (autoThrottle < 0.05 ? S.rpm*0.011 : 0)
     : 26 + S.rpm*0.02;
 
   /* clutch torque transfer (slip across the plates) */
@@ -870,6 +865,8 @@ function physicsCore(dt){
   let driveForce = gear===0 ? 0 : clutchTorque * ratio / WHEEL_R;
   /* on the brakes an automatic's rev-matching blip stays in the converter instead of pushing the car on */
   if (S.auto && S.brake > 0.15 && S.throttle < 0.05 && driveForce * S.speed > 0) driveForce *= 0.12;
+  /* a motorcycle has a slipper clutch: its engine slows it a little, it doesn't lock the wheel of something that light */
+  if (onBike() && driveForce * S.speed < 0) driveForce = Math.sign(driveForce) * Math.min(Math.abs(driveForce), effMass() * 9.81 * (S.brake > 0.15 ? 0.04 : 0.16));
   /* what the driven wheels can hold follows from the weight on them (34-chassis.js):
      rear drive gains as the car squats, front drive loses, all four share it */
   const holds = CHASSIS.driveCap(S.shiftW || 0) * effMass() * 9.81 * gripFactor() * S.mod.trac * CHASSIS.rolling(S.speed), tractionCap = holds * (S.slip > 0.55 ? CHASSIS.spinPush(Math.abs(driveForce) / Math.max(1, holds) - 1, S.speed) : 1);
@@ -960,7 +957,7 @@ function physicsCore(dt){
   const airflow = clamp(Math.abs(S.speed)/26, 0, 1);
   const engHeat = E.electric ? -16 : E.rotors ? 4 : E.diesel ? 2 : 0;
   const tempTarget = S.engineOn
-    ? 84 + engHeat - S.mod.cool + S.mod.heat*S.load + (S.nosOn ? 14 : 0) + (S.load*19 + Math.max(0, rpmNorm-0.80)*62)*(1 - 0.5*airflow) - airflow*7
+    ? 84 + engHeat - S.mod.cool + S.mod.heat*S.load + (S.load*19 + Math.max(0, rpmNorm-0.80)*62)*(1 - 0.5*airflow) - airflow*7
       + (S.mode === "desert" ? 6 : 0)
       + (S.coolantLow ? 17 : 0) + wGask*(3 + 20*S.load) + S.engDmg*0.10 + (window.ENGINE_BUILD && !E.electric ? ENGINE_BUILD.fx().heat * (.4 + S.load) : 0) + (S.beltBroken ? 30 : 0) + (S.revHeat || 0)*46
     : typeof engineAmbient === "function" ? engineAmbient() : 24;

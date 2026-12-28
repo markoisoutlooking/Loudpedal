@@ -9,11 +9,11 @@ canvas.ctl{ position:absolute; left:0; top:0; width:100%; height:100%; pointer-e
 body.ctl-on :is(.steer-btn,.pedal,#pedalClutch,#stageBrake,.sig-btn,.ui-hud-btn,.paddle,#startBtn.on){ background:none !important; border-color:transparent !important; box-shadow:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
 body.ctl-on :is(.sig-btn,.ui-hud-btn,.paddle){ position:relative; }
 body.ctl-on .steer-btn{ font-size:0 !important; }
-body.ctl-on :is(.sig-btn:not(#hudNos),#uiCameraBtn,#uiSoundBtn,#uiMenuBtn,#startBtn.on) > :not(canvas.ctl){ display:none !important; }
+body.ctl-on :is(.sig-btn,#uiCameraBtn,#uiSoundBtn,#uiMenuBtn,#startBtn.on) > :not(canvas.ctl){ display:none !important; }
 body.ctl-on #startBtn.on canvas.ctl{ display:block; width:100%; height:100%; } body.ctl-on #startBtn:not(.on) canvas.ctl{ display:none; }
 body #startBtn:not(.on) #startLabel{ font:italic 800 17px/24px "Barlow Race","Barlow Game",sans-serif; padding:0 12px; border-radius:12px; background:rgba(9,11,15,.88); }
 body.ctl-on #uiMenuBtn{ width:92px; font-size:0 !important; padding:0 !important; }
-body.ctl-on #hudNos > :not(canvas),body.ctl-on .paddle > :not(canvas){ position:relative; z-index:1; }
+body.ctl-on .paddle > :not(canvas){ position:relative; z-index:1; }
 body.ctl-on .pedal :is(.track-area,.pval,.pkey,.plabel){ visibility:hidden !important; }
 body.ctl-on #stageBrake > :not(canvas){ display:none; }
 body.ctl-on #rlShift{ border-radius:10px; box-shadow:0 3px 8px rgba(0,0,0,.45); }
@@ -331,7 +331,7 @@ addEventListener("DOMContentLoaded", function(){
   if ($("hudWipe")) part($("hudWipe"), drawSwitch("wipe"), press("hudWipe")); part($("sigLeftBtn"), drawSwitch("left"), press("sigLeftBtn")); part($("sigRightBtn"), drawSwitch("right"), press("sigRightBtn")); part($("hazardPadBtn"), drawSwitch("hazard"), press("hazardPadBtn")); if ($("hudLights")) part($("hudLights"), drawSwitch("light"), press("hudLights"));
   [["hudHorn", "horn"], ["uiCameraBtn", "camera"], ["uiMenuBtn", "menu"]].forEach(function(q){ var b = $(q[0]); if (!b) return; ["pointerdown", "pointerup", "pointercancel", "pointerleave"].forEach(function(t){ b.addEventListener(t, function(){ held[q[0]] = t === "pointerdown" ? 1 : 0; }); }); part(b, drawSwitch(q[1]), function(){ return held[q[0]] || 0; }); });
   part($("uiSoundBtn"), drawSwitch("sound"), function(){ return S.sound === false ? 1 : 0; }); part($("startBtn"), drawSwitch("power"), function(){ return $("startBtn").classList.contains("on") ? 0 : 2; });
-  [$("hudNos"), $("shiftUp"), $("shiftDown")].forEach(function(b){ part(b, plain, function(){ return 0; }); });
+  [$("shiftUp"), $("shiftDown")].forEach(function(b){ part(b, plain, function(){ return 0; }); });
   document.body.classList.add("ctl-on"); if (document.fonts && document.fonts.load) document.fonts.load('italic 800 16px "Barlow Race"', "BRAKE 123").then(fresh, fresh); tick();
 });
 window.CONTROLS = { lever:lever, start:start, fresh:fresh, dirty:dirty, parts:parts, kit:{ Q:Q, M:M, Pic:Pic, L:L, cl:cl, box:box, circ:circ, cap:cap, poly:poly, any:any, say:say, icon:icon, painted:painted, hasPaint:function(n){ return !!PAINT[n]; }, screw:screw, trim:trim, hue:hue, PLATE:PLATE, cached:cached, show:show, WHITE:WHITE, GREY:GREY, AMBER:AMBER, AMBER2:AMBER2, RED:RED, GREEN:GREEN, CYAN:CYAN,

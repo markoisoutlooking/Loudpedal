@@ -25,15 +25,15 @@ frame.addEventListener("load", function(){
   });
   settled().then(ready => {
     assert(ready, "The game did not finish loading");
-    /* 1. OUT.play runs a callback after the drive-out */
+    /* 1. a race picked on the start screen (OUT.first) is set up after the drive-out */
     const start = run(`(() => {
       S.mode = "drive"; S.career_run = null; S.speed = 0; S.flatTire = false;
-      window.__then = null;
-      OUT.play("garage", function(){ window.__then = { mode:S.mode, career_run:S.career_run }; });
+      window.__then = null; document.body.classList.add("ui-home");
+      OUT.first(function(){ window.__then = { mode:S.mode, career_run:S.career_run }; });
       return { busy:OUT.busy, mode:S.mode, ran:!!window.__then };
     })()`);
     try {
-      assert(start.busy, "OUT.play did not start a drive-out");
+      assert(start.busy, "OUT.first did not start a drive-out");
       assert(start.mode === "drive", "The drive-out did not put the car in drive mode: " + start.mode);
       assert(!start.ran, "The race callback ran before the drive-out");
     } catch (error) { result.textContent = "FAIL: " + error.message; return; }
@@ -47,7 +47,7 @@ frame.addEventListener("load", function(){
       const c = run(`(() => {
         const e = __career.ALL.find(q => q.type === "race") || __career.ALL[0];
         window.__cev = e;
-        S.mode = "drive"; S.career_run = null; S.engineOn = false;
+        S.mode = "drive"; S.career_run = null; S.engineOn = false; document.body.classList.add("ui-home");
         __career.start(e);
         return { busy:OUT.busy, mode:S.mode, careerRun:S.career_run || null, hud:document.getElementById("careerHud").classList.contains("on") };
       })()`);

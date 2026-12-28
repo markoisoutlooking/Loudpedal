@@ -1,0 +1,36 @@
+<style>
+/* a motorcycle has no hood, no cabin and no doors to walk up to */
+body.on-bike [data-gs="check"],body.on-bike [data-gs="close"],body.on-bike #pCheck,body.on-bike #pClose,body.sees-bike #dSit,body.sees-bike #dClosely{ display:none !important; }
+/* nor a windshield to wipe. The switch keeps its place, so nothing next to it moves */
+body.on-bike #hudWipe{ visibility:hidden !important; pointer-events:none !important; }
+</style>
+<script>
+/* ================================================================
+   Motorcycles in the menus. The drawing is 61i, the data 31b, the
+   fall 39. Here: which doors stay shut, the rider's pictures and the
+   words about your own ride: a bike, with a bag and no trunk.
+   What fits a bike (engines, parts, settings) is in 31b.
+   ================================================================ */
+(function(){
+"use strict";
+var asked = false, back = function(k){ return function(){ if (!onBike()) return k.apply(this, arguments); if (window.WORKSHOP && document.body.classList.contains("ui-home")) return WORKSHOP.open(); }; };
+if (window.CAR_CHECK) CAR_CHECK.open = back(CAR_CHECK.open);
+if (window.UPCLOSE){ var up = UPCLOSE.open; UPCLOSE.open = function(o){ if (!onBike(o && o.i !== undefined ? o.i : S.bodyIdx)) return up.apply(this, arguments); }; }
+function look(){
+  var on = onBike(), d = document.getElementById("uiDealer"), id = d && d.classList.contains("open") && window.DEALER && DEALER.car !== undefined ? DEALER.car : S.bodyIdx;
+  document.body.classList.toggle("on-bike", on); if (on && S.wipe){ S.wipe = 0; var w = document.getElementById("hudWipe"); if (w) w.setAttribute("aria-pressed", "false"); } document.body.classList.toggle("sees-bike", onBike(id));
+  if ((on || onBike(id)) && !asked && window.LPK){ asked = true; LPK.fetch("people").catch(function(){ asked = false; }); }      /* the rider is one of the painted people */
+}
+setInterval(look, 250); look();
+/* the same words in the shops, the garage and at the roadside. Anything about a car that isn't yours says "a car" and stays */
+var WORDS = [[/\b(your|this|the) car\b(?! (ahead|in front|behind|beside|next|dealer|auction|wash))/gi, "$1 bike"], [/\b(the|your) trunk\b/gi, "your bag"],
+  [/^In car$/, "On bike"], ["Engines, turbos, brakes, tires", "Engines, brakes, tires"], ["answers the wheel quicker", "turns in quicker"], ["Seats and trim out", "Rear seat and trim off"], ["Light panels and glass", "Light panels"], [" and less body roll", ""], ["Less weight spinning at each corner", "Less weight spinning in each wheel"], ["You can see them through the wheels.", "You can see them at the wheels."]];
+function words(t){ return WORDS.reduce(function(s, w){ return s.replace(w[0], w[1]); }, t); }
+var talk = say; say = function(t){ if (onBike() && typeof t === "string") arguments[0] = words(t); return talk.apply(this, arguments); };
+if (window.MutationObserver){
+  var fix = function(n){ if (n.nodeType === 3){ var w = words(n.data); if (w !== n.data) n.data = w; } else if (n.nodeType === 1) n.childNodes.forEach(fix); };
+  var eye = new MutationObserver(function(l){ if (onBike()) l.forEach(function(m){ if (m.type === "characterData") fix(m.target); else m.addedNodes.forEach(fix); }); });
+  ["uiStore","uiWorkshop","uiYard","uiGarage","uiGas","uiHelp","uiEngRoom"].forEach(function(id){ var e = document.getElementById(id); if (e) eye.observe(e, { childList:true, characterData:true, subtree:true }); });
+}
+})();
+</script>

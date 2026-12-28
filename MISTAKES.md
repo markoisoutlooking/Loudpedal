@@ -13,8 +13,13 @@ Read it before you start and once more before you hand over. When the owner poin
 - The car floated above the road up close. Check the tires touch the ground, on every car.
 - Strong parts made the car slower. Time the car stock and modified after any engine, clutch or gear change.
 - Things stood in the lane and covered the car. Near the road only low things, and nothing you can drive through.
+- "The wheels don't move at all", "it looks glued on": the bikes became a still picture at the smallest touch of the steering, and it was only looked at going straight. Look at a row of pictures in sequence, while it steers, brakes and pulls away, at every speed.
 - The rear camera showed a truck where a car was. Draw what is really there, never a stand-in.
 - Traffic drove on in the speed test after the car ran dry. Test the modes when things go wrong too: no gas, dead engine, 100% damage.
+
+- Blocky people walked the streets for two days while the painted ones were in the game: a renamed start function had lost the line that loads them, and nothing failed. When something looks like a stand-in, check that the real picture loads (`LPK.report()`), from the start screen, before you draw a new one.
+- The same man in a black vest kept walking past: every spot rolled a die for its person and forgot it, and every drive rolled the same. Whoever is picked from a list must remember who is in view and who was just there.
+- A car engine went into a motorcycle, 286 hp on the dyno, two hours after the bikes came in: the store knew what fits, but Fit parts, the used engine yard, prizes, the debug menu and old saves didn't ask. A rule about what fits lives in one place that everything asks (`engineFits`, `CAR_PARTS` in 31b), and a test tries every way in.
 
 ## What the game says
 - Two horsepower figures for one car. Every place takes it from `__tune.power()`.
@@ -30,6 +35,8 @@ Read it before you start and once more before you hand over. When the owner poin
 - The same picture on two buttons, and old speedometer and key icons left in some places. Search the whole game for the old one.
 - White tire smoke hid the crash. None in crashes. Burnouts and skids may smoke.
 - Flames that looked like stickers. Fire and fumes are one cloud, from the pipe, by muffler and condition.
+- The next blinker click was loud enough but sharp, and nearly the same in 45 of 64 cars ("kinda annoying", "it shouldn't be universal"). A sound that repeats must be soft, belong to its car, and be heard by the owner as samples first.
+- Pull in dragged the car sideways into the wall when it stood past the door. Try every place from before, at and past the spot, standing and rolling.
 - The blinker clicks played but nobody could hear them on the phone: 40 dB under the engine. Measure a new sound against the running engine, idling and flat out, before you call it done.
 - The same startup rev on every engine. Each engine starts, idles and pulls its own way.
 
@@ -38,4 +45,5 @@ Read it before you start and once more before you hand over. When the owner poin
 - Sent a first picture without looking hard at it ("that's so bad"). Look at it at phone size, then send before and after.
 - Called something fixed that was only tested without errors. Say what was played, and what wasn't tried on a phone.
 - Built on old source or wrote over someone's file. Start from the newest zip, compare again before you hand over.
+- Offered the owner money for testing, while the debug menu has had it for months. Know what the game already has before you suggest anything.
 - Used too many agents and too much usage. Few, short runs.

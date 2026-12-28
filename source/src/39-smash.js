@@ -126,7 +126,7 @@ var SMASH = (() => {
   /* what a knock does beyond the dent. impact is the speed lost, in m/s, as onCrash gets it */
   function hit(impact, side){
     const car = S.hitCar; S.hitCar = null; if (busy()) return;
-    const v = Math.max(Math.abs(S.speed), Math.abs(S.prevSpeedExt || 0)), odds = side ? clamp((impact - 5) / 14, 0, 1) * clamp((v - 14) / 26, 0, 1) * 0.42 : clamp((impact - 9) / 20, 0, 0.85);
+    const v = Math.max(Math.abs(S.speed), Math.abs(S.prevSpeedExt || 0)), odds = onBike() ? clamp((impact - 3) / 6, 0, 1) : side ? clamp((impact - 5) / 14, 0, 1) * clamp((v - 14) / 26, 0, 1) * 0.42 : clamp((impact - 9) / 20, 0, 0.85);
     const rear = !side && CARS.last() === "rear";
     if (window.smFx) smFx.hit(impact, side, rear);
     if (impact > 7) play("crunch", { gain:clamp(impact / 22, 0.35, 1) });      /* glass is heard when glass breaks: smFx.scrap in 61o */
@@ -137,13 +137,15 @@ var SMASH = (() => {
   }
   function wreck(kind, v, dir, counted){
     if (S.wreck || v < 5) return false;
+    const bike = onBike(); if (bike) kind = "spin";                                                 /* it falls over and slides: 61i */
     /* tires dragged sideways or bodywork on asphalt: about half a g, less in the wet, so the speed decides how long it lasts */
     const mu = kind === "roll" ? 0.62 : clamp(0.72 * gripFactor(), 0.22, 0.85), dur = clamp(v / (mu * G * 1.45), 1.1, kind === "roll" ? 3.6 : 4.2);
     const turns = kind === "roll" ? clamp(Math.round(v / 14), 1, 3) : clamp(Math.round(v / 24 + 0.2), 1, 2);
-    S.wreck = { kind, t:0, dur, v0:v, dir:dir < 0 ? -1 : 1, turns, side:clamp(S.latVel || 0, -3, 3) + (dir < 0 ? -1 : 1) * 0.7, yaw0:clamp(S.yaw || 0, -1.2, 1.2), from:S.damage, beat:0, ang:0, hop:0 };
+    S.wreck = { kind, t:0, dur, v0:v, dir:dir < 0 ? -1 : 1, turns, side:clamp(S.latVel || 0, -3, 3) + (dir < 0 ? -1 : 1) * 0.7, yaw0:clamp(S.yaw || 0, -1.2, 1.2), from:S.damage, beat:0, ang:0, hop:0, up:bike ? 2.6 : 0 };
+    if (bike){ if (!DBG.god){ CARS.hit("side"); S.damage = Math.min(100, S.damage + 6 + clamp(v / 4, 0, 10)); } if (S.engineOn && !eng().electric){ S.engineOn = false; S.stalled = true; refreshStartUI(); } audioClunk(1.2, "crash"); play("crunch", { gain:.8 }); }
     S.crashes += counted ? 0 : 1; S.burnout = S.launchHold = false; S.nosHeld = false; S.hazard = true; S.signal = 0;
     S.driftChain = 0; S.shake = 1;
-    say(kind === "roll" ? "ROLLOVER! Hang on." : "Spinning out!", true); if (kind === "spin") play("tyre_chirp", { gain:1.2 });
+    say(bike ? "You're down!" : kind === "roll" ? "ROLLOVER! Hang on." : "Spinning out!", true); if (kind === "spin") play("tyre_chirp", { gain:1.2 });
     return true;
   }
   /* how far round it is: it starts with the angle the car had and slows with the car */
@@ -164,14 +166,14 @@ var SMASH = (() => {
           CARS.hit(n % 2 ? "side" : "front"); S.damage = Math.min(100, S.damage + 4.4 * f * (S.rollCage ? 0.55 : 1)); if (n % 4 === 2) S.hurtRoof = Math.min(100, (S.hurtRoof || 0) + 34 * f * (S.rollCage ? 0.4 : 1)); } if (window.smFx) smFx.slam(n % 4, f);
         if (n % 4 === 0 && !S.flatTire && Math.random() < 0.3){ blow(Math.random() < 0.5 ? "f" : "r", "crash", true); S.latVel = 0; S.yawVel = 0; } }
     } else if (typeof addSkidMark === "function") addSkidMark();
-    if (u >= 1) settle(w);
+    if (w.t >= w.dur + w.up) settle(w);
   }
   function settle(w){
     S.wreck = null; S.speed = 0; S.latVel = 0; S.yaw = 0; S.slideA = 0; S.yawVel = 0; S._attitude = 0; S.prevSpeedExt = 0; S._accelSm = 0; S.pitch = 0; S.pitchVel = 0; S.startGrace = 1.4;
     if (w.kind === "roll" && !DBG.god){ if (S.engineOn && !eng().electric){ S.engineOn = false; S.stalled = true; } refreshStartUI(); }
     if (!S.auto){ S.gear = 0; S.pendingGear = null; } else if (S.autoSel === 1) S.gear = 1;
     refreshGearUI(); if (window.__saveGame) __saveGame();
-    say(S.damage >= 60 ? "You're OK. The car isn't. Damage " + Math.round(S.damage) + "%." : w.kind === "roll" ? "Back on its wheels. Damage " + Math.round(S.damage) + "%." : "It came to a stop. Damage " + Math.round(S.damage) + "%.");
+    say(w.up ? "Back on the bike. Damage " + Math.round(S.damage) + "%." : S.damage >= 60 ? "You're OK. The car isn't. Damage " + Math.round(S.damage) + "%." : w.kind === "roll" ? "Back on its wheels. Damage " + Math.round(S.damage) + "%." : "It came to a stop. Damage " + Math.round(S.damage) + "%.");
   }
   function reset(){ S.wreck = null; S.burnHeat = 0; S.burnT = 0; S.burnSwing = 0; S.peelUntil = -9; S.pastT = 0; if (window.smFx) smFx.clear(); }
   /* the first moment of a blowout or rollover plays slower, so it can be seen */

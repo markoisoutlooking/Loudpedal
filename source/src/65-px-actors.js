@@ -2,7 +2,12 @@
   { const T = c.getTransform(), W = VW * fine, H = VH * fine, ox = straight ? Math.round((RW - W) / 2) : 0, oy = straight ? Math.round((RH - H) / 2) : 0; c.restore();
     c = (straight ? road : PX.hi).getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false;
     if (straight){ c.fillStyle = indoor ? "#14161c" : pal.sky[0]; c.fillRect(0, 0, RW, RH); }
-    if (!onDyno) c.drawImage(PX.cv, ox, oy, W, H); c.setTransform(fine, 0, 0, fine, ox, oy); c.save(); c.translate(T.e, T.f);
+    if (!onDyno) c.drawImage(PX.cv, ox, oy, W, H);
+    /* at speed what is near the camera and off the road smears: the strip in front of the road and the verge behind it, drawn again a little further along. The lanes stay sharp */
+    const fast = isHome || onDyno || PX.low || (PX.coarse || 0) > 1 ? 0 : clamp((Math.abs(S.speed || 0) - 31) / 34, 0, 1);
+    if (fast > 0){ const hill = () => Math.max(...[0, .5, 1].map(u => Math.abs(groundAt(dist + (u * VW - playerX) / ppm) - roadY0))), dy = hill(), smear = (y0, y1, far, a) => { y0 = Math.max(0, Math.round(y0 * wq)); y1 = Math.min(PX.cv.height, Math.round(y1 * wq)); if (y1 - y0 < 2) return; const s = H / PX.cv.height; for (const d of [-1, 1.6]){ c.globalAlpha = a / (1 + Math.abs(d) * .35); c.drawImage(PX.cv, 0, y0, PX.cv.width, y1 - y0, ox + Math.round(d * far * fast) * fine, oy + y0 * s, W, (y1 - y0) * s); } c.globalAlpha = 1; };
+      smear(roadY0 + roadBotOff + 5 + dy, VH, 13, .42 * fast); smear(roadY0 - roadTopOff - 13 - dy, roadY0 - roadTopOff - 2 - dy, 6, .30 * fast); }
+    c.setTransform(fine, 0, 0, fine, ox, oy); c.save(); c.translate(T.e, T.f);
     if (onDyno){ dynoAt.VW = VW; dynoAt.VH = VH; dynoAt.fine = fine; dynoAt.up = dynoUp; dynoAt.y = roadY0; dynoBack(c, dynoAt); }
     for (const [cv, x, y, ax, ay] of PX.late) c.drawImage(cv, x / wq - ax / fine, y / wq - ay / fine, cv.width / fine, cv.height / fine); }   /* parked cars */
   /* ---------- police, objects on the road ---------- */
@@ -138,9 +143,9 @@
   if (window.PLACE_ROAD && !isHome && !onDyno) PLACE_ROAD.draw(c, rlEnv, false);
   const heroBig = !S.wreck && !isHome && !onDyno && S.pull && S.pull.big;                 /* nose or tail towards you: driving out of a place, or in */
   const hero = S.wreck || heroBig ? smWreck(c, heroX, heroGY, heroBig ? heroL : body.len * ppm, S.wreck || heroBig, rlEnv) : pxCarFine(c, Math.round(heroX - heroL * (isHome ? (homeBox.l + homeBox.r) / 2 : 0.5)), heroGY, heroL,
-    body.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), {
-      spin: S, wheelRot: (onDyno ? S.dynoDist : dist) / 0.33, flat:S.flatTire ? { at:S.blownWheel || "f", wear:S.rimWear || 0 } : null, wheelspin: onDyno || S.uiPaused || (S.throttle || 0) < 0.3 || (S.slip || 0) < 0.3 ? 0 : S.slip, drive: S.drivetrain,
-      locked: onDyno ? (S.drivetrain === "awd" ? "" : S.drivetrain === "fwd" ? "r" : "f") : Math.abs(S.speed) < 2 ? "" : S.handbrake ? "r" : !absNow() && (S.brake || 0) > 0.85 && (S.slip || 0) > 0.6 ? "f" : "", brake: (S.brake || 0) > 0.08,
+    body.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), { ground:(S.airY || 0) > .05 && !isHome ? 0 : undefined,
+      spin: S, driver: !onBike() && DRV.inside(), wheelRot: (onDyno ? S.dynoDist : dist) / 0.33, flat:S.flatTire ? { at:S.blownWheel || "f", wear:S.rimWear || 0 } : null, wheelspin: onDyno || S.uiPaused || (S.throttle || 0) < 0.3 || (S.slip || 0) < 0.3 ? 0 : S.slip, drive: S.drivetrain,
+      locked: onDyno ? (onBike() ? "f" : S.drivetrain === "awd" ? "" : S.drivetrain === "fwd" ? "r" : "f") : Math.abs(S.speed) < 2 ? "" : S.handbrake ? "r" : !absNow() && (S.brake || 0) > 0.85 && (S.slip || 0) > 0.6 ? "f" : "", brake: (S.brake || 0) > 0.08,
       signal: S.signal || 0, hazard: !!S.hazard, blink: BLINK.me(),
       reverse: effGear() < 0, time: blinkT, night,
       lights: beams,
@@ -220,6 +225,7 @@
   else if (!window.BURN && S.engBlown && !eng().electric && rateHit(9)) spawn(hero.noseX - heroL * 0.16 + Math.random() * 10, hero.beltY - 4, -6, -22 - Math.random() * 12, 1.5, "rgba(44,46,52,", 4);      /* it keeps smoldering until it is repaired */
   if (!window.BURN && (S.temp || 0) > 106 && rateHit((S.temp - 104) * 2.4))
     spawn(hero.noseX - heroL * 0.12, hero.beltY - 4, -8, -26 - Math.random() * 14, 1.1, "rgba(240,245,250,", 4);
+  const rim = PXL.sun && (PXL.sun.low || PXL.dusk) ? PXL.sun.col : null;
   for (let i = PX.parts.length - 1; i >= 0; i--){
     const p = PX.parts[i]; p.life -= dt;
     if (p.life <= 0){ PX.parts.splice(i, 1); continue; }
@@ -227,15 +233,21 @@
     const a = Math.max(0, p.life / p.max) * (p.thick || 0.55), s = p.size + (1 - p.life / p.max) * (p.grow || 7);
     c.fillStyle = p.col + a.toFixed(2) + ")";
     c.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), Math.round(s), Math.round(s * 0.75));
+    /* 9: a low sun shines through thin smoke and steam: its edge towards the sun glows warm (PXL.sun, the one sun) */
+    if (rim && s > 2.5 && parseInt(p.col.slice(5), 10) > 150){ c.fillStyle = "rgba(" + rim + "," + (a * .9).toFixed(2) + ")"; c.fillRect(Math.round(PXL.sun.u < .5 ? p.x - s / 2 : p.x + s / 2 - 1), Math.round(p.y - s / 2), 1, Math.max(1, Math.round(s * 0.6))); }
   }
   if (!onDyno && !window.__upOpen) PLUME.frame(c, hero, heroL, dt, { spd:S.speed || 0, ppm, dark:PXL.n || 0 });      /* fumes, smoke and fire from the pipe: one cloud, 61r */
-  /* speed lines */
+  /* brakes that have been worked too hard smoke, from the disc. The tires never do (the owner's rule) */
+  if (!onDyno && !isHome && !S.wreck) [[hero.wxF, S.brakeTemp], [hero.wxR, S.brakeTempR]].forEach(q => { const h = pxHeatOf(q[1] || 0); if (q[0] && h > .12 && rateHit(5 + 16 * Math.min(1, h))){ spawn(q[0] + Math.random() * 4 - 2, hero.wy || heroGY - 5, 2 + spd * ppm * .30, -9 - Math.random() * 9, .8 + Math.random() * .5, PXL.n > .6 ? "rgba(122,126,138," : "rgba(206,208,212,", 2); PX.parts[PX.parts.length - 1].thick = .16 + .16 * Math.min(1, h); } });
+  /* speed lines, beside the road only */
   if (spd > 34){
-    c.fillStyle = "rgba(255,255,255,.30)";
+    /* 11: they take the color of the light and grow with speed, so they read as air rushing past, not as white scratches */
+    const k = clamp((spd - 34) / 30, 0, 1), tint = PXL.n > .6 ? "176,192,228" : PXL.sun ? PXL.sun.col : PXL.shc === PXL_SKY.fog ? "214,222,224" : "232,238,242";
+    c.fillStyle = "rgba(" + tint + "," + (.14 + .18 * k).toFixed(2) + ")";
     for (let i = 0; i < 7; i++){
-      const y = pxHash(i * 3 + Math.floor(now * 9)) * VH * 0.8 + 8;
+      const u = pxHash(i * 3 + Math.floor(now * 9)), y = i % 3 ? roadY0 + roadBotOff + 8 + u * Math.max(4, VH - roadY0 - roadBotOff - 12) : horizon + u * Math.max(4, roadY0 - roadTopOff - 14 - horizon);
       const x = VW - ((now * spd * 14 + i * 173) % (VW + 120));
-      c.fillRect(Math.round(x), Math.round(y), Math.round(22 + spd), 1);
+      c.fillRect(Math.round(x), Math.round(y), Math.round((22 + spd) * (.7 + .6 * k)), 1);
     }
   }
   /* day/night crossfade: smooth darkness over the palette switch */
