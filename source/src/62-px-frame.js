@@ -124,8 +124,8 @@ function drawPixelRoad(){
   const roadBotOff = (maxLat + ROAD_EDGE) * lanePx;
   const elevHere = pxElev(dist);
   const groundAt = (wx) => roadY0 - (pxElev(wx) - elevHere) * ppm * 0.55;
-  const shake = ((S.shake || 0) + (isHome || onDyno ? 0 : FEEL.cam())) * 3;
-  PX.shakeX = (Math.sin(now * 39.7) + Math.sin(now * 61.3) * 0.6) / 1.6 * shake * 0.5 + RUSH.st.x;
-  PX.shakeY = (Math.cos(now * 47.9) + Math.sin(now * 71.7) * 0.6) / 1.6 * shake * 0.35 + RUSH.st.y;
+  const calm = isHome || !!S.uiPaused || !!S.photoMode, shake = calm ? 0 : ((S.shake || 0) + (onDyno ? 0 : FEEL.cam())) * 3;      /* nothing shakes on the start screen, in a menu or in a photo */
+  PX.shakeX = (Math.sin(now * 39.7) + Math.sin(now * 61.3) * 0.6) / 1.6 * shake * 0.5 + (calm ? 0 : RUSH.st.x);
+  PX.shakeY = (Math.cos(now * 47.9) + Math.sin(now * 71.7) * 0.6) / 1.6 * shake * 0.35 + (calm ? 0 : RUSH.st.y);
   c.save();
   c.translate(Math.round(PX.shakeX), Math.round(PX.shakeY));

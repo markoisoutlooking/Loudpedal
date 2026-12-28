@@ -17,7 +17,7 @@ function carHurt(){ try{ const h = P3D.car(CARS.now()); return h ? { hurt:h } : 
 S.trunk = { can:0, spare:1, coolant:0, oil:0 };          /* every car comes with one spare */
 S.help = null; S.pull = null;
 const TRUNK = {
-  can:     { name:"Gas can",     price:18, max:2, gas:1, does:"Gets you 3 gallons down the road when you run dry." },
+  can:     { name:"Gas can",     price:18, max:2, gas:1, get does(){ return onBike() ? "One gallon in your bag, for when you run dry." : "Gets you 3 gallons down the road when you run dry."; } },
   spare:   { name:"Spare tire",  price:90, max:2,        does:"Change a flat yourself, anywhere." },
   coolant: { name:"Coolant",     price:16, max:2, gas:1, does:"Tops up a leaking radiator for a few miles." },
   oil:     { name:"Motor oil",   price:28, max:2, gas:1, does:"One jug brings low oil back up by half." }
@@ -30,12 +30,12 @@ const farLane = () => Math.min(...lanesForMode()), nearLane = () => Math.max(...
 
 const GAS = {
   MODES:["drive","highway","city","coast","taxi","rushhour","weave","mountain","desert","delivery"],
-  TANK:14, KWH:70, CAN:21,                                /* gallons in a full tank, battery size, percent in a can */
+  TANK:14, BIKE:4.5, KWH:70, CAN:21,                      /* gallons in a full tank, a bike's tank, battery size, percent in a can (one gallon on a bike) */
   on:() => GAS.MODES.includes(S.mode) && !S.chase && !S.career_run && S.fuelStationAt > 0,
   gap:() => S.fuelStationAt - 3 - S.distance,             /* metres to the pumps */
   /* dollars per gallon (or kWh). Each station has its own price */
   price(){ const r = pxHash(Math.round(S.fuelStationAt) * 0.37); return eng().electric ? Math.round(34 + r * 22) / 100 : (Math.round(339 + r * 110) + 0.9) / 100; },
-  units:() => eng().electric ? GAS.KWH : GAS.TANK,
+  units:() => eng().electric ? GAS.KWH : onBike() ? GAS.BIKE : GAS.TANK,
   near:() => GAS.on() && !S.pull && !S.help && canPull(GAS.gap()),
   pullIn(){ if (!GAS.near()) return; const g = GAS.gap(); S.pull = { ph:"in", to:S.fuelStationAt - 3, from:S.fuelStationAt - 3 - (g > 5 && g < 9 && S.speed < 4.5 ? g : 9), lat:farLane() - 0.5 }; TAKE.letGo(); },
   /* back on the road: the car starts, slides over to the first lane and is yours again */
@@ -105,7 +105,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
       fix:how => { S.oilLevel = how === "own" ? Math.min(1, S.oilLevel + 0.5) : 1; }, done:"The oil is back up.", at:0.40, prop:"jug", job:"oil" }
   ];
   const TOW = 150, say2 = v => typeof v === "function" ? v() : v || "";
-  const active = () => LIST.filter(c => c.test());
+  const list = () => onBike() && window.BIKE_TROUBLE ? BIKE_TROUBLE.LIST : LIST, active = () => list().filter(c => c.test());      /* a bike breaks in its own ways: 58a */
   const cause = () => { const l = active(); return l.find(c => c.dead) || l[0] || null; };
   let still = 0, shut = "", told = 0;
   const free = () => !S.chase && !S.wreck && !S.pull && !S.replayActive && !["dyno","mechanic","meet","drag","pinkslip"].includes(S.mode);
@@ -119,8 +119,8 @@ const ROADSIDE = window.ROADSIDE = (() => {
     else {
     if (c.own && (!c.own.on || c.own.on())){ const n = c.own.item ? trunkN(c.own.item) : c.own.has() ? 1 : 0;
       if (n) o.push({ id:"own", name:say2(c.own.name), does:say2(c.own.does), cost:0 }); }
-    if (c.call) o.push({ id:"call", name:say2(c.call.name), does:say2(c.call.does), cost:short(c.call.cost), was:c.call.cost }); }
-    if (!S.career_run) { const again = paidTow && paidTow.b === S.bodyIdx && S.odometer - paidTow.d < .04; o.push({ id:"tow", name:"Call a tow truck", does:again ? "Already paid, on to the workshop" : "Takes you to the workshop", cost:again || S.insurance ? 0 : short(TOW), was:again ? 0 : TOW }); }
+    if (c.call && (!c.call.on || c.call.on())) o.push({ id:"call", name:say2(c.call.name), does:say2(c.call.does), cost:short(c.call.cost), was:c.call.cost }); }
+    if (!S.career_run && !c.notow) { const again = paidTow && paidTow.b === S.bodyIdx && S.odometer - paidTow.d < .04; o.push({ id:"tow", name:onBike() ? "Call the bike trailer" : "Call a tow truck", does:again ? "Already paid, on to the workshop" : "Takes you to the workshop", cost:again || S.insurance ? 0 : short(TOW), was:again ? 0 : TOW }); }
     return o;
   }
   function start(id){
@@ -138,7 +138,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
   const spot = c => S.distance + (c.at || 0) * carLen();
   const walk = (m, to, dt) => { const d = to - m.dist; m.dir = Math.sign(d) || m.dir; m.walk = Math.abs(d) > 0.05; m.dist += clamp(d, -dt * 2.0, dt * 2.0); return !m.walk; };
   const next = (h, ph) => { h.ph = ph; h.t = 0; };
-  function fixed(h){ if (h.part) h.part.fix(); else h.c.fix(h.how); say(say2(h.c.done), true); if (window.sfx) sfx("ok"); if (window.__saveGame) __saveGame(); }
+  function fixed(h){ if (h.part) h.part.fix(); else h.c.fix(h.how); say(typeof h.c.done === "function" ? h.c.done(h.how) : h.c.done, true); if (window.sfx) sfx("ok"); if (window.__saveGame) __saveGame(); }
 
   /* traffic coming up behind changes lane in time; what is still out of sight in this lane does not come at all */
   function around(h, dt){
@@ -176,7 +176,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
     const v = S.speed, k = S.brakesOut ? 2.4 : 4.6; S.hazard = true; S.throttle = 0; S.speed = Math.sign(v) * Math.max(0, Math.abs(v) - k * dt); S.brake = Math.max(S.brake, S.brakesOut ? 0 : .35); S.lat += clamp(nearLane() - S.lat, -dt * .34, dt * .34) * Math.min(1, Math.abs(v) / 4); S.latVel = 0; S.yaw = 0;
     if (Math.abs(S.speed) < .6){ S.speed = 0; S.brake = 0; halt = 0; api.open(); }
   }
-  function towed(job){ paidTow = { d:S.odometer, b:S.bodyIdx }; S.help = null; S.hazard = false; S.speed = 0; S.lat = nearLane(); still = -3; shut = (cause() || {}).id || ""; say("Towed to the workshop."); if (window.__saveGame) __saveGame(); if (window.AWAY) AWAY.leave("shop"); window.LEAVE ? LEAVE.free(() => WORKSHOP.open(job)) : WORKSHOP.open(job); }
+  function towed(job){ paidTow = { d:S.odometer, b:S.bodyIdx }; S.help = null; S.hazard = false; S.speed = 0; S.lat = nearLane(); still = -3; if (onBike()) BIKE_TROUBLE.hauled(); shut = (cause() || {}).id || ""; say(onBike() ? "Brought to the workshop." : "Towed to the workshop."); if (window.__saveGame) __saveGame(); if (window.AWAY) AWAY.leave("shop"); window.LEAVE ? LEAVE.free(() => WORKSHOP.open(job)) : WORKSHOP.open(job); }
   function step(dt){
     if (halt) slow(dt);
     const l = S.leaver; if (l){ l.brake = false; l.speed = Math.min(20, l.speed + dt * 5); l.dist += l.speed * dt; l.lat += clamp(S.lat - 0.62 - l.lat, -dt * 0.6, dt * 0.6); if (Math.abs(l.dist - S.distance) > 90) S.leaver = null; }
@@ -210,7 +210,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
     p.t += dt; const k = clamp((p.t - 0.3) / 1.6, 0, 1), e = k * k * (3 - 2 * k); S.lat = p.l0 + (p.lat - p.l0) * e; if (p.t < 1.9) S.speed = Math.min(S.speed + dt * 4, 4.5 * e + 0.2); nose(p, l0, dt);
     if (p.t > 1.9){ S.yaw = 0; S.steer = 0; S.pull = null; S.signal = 0; if (S.auto && S.engineOn) requestGear(1); if (!S.auto && S.fuel > 0) inFirst(); }
   }
-  const api = { nose, LIST, fixed, towed, stopping:() => halt > 0, left(){ still = -2; S.hazard = false; }, add(c){ if (c.id === "piston" || c.id === "belt" && c.job === "belt") return; LIST.unshift(Object.assign({ dead:1 }, c)); }, cause, needed:() => free() && !S.help && !!cause(), options, start, cancel, step, say2,
+  const api = { nose, LIST, list, fixed, towed, stopping:() => halt > 0, left(){ still = -2; S.hazard = false; }, add(c){ if (c.id === "piston" || c.id === "belt" && c.job === "belt") return; LIST.unshift(Object.assign({ dead:1 }, c)); }, cause, needed:() => free() && !S.help && !!cause(), options, start, cancel, step, say2,
     open(){ if (!api.needed()) return; if (Math.abs(S.speed) > 1.2){ if (!halt){ halt = .001; TAKE.letGo(); if (!S.auto) neutral(); } return; } halt = 0; if (window.ROADCALL && ROADCALL.open()) return; if (window.HELPUI) HELPUI.open(); },
     label(){ const c = cause(); return c ? say2(c.title) + " · Get help" : ""; } };
   return api;

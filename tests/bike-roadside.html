@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A bike by the roadside is mended the way that bike is made</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.ROADCALL && !!window.BIKE_HELP && !!window.FOLK && !!SHOP_ROOM.atlas()"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }, RR = 64, CRUISER = 65, wrong = console.error; say = () => {}; let where = ""; console.error = function(){ ok(false, where + ": " + [].slice.call(arguments).map(e => e && e.message || e).join(" ")); };
+      const T = BIKE_TROUBLE, rec = () => CARS.now(), NEVER = "not on this bike";
+      /* what breaks, what it must be called on the sport bike and on the cruiser, and whether you can mend it yourself */
+      const WAYS = { nail:[() => T.nail(), "flat", "flat", 1, 0], torn:[() => { SMASH.blow("f", "worn", true); }, "flat", "flat", 0, 0], off:[() => T.drive("off"), "chain", "chain", 1, 0], snapped:[() => T.drive("snap"), "chain", "chain", 0, 0], battery:[() => { S.battery = 10.8; S.engineOn = false; }, "battery", "battery", 1, 1], gas:[() => { S.fuel = 0; }, "fuel", "fuel", 1, 1],
+        brakes:[() => { S.brakesOut = true; }, "brakes", "brakes", 0, 0], water:[() => { S.coolantLow = true; T.step(.01); }, "leak", "hot", 1, 1], plugs:[() => { S.plugFoul = .8; }, "plugs", "plugs", 1, 1], oil:[() => { S.oilLevel = .2; }, "oil", "oil", 1, 1], bent:[() => { rec().fall = rec().lie = 1; S.damage = 12; }, "fall", "fall", 1, 1], down:[() => { rec().fall = 2; rec().lie = 1; S.damage = 20; }, "fall", "fall", 0, 0] };
+      S.mode = "drive"; resetMode(false); const fresh = i => { ROADCALL.close(); S.ownedBodies[i] = true; if (S.bodyIdx !== i) equipBody(i, true); S.carCond[i] = undefined; Object.assign(S, { money:9000, jumpPack:true, insurance:false, trunk:{ can:1, spare:1, coolant:1, oil:1 }, pull:null, help:null, wreck:null, speed:0, uiPaused:false, engineOn:false, cranking:0, temp:88, stalled:false }); S.traffic.length = 0; };
+      /* the whole visit, with every beat cut short */
+      /* one finger on the ring: what the hint shows, a little further every frame */
+      let was = null, st = 0; const finger = () => { const H = ROAD_HANDS, h = H.on; if (!h){ was = null; return; } if (was !== h){ was = h; st = 0; H.up(); } const s = document.getElementById("rcCanvas").height / 300, a = h.at(), n = st++; if (h.k === "touch"){ const p = h.pts()[n]; if (p) H.down(p[0], p[1]); return; } if (h.k === "tap") return H.down(a[0], a[1]);
+        const b = h.to ? h.to() : a, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, q = (h.dir || 1) * n, w = h.k === "turn" ? [Math.cos(q) * 40, Math.sin(q) * 40] : h.k === "pump" ? [0, n % 2 ? 19 : -19] : h.k === "rub" ? [n % 2 ? 24 : -24, 0] : h.k === "pour" ? [0, -30 * Math.min(2, n)] : [(b[0] - a[0]) / d * n * 24, (b[1] - a[1]) / d * n * 24]; H[n ? "move" : "down"](a[0] + w[0] * s, a[1] + w[1] * s); };
+      /* the whole visit, with every beat cut short. What you mend yourself waits for the finger; the button does it for you */
+      const visit = (pick, how) => { S.speed = 0; ROADSIDE.open(); if (!ROADCALL.isOpen()) return ok(false, where + ": no roadside scene"); const b = document.querySelector('#rcBar [data-rs="' + pick + '"]'); if (!b) return ok(false, where + ": no button for " + pick); b.click(); const st = ROADCALL.state(), skip = document.getElementById("rcSkip"); st.B.forEach(q => { q.d = Math.min(q.d, .05); }); st.G.passIn = 1e9; if (how !== "finger") st.G.auto = 1; else ok(st.B.some(q => q.hand), where + ": nothing to do by hand");
+        for (let n = 0; n < 420 && ROADCALL.isOpen(); n++){ ROADCALL.frame(.06); if (how === "finger" && ROADCALL.isOpen()) finger(); } ok(!ROADCALL.isOpen(), where + ": the scene never ends" + (ROAD_HANDS.on ? ", it waits for " + ROAD_HANDS.on.w : "")); ok(!ROAD_HANDS.on, where + ": a finger is still asked for after the scene"); ROADCALL.close(); };
+      for (const i of [RR, CRUISER]) for (const w in WAYS){
+        const sport = i === RR, want = WAYS[w][sport ? 1 : 2], own = WAYS[w][sport ? 3 : 4]; where = BODIES[i].name + ", " + w; fresh(i); WAYS[w][0](); const c = ROADSIDE.cause(); ok(c && c.id === want, where + " is " + (c && c.id)); if (!c || c.id !== want) continue;
+        const o = ROADSIDE.options(), ids = o.map(q => q.id); ok(ids.includes("own") === !!own, where + (own ? ": you can't mend it yourself" : ": you can mend it yourself")); ok(want === "hot" || ids.includes("tow"), where + ": no trailer"); ok(!o.some(q => /tow truck|spare/i.test(q.name)), where + ": offers " + o.map(q => q.name).join(", "));
+        const pick = own ? "own" : "call", cost = o.find(q => q.id === pick).cost; visit(pick, own ? "finger" : ""); ok(!ROADSIDE.cause(), where + " is still there after the repair"); ok(S.money === 9000 - cost, where + ": paid " + (9000 - S.money) + ", not " + cost); }
+      /* nobody is hurried: without a finger it waits, and the button finishes it without one */
+      where = "Do it for me"; fresh(RR); S.fuel = 0; S.speed = 0; ROADSIDE.open(); document.querySelector('#rcBar [data-rs="own"]').click(); { const q = ROADCALL.state(), sk = document.getElementById("rcSkip"); q.B.forEach(z => { z.d = Math.min(z.d, .05); }); for (let n = 0; n < 200; n++) ROADCALL.frame(.06); ok(ROADCALL.isOpen() && ROAD_HANDS.on, "A repair doesn't wait for your finger"); ok(sk.textContent === "Do it for me", "The button says " + sk.textContent); sk.click(); for (let n = 0; n < 200 && ROADCALL.isOpen(); n++) ROADCALL.frame(.06); ok(!ROADCALL.isOpen() && !ROADSIDE.cause(), "Do it for me doesn't finish the repair"); ROADCALL.close(); }
+      /* nothing turns the back wheel without a chain or belt, and the engine doesn't suffer for it */
+      for (const i of [RR, CRUISER]){ where = BODIES[i].name; fresh(i); S.engineOn = true; S.rpm = 3000; T.drive("snap"); for (let n = 0; n < 240; n++){ S.throttle = 1; megaPhysics(1 / 120); } requestGear(1); ok(S.gear === 0, where + ": a gear goes in with no chain or belt"); ok(!S.engDmg, where + ": the engine is hurt by the chain or belt"); }
+      /* a fall: a slow one is nothing, a bad one keeps the bike down. The next drive starts on two wheels */
+      where = "A fall"; fresh(RR); S.damage = 2; ok(T.fell(3, "low") === 0, "A fall at walking pace breaks the bike"); fresh(RR); S.damage = 16; ok(T.fell(14, "low") === 1, "A slide at 30 mph is not a bent lever"); ok(rec().lie, "The bike stands up by itself"); fresh(RR); S.damage = 60; ok(T.fell(40, "over") === 3, "A front hit at 90 mph leaves the fork straight"); ok(ROADSIDE.options().map(q => q.id).join() === "tow", "A bent fork is mended by the road"); resetRoadLife(); ok(!rec().fall && !rec().lie && S.align, "The next drive starts with the bike on the ground, or with a straight fork");
+      /* the whole way: it slides, the rider gets up and walks back, and then the bike lies there to be lifted */
+      for (const i of [RR, CRUISER]){ where = BODIES[i].name + " slides"; for (let k = 0; k < 6; k++){ fresh(i); S.engineOn = true; FALLS.start({ kind:"low", v:13, dir:1, seed:k + 2 }); if (S.wreck.r && S.wreck.r.care){ S.wreck = null; continue; } SMASH.down(13); let n = 0; for (; n < 4000 && (S.wreck || n < 3); n++) physics(1 / 60); ok(!S.wreck, where + ": the fall never ends"); physics(1 / 60); ok(rec().fall && rec().lie && ROADCALL.isOpen(), where + " and nobody looks after the bike"); ok(!S.engineOn, where + ": the engine runs on its side"); ROADCALL.close(); break; } }
+      /* a bike is never dragged: trailer, straps, workshop */
+      for (const i of [RR, CRUISER]){ where = BODIES[i].name + " on the trailer"; fresh(i); S.boxBroken = true; S.gearboxDmg = 1; const go = WORKSHOP.open; let at = ""; WORKSHOP.open = j => { at = j; }; const leave = window.LEAVE && LEAVE.free; if (leave) LEAVE.free = f => f(); visit("tow"); WORKSHOP.open = go; if (leave) LEAVE.free = leave; ok(at === "gearbox", where + " doesn't reach the workshop"); }
+      /* cars keep their own ways */
+      where = "A car"; fresh(0); S.flatTire = true; S.blownWheel = "r"; ok(ROADSIDE.options().some(q => q.id === "own") && /tow truck/.test(ROADSIDE.options().map(q => q.name).join()), "A car lost its spare or its tow truck"); S.speed = 0; ROADSIDE.open(); ok(ROADCALL.isOpen(), "A car has no roadside scene any more"); ROADCALL.frame(.06); ROADCALL.close(); console.error = wrong; return bad;
+    })()`);
+    show(bad.length ? "FAIL: " + bad.length + " faults. " + bad.slice(0, 12).join("; ") : "PASS: both bikes break and get mended in their own ways, every step you do yourself follows one finger and waits for it, the scene always ends, the price is right, a chain or belt moves the bike, a bad fall keeps it down, and only a trailer takes it away");
+  } catch (error) {
+    show("FAIL: " + (error.stack || error));
+  }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>
