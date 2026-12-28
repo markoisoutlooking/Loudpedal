@@ -77,7 +77,7 @@ for i, (f, s) in enumerate(out):
         fn = [q for q in re.finditer(r'function (open\w*)\([^)]*\)\{', s[:m.start()])]
         if not fn: continue
         q = fn[-1]; s = gate(s, q.end(), f'"{pl}"').replace('{fn}', q.group(1), 1); done.add(pl)
-    for pat, place in (('function startDriving(withCountdown){', '"mode:"+(document.getElementById("modeSelect")||{}).value'), ('function driveNow(mode){', '"mode:"+mode')):
+    for pat, place in (('function driveNow(mode){', '"mode:"+mode'),):      # a drive from the start screen has no door: it starts at once and lpk.js (sweep) brings its packs
         k = s.find(pat)
         if k >= 0 and 'LPK.hold("mode:"' not in s[k:k + 200]: s = gate(s, k + len(pat), place).replace('{fn}', pat.split('(')[0][9:], 1); done.add('mode')
     for h in cfg.get('gates', []):              # doors with another shape: exact text in the source, checked
@@ -85,7 +85,7 @@ for i, (f, s) in enumerate(out):
     out[i] = (f, s)
 for pl in places:
     if pl.startswith('ui') and pl not in done: warn.append(f'{pl}: no door found (function open(...){{ ... U.open("{pl}") }}). Its packs load late, without the loading picture. Put LPK.hold in it by hand')
-if 'mode' not in done: warn.append('startDriving / driveNow not found: driving starts without waiting for packs')
+if 'mode' not in done: warn.append('driveNow not found: driving starts without waiting for packs')
 for h in cfg.get('leave', []):                  # older screens that kept their big canvases: let go of them too
     n = 0
     for i, (f, s) in enumerate(out):

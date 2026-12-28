@@ -123,6 +123,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - The car leaves every place straight in its lane, also when the player steers during the drive out
 - Nothing covers the near lane any more, in any mode. The near side of the road only holds things under 0.9 m, far enough out that their top stays below the wheels in that lane. Anything taller goes on the far side, behind the cars, and so do road works (`SET` and `nearAt` in `99c-stuff.html`)
 - People wait to cross on the far side only, and walk on until their head is below the wheels in the near lane (`OFF` in `99e-people-react.html`, `tests/people-far-side.html`)
+- The superbike engine pulls a car away on light gas. In a car it gets a shorter final drive, set by the car's weight (`of()` in `92b-gearboxes.html`, `tests/auto-launch-dead-piston.html`)
 - A turbo is only blamed on the player after they turn the key
 - The camera stays close and keeps one distance at every speed. The owner tried a wide view and a small step back and wants neither, so don't add a speed zoom. The land is laid out in metres (`PW_TM`, `PW_SM` in `61c-px-scenery.js`), so a place looks the same in every camera and view: keep it that way. What is further ahead shows as signs at the edge. A radius on the road must never go below zero
 - Crash damage shows at the hit, on your car and on everyone else's, and a bent car drives worse until it is mended (`99a1-dents.html`, `61o`, `50a`, `39`). No tire smoke in a crash
@@ -136,6 +137,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - No keyboard keys in any text. Write new text for thumbs
 - Home gets only the packs it needs next. A map marker without its picture shows a drawn one (`lpk.js`, `99v3-nav.html`)
 
+- People on the street, in the stands and in the rear camera are the painted ones (`LIFE`, `98u5`). Whatever a place needs loads while you are there, however the drive began (`sweep` in `source/split/lpk.js`, `tests/street-people.html`). `FOLK.mini`, the block figure, is only the last resort: don't use it for anything new
 - Two motorcycles, a superbike and a cruiser, at the end of the cars list (`31b-bikes.js`). `onBike(i)` says whether a car is one. `61i-px-bikes.js` draws and moves them, with a rider from the painted people (`FOLK`). Every part is painted once (`piece`, `wheel`, `limbPic`) and then only moved: `move()` holds the springs, `hang()` says where each part sits. Up to .62 of yaw it stays the moving side view, turned a little; only beyond that is it a still, turned picture. They fall over instead of rolling (`39`, `BIKES.wreck`), and `99z2-bikes.html` shuts what they don't have: car check, up close, sit in. New cars go below them, never between. Check with `tests/bikes.html`
 
 **Just joined, build on them:** the real cars in the rear camera and maps (`99v4-around.html`: one list, `AROUND.list()`), how a run starts (`99v4-starts.html`: lamps, flag or go when ready; no countdown), the metal emblems (`98x0`), the way from the garage into a career or crew race (`OUT.first()` in `99v1`), the flat tire (`97t1`).
@@ -149,8 +151,7 @@ Area 1, driving and physics
 2. A turbo kit adds a lot of power, but the Classic's time to 60 mph hardly changes, because grip holds it back. That is true to life, so tell the player that it needs better tires.
 
 Area 2, engine, gearbox and sound
-1. The superbike engine in the Classic with an automatic gearbox now pulls well at full gas, but at 30% gas it only reaches 15 mph in 20 seconds. Give it shorter gearing.
-2. Cold engine, 6: a newly fitted engine feels weak for its first minute and nothing says why. One short note is enough.
+1. Cold engine, 6: a newly fitted engine feels weak for its first minute and nothing says why. One short note is enough.
 
 Area 3, car art, light and damage
 1. Not tested yet: cars standing on the ground at the gas station, at the auction and in a roll.

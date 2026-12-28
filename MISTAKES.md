@@ -17,6 +17,8 @@ Read it before you start and once more before you hand over. When the owner poin
 - The rear camera showed a truck where a car was. Draw what is really there, never a stand-in.
 - Traffic drove on in the speed test after the car ran dry. Test the modes when things go wrong too: no gas, dead engine, 100% damage.
 
+- Blocky people walked the streets for two days while the painted ones were in the game: a renamed start function had lost the line that loads them, and nothing failed. When something looks like a stand-in, check that the real picture loads (`LPK.report()`), from the start screen, before you draw a new one.
+
 ## What the game says
 - Two horsepower figures for one car. Every place takes it from `__tune.power()`.
 - Messages blamed the player for things they didn't do. Know the cause before you name it.

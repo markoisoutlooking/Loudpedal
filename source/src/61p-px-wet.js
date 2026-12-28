@@ -52,7 +52,21 @@ const wetFx = window.wetFx = (() => {
   }
   /* q: { atX, latY, dyAt, a, b, now, sky, night } from 64, lengths in world pixels */
   const hits = new Map();                                          /* puddle -> where and when a tire last went through it */
+  let mirCv = null;
+  /* 3: wet tar shines. The sky lies on it, most on the far side where you look along it, broken by the grain of the road into
+     streaks that stay on the tar. One strip per weather, kept, then laid along the road: no work per pixel while you drive */
+  const sheens = new Map();
+  function sheen(c, E, q){
+    const H = Math.round(E.bot - E.top), W = 256, key = H + "|" + q.sky + "|" + !!q.night; if (H < 6) return; let cv = sheens.get(key);
+    if (!cv){ if (sheens.size > 8) sheens.clear(); cv = pxCanvas(W, H); const g = cv.getContext("2d"), C = hex(q.sky, q.night ? .7 : 1.04).map(v => Math.min(255, Math.round(v))).join();
+      for (let y = 0; y < H; y++){ const f = Math.pow(1 - y / H, 1.7) * .26 + .03; for (let x = 0; x < W;){ const r = pxHash(y * 7.31 + x * .113 + 5), len = 3 + Math.round(r * 30); if (r > .40){ g.fillStyle = "rgba(" + C + "," + (f * (.45 + .55 * pxHash(x * .7 + y * 3.7))).toFixed(3) + ")"; g.fillRect(x, y, Math.min(len, W - x), 1); } x += len + 1 + (r * 5 | 0); } }
+      sheens.set(key, cv); }
+    const x0 = ((q.atX(0) % W) + W) % W - W; c.globalAlpha = Math.min(1, level * 1.1);
+    for (let x = x0; x < q.VW; x += W) c.drawImage(cv, x, E.top + q.dyAt((x + W / 2 - q.atX(0)) / E.ppm));
+    c.globalAlpha = 1;
+  }
   function pools(c, E, q){
+    if (level > .08 && !busy() && !E.snow && !dirtMode()) sheen(c, E, q);
     for (const p of poolsIn(q.a - 6, q.b + 6)){
       const w = Math.round(p.len * E.ppm), h = Math.max(4, Math.round(p.w * E.lanePx)), x = q.atX(p.at) - (w >> 1), y = q.latY(p.lat) - (h >> 1) + q.dyAt(p.at); if (x > q.VW || x + w < 0) continue;
       const cv = poolPic(p.id % 4, w, h, !!p.mud, q.sky, q.night); const hit = hits.get(p.id), age = hit ? q.now - hit.t : 9;
@@ -60,7 +74,11 @@ const wetFx = window.wetFx = (() => {
       const cx = x + w / 2, cy = y + h / 2, wide = Y => w * .40 * Math.sqrt(Math.max(0, 1 - Math.pow((Y - cy) / (h * .42), 2)));
       if (!busy() && road.width > 9){                             /* a mirror: what stood above the far edge in the last picture, upside down, squashed 3 to 1, each row pushed aside by the ripples */
         const k = road.width / q.VW, base = E.top + q.dyAt(p.at), stir = 1 + (raining() ? 1 : 0) + 5 * (hit ? hit.k * Math.exp(-age / .7) : 0); c.save(); c.imageSmoothingEnabled = false;
-        for (let Y = Math.ceil(cy - h * .40); Y <= cy + h * .40; Y++){ const m = Math.floor(wide(Y)), i = Y - cy + h * .4, sy = (base - 6 - i * 3.2) * k; if (m < 3 || sy < 0) continue; const X = Math.round(cx) - m, sx = Math.round(X + Math.sin(q.now * 4 + Y * 1.7 + p.id) * stir) * k; if (sx < 0 || sx + 2 * m * k > road.width) continue; c.globalAlpha = Math.min(1, level * 1.15) * (p.mud ? .20 : .52) * (1 - .35 * i / h); c.drawImage(road, sx, sy, 2 * m * k, k, X, Y, 2 * m, 1); } c.restore(); }
+        /* the band of the last picture it mirrors is copied once, small, then two rows to a ripple come from that copy: far fewer reads of the big screen picture (8: costs less on a phone) */
+        const y1 = Math.ceil(cy + h * .40), Y0 = Math.ceil(cy - h * .40), top = Math.floor(base - 6 - (y1 - Y0 + 2) * 3.2) - 1, bh = Math.round(base - 6) - top + 5, bx = Math.floor(cx - w * .40 - stir - 2), bw = Math.ceil(w * .80 + stir * 2 + 4);
+        if (bh > 2 && bw > 2 && top * k >= 0 && bx * k >= 0 && (bx + bw) * k <= road.width){ const M = mirCv || (mirCv = pxCanvas(8, 8)); if (M.width < bw || M.height < bh){ M.width = Math.max(M.width, bw + 16); M.height = Math.max(M.height, bh + 8); } const g = M.getContext("2d"); g.imageSmoothingEnabled = false; g.clearRect(0, 0, bw, bh); g.drawImage(road, bx * k, top * k, bw * k, bh * k, 0, 0, bw, bh);
+          for (let Y = Y0; Y <= cy + h * .40; Y += 2){ const m = Math.floor(wide(Y + .5)), i = Y - cy + h * .4, sy = base - 6 - (i + 1) * 3.2 - top, n = Y + 1 <= cy + h * .40 ? 2 : 1; if (m < 3 || sy < 0) continue; const X = Math.round(cx) - m, sx = Math.round(X + Math.sin(q.now * 4 + Y * 1.7 + p.id) * stir) - bx; if (sx < 0 || sx + 2 * m > bw) continue; c.globalAlpha = Math.min(1, level * 1.15) * (p.mud ? .20 : .52) * (1 - .35 * i / h); c.drawImage(M, sx, sy, 2 * m, n * 3.2, X, Y, 2 * m, n); } }
+        c.restore(); }
       c.fillStyle = q.night ? "rgba(132,156,196,.34)" : "rgba(244,250,254,.42)";
       for (let i = 0; i < 3; i++){ const Y = Math.round(y + h * (.34 + i * .16)), m = wide(Y), l = m * (.25 + .15 * Math.sin(q.now * 1.3 + i * 2 + p.id)); if (m > 6) c.fillRect(Math.round(cx + Math.sin(q.now * .5 + i * 2.4 + p.id) * (m - l) - l / 2), Y, Math.round(l), 1); }      /* sky moving on the water */
       if (age > 3) hits.delete(p.id);
