@@ -20,7 +20,7 @@ frame.addEventListener("load", async function(){
     const bad = run(`(() => {
       const bad = [];
       window.say = () => {};
-      inputTargets = () => ({ throttle:1, brake:0, clutch:0 });
+      let gas = 1; inputTargets = () => ({ throttle:gas, brake:0, clutch:0 });
       const go = (style, id, secs, broken) => {
         S.bodyIdx = BODIES.findIndex(b => b.style === style); S.engIdx = ENGINES.findIndex(e => e.id === id);
         S.auto = true; S.mode = "topspeed"; resetMode(false);
@@ -32,8 +32,10 @@ frame.addEventListener("load", async function(){
           if (t < 4) o.low = Math.min(o.low, S.rpm);
           o.gear = Math.max(o.gear, S.gear); if (o.t60 === 99 && S.speed > 26.82) o.t60 = t;
         }
-        return o;
+        o.mph = S.speed * 2.237; return o;
       };
+      gas = .3; const easy = go("classic", "sb4", 20).mph; gas = 1;
+      if (easy < 24) bad.push("The superbike engine only reaches " + Math.round(easy) + " mph in 20 s at 30% gas");
       for (const E of ENGINES) if (!E.electric){
         const o = go("classic", E.id, 4); if (o.low < E.idle * .9) bad.push(E.id + " is dragged down to " + Math.round(o.low) + " rpm when it pulls away");
       }

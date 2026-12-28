@@ -86,10 +86,9 @@ const S = {
   boost:0, temp:78, load:0, slip:0, distance:0,
   fuelCut:false, shake:0, lastShiftDir:0, lastShiftAt:-9, matchMsgUntil:0,
   prevThrottle:0, prevEngagement:1, time:0,
-  nos:100, nosHeld:false, nosOn:false,
   /* what the fitted parts and the tune do to the car; worked out in 92-tuning.html, neutral here */
   mod:{ power:1, inertia:1, clutch:1, shift:1, brake:1, fade:0, discMass:1, brakeAir:1, feel:0, bias:0, racePads:false, cool:0, heat:0, trac:1, lat:1, turn:1, resp:1, roll:1,
-        bal:0, trail:1, diff:1, aero:1, aeroDrag:1, drag:1, road:1, rough:1, vmax:92, nos:1, nosUse:20 },
+        bal:0, trail:1, diff:1, aero:1, aeroDrag:1, drag:1, road:1, rough:1, vmax:92 },
   accelStart:null, accelBest:null, overrevWarned:false
 };
 /* engine parts change the engine itself: its curve, red line and turbo (S.engFit comes from 92-tuning.html) */
@@ -508,7 +507,7 @@ const TAKE = window.TAKE = (() => {
     return t;
   };
   function letGo(){
-    lock = true; S.throttle = 0; S.nosHeld = false;
+    lock = true; S.throttle = 0;
     for (const name of ["gas","brake"]){ const st = sliderState[name]; if (st.pointer === null && st.touch == null){ if (st.stopReturn) st.stopReturn(); st.value = null; st.raw = 0; if (st.paint) st.paint(); } }
   }
   function stop(){
@@ -669,10 +668,6 @@ function physicsCore(dt){
   else if (S.launchTimer > 0.9) engagement = 1;
   if (S.shiftTimer > 0) engagement = 0;
 
-  /* nitrous: held button, needs gas, a gear and something left in the bottle */
-  S.nosOn = S.nosHeld && S.mod.nos > 1 && S.nos > 0 && S.engineOn && (gear > 0 || S.mode === "dyno") && autoThrottle > 0.5 && !S.launchHold;
-  S.nos = S.nosOn ? Math.max(0, S.nos - dt * S.mod.nosUse) : S.nosHeld ? S.nos : Math.min(100, S.nos + dt * 2.5);
-  if (S.nos <= 0) S.nosHeld = false;
   const BF = window.ENGINE_BUILD && !E.electric ? ENGINE_BUILD.fx() : null, inertia = E.inertia * S.mod.inertia * (BF ? BF.inertia : 1);
   /* what is worn inside, 0 new to 1 finished. Each part goes wrong in its own way:
      rings lose pressure low down and burn oil, valves lose it at the top, a gasket leaks heat and coolant,
@@ -752,7 +747,7 @@ function physicsCore(dt){
     S.lug = !E.electric && !S.auto && gear > 1 && engagement > 0.6 ? clamp((lugAt - S.rpm) / 420, 0, 1) * clamp((autoThrottle - 0.25) / 0.5, 0, 1) : 0;
     const lugF = S.lug > 0 ? 1 - S.lug * (0.22 + 0.30 * Math.max(0, Math.sin(S.time * S.rpm / 60 * 2 * Math.PI * (E.cyl || 4) / 8))) : 1;
     const misfireF = deadF * worn * knockF * lugF * (S.plugFoul > 0.6 && Math.random() < 0.16 ? 0.55 : 1);
-    if (!S.fuelCut) engTorque = Math.pow(autoThrottle, 0.78) * torqueAt(E, Math.max(S.rpm, 500)) * boostFactor * coldFactor * hotFactor * limpFactor * powerFactor() * vtecF * softLimF * misfireF * (S.nosOn ? S.mod.nos : 1);
+    if (!S.fuelCut) engTorque = Math.pow(autoThrottle, 0.78) * torqueAt(E, Math.max(S.rpm, 500)) * boostFactor * coldFactor * hotFactor * limpFactor * powerFactor() * vtecF * softLimF * misfireF;
     if (E.diesel && autoThrottle > 0.72 && S.rpm > 1400 && Math.random() < dt*9)
       smoke.push({ x: roadW/2+(Math.random()-0.5)*roadW*0.3, y: roadH*0.95, r:12+Math.random()*16, life:1, vx:(Math.random()-0.5)*24, dark:true });
     /* idle governor (stronger in automatic, where the converter loads it at a stop) */
