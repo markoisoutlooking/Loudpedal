@@ -110,7 +110,7 @@ function rod(c, o, th, py){ if (o.rod === null) return; var x = CR * sin(th * RA
 /* ---------- the whole front ---------- */
 var LAY = { vtwin:[-23, 23], mv4:[-36, 36], v6:[-30, 30], v6t:[-30, 30], v8:[-45, 45], ttv8:[-45, 45], scv8:[-45, 45], bbv8:[-45, 45], fpv8:[-45, 45], dslv8:[-45, 45], v10:[-42, 42], v12:[-30, 30], w16:[-53, 53, -37, 37], flat4t:[-90, 90], flat6:[-90, 90] };
 function lay(E){ return LAY[E.id] || [0]; }
-function size(E, v){ if (E.rotors) return v === "row" ? [-190 - 200 * (E.rotors - 1), -190, 190 + 200 * (E.rotors - 1), 190] : [-190, -190, 190, 190]; if (v === "row"){ var n = ROW(E).length; return [-n * 54.3 - 12, -166, n * 54.3 + 12, 323]; } var L = lay(E), b = Math.abs(L[0]); return b === 0 ? [-116, -166, 116, 323] : b > 80 ? [-385, -CY - 120, 385, -CY + 108] : b < 28 ? [-255, -180, 255, 323] : b < 36 ? [-300, -150, 300, 323] : [-345, -84, 345, 323]; }
+function size(E, v){ if (E.rotors) return v === "row" ? [-190 - 200 * (E.rotors - 1), -190, 190 + 200 * (E.rotors - 1), 190] : [-190, -190, 190, 190]; if (v === "row"){ var n = ROW(E).length; return [-n * 54.3 - 12, -166, n * 54.3 + 12, 323]; } var L = lay(E), b = Math.abs(L[0]); return b === 0 ? [-116, -166, 116, 323] : b > 80 ? [-385, -CY - 120, 385, -CY + 108] : b < 28 ? [-255, -180, 255, 323] : b < 36 ? [-300, -150, 300, 323] : b < 40 ? [-322, -130, 322, 323] : [-345, -84, 345, 323]; }
 function front(c, o){
   var E = o.E; if (E.rotors) return rotary(c, o, 0); var L = lay(E), base = o.th, t = o.t || 0, k; c.save(); c.translate(0, -CY);
   var solo = o.solo; put(c, "case", 0, 0); /* oil in the pan */
