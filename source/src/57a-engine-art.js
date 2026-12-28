@@ -38,7 +38,7 @@ const ENGINE_ART = (() => {
   const TAU = Math.PI * 2;
   function state(){
     const w = clamp((S.engDmg || 0) / 100, 0, 1), P = window.ENGINE_PARTS && ENGINE_PARTS.state ? ENGINE_PARTS.state() : null, base = { pistons:w * .8, gasket:w * .6, valves:w * .6, bearings:w * .7, turbo:w * .5, motor:w, belt:0, plugs:S.plugFoul || 0, oil:1 - (S.oilLevel ?? 1), cooling:S.coolantLow ? .8 : 0 }, o = Object.assign(base, P || {});
-    if (S.pistonBroken) o.pistons = 1; if (S.beltBroken) o.belt = 1; o.blown = !!S.engBlown; return o;
+    if (S.pistonBroken) o.pistons = 1; if (S.beltBroken && !onBike()) o.belt = 1; o.blown = !!S.engBlown; return o;
   }
   const ring = (K, x, y, r, f, ink) => { K.c.beginPath(); K.c.arc(x, y, r, 0, 7); K.fill(f, ink); }, steel = (K, r) => K.lin(-r, -r, r, r, ["#f7f9fb", "#aab4bf", "#4d5661"]);
   const res = K => { const q = K.c.getTransform(); return clamp(Math.hypot(q.a, q.b), .5, 12); };       /* sharp at any size */

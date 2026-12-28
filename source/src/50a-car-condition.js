@@ -63,7 +63,7 @@ const CARS = (() => {
   /* one part made new. A blown engine runs again once its pistons and its bearings are both new */
   function fixInner(k){ const c = settleParts(); c[k] = 0; if (window.ENGINE_BUILD) ENGINE_BUILD.mended(k); if (k === "wPiston") c.pistonBroken = false;
     if (c.engBlown){ if (c.wPiston > 0 || c.wBearing > 0){ c.opened = true; return; } c.engBlown = false; }
-    c.opened = false; if (sum(c) < 1){ INNER.forEach(q => { c[q] = 0; }); if (c.beltBroken) c.wBearing = 1; } c.engDmg = Math.min(100, sum(c)); }
+    c.opened = false; if (sum(c) < 1){ INNER.forEach(q => { c[q] = 0; }); if (c.beltBroken && !onBike()) c.wBearing = 1; } c.engDmg = Math.min(100, sum(c)); }
   /* bodywork: what is added goes to the place that was hit, a repair of the total shrinks every place alike */
   let zone = "", last = "front";
   Object.defineProperty(S, "damage", { enumerable:true, configurable:true,

@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Every motorcycle has its own check-up, true to how it rides</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), nap = ms => new Promise(done => setTimeout(done, ms));
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await nap(50);
+      try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.BIKE_CHECK && !!window.CAR_CHECK"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    run("CAR_CHECK.open('hood')"); for (let i = 0; i < 200 && !run("CAR_CHECK.isOpen()"); i++) await nap(50); run("CAR_CHECK.close()");
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }, G = BIKE_BENCH, B = BIKE_CHECK, X = REAL, text = () => document.getElementById("kBody").textContent + " " + document.getElementById("kFoot").textContent; say = () => {}; S.money = 90000;
+      const cv = document.createElement("canvas"); cv.width = 150; cv.height = 105; const c = cv.getContext("2d"); let t = 1;
+      const draw = (n, f, o) => { for (let i = 0; i < n; i++){ t += .05; c.setTransform(.5, 0, 0, .5, 0, 0); f(c, 300, 210, t, X.R, Object.assign({ bad:{} }, o)); } };
+      const fresh = R => { Object.assign(R, { chain:0, lube:1, slack:1, air:0, plugAge:0, oilAge:0, filter:0, coolAge:0, level:1, mix:.5, thermo:0, batAge:0, hbStretch:.05, fluidWater:.4, shocks:0, warp:0, glaze:0, rust:0, fuse:[], nail:[0,0,0,0], flatSpot:[0,0,0,0], tread:[0,0,0,0], psi:[0,1,2,3].map(i => X.byName.tires.want(i)) }); S.pads = S.discs = S.plugFoul = 0; S.oilLevel = 1; S.battery = 12.7; S.damage = 0; S.flatTire = S.brakesOut = false; };
+      BODIES.forEach((b, i) => { if (!onBike(i)) return; S.ownedBodies[i] = true; equipBody(i, true); const n = b.name, sp = BIKE_CARE.sport(); CAR_CHECK.open("hood"); const R = X.R; fresh(R); ok(CAR_CHECK.isOpen(), "The check stays shut on the " + n); CAR_CHECK.paint();
+        ok(sp === !!BIKES.of(b.style).sport, "The " + n + " is looked after as the wrong kind of bike");
+        ok(!Object.keys(B.bad(R)).length, "A new " + n + " has something wrong: " + Object.keys(B.bad(R))); draw(40, G.frame);
+        /* every part comes off by hand and goes back on, the tank only once the seat is off */
+        const kind = G.OFF[sp ? "sport" : "cruiser"], own = Object.keys(kind).filter(id => { G.reset(); return G.toggle(id, true) || kind[id].after; }); G.reset(); ok(own.length >= 4, "Only " + own.length + " parts come off the " + n);
+        ok(!G.toggle("tank", true) && !G.state().aim.tank, "The tank of the " + n + " tips up with the seat on"); G.all(true); draw(20, G.frame); ok(own.every(id => G.state().on[id] === 1), "Not every part of the " + n + " comes off"); G.toggle("seat", false); ok(!G.state().aim.tank, "The " + n + " gets its seat back under a tipped tank"); G.all(false); draw(20, G.frame); ok(own.every(id => !G.state().on[id]), "A part of the " + n + " stays off");
+        /* it stands still when it is off, shakes when it runs, and the chain only runs in gear */
+        const turned = o => { G.state().w[1] = 0; const a = G.state().spin[1]; draw(12, G.frame, o); return Math.abs(G.state().spin[1] - a); }; G.gear = false; ok(turned({}) < .01 && turned({ run:true }) < .01, "The rear wheel of the " + n + " turns by itself"); G.gear = true; ok(turned({ run:true }) > .5, "In gear the rear wheel of the " + n + " stands still"); ok((draw(1, G.frame, {}), !G.gear), "The " + n + " stays in gear with the engine off");
+        /* each place opens its own page, after what covers it is off. No page talks about a car */
+        for (const [id, name] of G.spots()){ CAR_CHECK.go("hood"); G.reset(); let at = ""; G.visit(id, q => { at = q; B.show(q); }); for (let q = 0; q < 40 && !at; q++) draw(1, G.frame); ok(at === id, name + " of the " + n + " can't be reached"); const words = text(), w = words.match(/\\b(car|hood|cabin|wiper|heater|pedal|handbrake)\\b/i); ok(!w, name + " of the " + n + " talks about a " + (w || [])[0]); ok(words.length > 30, name + " of the " + n + " says nothing"); const s = CAR_CHECK.state(), f = B.art(s.tab, s.thing, { run:false, bad:{}, v:12.6 }, s.st, ""); if (f) draw(2, f, { v:12.6, i:+s.thing.replace(/\\D/, "") || 0 }); }
+        /* what the check finds is what you feel on the road */
+        const flags = (id, name) => ok(B.bad(R)[id], "The check of the " + n + " misses " + name), P = X.P || {}; fresh(R); R.slack = 2.6; flags("chain", "a loose chain"); fresh(R); R.shocks = .8; flags("fork", "leaking fork seals"); fresh(R); S.plugFoul = .8; flags("plugs", "fouled plugs"); fresh(R); R.nail = [0, 0, 1, 1]; flags("t2", "a nail"); fresh(R); S.pads = 1; flags("p0", "worn pads"); fresh(R); S.oilLevel = .2; flags(sp ? "sight" : "dip", "low oil"); fresh(R); R.hbStretch = .9; flags("bars", "a stretched cable"); fresh(R); if (sp){ R.lube = .1; flags("chain", "a dry chain"); } else { R.lube = 0; ok(!B.bad(R).chain, "The belt of the " + n + " asks for oil"); }
+        /* and the work done there puts it right */
+        fresh(R); R.slack = 2.6; for (let q = 0; q < 200 && R.slack > 1; q++) B.hold("tight", .05, R, {}); ok(!B.bad(R).chain, "Tightening it doesn't help the " + n); R.lube = .1; for (let q = 0; q < 200; q++) B.hold("lube", .05, R, {}); ok(R.lube === 1, "Chain oil doesn't stay on"); R.hbStretch = .9; for (let q = 0; q < 200; q++) B.hold("cable", .05, R, {}); ok(!B.bad(R).bars, "The adjuster of the " + n + " does nothing");
+        fresh(R); CAR_CHECK.close(); });
+      equipBody(0, true); CAR_CHECK.open("hood"); ok(CAR_CHECK.isOpen() && document.querySelectorAll("#kTabs .k-tab").length === 6 && !document.getElementById("uiCheck").classList.contains("bike"), "A car lost its own check"); CAR_CHECK.close();
+      return bad;
+    })()`);
+    show(bad.length ? "FAIL: " + bad.length + " faults. " + bad.slice(0, 12).join("; ") : "PASS: all six motorcycles come apart by hand, stand still when off, run their chain only in gear, open every part's page, find what is worn and are put right there");
+  } catch (error) { show("FAIL: " + error.message); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>
