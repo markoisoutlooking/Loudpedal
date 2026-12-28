@@ -94,7 +94,7 @@ const EXF = window.EXF = (function(){
     s *= (1 - 0.38*rings)*(1 - 0.25*valves)*(1 - 0.35*cool)*(1 - 0.20*hurt)*(S.fuel !== undefined && S.fuel < 6 ? 0.65 : 1)*(S.temp < 60 ? 0.6 : 1);
     return { s:clamp(s, 0, 1), wild:clamp(0.9*foul + 0.6*valves + 0.4*hurt + ((S.missUntil || 0) > (S.time || 0) ? 0.5 : 0), 0, 1), rich:clamp(foul + 0.4*st.hold, 0, 1), smoke:cool > 0.4 ? [232, 236, 242] : rings > 0.4 || (S.oilLevel ?? 1) < 0.35 ? [112, 134, 196] : foul > 0.5 ? [40, 38, 40] : null };
   }
-  function pop(g, why, force){
+  function pop(g, why, force){ if (mute) return;
     const q = row(), E = eng(), now = S.time || 0; if (!q && !force) return 0; if (now - st.at < 0.03 + 0.03*R() && now >= st.at) return 0; st.at = now; const p = q || ENG.v8, sh = clamp(S.rpm/E.redline, 0.1, 1.1);
     g = clamp(g, 0.05, 1.5); if (!open() && !force) g = Math.min(g, 0.34);
     /* big ones, and only through an open pipe, reach the tip still burning */
@@ -139,11 +139,11 @@ const EXF = window.EXF = (function(){
   }
   /* revved while it stands, on a screen of its own (up close, the check): the same rules, fed with the revs of HEAR (45b).
      q keeps the heat of the pipe. What this borrows of the car's state it puts back */
-  let clock = -1;
+  let clock = -1, mute = false;      /* standing still nothing slips past a stock pipe or a cold engine */
   function stand(q, dt, rpm, temp, ran){
     if (S.time === clock) S.time += dt; clock = S.time; const E = eng(), sh = clamp(rpm/E.redline, 0, 1), thr = HEAR.thr ? 1 : 0, want = .25 + .35*sh + (thr ? .30 + .55*sh : .12*sh); if (q.heat === undefined) q.heat = Math.max(.30, S.exhaustHeat || 0); q.heat += (want - q.heat)*(1 - Math.exp(-dt/(want > q.heat ? 3.2 : 11)));
     const k = {}, own = { rpm, engineOn:ran, cranking:ran ? 0 : 1, temp, exhaustHeat:q.heat, throttle:thr, fuelCut:!!HEAR.hold && HEAR.hold.cut > (performance.now() - S.hearRevAt)/1000, shake:S.shake }; for (const n in own){ k[n] = S[n]; S[n] = own[n]; }
-    try{ step(dt, ran ? thr : 0); } finally { for (const n in k) S[n] = k[n]; }
+    try{ mute = amount() < 0.1 || temp < 50; step(dt, ran ? thr : 0); } finally { mute = false; for (const n in k) S[n] = k[n]; }
   }
   /* a downshift with a blip, an upshift with your foot in it, launch control: called by the gearbox and the launch code */
   function event(why){

@@ -20,16 +20,16 @@ var X = REAL, A = CHECK_ART, TAU = Math.PI * 2, on = false, page = true, view = 
 var mo = { r:0, v:0, y:0, b:0, turn:0, share:0, rpm:0, thr:0, cold:0, ph:0, amp:1, crank:false };
 var $ = function(i){ return document.getElementById(i); }, snd = function(n, o){ if (window.sfx) try{ sfx(n, o); }catch(e){} }, bike = function(){ return onBike(); }, kit = function(){ return CAR_CHECK.kit; };
 /* how much each engine shakes itself: two big cylinders hop, a straight six and a V12 hardly stir */
-var SHAKE = { vtwin:2.1, i3t:1.35, i4t:1, na4:.95, sb4:.7, i5t:.85, i6:.45, i6t:.45, v6:.75, v6t:.75, v8:1.15, fpv8:.8, bbv8:1.55, scv8:1.45, ttv8:.95, i8:.6, v10:.7, v12:.35, w16:.4, flat4t:.95, flat6:.55, rotary:.6, rot4:.6, dsl:1.7, dslv8:1.5 };
+var SHAKE = { vtwin:2.1, mv4:.8, hf4:.7, mt3:1.1, i3t:1.35, i4t:1, na4:.95, sb4:.7, i5t:.85, i6:.45, i6t:.45, v6:.75, v6t:.75, v8:1.15, fpv8:.8, bbv8:1.55, scv8:1.45, ttv8:.95, i8:.6, v10:.7, v12:.35, w16:.4, flat4t:.95, flat6:.55, rotary:.6, rot4:.6, dsl:1.7, dslv8:1.5 };
 var runs = function(){ return !!(X.R && (X.R.idling || S.engineOn)); }, cold = function(){ return clamp((55 - S.temp) / 45, 0, 1); };
 
 /* ---------- on and off ---------- */
 function start(warm){
-  var E = eng(); on = true; run = { t0:performance.now(), ran:!!warm, heat:warm ? .35 : S.exhaustHeat || 0, next:2 }; if (!warm){ page = true; view = "bay"; } if (E.electric) return;
+  var E = eng(); on = true; window.__warmOn = 1;      /* the smoke and fire are drawn here, not on the car in the scene behind */ run = { t0:performance.now(), ran:!!warm, heat:warm ? .35 : S.exhaustHeat || 0, next:2 }; if (!warm){ page = true; view = "bay"; } if (E.electric) return;
   try{ initAudio(); }catch(e){} HEAR.hold = { thr:0, end:0, own:true, real:true, warm:!!warm, low:0 }; S.hearBodyIdx = null; S.hearEng = E.id; S.hearWarm = false; S.hearFix = null; S.hearRevAt = performance.now();
   if (!warm && S.sound && window.TUNE_SND) try{ TUNE_SND.hit("pump_stock", .25); }catch(e){}
 }
-function stop(){ if (!on) return; on = foot = false; if (run && run.ran && !eng().electric) mo.v += 26 * mo.amp; run = null; if (HEAR.hold && HEAR.hold.real){ HEAR.hold = null; S.hearRevAt = 0; S.hearEng = null; } if (window.PLUME) PLUME.clear(); pedal(); }
+function stop(){ if (!on) return; on = foot = false; window.__warmOn = 0; if (run && run.ran && !eng().electric) mo.v += 26 * mo.amp; run = null; if (HEAR.hold && HEAR.hold.real){ HEAR.hold = null; S.hearRevAt = 0; S.hearEng = null; } if (window.PLUME) PLUME.clear(); pedal(); }
 function gas(v){ foot = !!v && on && run.ran && !eng().electric; if (HEAR.hold) HEAR.hold.thr = foot ? 1 : 0; pedal(); }
 /* away from the page, or the phone put away: silence. The engine itself idles on, and is there when you come back */
 function leave(){ stop(); }
@@ -64,7 +64,7 @@ function rock(c, px, py, u){ c.translate(px, py + mo.b * .005 * u + mo.y * .003 
 /* ---------- smoke and fire at the real pipe ends. ex: [x, y, way x, way y] in the dots of the screen, u dots to a metre ---------- */
 function plume(c, ex, u, dt, dark){
   var E = eng(); if (!window.PLUME || E.electric) return; if (run && run.ran && ex.length && (run.fume = (run.fume || 0) - dt) < 0){ var sh = mo.share, k = mo.cold, blue = (CARS.now().wPiston || 0) > 25, soot = E.diesel && mo.thr || S.plugFoul > .6; run.fume = .10 - .055 * sh - .03 * k;
-    PLUME.fume(u * (.05 + .30 * sh), .7 + .9 * k + .4 * Math.random(), soot ? "rgb(58,56,56)" : blue ? "rgb(150,170,214)" : k > .2 ? "rgb(244,247,250)" : "rgb(196,202,210)", u * (.008 + .008 * sh) * (1 + 1.6 * k), true); }
+    PLUME.fume(u * (.45 + 1.1 * sh + .35 * k) * (.6 + .8 * Math.random()), .7 + 1.0 * k + .4 * Math.random(), soot ? "rgb(58,56,56)" : blue ? "rgb(150,170,214)" : k > .2 ? "rgb(244,247,250)" : "rgb(196,202,210)", u * (.012 + .012 * sh) * (1 + 1.3 * k) * (.7 + .8 * Math.random()), true); }
   var T = c.getTransform(), was = PX.fine; c.setTransform(1, 0, 0, 1, 0, 0); PX.fine = 1; try{ PLUME.frame(c, { ex:ex }, u, dt, { spd:0, ppm:0, dark:dark || 0 }); }catch(e){} PX.fine = was;
   var hot = PLUME.glow(); if (hot > .05 && ex[0]){ var r = u * .42 * hot, g = c.createRadialGradient(ex[0][0], ex[0][1], 0, ex[0][0], ex[0][1], r); g.addColorStop(0, "rgba(255,170,80," + (.55 * hot).toFixed(3) + ")"); g.addColorStop(1, "rgba(255,110,40,0)"); c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(ex[0][0] - r, ex[0][1] - r, r * 2, r * 2); c.globalCompositeOperation = "source-over"; } c.setTransform(T);
 }
@@ -125,7 +125,7 @@ document.addEventListener("visibilitychange", function(){ if (document.hidden) l
 /* ---------- the page beside it ---------- */
 var live = [];
 var VIEWS = function(){ var ev = eng().electric, b = bike(); return [["bay", ev ? "Motor" : "Engine"], ev ? null : ["pipe", b ? "Exhaust" : "Tailpipes"], ["gauge", b && !BIKE_CARE.sport() ? "Bars" : "Gauges"], ["side", b ? "Whole bike" : "Whole car"]].filter(Boolean); };
-function fire(){ var E = eng(), a = EXF.amount(); if (E.diesel) return "None, a diesel burns it all"; if (S.backfireMode === "off") return "Off in Settings"; if (a < .012) return "None on this pipe"; if (S.temp < 50) return "Not on a cold engine"; if (EXF.heat() < .12) return "Rev it, the pipe is cool"; return EXF.open() ? "Lift off at high revs" : "Small ones, stock pipe"; }
+function fire(){ var E = eng(), a = EXF.amount(); if (E.diesel) return "None, a diesel burns it all"; if (S.backfireMode === "off") return "Off in Settings"; if (a < .1) return "None on this pipe"; if (S.temp < 50) return "Not on a cold engine"; if (EXF.heat() < .12) return "Rev it, the pipe is cool"; return EXF.open() ? "Lift off at high revs" : "Small ones, stock pipe"; }
 function lines(){ var E = eng(), R = X.R; if (E.electric) return [["Battery pack", X.tempText(R.tPack), R.tPack < 12 ? "warn" : "good"], ["Cabin", X.tempText(R.tCabin), ""], ["Motor", "stands still in park", ""], ["Charge", Math.round(S.fuel) + "%", ""]];
   return [["Engine", X.tempText(S.temp), S.temp < 45 ? "warn" : S.temp > 108 ? "bad" : "good"], ["Oil", X.tempText(S.oilTemp), S.oilTemp < 45 ? "warn" : "good"], ["Revs", mo.crank ? "cranking" : (Math.round(mo.rpm / 50) * 50).toLocaleString("en-US"), mo.share > .95 ? "bad" : ""], ["Backfires", fire(), ""]]; }
 function title(){ var E = eng(); if (E.electric) return ["Plugged in and warming", "No engine to warm, so nothing to hear or rev. A heater warms the battery, and a warm battery gives full power and charges faster."]; if (!run || !run.ran) return ["Starting", "The starter turns it over until it catches."]; if (run.hurt && performance.now() - run.hurt < 3500) return ["Too high for cold oil", "The oil is still thick and doesn't reach every bearing. High revs wear the engine now."]; if (S.temp < 38) return ["Cold and rough", "It idles high, shakes and drops a beat. Easy on the gas until the oil is warm."]; if (S.temp < 68) return ["Warming up", "The idle comes down and it smooths out."]; return ["Warm and smooth", (bike() ? "Twist" : "Press") + " the gas and let go. It revs as high as you like now."]; }
@@ -134,11 +134,11 @@ function panel(R){
 }
 /* only the numbers, so nothing moves away from under a finger */
 function fresh(){ if (!shown()) return; var T = title(), L = lines(); if (!live.head || live.length !== L.length) return CAR_CHECK.paint(); if (live.head[0].textContent !== T[0]) live.head[0].textContent = T[0]; if (live.head[1].textContent !== T[1]) live.head[1].textContent = T[1]; L.forEach(function(l, i){ var b = live[i].lastChild; if (b.textContent !== l[1]) b.textContent = l[1]; b.className = l[2]; }); }
-function look(v){ view = v; G(v === "pipe"); }
+function look(v){ view = v; if (window.PLUME) PLUME.clear(); G(v === "pipe"); }
 /* on a bike the pipe ends are seen from behind, on the solid one (97r8g) */
 function G(walk){ if (!bike() || !window.BIKE_BENCH) return; BIKE_BENCH.walk = walk; BIKE_BENCH.near = walk ? 1.35 : 1; if (walk) BIKE_BENCH.yaw = BIKE_CARE.sport() ? -1.10 : -.95; }
 function off(){ X.R.idling = 0; stop(); G(false); snd("relay_click"); CAR_CHECK.paint(); }
-function rev(){ page = true; view = "bay"; CAR_CHECK.paint(); }
+function rev(){ if (window.PLUME) PLUME.clear(); page = true; view = "bay"; CAR_CHECK.paint(); }
 return { step:function(dt){ step(dt); press(dt); if ((seen += dt) > .18){ seen = 0; fresh(); } }, start:start, stop:stop, leave:leave, gas:gas, off:off, rev:rev, look:look, art:art, over:over, panel:panel, fresh:fresh, shown:shown, sway:sway, rock:rock, plume:plume, pedal:pedal, mo:mo, fire:fire, get on(){ return on; }, get view(){ return view; }, get page(){ return page; }, set page(v){ page = v; }, state:function(){ return run; }, free:function(){ OUT = {}; } };
 })();
 if (window.LPK) LPK.onLeave(["uiCheck"], function(){ WARM_UP.leave(); WARM_UP.free(); });

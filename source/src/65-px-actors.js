@@ -186,9 +186,9 @@
     PX.parts.push({ x, y, vx, vy, life, max: life, col, size });
   };
   /* smoke leaves from a real pipe end, the way the pipe points */
-  const puff = (v, life, col, size) => { const e = hero.ex || []; if (!e.length) return; const [x, y, a, b] = e[Math.floor(Math.random() * e.length)], n = Math.hypot(a, b) || 1; if (!window.__upOpen) PLUME.fume(v, life, col, size); };
+  const puff = (v, life, col, size) => { const e = hero.ex || []; if (!e.length) return; const [x, y, a, b] = e[Math.floor(Math.random() * e.length)], n = Math.hypot(a, b) || 1; if (!window.__upOpen && !window.__warmOn) PLUME.fume(v, life, col, size); };
   /* smoke from a fault: bigger, thicker, and it climbs so it shows above the road */
-  const fume = (v, life, col, size) => { if ((hero.ex || []).length && !window.__upOpen) PLUME.fume(v, life, col, size, true); };
+  const fume = (v, life, col, size) => { if ((hero.ex || []).length && !window.__upOpen && !window.__warmOn) PLUME.fume(v, life, col, size, true); };
   const spd = Math.abs(S.speed || 0);
   const rateHit = perSec => Math.random() < Math.min(1, perSec * dt);
   /* a warm engine in good health shows nothing at the pipe. What you see is a cold engine, cold air, or a fault */
@@ -235,7 +235,7 @@
     /* 9: a low sun shines through thin smoke and steam: its edge towards the sun glows warm (PXL.sun, the one sun) */
     if (rim && s > 2.5 && parseInt(p.col.slice(5), 10) > 150){ c.fillStyle = "rgba(" + rim + "," + (a * .9).toFixed(2) + ")"; c.fillRect(Math.round(PXL.sun.u < .5 ? p.x - s / 2 : p.x + s / 2 - 1), Math.round(p.y - s / 2), 1, Math.max(1, Math.round(s * 0.6))); }
   }
-  if (!onDyno && !window.__upOpen) PLUME.frame(c, hero, heroL, dt, { spd:S.speed || 0, ppm, dark:PXL.n || 0 });      /* fumes, smoke and fire from the pipe: one cloud, 61r */
+  if (!onDyno && !window.__upOpen && !window.__warmOn) PLUME.frame(c, hero, heroL, dt, { spd:S.speed || 0, ppm, dark:PXL.n || 0 });      /* fumes, smoke and fire from the pipe: one cloud, 61r */
   /* brakes that have been worked too hard smoke, from the disc. The tires never do (the owner's rule) */
   if (!onDyno && !isHome && !S.wreck) [[hero.wxF, S.brakeTemp], [hero.wxR, S.brakeTempR]].forEach(q => { const h = pxHeatOf(q[1] || 0); if (q[0] && h > .12 && rateHit(5 + 16 * Math.min(1, h))){ spawn(q[0] + Math.random() * 4 - 2, hero.wy || heroGY - 5, 2 + spd * ppm * .30, -9 - Math.random() * 9, .8 + Math.random() * .5, PXL.n > .6 ? "rgba(122,126,138," : "rgba(206,208,212,", 2); PX.parts[PX.parts.length - 1].thick = .16 + .16 * Math.min(1, h); } });
   if (!isHome && !onDyno) RUSH.air(c, rlEnv, hero, heroL, heroGY, dt);      /* wind over the car, what it drags along: 61t */
