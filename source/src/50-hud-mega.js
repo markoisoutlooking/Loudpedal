@@ -49,7 +49,7 @@ function refreshHUD(light){
   putText($("statDamage"), Math.round(S.damage) + "%");
   $("statDamageMeter").style.width = S.damage + "%";
   $("statDamageBox").classList.toggle("warn", S.damage > 40);
-  putText($("statTires"), Math.round(S.tireTemp) + "°C · " + Math.round((1-S.tireWear)*100) + "%");
+  putText($("statTires"), tempText(S.tireTemp) + " · " + Math.round((1-S.tireWear)*100) + "%");
   $("statTireMeter").style.width = clamp(S.tireTemp/1.4,0,100) + "%";
   putText($("statGearbox"), Math.round((1-S.gearboxDmg)*100) + "%");
   $("statGearboxMeter").style.width = ((1-S.gearboxDmg)*100) + "%";
@@ -302,7 +302,8 @@ const ENGINE_SHOP = {
   fpv8:{ price:8200, lic:"S" }, v12:{ price:9800, lic:"S" },
   vtwin:{ price:1400, lic:"B" }, i6:{ price:2000, lic:"B" }, flat4t:{ price:3600, lic:"B" },
   i8:{ price:3900, lic:"A" }, sb4:{ price:4400, lic:"A" }, dslv8:{ price:4800, lic:"A" }, v6t:{ price:6200, lic:"A" },
-  ttv8:{ price:7800, lic:"S" }, rot4:{ price:9200, lic:"S" }, w16:{ price:16000, lic:"S" }
+  ttv8:{ price:7800, lic:"S" }, rot4:{ price:9200, lic:"S" }, w16:{ price:16000, lic:"S" },
+  mv4:{ price:6900, lic:"A" }, hf4:{ price:8600, lic:"S" }, mt3:{ price:12500, lic:"S" }
 };
 function fmtMoney(n){ return "$" + Math.round(n).toLocaleString(); }
 /* lineup economy: jobs pay toward real cars. Messages must show payOf(n),
@@ -347,7 +348,7 @@ function onCrash(impact, sideSwipe, mechanical){
 const _selectEngine = selectEngine;
 selectEngine = function(i){
   const e = ENGINES[i];
-  if (!engineFits(e.id)){ say(e.name + " is a car engine. It doesn't fit a motorcycle.", true); return; }
+  if (!engineFits(e.id)){ say(whyNoFit(), true); return; }
   if (!engineOk(e.id)){
     const info = ENGINE_SHOP[e.id];
     say(e.name + " is locked — " + fmtMoney(info.price) + ", or pass License " + info.lic + ".", true);
@@ -379,7 +380,7 @@ const SHOP_ITEMS = [
   { id:"jump", name:"Jump pack", desc:"Starts the car when the battery is flat, for free, every time.", price:300, can:()=>!S.jumpPack, buy:()=>{S.jumpPack=true;} },
   { id:"ext", name:"Fire extinguisher refill", desc:"2 charges.", price:120, can:()=>S.extinguisher<2, buy:()=>{S.extinguisher=2;} }
 ];
-["i3t","v6","na4","i5t","bbv8","i6t","fpv8","v12","vtwin","i6","flat4t","i8","sb4","dslv8","v6t","ttv8","rot4","w16"].forEach((id, n) => {
+["i3t","v6","na4","i5t","bbv8","i6t","fpv8","v12","vtwin","i6","flat4t","i8","sb4","dslv8","v6t","ttv8","rot4","w16","mv4","hf4","mt3"].forEach((id, n) => {
   const e = ENGINES.find(x => x.id === id), p = ENGINE_SHOP[id];
   SHOP_ITEMS.splice(6 + n, 0, { id:"eng_" + id, name:e.name, desc:e.desc.split("· ")[1].replace(/^./, c => c.toUpperCase()) + ". Or License " + p.lic + ".",
     price:p.price, can:()=>!S.ownedEngines[id], buy:()=>{ S.ownedEngines[id] = true; } });
@@ -458,23 +459,23 @@ function passLicense(id){
 function fuelCost(){ const n = Math.round((100-S.fuel)*1.9); return S.fuel < 15 && S.money < n ? 0 : n; }
 function partHealth(){
   return [
-    { id:"clutch", name:"Clutch", health:1-S.clutchWear, desc:"Wear " + Math.round(S.clutchWear*100) + "% · temp " + Math.round(S.clutchTemp) + "°C. Slipping = smoke + lost drive.", cost:650,
+    { id:"clutch", name:"Clutch", health:1-S.clutchWear, desc:"Wear " + Math.round(S.clutchWear*100) + "% · temp " + tempText(S.clutchTemp) + ". Slipping = smoke + lost drive.", cost:650,
       fix:()=>{ S.clutchWear=0; S.clutchTemp=40; } },
     { id:"gearbox", name:"Gearbox / synchros", health:1-S.gearboxDmg, desc:"Grinding wears synchros; shifts slow down.", cost:800,
       fix:()=>{ S.gearboxDmg=0; } },
-    { id:"brakes", name:"Brakes", health:S.brakesOut ? 0.02 : clamp(Math.min(1-S.pads*0.9, 1-(S.brakeTemp-40)/(S.brakeFadeAt*1.6)),0.1,1), desc:(S.brakesOut ? "They failed. " : S.pads >= 1 ? "Metal on metal. " : S.pads > CHASSIS.THIN ? "Pads almost gone. " : "") + "Front " + Math.round(S.brakeTemp) + "°C · rear " + Math.round(S.brakeTempR) + "°C. They fade above " + Math.round(S.brakeFadeAt) + "°C and cool by themselves." },
-    { id:"tires", name:"Tires (" + S.tireSet + ")", health:1-S.tireWear, desc:Math.round(S.tireTemp) + "°C · " + (S.tirePressure||32) + " psi" + (S.flatTire?" · FLAT!":""), cost:380, act:"New tires", need:S.flatTire || S.spikeDamage > 0,
+    { id:"brakes", name:"Brakes", health:S.brakesOut ? 0.02 : clamp(Math.min(1-S.pads*0.9, 1-(S.brakeTemp-40)/(S.brakeFadeAt*1.6)),0.1,1), desc:(S.brakesOut ? "They failed. " : S.pads >= 1 ? "Metal on metal. " : S.pads > CHASSIS.THIN ? "Pads almost gone. " : "") + "Front " + tempText(S.brakeTemp) + " · rear " + tempText(S.brakeTempR) + ". They fade above " + tempText(S.brakeFadeAt) + " and cool by themselves." },
+    { id:"tires", name:"Tires (" + S.tireSet + ")", health:1-S.tireWear, desc:tempText(S.tireTemp) + " · " + (S.tirePressure||32) + " psi" + (S.flatTire?" · FLAT!":""), cost:380, act:"New tires", need:S.flatTire || S.spikeDamage > 0,
       fix:()=>{ S.tireWear=0; S.flatTire=false; S.spikeDamage=0; } },
-    { id:"oil", name:"Engine oil", health:S.oilLevel, desc:"Pressure " + (S.oilPressure||0).toFixed(1) + " bar. Low oil kills bearings.", cost:140,
+    { id:"oil", name:"Engine oil", health:S.oilLevel, desc:"Pressure " + barText(S.oilPressure||0) + ". Low oil kills bearings.", cost:140,
       fix:()=>{ S.oilLevel=1; } },
-    { id:"cooling", name:"Radiator", health:S.coolantLow?0.35:1, desc:"Engine " + Math.round(S.temp) + "°C" + (S.coolantLow?" · LOW — steam risk":""), cost:300,
+    { id:"cooling", name:"Radiator", health:S.coolantLow?0.35:1, desc:"Engine " + tempText(S.temp) + (S.coolantLow?" · LOW — steam risk":""), cost:300,
       fix:()=>{ S.coolantLow=false; S.temp=Math.min(S.temp,90); } },
     { id:"plugs", name:"Spark plugs", health:1-S.plugFoul, desc:S.plugFoul>0.6?"Fouled — misfiring. Rich idle does this.":"Clean spark.", cost:160,
       fix:()=>{ S.plugFoul=0; } },
     { id:"battery", name:"Battery", health:clamp((S.battery-10.4)/2.1,0.05,1), desc:(S.voltage||12.6).toFixed(1) + " V" + (S.battery<11.4?". Too weak to start the engine.":". Drains when the engine is off."), cost:S.jumpPack?0:80, act:"Jump start",
       fix:()=>{ S.battery=12.7; } },
     { id:"turbo", name:eng().electric?"Motor / inverter":eng().id==="scv8"?"Supercharger":"Turbo", health:clamp(1-(S.chargeTemp-45)/117,0.25,1),
-      desc:"Charge temp " + Math.round(S.chargeTemp) + "°C · boost " + S.boost.toFixed(2) + " bar. Cools by itself." },
+      desc:"Charge temp " + tempText(S.chargeTemp) + " · boost " + barText(S.boost) + ". Cools by itself." },
     { id:"body", name:"Bodywork", health:1-S.damage/100, desc:"Damage " + Math.round(S.damage) + "%" + (S.headlightOut?" · headlight out":"") + (S.dirtLevel>0.3?" · dirty":""), cost:Math.max(1,Math.round(S.damage*20*(S.insurance?0.25:1)) + (S.headlightOut?40:0)), need:S.headlightOut || S.engineFire,
       fix:()=>{ S.damage=0; S.headlightOut=false; S.engineFire=false; S.burnt=0; } },
     { id:"fuel", name:eng().electric?"Charge":"Fuel", health:S.fuel/100, desc:eng().electric?"Charge here or at a charging stop.":"Fill up here or at a gas station.", cost:fuelCost(), act:fuelCost()?(eng().electric?"Charge":"Fill up"):"Free top-up",
@@ -1393,7 +1394,7 @@ function resetMegaMode(){
   if (window.RIDE) RIDE.reset(); if (window.RESCUE) RESCUE.reset();
   S.taxiState = "pickup"; S.taxiDist = (S.d0 || 0) + 420; S.taxiFare = 0; S.taxiTimer = 0;
   S.incidentDist = (S.d0 || 0) + 700; S.fireOut = 0; callOut(); S.sprayLeft = 100; S.planeDist = 30; S.planeAlt = 0;
-  S.trainTimer = 12; S.trainPassing = 0; S.bridgeGapAt = 520; S.bridgeDone = false;
+  S.trainTimer = 12; S.trainPassing = 0; S.bridgeGapAt = 520; S.bridgeWas = null; S.bridgeDone = false;
   S.fuelStationAt = 850; S.tollAt = 1400; S.tollPaid = false; S.cameraAt = (S.d0 || 0) + 650; RING.sync();
   S.weaveScore = 0; S.weaveCombo = 1; S.weaveTimer = 0; S.weaveContacts = 0; S.weaveBest = S.weaveBest||0;
   const mkOpp = (name, dist, lat, speed, color, style)=>({ name, dist, lat, speed, cruise:speed, color, style, braking:false, steer:0, yaw:0, phase:Math.random()*9 });
@@ -1401,6 +1402,8 @@ function resetMegaMode(){
     S.opponents = [ mkOpp("RIVAL-1",26,-0.66,0,"#2563eb","jdm"),
       mkOpp("RIVAL-2",40,0,0,"#c81e1e","muscle"),
       mkOpp("RIVAL-3",55,0.66,0,"#eab308","supercar") ];
+    /* motorcycles race motorcycles, of the kind you ride */
+    if (onBike()){ const b = BODIES[S.bodyIdx], kin = BODIES.filter(q => q.bike && (q.like || q.style) === (b.like || b.style)); S.opponents.forEach((o, i) => { const q = kin[(kin.indexOf(b) + 1 + i) % kin.length]; o.style = q.style; o.len = q.len; }); }
     S.raceFinish = 1200;
     /* rivals are matched to your engine and car weight, not to the parts you
        fitted: a clean run is close, and upgrades give you the edge */
@@ -1754,11 +1757,11 @@ function megaPhysics(dt){
       S.airborne = true; S.airVy = Math.abs(S.speed)*0.20; S.bridgeDone = true;
       S.bridgeJump = true;   /* paid on landing, see the airborne code in 35 */
       say("FLYING THE DRAWBRIDGE!");
-      S.bridgeGapAt = S.distance + 1100; S.bridgeDone = false;
+      S.bridgeWas = S.bridgeGapAt; S.bridgeGapAt = S.distance + 1100; S.bridgeDone = false;
     } else {
       S.speed *= 0.35; S.damage = Math.min(100,S.damage+10); S.shake = 1;
       say("Too slow — you dropped into the gap edge! It takes " + roadPace(52) + " to fly it.", true);
-      S.bridgeGapAt = S.distance + 700;
+      S.bridgeWas = S.bridgeGapAt; S.bridgeGapAt = S.distance + 700;
     }
   }
   /* train */
@@ -1799,9 +1802,9 @@ function megaPhysics(dt){
       : b.name === "Hairpin" ? "Hairpin " + side + ", brake hard!" : b.name === "Tight" ? "Tight " + side + ", lift and turn in" : "Easy " + side + ", hold it";
     if (note !== S.rallyNote && S.time - S.rallyNoteAt > 1.5){
       S.rallyNote = note; S.rallyNoteAt = S.time;
-      say("Co-driver: " + note); beep(660,0.07,0.04);
+      say((onBike() ? "Your notes: " : "Co-driver: ") + note); beep(660,0.07,0.04);
       try{
-        if (S.voiceNotes && window.speechSynthesis){
+        if (S.voiceNotes && !onBike() && window.speechSynthesis){
           const u = new SpeechSynthesisUtterance(note); u.rate = 1.25; u.volume = 0.7;
           speechSynthesis.cancel(); speechSynthesis.speak(u);
         }
@@ -1926,7 +1929,7 @@ refreshHUD = function(){
   }
   if ($("rdBoost")) putText($("rdBoost"), (E.turbo ? S.boost.toFixed(2)+" bar" : "NA") +
     " · pk " + (S.boostPeak||0).toFixed(2));
-  if ($("rdOil")) putText($("rdOil"), (S.oilPressure||0).toFixed(1) + " bar · " + Math.round(S.temp) + "°C");
+  if ($("rdOil")) putText($("rdOil"), barText(S.oilPressure||0) + " · " + tempText(S.temp));
   if ($("rdVolt")) putText($("rdVolt"), (S.voltage||12.6).toFixed(1) + " V · " + (S.gForce||0).toFixed(2) + "g");
   if ($("rdOdo")) putText($("rdOdo"), S.carKm.toFixed(1) + " km · " + S.trip.toFixed(1));
   const wl = $("warnLights");

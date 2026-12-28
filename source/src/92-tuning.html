@@ -158,7 +158,7 @@ function usefulSet(k, t){
 /* A motorcycle's engine leaves the factory far closer to its limit than a car's, and a bike has no room for a turbo, so the same parts add less.
    With every part on it ends where real ones do: a 1000 cc superbike goes from about 215 hp to 237 with a race exhaust and its map (Ducati V4 R),
    a big V-twin from 94 at the wheel to 126 as the largest engine its maker sells (Harley 117 and 135). What each part adds is in fitTune(), after the car's. */
-var BIKE_ROOM = { sb4:1, vtwin:1.4 };
+var BIKE_ROOM = { sb4:1, vtwin:1.4, mv4:.9, hf4:1, mt3:.55 };      /* the triple comes with cams, pistons and porting already done */
 /* ---------- parts + settings -> the numbers the physics uses ---------- */
 function fitTune(t){
   var f = {}, V = function(k){ return val(t, k); }, L = function(p, a){ return a[Math.min(f[p] || 0, a.length - 1)]; };
@@ -173,7 +173,8 @@ function fitTune(t){
   var bk = onBike() ? BIKE_ROOM[eng().id] || 1 : 0, add = function(p, car, bike){ return bk ? L(p, bike) * bk : L(p, car); }, times = function(p, car, bike){ return bk ? 1 + L(p, bike) * bk : L(p, car); };
   var e = { air:add("air", [0, .022, .045], [0, .010, .018]), exh:add("exh", [0, .025, .05], [0, .024, .046]), cam:add("cams", [0, .07, .14], [0, .030, .055]), camMid:.55 + V("cam") * .012, red:L("forged", [1, 1.04, 1.08]) * V("rev") / 100, kit:f.kit || 0 };
   e.key = [e.air, e.exh, e.cam, e.cam ? e.camMid.toFixed(3) : 0, e.red.toFixed(3), e.kit].join("|"); S.engFit = e.key === "0|0|0|0|1.000|0" ? null : e;
-  M.power = times("ecu", [1, 1.07, 1.15, 1.26], [0, .020, .040, .060]) * (bk && S.e85 ? (1 + .020 * bk) / 1.055 : 1);      /* 1.055 is what this fuel gives a car, in 30 */ M.vmax = Math.max(L("ecu", [92, 98, 106, 116]), (BODIES[S.bodyIdx] || {}).tier === "Exotic" ? 118 : bk ? 116 : 0);      /* the factory limiter; the fastest cars leave without one */
+  M.power = times("ecu", [1, 1.07, 1.15, 1.26], [0, .020, .040, .060]) * (bk && S.e85 ? (1 + .020 * bk) / 1.055 : 1);      /* 1.055 is what this fuel gives a car, in 30 */ M.power *= stockPow(eng(), S.bodyIdx); M.vmax = Math.max(L("ecu", [92, 98, 106, 116]), (BODIES[S.bodyIdx] || {}).tier === "Exotic" ? 118 : bk ? 116 : 0);      /* the factory limiter; the fastest cars leave without one */
+  if (!f.ecu && GOVERNED[(BODIES[S.bodyIdx] || {}).style]) M.vmax = GOVERNED[BODIES[S.bodyIdx].style] / 2.23694;
   M.inertia = L("clutch", [1, 0.84, 0.68]) * (bk ? (BIKE_BOX[eng().id] || {}).spin || 1 : 1); M.clutch = L("clutch", [1, 0.55, 0.25]);
   M.shift = L("box", [1, 0.78, 0.58, 0.38]);
   M.brake = L("cal", [1, 1.07, 1.14, 1.21]) * L("pads", [1, 1.06, 1.13]) * L("disc", [1, 1.02, 1.05, 1.07]); M.fade = L("pads", [0, 90, 210]) + L("disc", [0, 25, 60, 190]) + L("cal", [0, 10, 25, 40]);
@@ -274,6 +275,11 @@ function boostAt(E, rpm){                                 /* full gas, settled *
   if (E.id === "scv8") return T.maxBoost * TUNE.boost * clamp(rpm / 2600, 0.25, 1);
   return T.maxBoost * TUNE.boost * clamp((rpm - T.spoolStart) / (T.spoolFull - T.spoolStart), 0, 1) * (S.turboSize === 2 ? 1.22 : S.turboSize === 0 ? 0.88 : 1) * clamp(0.35 + clamp(rpm / E.redline, 0, 1.1) * 1.38, 0.35, 1.12);
 }
+/* mph where the factory stops these, as in real life: city buses near 65, trucks at 75 to 80, small Japanese cars at 87. A remapped computer takes it off */
+var GOVERNED = { bus:68, truck:78, foodtruck:75, van:106, van2:100, limo:112, kei:87, taxi:118, minivan:115, monster:85, armored:100, pickup_volt:112 };
+/* the same engine leaves the factory milder in a cab and in the smallest car: 64 hp is the most a real one may have */
+var MILD = { kei:.43, taxi:.60 };
+window.stockPow = function(E, i){ var b = BODIES[i] || {}; return E && E.id === b.sig && MILD[b.style] || 1; };
 function pullAt(E, rpm, boost){
   return torqueAt(E, Math.max(rpm, 500)) * boostF(E, boost) * powerFactor() * (E.id === "i4t" && rpm > 5200 ? 1.085 : E.id === "flat6" && rpm > 6200 ? 1.05 : 1);
 }
@@ -308,7 +314,7 @@ function inCar(id){
 }
 function carHp(i){
   if (i === S.bodyIdx) return power().pp; var b = BODIES[i], t = bodyOwned(i) && S.carTune ? S.carTune[i] : null; if (t && t.hp > 0) return t.hp;
-  var id = t && t.eng || b.sig; return power(ENGINES.find(function(e){ return e.id === id; }) || eng()).pp;
+  var id = t && t.eng || b.sig, E = ENGINES.find(function(e){ return e.id === id; }) || eng(); return Math.round(power(E).pp * stockPow(E, i));
 }
 var count = function(){ return window.carGears ? carGears() : 6; };       /* some cars have 4 or 5, electric ones 1 */
 function gearSpeeds(t){ return sandbox(t || now(), function(){ var o = [0]; S.speed = 60; for (var g = 1; g <= count(); g++) o.push(eng().redline * 2 * Math.PI / 60 * WHEEL_R / effRatio(g)); return o; }); }

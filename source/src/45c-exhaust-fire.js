@@ -37,6 +37,9 @@ const EXF = window.EXF = (function(){
     v6t:   { own:0.18, map:1.00, ms:4.6, deep:0.50, run:1.05, fire:0.22, lick:1.00, big:0.16 },
     flat4t:{ own:0.24, map:1.10, ms:5.2, deep:0.60, run:1.00, fire:0.26, lick:1.10, big:0.20 },
     na4:   { own:0.18, map:0.65, ms:3.2, deep:0.10, run:0.80, fire:0.15, lick:0.75, big:0.05 },
+    mv4:   { own:0.32, map:0.85, ms:3.0, deep:0.15, run:0.90, fire:0.19, lick:0.75, big:0.07 },
+    hf4:   { own:0.26, map:0.75, ms:3.0, deep:0.12, run:0.85, fire:0.17, lick:0.75, big:0.06 },
+    mt3:   { own:0.48, map:0.90, ms:5.4, deep:0.60, run:0.65, fire:0.20, lick:1.10, big:0.20 },
     sb4:   { own:0.28, map:0.75, ms:2.6, deep:0.05, run:0.90, fire:0.17, lick:0.65, big:0.04 },
     i6:    { own:0.18, map:0.65, ms:4.2, deep:0.35, run:0.70, fire:0.16, lick:0.85, big:0.10 },
     v6:    { own:0.14, map:0.65, ms:5.0, deep:0.45, run:0.70, fire:0.16, lick:0.85, big:0.10 },
@@ -77,7 +80,7 @@ const EXF = window.EXF = (function(){
   const lagOn = () => !!(SND.antilag && S.driveMode === "track" && eng().turbo && eng().id !== "scv8");
   const sporty = () => { const b = BODIES[S.bodyIdx] || {}; return FACTORY.test(b.style || "") || FACTORY.test(b.like || ""); };
   /* what this engine, tune and pipe let out */
-  function amount(){ const q = row(); if (!q) return 0; const t = map(), a = pass()*(q.own + Math.max(0, q.map - q.own)*Math.min(1, t)); return !open() && sporty() ? Math.max(a, 0.15) : a; }
+  function amount(){ const q = row(); if (!q) return 0; const t = map(), a = pass()*(q.own + Math.max(0, q.map - q.own)*Math.min(1, t)); return !open() && onBike() ? a*0.3 : !open() && sporty() ? Math.max(a, 0.15) : a; }      /* a bike's own big silencer lets next to nothing out */
   function heat(){ const h = Math.max(clamp(((S.exhaustHeat || 0) - 0.52)/0.50, 0, 1), clamp(st.hold*1.15 - 0.1, 0, 1)), c = clamp((S.temp - 45)/38, 0, 1); return Math.pow(h, 1.2)*(0.10 + 0.90*c); }
   const gearF = () => { const g = Math.abs(effGear()); return g === 0 ? 0.80 + 0.30*st.hold : clamp(1.16 - 0.055*(g - 1), 0.85, 1.16); };
   const fresh = () => { st.need = 0.16 + 0.95*Math.pow(R(), 1.7); };
@@ -138,13 +141,13 @@ const EXF = window.EXF = (function(){
   function event(why){
     const q = row(); if (!q || !S.engineOn || S.rpm < LOW) return; const E = eng(), sh = S.rpm/E.redline, M = amount(), H = heat();
     if (why === "down"){ if (sh < 0.52 || M < 0.02) return; const e = M*H*(0.45 + 0.55*sh)*gearF(); if (R() < clamp(e*1.35, 0, 0.92)){ st.over = { e:e*0.9, from:S.rpm, wait:0.02 + R()*0.07, left:0.12 + R()*0.35*q.run, n:R() < 0.6 ? 1 : 2 + Math.floor(R()*2) }; st.pocket = 0.3; fresh(); if (S.throttle > 0.2) { pop((0.25 + 0.8*e)*(0.7 + 0.6*R()), "down"); st.over = null; } } }
-    else if (why === "up"){ if (S.throttle < 0.8 || sh < 0.62 || M < 0.45) return; if (R() < 0.42*M*H*map()) pop((0.30 + 0.45*M*H)*(0.7 + 0.5*R()), "up"); }
+    else if (why === "up"){ const two = onBike(); if (S.throttle < 0.8 || sh < 0.62 || M < (two ? 0.1 : 0.45)) return;      /* a bike cuts the spark for the shift, not the fuel: a crack on an open pipe, map or not */ if (R() < (two ? 1.15*Math.min(1, M*1.2)*H*Math.max(0.5, map()) : 0.42*M*H*map())) pop((0.30 + 0.45*M*H)*(0.7 + 0.5*R()), "up"); }
     else if (why === "launch"){ if (M > 0.2 && R() < 0.75) pop((0.30 + 0.5*M*Math.max(0.35, H))*(0.65 + 0.7*R()), "limiter"); }
   }
   /* the pop button cuts the spark for a moment. It does what a real car would do, or says why nothing happens */
   function button(){
     const E = eng(); if (E.electric) return say("Electric motors don't backfire."); if (E.diesel) return say("A diesel burns all its fuel. It smokes, it never pops.");
-    if (S.backfireMode === "off") return say("Backfires are off in Settings."); if (!open()) return say("The stock exhaust swallows every pop. A sport, titanium or straight pipe lets them out.");
+    if (S.backfireMode === "off") return say("Backfires are off in Settings."); if (!open()) return say(onBike() ? "The stock silencer swallows every pop. A slip-on, a titanium system or an open pipe lets them out." : "The stock exhaust swallows every pop. A sport, titanium or straight pipe lets them out.");
     if (S.rpm < LOW) return say("Nothing to light below 3,000 rpm. Bring the revs up."); if (heat() < 0.12) return say(S.temp < 60 ? "The engine is still cold. Warm it up first." : "The exhaust is too cool. Drive it hard first.");
     if (S.time - (S.backfireAt || -9) < 0.5) return; S.backfireAt = S.time; const e = amount()*heat(); if (e < 0.10) return say("The engine computer cuts the fuel when you lift. A sport map with a crackle tune makes it pop.");
     pop((0.35 + 0.7*e)*(0.8 + 0.4*R()), "button"); if (R() < 0.5*e){ st.over = { e, from:S.rpm, wait:0.06 + R()*0.1, left:0.2 + 0.4*R(), n:2 }; }
@@ -161,11 +164,11 @@ const EXF = window.EXF = (function(){
   const KINDS = ["lick", "spear", "ball", "spit", "knots"], MIX = {
     v8:[2,0,7,0.5,0], bbv8:[1.5,0,8,0.5,0], scv8:[3,0.5,5,0.5,1], ttv8:[4,0.5,3,0.5,2], fpv8:[2,6,0.5,1,0.5], vtwin:[1.5,0,7,1.5,0], i8:[2,0,7,0,0],
     i4t:[5,1,0.7,1.6,2], i3t:[5,1,0.6,1.6,1], i5t:[4,1,1.2,1.6,3], i6t:[4.5,2,1,1,2.5], v6t:[4.5,1,1.6,1,2], flat4t:[4,0.5,2.6,1.6,2], w16:[3,1,3,0.5,3],
-    na4:[2,5,0.4,2,0], sb4:[1,6,0.3,2.6,0], i6:[3,4,0.8,0.8,0], v6:[3.5,2,1.6,0.8,0], flat6:[2,5.5,0.8,1,0.4], v10:[1.2,7,0.3,1.6,0.6], v12:[1.5,6.5,0.5,0.8,0.6], rotary:[2,1,0.8,6.5,1.4], rot4:[1.6,1.6,0.8,6,1.6] };
+    na4:[2,5,0.4,2,0], sb4:[1,6,0.3,2.6,0], mv4:[1.5,5.5,0.5,2.2,0], hf4:[1.5,6,0.4,1.8,0], mt3:[2.5,1.5,4,1.2,0], i6:[3,4,0.8,0.8,0], v6:[3.5,2,1.6,0.8,0], flat6:[2,5.5,0.8,1,0.4], v10:[1.2,7,0.3,1.6,0.6], v12:[1.5,6.5,0.5,0.8,0.6], rotary:[2,1,0.8,6.5,1.4], rot4:[1.6,1.6,0.8,6,1.6] };
   const from = (a, u) => { let s = 0; for (const v of a) s += v; u *= s; for (let i = 0; i < a.length; i++) if ((u -= a[i]) < 0) return i; return 0; };
   function look(id, pipe, why, k, dur, M, Z){
     M = M || muff(BYTYPE[pipe] === "factory" ? "" : BYTYPE[pipe]); Z = Z || { wild:0, rich:0 };
-    const m = (MIX[id] || MIX.i4t).slice(), old = /^(v8|bbv8|vtwin|i8|scv8)$/.test(id), rot = /^rot/.test(id), high = /^(v10|v12|fpv8|flat6|sb4|na4)$/.test(id), lean = (S.e85 ? 2.5 : 0) + M.lean;
+    const m = (MIX[id] || MIX.i4t).slice(), old = /^(v8|bbv8|vtwin|i8|scv8)$/.test(id), rot = /^rot/.test(id), high = /^(v10|v12|fpv8|flat6|sb4|mv4|hf4|na4)$/.test(id), lean = (S.e85 ? 2.5 : 0) + M.lean;
     if (why === "down"){ m[2] += 2.5; m[3] += 1.5; m[1] *= 0.5; } else if (why === "antilag"){ m[4] += 6; m[3] += 2; m[0] *= 0.6; } else if (why === "lift") m[0] += 1;
     M.mix.forEach((v, i) => { m[i] = Math.max(0.1, m[i] + v); }); if (Z.wild > 0.3){ m[2] += 3*Z.wild; m[3] += 2*Z.wild; }
     let kind = from(m, R()); if (kind === st.last && R() < 0.55) kind = from(m, R()); st.last = kind;

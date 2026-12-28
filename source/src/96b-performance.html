@@ -23,7 +23,7 @@
 "use strict";
 if (!window.GARAGE || !window.__tune) return;
 var K = __tune;
-var STAT = [["t60","0–60",function(v){ return v.toFixed(1) + "s"; },-1,0.05],["q","1/4 mile",function(v){ return v.toFixed(1) + "s"; },-1,0.05],["top","Top",function(v){ return S.units === "kmh" ? Math.round(v * 1.609) + "" : Math.round(v) + ""; },1,0.5],["lat","Grip",function(v){ return v.toFixed(2) + "g"; },1,0.005],["stop","60–0",function(v){ return Math.round(v) + "ft"; },-1,0.5],["hp","Power",function(v){ return Math.round(v) + " hp"; },1,0.5],["kg","Weight",function(v){ return Math.round(v) + " kg"; },-1,0.5]];
+var STAT = [["t60","0–60",function(v){ return v.toFixed(1) + "s"; },-1,0.05],["q","1/4 mile",function(v){ return v.toFixed(1) + "s"; },-1,0.05],["top","Top",function(v){ return S.units === "kmh" ? Math.round(v * 1.609) + "" : Math.round(v) + ""; },1,0.5],["lat","Grip",function(v){ return v.toFixed(2) + "g"; },1,0.005],["stop","60–0",function(v){ return S.units === "kmh" ? Math.round(v * .3048) + "m" : Math.round(v) + "ft"; },-1,0.5],["hp","Power",function(v){ return Math.round(v) + " hp"; },1,0.5],["kg","Weight",kgText,-1,0.5]];
 function mk(tag, cls, html){ var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
 function top(el, a){
   var t = el.querySelector(".pf-top"); if (!t){ t = mk("div", "pf-top"); el.insertBefore(t, el.firstChild); }

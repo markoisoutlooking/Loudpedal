@@ -148,8 +148,9 @@ function pxLightWorld(c, q){
     if (o.cop){ const col = o.fl ? "#ff3428" : "#3a70ff", s = o.fl ? -1 : 1; disc(o.x + s * 34 * z, o.gy - 34 * z, 150 * z, col, .62 * Math.max(.45, a), .8); disc(o.x - s * 40 * z, o.gy + 4, 90 * z, o.fl ? "#3a70ff" : "#ff3428", .30 * a, .4); } }
   /* chasing police still out of view light the edge of the picture they come from */
   if (S.chase) for (const o of S.cops){ if (o.wreck) continue; const x = q.playerX + (o.dist - q.dist) * ppm; if (x > -10 || x < -900) continue; const f = Math.floor(now * 5 + o.phase) % 2; disc(-20, roadY0 - 26 * z, 150 * z, f ? "#ff3428" : "#3a70ff", .6 * n * (1 + x / 900), .9); }
+  const part = onBike() ? .6 / Math.max(1, (PXL.ex || []).length) : 1;      /* a bike's pipes end side by side: one small fire, not one for each */
   if (flame) for (const [x, y, dx, dy] of PXL.ex || [[-.5, -.08, -1, 0]]){ const px = hero.x + (x + dx * .22) * hero.L;   /* backfire: at each pipe, and on the road below it */
-    disc(px, hero.gy + (y + dy * .14) * hero.L, hero.L * .62, "#ffa04a", .95 * EXF.glow(), .8); disc(px, hero.gy + 2, hero.L * .95, "#ff9a40", .95 * EXF.glow() * Math.max(.3, 1 + y * 1.6), .45); }
+    disc(px, hero.gy + (y + dy * .14) * hero.L, hero.L * .62, "#ffa04a", .95 * part * EXF.glow(), .8); disc(px, hero.gy + 2, hero.L * .95, "#ff9a40", .95 * part * EXF.glow() * Math.max(.3, 1 + y * 1.6), .45); }
   if (window.BURN) BURN.pools(disc, q, n, z);
   if (fire !== null) disc(fire, top - 30 * z, (170 + 14 * Math.sin(now * 13) + 10 * Math.sin(now * 7.7)) * z, "#ff8c32", .8 * n, .8);
   if (S.chase && S.wanted > 3) disc(q.playerX, hero.gy, hero.L * 1.1, "#f4f0dc", .75 * n, .34);           /* the helicopter's searchlight */

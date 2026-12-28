@@ -39,6 +39,9 @@ const SAMPLE_VOICES = {
   w16:   { anchors:anchorsFor(750,6800), db:0.6, bodyHz:180, inHz:440 },
   vtwin: { anchors:anchorsFor(850,5700), db:1.0, bodyHz:175, inHz:420 },
   sb4:   { anchors:anchorsFor(1300,13200), db:-0.6, bodyHz:270, inHz:980 },
+  mv4:   { anchors:anchorsFor(1300,12800), db:-0.2, bodyHz:235, inHz:900 },
+  hf4:   { anchors:anchorsFor(1100,10800), db:-0.2, bodyHz:225, inHz:820 },
+  mt3:   { anchors:anchorsFor(900,8300), db:0.8, bodyHz:180, inHz:480 },
   rot4:  { anchors:anchorsFor(1250,9300), db:-0.8, bodyHz:245, inHz:860 },
   dslv8: { anchors:anchorsFor(650,3800), db:-0.2, bodyHz:150, inHz:310 },
   ev:    { anchors:[1500,2700,4500,7200,10800],             db:-1.0, bodyHz:260, inHz:1200 }
