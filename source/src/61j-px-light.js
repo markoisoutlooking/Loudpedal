@@ -70,6 +70,8 @@ function pxlCars(q){
 /* shadows on the road, thrown away from the sun or from the nearest lamp */
 function pxlShadows(c, cond, q){
   const sun = PWS.sun(q.E, q.V), night = PXL.n > .3;
+  /* in the air the car takes no dark along (o.ground in 65): what is left on the road is wide, thin and gone at about two metres */
+  { const h = PXL.cars[PXL.cars.length - 1], up = h && h.hero ? h.air / (q.ppm * .7) : 0; if (up > .05 && up < 2.2) for (let i = 0; i < 4; i++){ const w = h.L * (.92 + up * .12 - i * .11); c.fillStyle = "rgba(5,7,14," + (.17 * (1 - up / 2.2)).toFixed(3) + ")"; c.fillRect(Math.round(h.x - w / 2), Math.round(h.gy - 4 + i), Math.round(w), 8 - i * 2); } }
   if (!sun && !night) return;
   const lay = (o, lean, len, a) => { a = Math.round(a * (o.fade === undefined ? 1 : o.fade) * 20) / 20; if (a < .04) return; const h = Math.max(4, Math.round(o.L * len)), w = o.L * .94; c.fillStyle = "rgba(5,7,18," + a + ")";
     const st = 1, home = document.body.classList.contains('ui-home');
@@ -120,7 +122,8 @@ function pxLightWorld(c, q){
   for (const o of lamps){ const fl = o.k === "flood", w = (fl ? 250 : o.low ? 150 : 200) * z, ry = Math.round(roadH * (fl ? 1.35 : 1.12)), gy = o.gy;
     put("p", w, ry, o.col, pxlRound, o.x - w / 2, gy - ry * .16, .95 * o.a);                    /* pool over verge and road */
     const ch = gy - o.y + 6 * z; put("c", w * .74, ch, o.col, pxlCone, o.x - w * .37, o.y, o.a);   /* light falling through the air */
-    disc(o.x, o.y, (fl ? 40 : 24) * z, o.col, .55 * o.a); }
+    if (cond === "fog"){ disc(o.x, o.y, (fl ? 66 : 46) * z, o.col, .16 * o.a); disc(o.x, o.y, (fl ? 34 : 18) * z, o.col, .42 * o.a); }      /* fog glows around a lamp */
+    else disc(o.x, o.y, (fl ? 40 : 24) * z, o.col, .55 * o.a); }
   for (const o of glow){ if (o.k === "shop"){ const w = pxlStep(o.w * 1.25, 8); put("s", w, pxlStep(roadH * .8, 4), o.col, (u, v) => { const d = Math.abs(u - .5) * 2 / (.72 + v * .28); return d >= 1 ? 0 : (1 - d * d * d) * (1 - v) * .62; }, o.x + o.w / 2 - w / 2, o.gy - 2, o.a * .9); }
     else if (o.k === "neon"){ const p = .82 + .18 * Math.sin(now * 2.2 + o.x * .01) , fz = pxHash(Math.floor(now * 9) + Math.round((o.x + V.off) / 9)) > .96 ? .3 : 1; disc(o.x, o.y, 58 * z, o.col, .62 * o.a * p * fz); disc(o.x, o.gy + roadH * .28, 62 * z, o.col, .42 * o.a * p * fz, .38); }
     else if (o.k === "sign"){ disc(o.x, o.y, o.r || 46 * z, o.col, .40 * o.a, .7); disc(o.x, o.gy + 6 * z, 56 * z, o.col, .28 * o.a, .3); }
@@ -169,7 +172,7 @@ function pxlNature(c, q, E, V, n){
 
 /* the world may use smaller pixels than the frame the cars are drawn in: bring the lights over */
 function pxlToFrame(k){
-  for (const p of PXL.pts){ p.x /= k; p.r /= k; } for (const b of PXL.beams){ b.x /= k; b.len /= k; } for (const o of PXL.cars){ o.x /= k; o.gy /= k; o.L /= k; }
+  for (const p of PXL.pts){ p.x /= k; p.r /= k; } for (const b of PXL.beams){ b.x /= k; b.len /= k; } for (const o of PXL.cars){ o.x /= k; o.gy /= k; o.L /= k; if (o.air) o.air /= k; }
 }
 /* light on a car at screen x: [brightness 0..1, tint r, g, b, tint strength] */
 function pxlAt(x, lat, hero, base, self){
@@ -186,6 +189,7 @@ function pxlShade(g, D, ox, w, h, L, n, lat, hero, me){
       if (was.t){ g.fillStyle = "rgba(" + was.c + "," + (was.t * .38).toFixed(3) + ")"; g.fillRect(from, 0, i - from, h); } }
     if (!was || was.id !== now){ from = i; was = { id:now, a, t, c:q ? [q[1] | 0, q[2] | 0, q[3] | 0].join() : "" }; } }
   if (PXL.air){ g.fillStyle = "rgba(" + PXL.air + ")"; g.fillRect(0, 0, w, h); }
+  if (PXL.dusk && n < .9 && S.mode !== "tunnel"){ const v = g.createLinearGradient(w * .10, h * .30, w * .62, h * .86); v.addColorStop(0, "rgba(255,176,96,.34)"); v.addColorStop(.55, "rgba(255,150,84,.10)"); v.addColorStop(1, "rgba(255,150,84,0)"); g.fillStyle = v; g.fillRect(0, 0, w, h); }      /* the low sun stands on the left (pwSunX): roof and tail take its color */
   /* light from above lands on the roof and the hood: the flanks and sills keep more of the dark */
   { const v = g.createLinearGradient(0, h * .48, 0, h * .92); v.addColorStop(0, "rgba(7,11,30,0)"); v.addColorStop(1, "rgba(7,11,30," + (.30 * n).toFixed(3) + ")"); g.fillStyle = v; g.fillRect(0, Math.floor(h * .48), w, h); }
   g.globalCompositeOperation = "source-over";
@@ -218,7 +222,7 @@ pxCarFine = function(c, x, gy, L, style, color, o){
   let P = PXL.pool[PXL.used]; if (!P) P = PXL.pool[PXL.used] = document.createElement("canvas"); PXL.used = Math.min(PXL.used + 1, 23);
   if (P.width < w * D || P.height < h * D){ P.width = pxlStep(w * D + 31, 32); P.height = pxlStep(h * D + 31, 32); }
   const g = P.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w * D, h * D); g.imageSmoothingEnabled = false; g.setTransform(D, 0, 0, D, 0, 0);
-  const lit = o.lights, r = pxCarFineRaw(g, x - ox, gy - oy, L, style, color, dark && o.flame ? Object.assign({}, o, { flame:false }) : o), me = PXL.cars.find(q => Math.abs(q.x - mid) < 3 && Math.abs(q.gy - gy) < 4) || null, hero = !!(me && me.hero), lat = me ? me.lat : 0;
+  const lit = o.lights, r = pxCarFineRaw(g, x - ox, gy - oy, L, style, color, dark && o.flame ? Object.assign({}, o, { flame:false }) : o), me = PXL.cars.find(q => Math.abs(q.x - mid) < 3 && Math.abs(q.gy - (q.air || 0) - gy) < 4) || null, hero = !!(me && me.hero), lat = me ? me.lat : 0;
   if (dark) pxlShade(g, D, ox, w, h, L, n, lat, hero, me);
   g.globalCompositeOperation = "source-over";
   /* its reflection in the wet road, in strips that shiver */
