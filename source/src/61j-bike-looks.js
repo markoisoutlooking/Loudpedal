@@ -66,7 +66,7 @@ const crook = (g, d, k) => d > 2 ? moved(g, p => { const u = clamp((p[0] - .62) 
 /* the parts every sport bike has: arm, chain, engine, beams, shock, cooler, pipes, footrest */
 function chassis(g, P, D, o){
   const { d, m } = hurt(D), A = [0, .325]; g.tag("far"); front(g, d, HEAD, SB).part("back").z(-.10, .02).tube([1.37, .33], [1.17, .86], .05, DARK);
-  g.tag("arm").part("arm").z(.115, .022, 1).poly(S("M-.075 .345 C-.05 .372 -.01 .375 .03 .372 C.14 .43 .24 .505 .36 .528 L.54 .492 L.58 .40 L.50 .345 C.36 .335 .20 .315 .04 .283 L-.06 .29 Z"), o.arm || ALU); g.skin().poly(S("M.17 .40 C.25 .455 .32 .485 .385 .49 L.455 .455 L.43 .395 L.25 .368 Z"), BLACK); g.poly(S("M-.02 .37 C.10 .42 .24 .51 .36 .524 L.36 .512 C.24 .49 .10 .40 -.01 .358 Z"), ["#ffffff"], { plain:1 }); g.poly([[-.055,.338],[.055,.338],[.055,.312],[-.055,.312]], BLACK); g.z(.13, .02, 1).disc(A, .036, STEEL); g.skin().disc(A, .017, BLACK);
+  g.tag("arm").part("arm").z(.115, .022, 1).poly(S("M-.075 .345 C-.05 .372 -.01 .375 .03 .372 C.14 .43 .24 .505 .36 .528 L.54 .492 L.58 .40 L.50 .345 C.36 .335 .20 .315 .04 .283 L-.06 .29 Z"), o.arm || ALU); g.skin().poly(S("M.17 .40 C.25 .455 .32 .485 .385 .49 L.455 .455 L.43 .395 L.25 .368 Z"), BLACK); g.poly(S("M.035 .370 C.145 .425 .245 .500 .36 .522 L.36 .509 C.25 .487 .155 .410 .055 .366 Z"), ["#ffffff"], { plain:1 }); g.poly([[-.055,.338],[.055,.338],[.055,.312],[-.055,.312]], BLACK); g.z(.13, .02, 1).disc(A, .036, STEEL); g.skin().disc(A, .017, BLACK);
   if (o.hugger !== 0) g.z(0, .095).poly(S("M-.18 .615 C-.10 .675 .06 .69 .17 .655 C.27 .62 .33 .56 .345 .50 L.32 .49 C.29 .555 .22 .60 .12 .635 C.02 .655 -.10 .64 -.165 .595 Z"), CARB);
   g.tag("fill").part("main").z(0, .12).poly(S("M.50 .32 L.53 .62 L.74 .70 L1.02 .70 L1.02 .30 L.90 .22 L.60 .22 Z"), ["#1b1f25","#101318"]);
   g.tag("frame").z(0, .05).tube([.455, .655], [.50, .40], .052, ["#ffd96a","#e0a51c","#8a5a08"]); for (let i = 0; i < 5; i++) g.tube([.43 + i * .009, .625 - i * .038], [.488 + i * .009, .61 - i * .038], .013, ["#ff7a66","#d8342b","#8c1812"]);
@@ -74,12 +74,12 @@ function chassis(g, P, D, o){
   g.tag("engine").z(0, .165); engine(g, BIKES.engineOf(D, this.eng), this.engAt);
   /* four pipes round the front into one under the engine */
   g.tag("pipes").z(.09, .045); for (let i = 0; i < 4; i++) g.path(g.bez([.955 + i * .012, .575 + i * .010], [1.09 + i * .018, .52], [1.09 + i * .012, .19 - i * .008], [.90, .17]), .036, o.pipe || TI);
-  g.path(g.bez([.93, .168], [.80, .145], [.68, .16], [.56, .20]), .055, o.pipe || TI);
+  g.path(g.bez([.93, .176], [.80, .160], [.68, .17], [.56, .205]), .055, o.pipe || TI);
   /* two beams round the engine */
   g.tag("frame").z(0, .175).poly(S("M1.155 .915 L1.21 .86 L1.20 .795 C1.08 .745 .86 .685 .715 .575 C.68 .52 .665 .43 .655 .355 L.545 .345 C.53 .44 .53 .53 .56 .60 C.64 .72 .86 .80 .96 .865 Z"), o.frame || ALU); g.skin().poly(S("M1.10 .80 C.98 .76 .84 .70 .73 .62 L.72 .645 C.83 .73 .99 .785 1.09 .825 Z"), o.frameIn || ["#6b7683","#3d4651"], { plain:1 }); g.disc([1.165, .85], .034, STEEL); g.disc([1.165, .85], .016, DARK); [[.59,.385],[.61,.50],[.95,.775]].forEach(p => { g.disc(p, .013, STEEL); g.disc(p, .006, BLACK); });
   if (o.tubes !== 0){ g.z(0, .11).tube([.60, .70], [.10, .90], .028, o.sub || DARK); g.tube([.56, .60], [.18, .87], .022, o.sub || DARK); }
   /* the cooler, bent and leaking when it was hit */
-  g.tag("cooler"); const bend = d > 2 ? p => [p[0] - .055 * Math.sin((p[1] - .30) * 7), p[1]] : p => p, C = moved(g, bend); C.z(0, .16).poly([[1.075,.735],[1.165,.715],[1.145,.33],[1.06,.32]], DARK); for (let i = 0; i < 14; i++) C.tube([1.082 - i * .0008, .35 + i * .027], [1.147 + i * .0012, .352 + i * .0265], .008, ["#a9b4bf","#5d6874"], { plain:1 });
+  g.tag("cooler"); const bend = d > 2 ? p => [p[0] - .055 * Math.sin((p[1] - .30) * 7), p[1]] : p => p, C = moved(g, bend); C.z(0, g.rail ? .135 : .16).poly([[1.075,.735],[1.165,.715],[1.145,.33],[1.06,.32]], DARK); for (let i = 0; i < 14; i++) C.tube([1.082 - i * .0008, .35 + i * .027], [1.147 + i * .0012, .352 + i * .0265], .008, ["#a9b4bf","#5d6874"], { plain:1 });
   if (d > 1) g.z(.16, .02).path(g.bez([1.10, .70], [1.06, .62], [1.13, .56], [1.08, .47]), .016, BLACK);
   /* footrest */
   g.tag("frame").z(.17, .015, 1).poly(S("M.43 .50 L.50 .52 L.545 .43 L.48 .385 L.40 .39 L.385 .41 L.44 .425 Z"), ALU); if (m < 1) g.z(.21, .03, 1).tube([.385,.395], [.475,.395], .022, BLACK); else g.z(.17, .02, 1).tube([.40, .395], [.40, m > 1 ? .375 : .43], .024, ["#d5dbe1","#7c8794"]);
