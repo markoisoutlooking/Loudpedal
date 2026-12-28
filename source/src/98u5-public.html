@@ -12,30 +12,39 @@
 (function(){
 "use strict";
 var L = window.LIFE; if (!L || typeof PWS !== "object") return; var P = PWS.P, pwBiome = PWS.biome;
-var H = function(a, b){ return pxHash(a * 7.31 + b * 3.17 + .5); }, UM = [21,20,3,9,12,16,18,23,27,32], JOG = [4,17,24,26,30,40], CR = [0,8,12,17,20,21,25,30,32,36];
+var H = function(a, b){ return pxHash(a * 7.31 + b * 3.17 + .5); }, UM = [21,20,3,9,12,16,18,23,27,32], JOG = [4,17,24,26,30,40], KIDS = [42,43,44,45], ALL = [], OFF = [], CR = [0,8,12,17,20,21,25,30,32,36];
 var FAN = [4,17,12,25,30,33,24,28,1,3,5,6,13,14,18,19,26,29,31,36,38,40,42,44], SET = [["film","cheer","talk"],["point","clap","idle"],["fist","film","phone"],["jump","talk","clap"],["groan","cheer","lean"],["wave","film","idle"]];
+for (var a0 = 0; a0 < 42; a0++){ ALL.push(a0); if (CR.indexOf(a0) < 0) OFF.push(a0); }
+/* in town the ten who can be seen crossing are kept for the crossings */
+function folk(){ return S.mode === "city" || S.mode === "taxi" || S.mode === "delivery" ? OFF : ALL; }
 L.cheer = 0; L.crowdHush = 0;
 /* how loud it is right now: speed, air, a slide, a rev, a win */
 function mood(){
   var v = Math.abs(S.speed || 0), w = 0, m = S.mode; if (m === "meet") w = Math.max((S.hype || 0) / 130, (S.rpm || 0) / 7600 > .72 ? .8 : 0); else { if (v > 13) w = .30 + Math.min(.35, (v - 13) / 60); if (S.airborne) w = 1; if (Math.abs(S.yaw || 0) > .22 && v > 8) w = Math.max(w, .85); if (S.raceDone && (S.racePos || 1) === 1) w = 1; if (m === "monster" && v > 4) w = Math.max(w, .6); if ((m === "drag" || m === "pinkslip") && window.STRIP) w = Math.max(w * .6, (STRIP.state.hype || 0)); }
   L.cheer += (w - L.cheer) * Math.min(1, L.dt * (w > L.cheer ? 3.2 : .55)); }
 function tone(j, t){ var wave = (t * 1.1) % 34, up = Math.abs(wave - j) < .8; return L.cheer + H(j, 5) * .28 - .10 > .72 || up && L.cheer > .06 ? "wild" : L.cheer + H(j, 6) * .3 - .12 > .34 ? "happy" : "calm"; }
-/* ---- the sidewalk ---- */
+/* ---- the sidewalk ----
+   Everybody has a pace of their own: they drift up to 2.5 m from the even step of their row, and the feet follow */
+function pace(h, t){ var w = .055 + (h * 31 % 1) * .03, f = h * 977; return { m:2.5 * Math.sin(w * t + f), v:2.5 * w * Math.cos(w * t + f) }; }
+var DOG = 0;
 var RUN = [[1.25, 10.5, 1, 0, .72], [1.12, 12.5, -1, 3, .66], [1.55, 41, 1, 5, .8], [3.1, 97, -1, 6, .7]];
 L.flow = function(c, E, V, y0, gy, off){
   if (!L.has("s0_walk")) return; var s = E.ppm * .88, t = V.now, mL = off / E.ppm - 2, mR = (off + E.VW) / E.ppm + 2, wet = E.wet, nt = E.G.lit > .5, n = 0, cap = 11;
   for (var q = 0; q < RUN.length; q++){ var R = RUN[q], sh = t * R[0] * R[2]; for (var i = Math.ceil((mL - sh - 13) / R[1]) - 1; i * R[1] + sh < mR + 13; i++){
-    var h = H(i, q * 11 + 1); if (h > R[4] * (nt ? .7 : 1) * (wet ? .75 : 1)) continue; var m = i * R[1] + H(i, q * 11 + 2) * R[1] * .55 + sh; var W = window.PEOPLE ? PEOPLE.walker(q + "_" + i, m, R[2], R[0] * R[2]) : { m:m }; m = W.m; if (m < mL || m > mR || n >= cap) continue; var b = pwBiome(E, m); if (b.side.indexOf(P.people) < 0 || V.clear && V.clear(m) && q !== 0 && !window.CROSSROAD) continue;
-    var w = Math.floor(H(i, q * 11 + 3) * 42), k, sp = 1, y = y0 + gy(m * E.ppm) + R[3] * E.z, x = m * E.ppm - off, o = { night:nt, flip:R[2] < 0 };
-    if (q === 3){ if (wet) continue; w = JOG[w % 6]; k = "s" + w + "_jog"; sp = 1.05; } else if (wet){ w = UM[w % 10]; k = "s" + w + "_rain"; } else k = "s" + w + "_walk";
-    if (W.held){ var fl = W.look < 0, kk = W.film && L.has("f" + w + "_film") ? "f" + w + "_film" : W.away && L.has("s" + w + "_away") ? "s" + w + "_away" : "s" + w + "_two"; if (!L.has(kk)) kk = k; n++; L.draw(c, kk, kk === k ? 0 : L.at(kk, t * (W.away ? 1.7 : 1) + h * 9), x, y - W.step * s, s, { night:nt, flip:fl, dy:W.hop * s }); continue; }
-    n++; L.draw(c, k, L.at(k, t * sp * R[0] / (q === 3 ? 3 : 1.25) + h * 9), x, y, s, o); if (q === 3 || wet) continue;
-    if (h * 97 % 1 < .13){ var d = "dog" + Math.floor(h * 971 % 4), dx = R[2] * 1.25 * s; c.strokeStyle = "rgba(20,22,28,.8)"; c.lineWidth = Math.max(.6, s * .022); c.beginPath(); c.moveTo(x + R[2] * .22 * s, y - .82 * s); c.quadraticCurveTo(x + dx * .5, y - .42 * s, x + dx + R[2] * .25 * s, y - .52 * s); c.stroke(); L.draw(c, d, L.at(d, t * R[0] / 1.2 + h), x + dx, y + 1, s, { night:nt, flip:R[2] < 0, wide:2 }); }
-    else if (h * 53 % 1 < .15){ var kid = "s" + (42 + Math.floor(h * 631 % 4)) + "_walk"; L.draw(c, kid, L.at(kid, t * 1.3 + h * 5), x - R[2] * .72 * s, y + 1, s, o); } } } };
+    var h = H(i, q * 11 + 1); if (h > R[4] * (nt ? .7 : 1) * (wet ? .75 : 1)) continue; var pc = q === 3 ? { m:0, v:0 } : pace(h, t), m = i * R[1] + H(i, q * 11 + 2) * R[1] * .55 + sh + pc.m; var W = window.PEOPLE ? PEOPLE.walker(q + "_" + i, m, R[2], R[0] * R[2] + pc.v) : { m:m }; m = W.m; if (m < mL - 4 || m > mR + 11) continue; var seen = m >= mL && m <= mR; if (seen && n >= cap) continue; var b = pwBiome(E, m); if (b.side.indexOf(P.people) < 0 || V.clear && V.clear(m) && q !== 0 && !window.CROSSROAD) continue;
+    if (q === 3 && wet) continue;
+    /* cast a little before they come into view, so their clothes are ready */
+    var who = L.cast(q + "_" + i, q === 3 ? JOG : wet ? UM : folk()), w = who.b, k, sp = 1, y = y0 + gy(m * E.ppm) + R[3] * E.z, x = m * E.ppm - off, o = { night:nt, flip:R[2] < 0, who:who };
+    if (q === 3){ k = "s" + w + "_jog"; sp = 1.05; } else k = "s" + w + (wet ? "_rain" : "_walk");
+    if (!seen){ L.paint(k, who.look, nt, true); continue; }
+    if (W.held){ var fl = W.look < 0, kk = W.film && L.has("f" + w + "_film") ? "f" + w + "_film" : W.away && L.has("s" + w + "_away") ? "s" + w + "_away" : "s" + w + "_two"; if (!L.has(kk)) kk = k; n++; L.draw(c, kk, kk === k ? 0 : L.at(kk, t * (W.away ? 1.7 : 1) + h * 9), x, y - W.step * s, s, { night:nt, flip:fl, dy:W.hop * s, who:who }) || L.draw(c, k, 0, x, y - W.step * s, s, { night:nt, flip:fl, dy:W.hop * s, who:who }); continue; }
+    n++; L.draw(c, k, L.at(k, sp * (t * R[0] + pc.m * R[2]) / (q === 3 ? 3 : 1.25) / who.h + h * 9), x, y, s, o); if (q === 3 || wet) continue;
+    if (h * 97 % 1 < .13){ if (who.dog === undefined) who.dog = DOG++ % 4; var d = "dog" + who.dog, dx = R[2] * 1.25 * s; c.strokeStyle = "rgba(20,22,28,.8)"; c.lineWidth = Math.max(.6, s * .022); c.beginPath(); c.moveTo(x + R[2] * .22 * s, y - .82 * s); c.quadraticCurveTo(x + dx * .5, y - .42 * s, x + dx + R[2] * .25 * s, y - .52 * s); c.stroke(); L.draw(c, d, L.at(d, t * R[0] / 1.2 + h), x + dx, y + 1, s, { night:nt, flip:R[2] < 0, wide:2 }); }
+    else if (h * 53 % 1 < .15){ var kw = L.cast("k" + q + "_" + i, KIDS), kid = "s" + kw.b + "_walk"; L.draw(c, kid, L.at(kid, (t * R[0] + pc.m * R[2]) / .96 + h * 5), x - R[2] * .72 * s, y + 1, s, { night:nt, flip:R[2] < 0, who:kw }); } } } };
 /* one place where people stand: two who talk, one with a phone */
 function spot(c, E, l, x, y, k, t){
-  if (!L.has("s0_two")) return; var s = l === 4 ? E.ppm * .88 : E.s[l], nt = E.G.lit > .5; if (E.wet && H(k, 3) < .6) return; var n = H(k, 4) < .55 ? 2 : 1, a = Math.floor(H(k, 5) * 42);
-  for (var i = 0; i < n; i++){ var w = (a + i * 13) % 42, q = "s" + w + "_two"; L.draw(c, q, L.at(q, t + i * .9 + k), x + (n > 1 ? (i ? .42 : -.42) : 0) * s, y + i, s, { night:nt, flip:i === 0 && n > 1 ? !(w % 3) : !!(w % 3) }); } if (n === 1 && H(k, 8) < .3){ var d = "dog" + (k & 3); L.draw(c, d, 2, x + .8 * s, y + 1, s, { night:nt, wide:2 }); } }
+  if (!L.has("s0_two")) return; var s = l === 4 ? E.ppm * .88 : E.s[l], nt = E.G.lit > .5; if (E.wet && H(k, 3) < .6) return; var n = H(k, 4) < .55 ? 2 : 1;
+  for (var i = 0; i < n; i++){ var who = L.cast("p" + l + "_" + k + "_" + i, folk()), w = who.b, q = "s" + w + "_two"; L.draw(c, q, L.at(q, t + i * .9 + k), x + (n > 1 ? (i ? .42 : -.42) : 0) * s, y + i, s, { night:nt, flip:i === 0 && n > 1 ? !(w % 3) : !!(w % 3), who:who }); } if (n === 1 && H(k, 8) < .3){ var d = "dog" + (k & 3); L.draw(c, d, 2, x + .8 * s, y + 1, s, { night:nt, wide:2 }); } }
 /* a group behind the fence */
 function group(c, E, l, x, y, k, t){ if (!L.has("fans0_calm")) return; var s = (l === 4 ? E.ppm * .88 : E.s[l] * 1.08), v = Math.floor(H(k, 21) * 6), q = "fans" + v + "_" + (tone(k * 3 % 17, t) === "calm" ? "calm" : "happy"); L.draw(c, q, L.at(q, t + k * .37), x, y, s, { night:E.G.lit > .5, flip:!!(k & 1), s:64 / 44, wide:.1 }); }
 /* one bay of the stand is 6 m with the stairs in the middle, so people sit from stairs to stairs */
@@ -45,7 +54,7 @@ P.stand.anim = function(c, E, l, x, y, k, t){
   for (var j = -1; j < 5; j++){ var cx = x - w / 2 + (6 * j + 6) * s, m = tone(j + 1 + (k & 3) * 5, t), v = ((j + k * 3) % 3 + 3) % 3, q = "stand" + v + "_" + m; if (cx + 3 * s < -4 || cx - 3 * s > E.VW + 4) continue; if (!L.draw(c, q, L.at(q, t + j * .23 + k), cx, y, s, { night:nt, noShade:true, s:64 / 30 })) L.draw(c, "stand" + v + "_calm", 0, cx, y, s, { night:nt, noShade:true, s:64 / 30 }); }
   c.restore(); if (nt || L.cheer > .4) for (var i = 0; i < 12; i++) if (H(i, Math.floor(t * 5 + i * .3) + k) < .10){ c.fillStyle = "rgba(235,245,255,.95)"; var fx = x - w / 2 + H(i, 31 + Math.floor(t * 2.5)) * w, fy = y - (2.6 + H(i, 47) * 5.6) * s; c.fillRect(fx - 1, fy - 1, 3, 3); } };
 /* people behind the tape at the rally, and the marshal at the post */
-function fan(c, n, x, y, s, t, nt, near){ var j = n % 24, w = FAN[j], a = SET[j % 6], q = "f" + w + "_" + (near ? a[Math.floor(H(n, 3) * 2)] : L.cheer > .3 && H(n, 2) < .6 ? a[1] : a[2]); return L.draw(c, q, L.at(q, t + H(n, 7) * 6), x, y, s, { night:nt, flip:!!(n & 1) }); }
+function fan(c, n, x, y, s, t, nt, near){ var who = L.cast("f" + n, FAN), w = who.b, j = FAN.indexOf(w), a = SET[j % 6], q = "f" + w + "_" + (near ? a[Math.floor(H(n, 3) * 2)] : L.cheer > .3 && H(n, 2) < .6 ? a[1] : a[2]); return L.draw(c, q, L.at(q, t + H(n, 7) * 6), x, y, s, { night:nt, flip:!!(n & 1), who:who }); }
 function tape(c, E, l, x, y, k, t){ if (!L.has("f4_film")) return; var z = E.z, s = E.ppm * .86, d = Math.abs(x - E.VW * .4), near = d < E.VW * .45 && Math.abs(S.speed || 0) > 6, n = 5; for (var i = 0; i < n; i++) fan(c, Math.abs(k * 5 + i * 7), x + (i - 2) * 17 * z, y - 3 - (i & 1) * 3, s, t, E.G.lit > .5, near); for (i = 0; i < 16; i++){ var X = x - 40 * z + i * 5 * z; c.fillStyle = i & 1 ? "#c2403a" : "#eceae2"; c.fillRect(X, y - 13 * z + Math.sin((X - x) / (40 * z) * 3 + t * 3) * 1.5, 5 * z + 1, 3 * z); } }
 function marshal(c, E, l, x, y, k, t){ if (!L.has("marshal1_flag")) return; var near = Math.abs(x - E.VW * .4) < E.VW * .6 && Math.abs(S.speed || 0) > 3, q = near ? (k & 1 ? "marshal1_flag" : "marshal2_flag") : "marshal1_idle"; L.draw(c, q, L.at(q, t + k), x + 24 * E.z, y + 1, E.ppm * .88, { night:E.G.lit > .5 }); }
 P.people.anim = spot; P.crowd.anim = group; P.tape.anim = tape; P.marsh.anim = marshal;
@@ -53,21 +62,22 @@ L.live = function(m){ return m === "crowd" ? L.pack("fans") : L.pack("street"); 
 /* ---- crossing the street ----
    v.side: seen from the side (rear camera). A picture that is still being unpacked: the last one of the same person.
    No pictures at all yet: the painted puppet of the shops walks for them, never a figure of blocks */
-function id(p){ return "s" + CR[Math.floor((p.phase || 0) * 7919) % 10] + "_"; }
+var PN = 0; function who(p){ return L.cast(p.key || (p.key = "c" + ++PN), CR); }
+function id(p){ return "s" + who(p).b + "_"; }
 L.ped = function(c, x, y, p, ppm, v, run){
   var t = S.time || v.now, go = p.state === "cross" && !p.still, up = (p.to || 0) < p.lat, dy = p.jump ? Math.sin(Math.min(1, p.jt / .5) * Math.PI) * .30 * ppm : 0, k = id(p) + (!go ? "two" : v.side ? "walk" : up ? "away" : "to");
-  if (L.ready(k)) p.pic = k; else if (p.pic && L.ready(p.pic)) k = p.pic; else return puppet(c, x, y - dy, p, ppm, t, go, up);
-  return L.draw(c, k, L.at(k, t * (run ? 1.9 : 1) + p.phase), x, y, ppm, { night:v.night, dy:dy, flip:!!v.side && go && up }); };
+  var wh = who(p); if (L.ready(k) && L.paint(k, wh.look, v.night)) p.pic = k; else if (p.pic && L.ready(p.pic) && L.paint(p.pic, wh.look, v.night)) k = p.pic; else return L.ready(k) || puppet(c, x, y - dy, p, ppm, t, go, up);
+  return L.draw(c, k, L.at(k, t * (run ? 1.9 : 1) + p.phase), x, y, ppm, { night:v.night, dy:dy, flip:!!v.side && go && up, who:wh }); };
 function puppet(c, x, y, p, ppm, t, go, up){
   if (typeof rsPuppet !== "function" || !window.SHOP_ROOM || !SHOP_ROOM.atlas()) return false; c.fillStyle = "rgba(6,8,12,.30)"; c.beginPath(); c.ellipse(x, y, .24 * ppm, .06 * ppm, 0, 0, 7); c.fill();
-  return rsPuppet(c, x, y, 1.72 * ppm / 100, { dir:up ? -1 : 1, walk:go ? t * 1.1 + p.phase : undefined }, p.man || (p.man = { who:["street", "old", "driver"][Math.floor(p.phase * 7919) % 3] }), t); }
+  return rsPuppet(c, x, y, 1.72 * ppm / 100, { dir:up ? -1 : 1, walk:go ? t * 1.1 + p.phase : undefined }, p.man || (p.man = { who:["street", "old", "walker"][Math.floor(p.phase * 7919) % 3] }), t); }
 /* unpack the pictures of the people ahead before they come into view */
-L.on(function(layer){ if (layer === "back") (S.peds || []).forEach(function(p){ if (Math.abs(p.dist - S.distance) < 140){ var b = id(p); L.want(b + "two", b + "to", b + "away"); } }); });
+L.on(function(layer, c, v){ if (layer === "back") (S.peds || []).forEach(function(p){ if (Math.abs(p.dist - S.distance) < 140){ var b = id(p), q = b + (p.state === "cross" ? (p.to || 0) < p.lat ? "away" : "to" : "two"); L.want(b + "two", b + "to", b + "away"); if (L.ready(q)) L.paint(q, who(p).look, v.night, true); } }); });
 /* ---- the car meet ---- */
 var flash = 0;
 L.on(function(layer, c, v, hero){
   if (layer === "back"){ mood(); if (S.mode !== "meet" || !L.has("f4_film")) return; var t = L.t, g = v.roadY0 - v.top + v.ppm * .10, m0 = v.dist + (-60 - v.playerX) / v.ppm, m1 = v.dist + (v.VW + 60 - v.playerX) / v.ppm, loud = (S.rpm || 0) > 4200 || L.cheer > .45;
-    for (var k = Math.floor((m0 - 5.7) / 7.4); k * 7.4 + 5.7 < m1; k++){ var x = v.onX(k * 7.4 + 5.7), n = 2 + Math.floor(H(k, 41) * 2); for (var i = 0; i < n; i++) fan(c, Math.abs(k * 5 + i * 11 + 3), x + (i - (n - 1) / 2) * .78 * v.ppm, g + (i & 1) * 2 - v.ppm * .12, v.ppm * .94, t, v.night, loud); if (H(k, 43) < .42) fan(c, Math.abs(k * 7 + 9), x + 2.2 * v.ppm, g + v.ppm * .26, v.ppm * .97, t, v.night, loud); }
+    for (var k = Math.floor((m0 - 5.7) / 7.4); k * 7.4 + 5.7 < m1; k++){ var x = v.onX(k * 7.4 + 5.7), n = 2 + Math.floor(H(k, 41) * 2); for (var i = 0; i < n; i++) fan(c, Math.abs(k * 5 + i * 11 + 3), x + (i - (n - 1) / 2) * .78 * v.ppm, g + (i & 1) * 2 - v.ppm * .12, v.ppm * .94, t, v.night, loud); if (H(k, 43) < .42) fan(c, 5000 + Math.abs(k * 7 + 9), x + 2.2 * v.ppm, g + v.ppm * .26, v.ppm * .97, t, v.night, loud); }
     if (L.has("photo_kneel")){ var fx = v.onX(S.distance + 7.4), fy = g + v.ppm * .34; L.draw(c, "photo_kneel", 0, fx, fy, v.ppm, { night:v.night, flip:true }); if (L.t > flash){ flash = L.t + 1.6 + Math.random() * 3; } var q = flash - L.t; if (q > 0 && q < .09){ c.fillStyle = "rgba(255,255,255,.95)"; var r = v.ppm * .3; c.fillRect(fx - r * 1.6, fy - r * 3.4 - .7, r * 2.2, 1.4); c.fillRect(fx - r * .5 - .7, fy - r * 4.4, 1.4, r * 2); c.globalAlpha = .18; c.beginPath(); c.arc(fx - r * .5, fy - r * 3.4, r * 2.4, 0, 7); c.fill(); c.globalAlpha = 1; } }
     return; }
 });

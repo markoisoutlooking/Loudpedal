@@ -5,7 +5,7 @@ body.glass-on:not(.ui-home):not(.on-dyno) #glassX{ display:block; }
 <script>
 /* =====================================================================
    WIPERS. S.wipe is 0 off, 1 slow, 2 fast; the switch is #hudWipe.
-   With the dashboard or the cockpit camera you look through a windshield:
+   With the dashboard or the cockpit camera of a car you look through a windshield:
    rain and snow collect on it and the blades clear it. The other cameras
    are outside the car: the same drops land on the camera, without blades.
    Drops are kept in a list (drops). They hit, sit, join up, run down and
@@ -53,14 +53,14 @@ function splash(n, kind){
 
 function frame(now){
   requestAnimationFrame(frame); var dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (bc.contains("ui-home") || S.uiPaused) return;
-  var glass = window.DASH && DASH.on() && !bc.contains("cd-clear") || bc.contains("rl-cock"), indoor = ["tunnel", "dyno", "mechanic", "meet"].indexOf(S.mode) >= 0, rain = indoor ? 0 : S.cond === "storm" ? 2 : S.cond === "rain" ? 1 : 0, snow = !indoor && S.cond === "snow", fall = rain || (snow ? .5 : 0), go = S.wipe && power();
+  var dash = window.DASH && DASH.on() && !bc.contains("cd-clear") || bc.contains("rl-cock"), glass = dash && !onBike(), indoor = ["tunnel", "dyno", "mechanic", "meet"].indexOf(S.mode) >= 0, rain = indoor ? 0 : S.cond === "storm" ? 2 : S.cond === "rain" ? 1 : 0, snow = !indoor && S.cond === "snow", fall = rain || (snow ? .5 : 0), go = S.wipe && power();
   /* the motor: slow waits between strokes, and a switched-off wiper finishes its stroke and parks */
   if (u > 0 || go && (wait -= dt) <= 0){ var u0 = u; u += dt / (S.wipe === 2 ? .85 : 1.35); if (Math.floor(u0 * 2) !== Math.floor(u * 2) || !u0) dispatchEvent(new CustomEvent("wiper", { detail:{ back:u >= .5, dry:!fall && !drops.length, fast:S.wipe === 2 } })); if (u >= 1){ u = go && S.wipe === 2 ? u - 1 : 0; wait = S.wipe === 2 ? 0 : fall > 1 ? .35 : 1.1; } }
   var show = fall > 0 || drops.length > 0 || glass && (u > 0 || S.wipe > 0); if (show !== bc.contains("glass-on")) bc.toggle("glass-on", show);
-  if (fall && glass && !S.wipe && !told && !onBike() && Math.abs(S.speed) > 3){ told = true; say(snow ? "Snow on the glass. The wipers are on the dash." : "Rain on the glass. The wipers are on the dash."); }
+  if (fall && glass && !S.wipe && !told && Math.abs(S.speed) > 3){ told = true; say(snow ? "Snow on the glass. The wipers are on the dash." : "Rain on the glass. The wipers are on the dash."); }
   if (!show){ if (S.mode === "dyno") drops = []; if (W && cv.offsetWidth) return; }
   var w = cv.offsetWidth, h = cv.offsetHeight; if (!w) return; if (w !== W || h !== H){ W = w; H = h; cv.width = w; cv.height = h; drops = []; }
-  var i, j, p, k = window.DASH && DASH.scale() || 1, v = Math.abs(S.speed || 0), dark = PX.dark && S.cond !== "rain" || S.cond === "storm"; py = glass ? H - (bc.contains("rl-cock") ? 112 : 84 * k) : H;
+  var i, j, p, k = window.DASH && DASH.scale() || 1, v = Math.abs(S.speed || 0), dark = PX.dark && S.cond !== "rain" || S.cond === "storm"; py = dash ? H - (bc.contains("rl-cock") ? 112 : 84 * k) : H;
   var L = Math.min(py * .98, W * .24), P = [W * .27, W * .55], a = angle();
   /* rain lands: harder in a storm and the faster you drive into it */
   if (fall){ due = Math.min(12, due + dt * W / 915 * (snow ? 16 : 26 * rain) * (1 + Math.min(1, v / 30))); while (due >= 1){ due--; var x = R() * W, y = R() * py, q = R(), r = snow ? 1 + (R() * 3 | 0) : q < .55 ? 1 : q < .82 ? 2 : q < .95 ? 3 : 4 + (R() * 3 | 0); if (atCar(x, y)){ if (R() < .55) continue; r = Math.min(r, 2); } land(x, y, r, snow ? "snow" : "water", !snow && r > 1); } }
