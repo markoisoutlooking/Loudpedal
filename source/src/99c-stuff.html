@@ -68,6 +68,8 @@ var FX = [], tick = 0;
 SOLID.add(function(LL){ for (var i = 0; i < FX.length; i++){ var q = FX[i], m = q.meta, b = q._sb || (q._sb = {}); b.o = q; b.k = "post"; b.hl = m.l * .8; b.hw = m.w * .8; b.m = 1e6; b.fixed = 1; b.dead = 1; b.quiet = 0; b.ghost = 0; LL.push(b); } });
 var FO = {}; function solidOf(q){ var o = FO[q.id]; if (!o || o.k !== q.k){ o = FO[q.id] = { dist:q.d, lat:q.lat, speed:0, k:q.k, meta:P[q.k][4] }; } return o; }
 function each(d0, d1, f){ for (var i = Math.floor(d0 / SL) - 1, j = Math.ceil(d1 / SL) + 1; i <= j; i++){ var q = API.at(i); if (!q) continue; if (!API.gone[q.id]) f(q); if (q.two !== undefined && !API.gone[q.id + "b"]) f(q.t2 || (q.t2 = { k:q.k, d:q.d, lat:q.two, id:q.id, b:1 })); } }
+/* somebody sliding along the road (39b): what they knock over, in kilos, and in solid what doesn't give */
+API.body = function(d, lat, hl, hw, v, lv, mass){ var r = { m:0, solid:[] }; if (!ready() || OFF[S.mode]) return r; each(d - hl - 1, d + hl + 1, function(q){ var h = meet(q, d, lat, hl, hw, v, lv, mass, 0); if (h === 2) r.solid.push({ d:q.d, lat:q.lat, l:P[q.k][4].l * .8, w:P[q.k][4].w * .8 }); else if (h && API.gone[q.b ? q.id + "b" : q.id]) r.m += P[q.k][4].m; }); return r; };
 API.step = function(dt){
   if (!ready() || S.replayActive || OFF[S.mode] === 1 && !LO.length) return; var B = BODIES[S.bodyIdx] || {}, hl = (B.len || 4.6) / 2, hw = (B.w || 1) * .205, ms = effMass(), air = S.airborne && (S.airY || 0) > .7, i, o, v = S.speed; tick++; FX.length = 0;
   if (!OFF[S.mode]){ if (!air && !S.pull) each(S.distance - hl - 2, S.distance + hl + 2, function(q){ var r = meet(q, S.distance, S.lat, hl + .05, hw + .01, S.wreck ? S.speed : v, S.latVel, ms, 1); if (r === 2) FX.push(solidOf(q)); });
