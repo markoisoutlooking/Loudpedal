@@ -1165,7 +1165,7 @@ const MODE_INFO = {
   tunnel:   "Rev it inside and listen to the echo.",
   police:   "Get away from them without crashing.",
   delivery: "Be quick, and don't damage the package.",
-  parking:  "Reverse into the green box on the map.",
+  get parking(){ return (PARK_AT() < 0 ? "Reverse" : "Ride") + " into the green box on the map."; },
   freeroam: "Go anywhere. Hit the ramps to jump.",
   dyno:     "Tap Run to measure the power.",
   rushhour: "Heavy traffic. Find the gaps and watch the brake lights.",
