@@ -70,7 +70,6 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   const slope = o.slopePitch || 0, pitch = Math.round(clamp(o.pitch || 0, -.035, .055) * L / 2) * 2 / L, cx = x + L / 2, hw = P3.T(s, "hw", 500) + (s.wz || 0);
   c.save(); if (fit !== 1){ c.translate(cx, gy); c.scale(fit, fit); c.translate(-cx, -gy); c.imageSmoothingEnabled = true; } if (slope){ c.translate(cx, gy); c.transform(1, slope, 0, 1, 0, 0); c.translate(-cx, -gy); }
   pxPlant(c, s, at, U, o.ground === undefined ? 1 : o.ground);
-  if (o.wet){ c.save(); c.globalAlpha = .14; c.fillStyle = color; for (let i = 0; i < 4; i++) c.fillRect(Math.round(x + L * (.06 + i * .03)), Math.round(gy + (3 + i * 2) * U), Math.round(L * (.86 - i * .1)), U); c.restore(); }
   const sag = o.flat && !o.off ? smSag(r, px, wr, wk, o) : null;      /* a burst tire: that corner stands on its rim (61o) */
   c.save(); if (sag) c.transform(1, sag.m, 0, 1, 0, -sag.m * sag.x);
   c.translate(cx, gy + bob); if (pitch) c.transform(1, -pitch, 0, 1, 0, 0); c.translate(-cx, -gy);

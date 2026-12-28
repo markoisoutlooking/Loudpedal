@@ -13,6 +13,7 @@
    ================================================================ */
 const PXL = { n:0, last:0, key:"", cars:[], pts:[], beams:[], spr:new Map(), pool:[], used:0, flash:0, cv:null, off:false };
 const PXL_DARK = { night:1, storm:.62, sunset:.42, rain:.40, fog:.36, snow:.14 };
+const PXL_AIR = { sunset:["255,132,74", .09], rain:["104,122,138", .20], storm:["66,82,102", .26], fog:["186,198,200", .16], snow:["190,208,234", .10] };      /* the color of the daylight on a car */
 const PXL_NATURE = new Set(["farm","pasture","lake","hamlet","woods","woodsDirt","moor","vine","trail","valley","alpine","parkway","heathdirt"]);
 const pxlRGB = h => pwHexRgb(h);
 
@@ -41,6 +42,7 @@ function pxlTick(cond, now){
   const key = m + S.cond, dt = Math.min(.1, Math.max(0, now - PXL.last)); PXL.last = now;
   if (PXL.key !== key && PXL.key.slice(0, m.length) !== m) PXL.n = want; PXL.key = key;
   PXL.n += (want - PXL.n) * (1 - Math.exp(-dt / .7)); if (Math.abs(want - PXL.n) < .004) PXL.n = want;
+  PXL.air = hall || m === "tunnel" && S.inTunnel ? null : PXL_AIR[cond]; PXL.wet = !PXL.air || cond !== "rain" && cond !== "storm" ? 0 : document.body.classList.contains("ui-home") ? 1 : wetFx.level(); PXL.now = now;
   PXL.flash = 0;                                                /* same strike as the weather code in 66 */
   if (cond === "storm" && !(m === "tunnel" && S.inTunnel)){ const cell = Math.floor(now * .7), f = now * .7 - cell; if (pxHash(cell) > .90 && f < .22) PXL.flash = 1 - f / .22; }
   /* a phone that cannot keep up gets the bigger map pixels back for the rest of the drive */
@@ -102,7 +104,7 @@ function pxLightWorld(c, q){
   if (fire !== null && fire > -200 && fire < VW + 200) PXL.pts.push({ x:fire, r:170 * z, k:.5 * n, c:[255,140,50] });
 
   /* --- unlit ground sinks a little, so the lit parts carry the picture --- */
-  { const y0 = Math.round(horizon), b = Math.max(3, Math.round(7 * z)); for (let i = 0; i < 10; i++){ c.fillStyle = "rgba(3,5,16," + (.026 * (i + 1) * n).toFixed(3) + ")"; c.fillRect(-6, y0 + i * b, VW + 12, i < 9 ? b : VH - y0 - i * b + 6); } }   /* in steps, or tall buildings show a line */
+  { const y0 = Math.round(horizon), b = Math.max(3, Math.round(7 * z)); for (let i = 0; i < 10; i++){ c.fillStyle = "rgba(3,5,16," + (.019 * (i + 1) * n).toFixed(3) + ")"; c.fillRect(-6, y0 + i * b, VW + 12, i < 9 ? b : VH - y0 - i * b + 6); } }   /* in steps, or tall buildings show a line */
   pxlShadows(c, cond, q);
 
   /* --- the light picture --- */
@@ -183,6 +185,7 @@ function pxlShade(g, D, ox, w, h, L, n, lat, hero, me){
     if (was && was.id !== now){ if (was.a){ g.fillStyle = warm ? "rgba(46,18,34," + was.a.toFixed(3) + ")" : "rgba(7,11,30," + was.a.toFixed(3) + ")"; g.fillRect(from, 0, i - from, h); }
       if (was.t){ g.fillStyle = "rgba(" + was.c + "," + (was.t * .38).toFixed(3) + ")"; g.fillRect(from, 0, i - from, h); } }
     if (!was || was.id !== now){ from = i; was = { id:now, a, t, c:q ? [q[1] | 0, q[2] | 0, q[3] | 0].join() : "" }; } }
+  if (PXL.air){ g.fillStyle = "rgba(" + PXL.air + ")"; g.fillRect(0, 0, w, h); }
   /* light from above lands on the roof and the hood: the flanks and sills keep more of the dark */
   { const v = g.createLinearGradient(0, h * .48, 0, h * .92); v.addColorStop(0, "rgba(7,11,30,0)"); v.addColorStop(1, "rgba(7,11,30," + (.30 * n).toFixed(3) + ")"); g.fillStyle = v; g.fillRect(0, Math.floor(h * .48), w, h); }
   g.globalCompositeOperation = "source-over";
@@ -217,7 +220,11 @@ pxCarFine = function(c, x, gy, L, style, color, o){
   const g = P.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w * D, h * D); g.imageSmoothingEnabled = false; g.setTransform(D, 0, 0, D, 0, 0);
   const lit = o.lights, r = pxCarFineRaw(g, x - ox, gy - oy, L, style, color, dark && o.flame ? Object.assign({}, o, { flame:false }) : o), me = PXL.cars.find(q => Math.abs(q.x - mid) < 3 && Math.abs(q.gy - gy) < 4) || null, hero = !!(me && me.hero), lat = me ? me.lat : 0;
   if (dark) pxlShade(g, D, ox, w, h, L, n, lat, hero, me);
-  g.globalCompositeOperation = "source-over"; c.globalAlpha = fade; c.drawImage(P, 0, 0, w * D, h * D, ox, oy, w, h); c.globalAlpha = 1;
+  g.globalCompositeOperation = "source-over";
+  /* its reflection in the wet road, in strips that shiver */
+  if (PXL.wet > .1 && !(PX.low || PX.coarse > 1) && !(me && me.air > 1)){ const n = 4, sh = L * .28 / n, m = Math.floor(w * .13); c.save(); c.translate(0, gy); c.scale(1, -.62);
+    for (let i = 0; i < n; i++){ c.globalAlpha = .44 * PXL.wet * fade * (1 - i / n); c.drawImage(P, m * D, (gy - oy - (i + 1) * sh) * D, (w - m * 2) * D, sh * D, ox + m + Math.round(Math.sin(PXL.now * 5 + i * 1.9 + mid * .02) * (1 + i * .35)) / D * 1.5, -(i + 1) * sh, w - m * 2, sh); } c.restore(); }
+  c.globalAlpha = fade; c.drawImage(P, 0, 0, w * D, h * D, ox, oy, w, h); c.globalAlpha = 1;
   const mv = p => [p[0] + ox, p[1] + oy, ...p.slice(2)]; for (const k in r) if (k === "ind") for (const e in r.ind) r.ind[e] = r.ind[e].map(mv); else if (Array.isArray(r[k])) r[k] = typeof r[k][0] === "number" ? mv(r[k]) : r[k].map(mv); else r[k] += k.slice(-1) === "Y" || k === "wy" ? oy : ox;
   if (!dark) return r;
   /* the car's own lamps, back at full strength */

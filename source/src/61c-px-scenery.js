@@ -46,8 +46,8 @@ function pwTone(E, hz, dk){
     if (G.pop){ r += (r - 120) * G.pop; g += (g - 120) * G.pop; b += (b - 120) * G.pop; }   /* sharper maps: more contrast, colours in steps */
     const l = r * 0.3 + g * 0.59 + b * 0.11;
     r = (l + (r - l) * G.sat) * G.m[0] * dk; g = (l + (g - l) * G.sat) * G.m[1] * dk; b = (l + (b - l) * G.sat) * G.m[2] * dk;
-    r += (G.haze[0] - r) * k; g += (G.haze[1] - g) * k; b += (G.haze[2] - b) * k; if (G.pop) return [r, g, b].map(q => Math.max(0, Math.min(255, Math.round(q))));
-    return [r | 0, g | 0, b | 0];
+    { const t = Math.max(0, Math.min(1, l / 255 * dk)), d = (1 - t) * (1 - t), u = t * t; r += G.lo[0] * d + G.hi[0] * u; g += G.lo[1] * d + G.hi[1] * u; b += G.lo[2] * d + G.hi[2] * u; }
+    r += (G.haze[0] - r) * k; g += (G.haze[1] - g) * k; b += (G.haze[2] - b) * k; return [r, g, b].map(q => Math.max(0, Math.min(255, Math.round(q))));
   };
   const T = { rgb:f,
     c:(h, s) => { const v = f(h, s || 0); return "rgb(" + v[0] + "," + v[1] + "," + v[2] + ")"; },
@@ -307,7 +307,8 @@ function pwLamp(kind){ return (E, L, v) => {
   if (kind === "post"){ R(o, -4 * z, -h - 8 * z, 8 * z, 9 * z, on ? T.e(warm) : T.c("#c8d0d0")); R(o, -5 * z, -h - 10 * z, 10 * z, 2, met); if (on) pwPool(o, T, 0, -h - 3 * z, 15 * z, 13 * z, warm, 0.5); }
   else { for (let q = 0; q < ax; q++) R(o, q, -h - Math.sin(q / ax * 1.5) * 5 * z, 1, 2, met); const y = -h - 5 * z; R(o, ax - 5 * z, y - 1, 12 * z, 3, met); R(o, ax - 4 * z, y + 2, 10 * z, 2, on ? T.e(warm) : T.c("#c8d0d0")); if (on) pwPool(o, T, ax + 1, y + 3, 18 * z, 9 * z, warm, 0.55); }
   return o; }; }
-pwLight.anim = (c, E, L, x, y, k, now) => { if (E.G.lit < 0.35) return; const s = E.s[L], a = now * 0.9 + k, d = Math.cos(a), len = 46 * s * Math.abs(d), dir = d < 0 ? -1 : 1, y0 = y - 17.2 * s; c.fillStyle = "rgba(255,240,192," + (E.cond === "fog" ? 0.20 : 0.13) + ")"; for (let j = 0; j < 2; j++) for (let q = 0; q < len; q += 4){ const u = q / (46 * s), w = (0.7 + u * (j ? 4.2 : 8)) * s; c.fillRect(Math.round(x + dir * q - (dir < 0 ? 4 : 0)), Math.round(y0 - w / 2), 4, Math.max(1, Math.round(w))); } if (Math.sin(a) > 0.86){ c.fillStyle = "rgba(255,248,214,.5)"; pxDisc(c, Math.round(x), Math.round(y0), Math.round(3.4 * s), c.fillStyle); } };
+pwLight.anim = (c, E, L, x, y, k, now) => { if (E.G.lit < 0.35) return; const s = E.s[L], a = now * 0.9 + k, d = Math.cos(a), len = 46 * s * Math.abs(d), dir = d < 0 ? -1 : 1, y0 = y - 17.2 * s; /* thins out to nothing: with a square end it was a pale slab in the sky when the tower itself was out of view */
+  for (let j = 0; j < 2; j++) for (let q = 0; q < len; q += 4){ c.fillStyle = "rgba(255,240,192," + ((E.cond === "fog" ? 0.24 : 0.17) * (1 - q / len)).toFixed(3) + ")"; const u = q / (46 * s), w = (0.7 + u * (j ? 4.2 : 8)) * s; c.fillRect(Math.round(x + dir * q - (dir < 0 ? 4 : 0)), Math.round(y0 - w / 2), 4, Math.max(1, Math.round(w))); } if (Math.sin(a) > 0.86){ c.fillStyle = "rgba(255,248,214,.5)"; pxDisc(c, Math.round(x), Math.round(y0), Math.round(3.4 * s), c.fillStyle); } };
 function pwPole(E){                          /* telegraph pole; wires reach the next pole */
   const T = E.T[4], z = E.z, h = 92 * z, w = E.every(40), o = pwS(w + 14, h + 6, 6, h + 3); const cw = T.e(E.night ? "#0a0e18" : "#3c4248", 0.5);
   for (const [dx, dy] of [[-5, 6], [5, 6], [0, 1]]) for (let x = 0; x <= w; x++){ const t = x / w; R(o, x + dx * z * 0, -h + dy * z + Math.sin(t * Math.PI) * (13 + dx * 0.4) * z, 1, 1, cw); }
@@ -601,7 +602,7 @@ function* pwRoadTile(E, b, v, lead){
     if (!dirt && (y < 5 || y > SH - 6)) k += 0.06; if (S.gv) k -= tk[y] * 0.10 * (0.4 + pwVn(x / 90, y / 2 + 7));
     k = Math.round(k * 26) / 26; let R0 = C[0] * k, G0 = C[1] * k, B0 = C[2] * k;
     if (snow){ const q = Math.round(Math.min(0.95, Math.max(0.30, 0.90 - tk[y] * 0.42 + (lf - 0.5) * 0.5)) * 9) / 9; R0 += (white[0] * 0.93 - R0) * q; G0 += (white[1] * 0.93 - G0) * q; B0 += (white[2] * 0.95 - B0) * q; }
-    else if (wet){ const s1 = pwVn(x / 30 + 5, y / 1.7 + v * 3), pd = pwVn(x / 38 + v * 5, y / 5 + 11) + (wx < 20 ? -0.2 : 0), q = pd > 0.72 ? 0.27 : s1 > 0.60 ? 0.12 : 0.05; R0 = R0 * 0.84 + (sky[0] - R0) * q; G0 = G0 * 0.84 + (sky[1] - G0) * q; B0 = B0 * 0.86 + (sky[2] - B0) * q; }
+    else if (wet){ const s1 = pwVn(x / 30 + 5, y / 1.7 + v * 3), pd = pwVn(x / 38 + v * 5, y / 5 + 11) + - 0.3 * Math.max(0, 1 - wx / 28), q = pd > 0.72 ? 0.27 : s1 > 0.60 ? 0.12 : 0.05; R0 = R0 * 0.84 + (sky[0] - R0) * q; G0 = G0 * 0.84 + (sky[1] - G0) * q; B0 = B0 * 0.86 + (sky[2] - B0) * q; }
     put(x, up + y, (255 << 24 | Math.min(255, B0) << 16 | Math.min(255, G0) << 8 | Math.min(255, R0)) >>> 0); } }
   const sho = b.near.k === "pave" ? 0 : 5;
   for (let y = 0; y < nh; y++){ if (y % 7 === 6) yield; for (let x = -LE; x < w; x++) put(x, up + SH + y, ng(x, y)); }
@@ -1005,15 +1006,17 @@ function pwPut(c, o, x, y){ c.drawImage(o.cv, x - o.ax, y - o.ay); const V = PW.
 function pwSkyLayer(c, E, V){
   const sky = pwTile(E, 1, () => pwSky(E)); if (sky) c.drawImage(sky.cv, -4, -4); else { c.fillStyle = PX_PAL[E.cond].sky[1]; c.fillRect(-4, -4, E.VW + 8, E.H0 + 30); }
   const cond = E.cond, over = cond === "rain" || cond === "storm" || cond === "fog", now = V.now;
-  if (!over){ const s = pwTile(E, 2, () => pwSun(E)); if (s){ const low = cond === "sunset"; let y = low ? E.H0 - 26 * E.z : E.H0 * 0.36; if (V.cycle && !E.night) y = E.H0 - 18 - Math.sin(Math.min(1, V.sunT / 0.52) * Math.PI) * E.H0 * 0.6; pwPut(c, s, Math.round(E.VW * (low ? 0.60 : 0.725)), Math.round(y)); } }
+  if (!over){ const s = pwTile(E, 2, () => pwSun(E)); if (s){ const low = cond === "sunset"; let y = low ? E.H0 - 26 * E.z : E.H0 * 0.36; if (V.cycle && !E.night) y = E.H0 - 18 - Math.sin(Math.min(1, V.sunT / 0.52) * Math.PI) * E.H0 * 0.6; pwPut(c, s, pwSunX(E), Math.round(y)); } }
   const n = cond === "fog" ? 0 : over ? 7 : cond === "night" ? 5 : 7, span = E.VW + 320, off = V.far * 0.012 + now * (cond === "storm" ? 9 : 2.4);
   for (let i = 0; i < n; i++){ const o = pwTile(E, 10 + i % 4, () => pwCloud(E, i % 4)); if (!o) continue; let x = (pwH(i, 41) * 0.6 + i / n) * span - off * (0.7 + pwH(i, 3) * 0.6); x = ((x % span) + span) % span - 160; pwPut(c, o, Math.round(x), Math.round(E.H0 * (over ? 0.10 + (i % 3) * 0.13 : 0.18 + pwH(i, 8) * 0.42) + o.h * 0.4)); }
   if (cond === "day" || cond === "sunset" || cond === "desert"){ c.fillStyle = cond === "sunset" ? "#4a2f45" : "#5d7a8c"; for (let i = 0; i < 6; i++){ const sp = E.VW + 200, x = ((pwH(i, 5) * 120 + now * 9 - V.far * 0.02 + 300) % sp + sp) % sp - 60 + (i % 3) * 13, y = E.H0 * 0.34 + Math.abs(i - 3) * 5 + Math.sin(now * 1.1 + i) * 2, f = Math.sin(now * 7 + i * 1.9) > 0 ? -2 : 1; c.fillRect(x | 0, y | 0, 2, 1); c.fillRect((x | 0) - 3, (y | 0) + f, 3, 1); c.fillRect((x | 0) + 2, (y | 0) + f, 3, 1); } }
 }
 const PW_OPEN = new Set(["beach","headland","marina","harbour","hwRiver","lake"]);   /* open water */
-function pwMoonPath(c, E, V, L, y0){          /* the moon's broken reflection */
-  const mx = Math.round(E.VW * 0.725), b = pwBiome(E, (V.scroll * PW_F[L] - V.playerX + mx) / (PW_F[L] * E.ppm)); if (b.g[L].k !== "water" || !PW_OPEN.has(b.name)) return;
-  const h = E.by[L + 1] - y0 - 3; for (let i = 0; i < h; i += 2){ const r = pwH(i * 5 + L * 31, Math.floor(V.now * 3 + i * 0.4)), w = Math.round((3 + L * 3 + i / h * 4) * (0.4 + r)); if (r < 0.22) continue; c.fillStyle = "rgba(206,220,255," + (0.26 + r * 0.50).toFixed(2) + ")"; c.fillRect(Math.round(mx - w / 2 + (r - 0.5) * (6 + L * 4)), y0 + 2 + i, w, 1); }
+const PW_PATH = { night:["206,220,255", 1], sunset:["255,206,140", 1.15], day:["255,255,246", .75], desert:["255,250,226", .75] };
+const pwSunX = E => Math.round(E.VW * (E.cond === "sunset" ? 0.60 : 0.725));
+function pwMoonPath(c, E, V, L, y0){          /* the broken reflection of the moon or the sun */
+  const [col, str] = PW_PATH[E.cond], mx = pwSunX(E), b = pwBiome(E, (V.scroll * PW_F[L] - V.playerX + mx) / (PW_F[L] * E.ppm)); if (b.g[L].k !== "water" || !PW_OPEN.has(b.name)) return;
+  const h = E.by[L + 1] - y0 - 3; for (let i = 0; i < h; i += 2){ const r = pwH(i * 5 + L * 31, Math.floor(V.now * 3 + i * 0.4)), w = Math.round((3 + L * 3 + i / h * 4) * (0.4 + r) * (E.cond === "sunset" ? 2.2 : 1)); if (r < 0.22) continue; c.fillStyle = "rgba(" + col + "," + ((0.26 + r * 0.50) * str).toFixed(2) + ")"; c.fillRect(Math.round(mx - w / 2 + (r - 0.5) * (6 + L * 4)), y0 + 2 + i, w, 1); }
 }
 function pwBands(c, E, V, L0, L1){
   const ppm = E.ppm, pX = V.playerX, sd = pwSunDir(E, V);
@@ -1023,9 +1026,11 @@ function pwBands(c, E, V, L0, L1){
       const b = pwBiome(E, (i + 0.5) * W * fm), sp = fg ? b.fg[L - 6] : b.g[L], v = pwH(i, L) * 3 | 0, x = Math.round(i * W) - off, o = pwAny(E, pwGK(L, sp, v), pwGK(L, sp, 0), 1, 3) || pwTile(E, pwGK(L, sp, v), () => pwGroundTile(E, L, sp, v));
       if (!o){ c.fillStyle = E.T[L].gc(sp.c || sp.cs[0]); c.fillRect(x, y0, tw, E.bh[L]); }
       else if (!slope) c.drawImage(o.cv, x - o.ax, y0 - (sp.flat ? 0 : amp)); else pwSlices(c, o, x - o.ax, y0 - (sp.flat ? 0 : amp), V, slope);
+      if (sp.k === "water" && E.wet){ c.fillStyle = E.T[L].e("#e4eef4", 0.34); const s = Math.max(1, L >> 1), h = Math.min(E.bh[L], E.VH - y0) - 8; for (let q = 0, n = 10 + L * 3; q < n; q++){      /* drops fall on lakes and the sea too */
+        const t = V.now * 1.7 + pwH(q, 71) * 9, j = Math.floor(t), r = Math.round((t - j) * 3 * s), X = Math.round(x + pwH(j * 13 + q, i) * W), Y = Math.round(y0 + 4 + pwH(j * 7 + q, i + 5) * h); if (r < s) c.fillRect(X, Y - 1, 1, 2); else { c.fillRect(X - r, Y, r, 1); c.fillRect(X + 2, Y, r, 1); } } }
       if (sp.k === "water" && E.cond !== "fog"){ c.fillStyle = E.T[L].e(E.night ? "#b8c8ee" : E.cond === "sunset" ? "#ffe0a0" : "#ffffff", 0.5); for (let q = 0; q < 7; q++){ const ph = V.now * 0.7 + pwH(i * 9 + q, 6) * 9, on = Math.sin(ph); if (on > 0.2) c.fillRect((x + pwH(i * 7 + q, Math.floor(ph / 6.283)) * W) | 0, (y0 + 3 + pwH(q, 4) * (E.bh[L] - 14)) | 0, 3 + on * L * 2 | 0, 1); } }
     }
-    if (E.cond === "night" && !fg) pwMoonPath(c, E, V, L, y0);
+    if (PW_PATH[E.cond] && !fg) pwMoonPath(c, E, V, L, y0);
     if (fg){ pwFore(c, E, V, L, off, slope); continue; }
     /* two rows of things, back then front, plus one landmark per stretch */
     const sl = PW_SM[L] * f * ppm, bh = E.by[L + 1] - y0;
@@ -1073,7 +1078,11 @@ function pwScene(c, E, V){
   /* distant range */
   { const off = Math.round(V.dist * E.far), W = PW_FARW, fm = 1 / E.far; for (let i = Math.floor(off / W); i * W - off < E.VW + 4; i++){ const o = pwTile(E, 3e7 + i, () => pwFarTile(E, i, pwBiome(E, i * W * fm), pwBiome(E, (i + 1) * W * fm))); if (o) pwPut(c, o, i * W - off, Math.round(E.H0) + 3); }
     if (PW.left > 1){ const i = Math.floor((off + E.VW) / W) + 1; if ((off + E.VW) % W > W * 0.7) pwTile(E, 3e7 + i, () => pwFarTile(E, i, pwBiome(E, i * W * fm), pwBiome(E, (i + 1) * W * fm))); } }
-  pwBands(c, E, V, 0, 3);
+  pwBands(c, E, V, 0, 1);
+  if (E.cond === "sunset"){                    /* the low sun shines through the air in front of the far land */
+    const w = Math.round(E.VW * 0.9 / 8) * 8, h = Math.round(E.H0 * 1.5 / 8) * 8; c.globalCompositeOperation = "screen"; c.globalAlpha = 0.42;
+    c.drawImage(pxlSpr("sun", w, h, "#ff9a50", pxlRound), pwSunX(E) - (w >> 1), Math.round(E.H0 - 26 * E.z - h / 2)); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; }
+  pwBands(c, E, V, 2, 3);
   pwRoad(c, E, V); pwBands(c, E, V, 6, 7);
   pwSide(c, E, V);
 }

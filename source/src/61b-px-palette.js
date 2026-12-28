@@ -16,16 +16,18 @@ const PX_PAL = {
 for (const k in PX_PAL) Object.defineProperty(PX_PAL[k], "ground", { get(){ return PW_GROUND; } });
 /* Every sprite is authored in plain daylight colours and passed through
    one grade per condition: m = light colour, sat = saturation, haze =
-   what distance fades to, hz = how fast, lit = share of windows lit. */
+   what distance fades to, hz = how fast, lit = share of windows lit,
+   lo / hi = what is added to the darks and to the lights: shade takes the
+   color of the sky, lit sides the color of the sun. */
 const PW_GRADE = {
-  day:    { m:[1,1,1],          sat:1,    haze:[190,214,226], hz:1,    lit:0 },
-  desert: { m:[1,.98,.94],      sat:1,    haze:[232,212,176], hz:.9,   lit:0 },
-  sunset: { m:[.90,.70,.64],    sat:.95,  haze:[184,116,122], hz:1.0, lit:.42 },
-  night:  { m:[.30,.36,.54],    sat:.75,  haze:[34,50,86],    hz:.95,  lit:.50 },
-  rain:   { m:[.60,.67,.72],    sat:.62,  haze:[150,163,170], hz:1.3,  lit:.40 },
-  storm:  { m:[.40,.47,.55],    sat:.55,  haze:[92,105,113],  hz:1.2,  lit:.48 },
-  snow:   { m:[.84,.89,.97],    sat:.75,  haze:[214,226,237], hz:1.15, lit:.22 },
-  fog:    { m:[.82,.86,.86],    sat:.55,  haze:[205,215,216], hz:2.3,  lit:.40 }
+  day:    { m:[1,1,1],          sat:1.04, haze:[190,214,226], hz:1,    lit:0,   lo:[-9,-3,15],   hi:[12,6,-9] },
+  desert: { m:[1,.98,.94],      sat:1,    haze:[232,212,176], hz:.9,   lit:0,   lo:[-8,-5,16],   hi:[10,5,-6] },
+  sunset: { m:[.88,.68,.66],    sat:1,    haze:[206,122,108], hz:1.0, lit:.42, lo:[-14,-6,26],  hi:[54,20,-22] },
+  night:  { m:[.30,.36,.54],    sat:.75,  haze:[34,50,86],    hz:.95,  lit:.50, lo:[0,6,17],     hi:[2,6,14] },
+  rain:   { m:[.60,.67,.72],    sat:.62,  haze:[150,163,170], hz:1.3,  lit:.40, lo:[-5,1,9],     hi:[2,6,10] },
+  storm:  { m:[.40,.47,.55],    sat:.55,  haze:[92,105,113],  hz:1.2,  lit:.48, lo:[-4,2,11],    hi:[0,6,12] },
+  snow:   { m:[.84,.89,.97],    sat:.75,  haze:[214,226,237], hz:1.15, lit:.22, lo:[-9,-2,16],   hi:[6,4,2] },
+  fog:    { m:[.82,.86,.86],    sat:.55,  haze:[205,215,216], hz:2.3,  lit:.40, lo:[-2,1,5],     hi:[4,4,1] }
 };
 /* seasons: what turns with the year. pwGndHex tints grass-coloured
    ground, pwLeafHex picks a crown colour per tree variant. */
