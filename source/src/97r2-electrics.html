@@ -47,7 +47,7 @@ function loads(r){
   if (S.hazard || S.signal) add("blink", "Turn signals", z.old ? 3 : 1); if (S.honking) add("horn", "Horn", dead("horn") ? 0 : 8);
   var cl = X.byName.climate, q = cl && cl.now ? cl.now : null; if (q && on && !onBike()){ add("blower", "Heater fan", dead("blower") ? 0 : 3 + 17 * q.fan * q.fan); add("glass", "Windshield heating", q.glass ? 14 : 0); add("ac", "A/C clutch", q.comp ? 4 : 0); add("seat", "Seat heating", X.D.cabin.seat * 2.4); if (q.ptc) add("ptc", "Electric heater", 24); }
   var co = X.byName.cooling; if (co && co.fanOn && electricFan() && !dead("fan")) add("fan", "Cooling fan", co.fanOn > 1 ? 32 : 18);
-  if (S.look && S.look.glow && key) add("glow", "Light under the car", 3); if (key && !onBike()) add("radio", "Radio", dead("radio") ? 0 : 3); if (S.absPulse) add("abs", "ABS pump", dead("abs") ? 0 : 22);
+  if (S.look && S.look.glow && key) add("glow", rideWord("Light under the car"), 3); if (key && !onBike()) add("radio", "Radio", dead("radio") ? 0 : 3); if (S.absPulse) add("abs", "ABS pump", dead("abs") ? 0 : 22);
   if (X.start.glow()) add("glowp", "Glow plugs", 75);
   return L;
 }

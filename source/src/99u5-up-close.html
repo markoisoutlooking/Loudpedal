@@ -16,8 +16,8 @@
 @media (max-width:760px) and (orientation:landscape){ #upBar .p{ flex-basis:76px; font-size:15px; } #uiUpClose #upGas{ min-width:126px; font-size:21px; padding:0 16px; } #upTach{ width:126px; } }
 @media (orientation:portrait){ body:not(.rot) #upBar{ flex-wrap:wrap; } body:not(.rot) #upBar .p{ flex:1 1 17%; } body:not(.rot) #upBar .gap{ display:none; } body:not(.rot) #upGas{ flex:1 1 60%; } body:not(.rot) #upTach{ bottom:calc(138px + var(--bo)); } body:not(.rot) #upHint{ bottom:calc(144px + var(--bo)); } body:not(.rot) #upName{ top:calc(64px + var(--st)); } .upL{ max-width:150px; } }
 </style>
-<div class="ui-overlay" id="uiUpClose" role="dialog" aria-label="Your car up close">
-  <canvas id="upCanvas" aria-label="Your car. Drag to walk around it, tap a part to open it or step closer."></canvas><svg id="upLines" aria-hidden="true"></svg><div id="upLabels" aria-live="polite"></div>
+<div class="ui-overlay" id="uiUpClose" role="dialog" aria-label="Up close">
+  <canvas id="upCanvas" aria-label="Drag to walk around it, tap a part to open it or step closer."></canvas><svg id="upLines" aria-hidden="true"></svg><div id="upLabels" aria-live="polite"></div>
   <div id="upName"><b></b><span></span></div>
   <div id="upTop"><button id="upBack">Step back</button><button id="upWhere"><span></span><i></i></button><button id="upDone">Done</button></div>
   <div id="upTach" aria-hidden="true"><i></i></div><div id="upHint" class="off"></div>

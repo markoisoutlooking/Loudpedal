@@ -16,6 +16,8 @@ BODIES.push(
 for (const b of BODIES.slice(64)){ b.bike = 1; b.snd = Object.assign({}, BRANDS[b.brand].snd, b.snd); }
 /* on two wheels now */
 const onBike = i => { const b = BODIES[i === undefined ? S.bodyIdx : i]; return !!b && !!b.bike; };
+/* words about what you own, right for what you sit on: "Your car is dirty" says bike on a bike. Other people's cars stay cars */
+const rideWord = t => onBike() ? String(t).replace(/\b(your|the|this|same) car\b(?! (?:dealer|auction|meet|wash|ahead|in front|behind))/gi, "$1 bike") : t;
 const PARK_AT = () => onBike() ? 24 : -14;             /* the middle of the parking box, in metres from the start: a bike has no reverse, so its box is ahead */
 /* a frame holds an engine made for a motorcycle and nothing else. engineOk (30) asks this, so every shop, menu and save does */
 const BIKE_ENGINES = ["sb4", "vtwin", "mv4", "hf4", "mt3"], BIKE_ONLY = ["mv4", "hf4", "mt3"], engineFits = (id, i) => onBike(i) ? BIKE_ENGINES.includes(id) : !BIKE_ONLY.includes(id);
