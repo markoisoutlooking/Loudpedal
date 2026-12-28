@@ -180,7 +180,8 @@ var FALLS = (() => {
   const spot = w => [S.distance - w.x0 - .20, (S.lat || 0) * U + .62], FACE = .62;      /* beside the bike, on your side of it, turned a little away from you */
   function gait(w, v, s, c, yaw){ const run = v > 2.4 ? 1.35 : v < 1 ? .62 : 1, up = w.arm ? P.hurt : P.stand, lame = w.leg ? .45 : 1, p = up[0].slice(), x = Object.assign({}, up[1], { yaw, tw:-.10 * s * run, sb:.06 + (run > 1.2 ? .08 : 0) }); p[0] = (w.arm ? .16 : .07) + (run > 1.2 ? .14 : 0) + (w.leg ? .06 * s : 0); p[2] = .42 * run * s * lame + .06; p[3] = Math.max(.06, .75 * run * Math.max(0, c) * lame + .08); p[4] = -.42 * run * s + .06; p[5] = Math.max(.06, .75 * run * Math.max(0, -c) + .08); if (!w.arm){ p[6] = -.40 * run * s; p[7] = .25 + (run > 1.2 ? .95 : 0); p[8] = .40 * run * s; p[9] = .25 + (run > 1.2 ? .95 : 0); } return B.pose(p, x); }
   function walk(w, dt){
-    const m = w.man, t = spot(w), hx = (m.x[B.PL] + m.x[B.PR]) / 2, hz = (m.z[B.PL] + m.z[B.PR]) / 2; let dx = t[0] - hx, dz = t[1] - hz; const d = Math.hypot(dx, dz), v = w.leg ? 1.15 : w.sev >= 2 ? 1.7 : d > 2 ? (w.sev ? 2.7 : 3.4) : 1.7; if (!w.pw){ w.pw = 1; w.p0 = B.take(m); w.wt = 0; }
+    const m = w.man, t = spot(w), hx = (m.x[B.PL] + m.x[B.PR]) / 2, hz = (m.z[B.PL] + m.z[B.PR]) / 2; let dx = t[0] - hx, dz = t[1] - hz; const d = Math.hypot(dx, dz), far = w.far || (w.far = d), v = Math.min(w.leg ? 2.6 : 3.4, Math.max(w.leg ? 1.2 : w.sev >= 2 ? 1.8 : d > 2 ? (w.sev ? 2.7 : 3.4) : 1.7, far / 5));      /* hurt is slow, but nobody waits a quarter of a minute */
+    if (!w.pw){ w.pw = 1; w.p0 = B.take(m); w.wt = 0; }
     if (d < v * dt + .03){ w.phase = "lift"; w.pt = 0; w.p0 = B.take(m); w.lift0 = w.b.roll; w.yawL = wrap(w.yaw); return; }
     /* round the bike, not through it */
     const q = (S.lat || 0) * U; if (hz < q + .45 && Math.abs(hx - t[0]) < 1.7 && t[1] - hz > .15){ const s = hx < t[0] - .1 ? -1 : 1; if (Math.abs(hx - (S.distance - w.x0)) < 1.25){ dx = s; dz = .15; } }

@@ -60,7 +60,7 @@ const BODY = (() => {
   /* ---- bones, and what the joints allow ---- */
   const BONE = [], solid = l => l.forEach((a, i) => l.slice(i + 1).forEach(b => BONE.push([a, b])));
   solid([PL, PR, PF, WA]); solid([CH, SL, SR, ST, NK]); solid([NK, HD, FC]); BONE.push([WA, CH]); LIMB.forEach(l => BONE.push([l[1], l[0]]));
-  const PULL = [[PR, AR], [KR, PF], [KR, WA], [KR, PL], [TR, KR], [PL, AL], [KL, PF], [KL, WA], [KL, PR], [TL, KL], [ST, PF], [CH, PF], [SL, PR], [SR, PL], [SL, PL], [SR, PR], [HD, ST], [FC, ST], [HD, SL], [HD, SR], [FC, SL], [FC, SR], [SR, WR], [ER, ST], [ER, CH], [ER, SL], [WR, ST], [GR, ER], [SL, WL], [EL, ST], [EL, CH], [EL, SR], [WL, ST], [GL, EL]];
+  const PULL = [[PR, AR], [KR, PF], [KR, WA], [KR, PL], [TR, KR], [PL, AL], [KL, PF], [KL, WA], [KL, PR], [TL, KL], [ST, PF], [CH, PF], [SL, PR], [SR, PL], [SL, PL], [SR, PR], [HD, ST], [FC, ST], [HD, SL], [HD, SR], [FC, SL], [FC, SR], [SR, WR], [ER, ST], [ER, CH], [ER, SL], [WR, ST], [GR, ER], [SL, WL], [EL, ST], [EL, CH], [EL, SR], [WL, ST], [GL, EL], [KL, KR]];
   const LEG = 0, SPINE = 10, NECK = 16, ARMR = 22, ARML = 28;
   /* parts of one body that would lie inside each other */
   const APART = [[WR, ST, .15], [WL, ST, .15], [WR, PF, .13], [WL, PF, .13], [WR, CH, .15], [WL, CH, .15], [ER, WA, .15], [EL, WA, .15], [ER, CH, .15], [EL, CH, .15], [KR, KL, .13], [AR, AL, .11], [AR, KL, .11], [AL, KR, .11], [WR, HD, .16], [WL, HD, .16], [WR, WL, .07], [KR, ST, .17], [KL, ST, .17], [KR, HD, .19], [KL, HD, .19], [WR, KR, .09], [WL, KL, .09]];
@@ -68,6 +68,7 @@ const BODY = (() => {
   BONE.forEach(b => { b.push(gap(REST, b[0], b[1]), KG[b[1]] / (KG[b[0]] + KG[b[1]])); });
   const LIM = PULL.map(() => [9, 0]); { let s = 7; const rnd = (a, b) => { s = (s * 16807) % 2147483647; return a + (b - a) * s / 2147483647; }, o = make();
     for (let n = 0; n < 1600; n++){ put(o, pose([0, rnd(-.6, .75), rnd(-.30, 2.1), rnd(.04, 2.35), rnd(-.30, 2.1), rnd(.04, 2.35), rnd(-.8, 2.9), rnd(.06, 2.35), rnd(-.8, 2.9), rnd(.06, 2.35)], { lo:rnd(-.12, .62), ll:rnd(-.12, .62), ao:rnd(-.25, 1.35), al:rnd(-.25, 1.35), sb:rnd(-.35, .85), ss:rnd(-.32, .32), tw:rnd(-.45, .45), ft:rnd(.85, 1.65) })); PULL.forEach(([a, b], i) => { const d = gap(o, a, b), l = LIM[i]; if (d < l[0]) l[0] = d; if (d > l[1]) l[1] = d; }); } }
+  LIM[LIM.length - 1][1] = 2 * THIGH * Math.sin(.82);      /* nobody does the splits: the thighs open to about 95 degrees */
   /* how long each muscle is in a pose */
   const memo = new Map(), scratch = make(); function aim(p, x, name){ if (name && memo.has(name)) return memo.get(name); put(scratch, pose(p, x)); const a = PULL.map(([i, j]) => gap(scratch, i, j)); if (name) memo.set(name, a); return a; }
 
