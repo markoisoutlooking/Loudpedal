@@ -29,11 +29,11 @@
    ================================================================ */
 const BLINK = (() => {
   const memo = new Map(), BY = [[1985, 1934, 61, 6, 9], [2007, 1986, 80, 5, 9], [9999, 2008, 97, 8, 14]], SPAN = [51, 21, 17];
-  /* { hz, kind: 0 strip, 1 relay, 2 computer }. Newer is quicker, and every model has its own (.2925 keeps all 64 apart) */
+  /* { hz, kind: 0 strip, 1 relay, 2 computer, tone: 0 to 1, how high its click is }. Newer is quicker, and every model has its own (.2925 keeps all 64 apart) */
   function of(style){
     let f = memo.get(style); if (f) return f;
     const i = BODIES.findIndex(b => b.style === style), y = i < 0 ? 2012 : BODIES[i].year, kind = BY.findIndex(q => y <= q[0]), q = BY[kind];
-    memo.set(style, f = { hz:(q[2] + clamp((y - q[1]) / SPAN[kind], 0, 1) * q[3] + i * .2925 % 1 * q[4]) / 60, kind }); return f;
+    memo.set(style, f = { hz:(q[2] + clamp((y - q[1]) / SPAN[kind], 0, 1) * q[3] + i * .2925 % 1 * q[4]) / 60, kind, tone:i * .618 % 1 }); return f;
   }
   /* seconds into this flash and how long the lamp stays on. seed: another car of the same model, a hair off and out of step */
   function at(f, t, seed, hurt){ const hz = f.hz * (1 + (seed * .37 % 1) * .05) * (hurt ? f.kind ? 2 : .55 : 1), n = t * hz + seed; return [(n - Math.floor(n)) / hz, .52 / hz]; }
