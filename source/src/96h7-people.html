@@ -5,6 +5,7 @@
      FOLK.cast[n]      the 20 customers of the repair shop, always the same person for the same name
      FOLK.random(seed) somebody new for the street
      FOLK.piece()      96h4 asks it for the parts of the big puppet (head, torso, arms, legs)
+     over(part, name, far) in a description paints on a finished part: gloves, a helmet, stripes (96h7b)
      FOLK.mini()       the small figure for the road and the scenery, seen from the front or the back
    The big ones start from the painted man in the picture sheet; hair, hats, beards and
    garments are painted over his parts here, at twice his size. No new pictures.
@@ -138,8 +139,8 @@ function head(o){
 }
 
 /* ---------- clothes ---------- */
-var LONG = { cardigan:1, hoodie:1, plaid:1, bomber:1, leather:1, suit:1, coat:1, puffer:0, denim:1, shirt:1, vest:1, hivis:1 }, OPEN = { cardigan:1, bomber:1, leather:1, suit:1, denim:1 };
-var flatTop = { tee:1, tank:1, hoodie:1, dress:1, puffer:1, coat:1, cardigan:1, bomber:1, leather:1, suit:1, vest:1, hivis:1, denim:1 };
+var LONG = { cardigan:1, hoodie:1, plaid:1, bomber:1, leather:1, suit:1, coat:1, puffer:0, denim:1, shirt:1, vest:1, hivis:1, race:1 }, OPEN = { cardigan:1, bomber:1, leather:1, suit:1, denim:1 };
+var flatTop = { race:1, tee:1, tank:1, hoodie:1, dress:1, puffer:1, coat:1, cardigan:1, bomber:1, leather:1, suit:1, vest:1, hivis:1, denim:1 };
 function weave(c, o, w, h){                                         /* the pattern of the cloth */
   var a = rgb(o.c1), i; if (o.top === "plaid"){ for (i = 0; i < 12; i++){ c.globalAlpha = .55; c.fillStyle = o.c2; c.fillRect(i * 15 - 3, 0, 6, h); c.fillRect(0, i * 17 - 3, w, 6); c.globalAlpha = .5; c.fillStyle = sh(o.c1, 1.7); c.fillRect(i * 15 + 6, 0, 1.4, h); c.fillRect(0, i * 17 + 8, w, 1.4); } }
   if (o.top === "floral") for (i = 0; i < 46; i++){ var x = hash(i * 1.9) * w, y = hash(i * 3.1) * h, k; c.globalAlpha = .9; c.fillStyle = i % 3 ? o.c2 : "#f4f2ec"; for (k = 0; k < 5; k++){ c.beginPath(); c.arc(x + Math.cos(k * 1.257) * 2.6, y + Math.sin(k * 1.257) * 2.6, 1.9, 0, TAU); c.fill(); } c.fillStyle = "#b8361f"; c.fillRect(x - 1, y - 1, 2, 2); }
@@ -202,7 +203,7 @@ function limb(o, n, dark){
 var who = {};
 CAST.forEach(function(o, i){ who["folk" + i] = o; });
 function has(id){ return !!who[id]; }
-function part(id, n, dark){ var k = id + n + (dark ? 2 : 1), v = store[k]; if (v === undefined){ var o = who[id]; v = n === "head" ? head(o) : n === "torso" ? torso(o) : /^(upper|fore|fist|hip|thigh|shin|boot)$/.test(n) ? limb(o, n, dark) : null; if (!v && !SHOP_ROOM.parts.img("atlas")) return null; store[k] = v; if (v) delete v.c; } return v; }
+function part(id, n, dark){ var k = id + n + (dark ? 2 : 1), v = store[k]; if (v === undefined){ var o = who[id]; v = n === "head" ? head(o) : n === "torso" ? torso(o) : /^(upper|fore|fist|hip|thigh|shin|boot)$/.test(n) ? limb(o, n, dark) : null; if (!v && !SHOP_ROOM.parts.img("atlas")) return null; if (v && o.over) o.over(v, n, dark); store[k] = v; if (v) delete v.c; } return v; }
 /* in the light of the room */
 function inLight(k, cv, bright){ var L = bright ? "#ffffff" : SHOP_ROOM.light().thing; if (L === "#ffffff") return cv; var q = lit[k]; if (q && q.L === L) return q.cv; q = lit[k] = { L:L, cv:canvas(cv.width, cv.height) }; var c = q.cv.getContext("2d"); c.drawImage(cv, 0, 0); c.globalCompositeOperation = "multiply"; c.fillStyle = L; c.fillRect(0, 0, cv.width, cv.height); c.globalCompositeOperation = "destination-in"; c.drawImage(cv, 0, 0); return q.cv; }
 function piece(c, id, n, p, a, dark, bright){
@@ -240,6 +241,6 @@ function mini(R, o, k, back, e){
   if (e.wet && o.bag !== "case"){ var uc = o.bagc || o.c2; R(B + .2, up(33), .7, up(17), "#aab2ba"); for (var q = 0; q < 5; q++) R(-1.4 - q * 1.35 + 1.2, up(36.6) - q * 1.1, 2.8 + q * 2.7, 1.4, uc); R(-6.8 + 1.2, up(36.6) - 5.2, 13.6, .8, "rgba(0,0,0,.35)"); R(1, up(36.6), .7, 5.4, "rgba(255,255,255,.22)"); }
 }
 var seen = {}; function of(seed){ var k = seed | 0; if (!seen[k]){ if (Object.keys(seen).length > 80) seen = {}; seen[k] = random(k); } return seen[k]; }
-return { cast:CAST, has:has, piece:piece, part:part, random:random, of:of, mini:mini, tidy:tidy, size:function(id){ var o = who[id]; return [o.w, o.h]; }, add:function(id, o){ who[id] = o; }, get painted(){ return Object.keys(store).length; } };
+return { cast:CAST, skins:SKIN, hairs:HAIR, hair:function(n){ return HAIR[n] || n; }, has:has, piece:piece, part:part, random:random, of:of, mini:mini, tidy:tidy, size:function(id){ var o = who[id]; return [o.w, o.h]; }, add:function(id, o){ who[id] = o; }, drop:function(id){ [store, lit].forEach(function(S1){ Object.keys(S1).forEach(function(k){ if (k.indexOf(id) === 0) delete S1[k]; }); }); }, get painted(){ return Object.keys(store).length; } };
 })();
 </script>
