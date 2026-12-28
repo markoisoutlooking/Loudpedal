@@ -40,14 +40,18 @@ var HARM = (() => {
 
   /* ---- the driver's health ---- */
   const TOTAL = { crashes:0, falls:{}, hurt:{}, worst:0, worstCar:"", visits:0, cost:0, paid:0, insured:0, nights:0, days:0, clean:0, best:0, km:0 };
-  const fresh = () => ({ v:1, inj:[], t:JSON.parse(JSON.stringify(TOTAL)), debt:0, last:null, gone:[], n:1, blur:0, name:"" });
+  const fresh = () => ({ v:1, inj:[], t:JSON.parse(JSON.stringify(TOTAL)), debt:0, plan:null, open:null, last:null, gone:[], n:1, blur:0, name:"" });
+  /* a hospital bill that isn't paid at once: a fifth now, the rest in six weekly payments. Driving is what makes the weeks pass */
+  const WEEK = 7, PARTS = 6, LATE = 45, planOf = d => ({ pay:Math.max(50, Math.ceil(d / PARTS)), due:WEEK, got:0, first:d, fees:0, miss:0, good:0, col:0 });
   let me = fresh(), dirty = 0, wiped = 0;
   const num = (v, d) => typeof v === "number" && isFinite(v) ? v : d;
   /* an old or half save: keep what makes sense */
   function fix(o){ const f = fresh(); if (!o || typeof o !== "object" || o.v !== 1) return f;
     f.inj = (Array.isArray(o.inj) ? o.inj : []).filter(i => i && AREA[i.a] && HURT[kindOf(i.a)][i.lv - 1] && num(i.left, -1) > 0).map(i => ({ a:i.a, lv:i.lv, left:i.left, all:num(i.all, i.left), sure:num(i.sure, .6), seen:i.seen ? 1 : 0 }));
     for (const k in f.t){ const v = o.t && o.t[k]; if (typeof f.t[k] === "object"){ if (v && typeof v === "object") for (const q in v) if (isFinite(v[q])) f.t[k][q] = +v[q]; } else if (typeof v === typeof f.t[k] && (typeof v !== "number" || isFinite(v))) f.t[k] = v; }
-    f.debt = Math.max(0, num(o.debt, 0)); f.last = o.last && typeof o.last === "object" ? o.last : null; f.gone = Array.isArray(o.gone) ? o.gone.slice(-40) : []; f.n = num(o.n, 1); f.name = typeof o.name === "string" ? o.name.slice(0, 16) : ""; f.blur = clamp(num(o.blur, 0), 0, 1); return f; }
+    f.debt = Math.max(0, num(o.debt, 0)); if (f.debt > 0){ const p = o.plan && typeof o.plan === "object" ? o.plan : {}, q = f.plan = planOf(f.debt); for (const k in q) q[k] = Math.max(0, num(p[k], q[k])); q.pay = Math.max(1, q.pay); q.due = Math.min(q.due, WEEK); }
+    if (o.open && typeof o.open === "object" && num(o.open.owe, -1) >= 0) f.open = { owe:o.open.owe, full:num(o.open.full, 0), paid:num(o.open.paid, 0), icu:num(o.open.icu, 0), ward:num(o.open.ward, 0) };
+    f.last = o.last && typeof o.last === "object" ? o.last : null; f.gone = Array.isArray(o.gone) ? o.gone.slice(-40) : []; f.n = num(o.n, 1); f.name = typeof o.name === "string" ? o.name.slice(0, 16) : ""; f.blur = clamp(num(o.blur, 0), 0, 1); return f; }
   try{ me = fix(JSON.parse(localStorage.getItem(KEY) || "null")); }catch(e){ me = fresh(); }
   function save(){ if (wiped) return; dirty = 0; try{ localStorage.setItem(KEY, JSON.stringify(me)); }catch(e){} }
 
@@ -148,7 +152,7 @@ var HARM = (() => {
   /* driving heals: a day for every minute and a half on the road */
   let acc = 0;
   function step(dt){
-    if (Math.abs(S.speed) < 1 || S.wreck || S.replayActive || S.mode === "dyno") return; acc += dt; if (acc < 1) return; const d = acc / DAY; acc = 0; pass(d, true); me.t.km += Math.abs(S.speed) / 1000; if (me.blur > 0) me.blur = Math.max(0, me.blur - 1 / 75); if ((dirty += .02) > .6) save(); }
+    if (Math.abs(S.speed) < 1 || S.wreck || S.replayActive || S.mode === "dyno") return; acc += dt; if (acc < 1) return; const d = acc / DAY; acc = 0; pass(d, true); me.t.km += Math.abs(S.speed) / 1000; if (me.blur > 0) me.blur = Math.max(0, me.blur - 1 / 75); if ((dirty += .02) > .6) save(); week(d); }
   function pass(days, clean){ const t = me.t; t.days += days; if (clean){ t.clean += days; t.best = Math.max(t.best, t.clean); } me.inj = me.inj.filter(i => (i.left -= days) > 0); }
 
   /* ---- what it does to driving. Small, and never a wall ---- */
@@ -180,22 +184,39 @@ var HARM = (() => {
     else { const cap = Math.round(1500 + Math.max(0, S.money) * .25); mine = Math.min(fair, cap); aid = fair - mine; }
     const P = (prop || []).map(q => [q[0], Math.round(q[1])]), pw = sum(P), pm = ins ? Math.min(250, pw) : Math.min(pw, Math.round(400 + Math.max(0, S.money) * .10));
     return { list, full, ins, cut, fair, ded, share, paid, aid, mine, prop:P, propFull:pw, propMine:pm, mend:Math.round(mend || 0), owe:mine + pm }; }
-  /* pay: what is in the pocket above the floor. The rest is paid from what you earn, a tenth at a time */
-  const KEEP = 500;
-  function pay(b, all){ const n = clamp(all ? b.owe : 0, 0, Math.max(0, Math.round(S.money) - KEEP)); S.money -= n; me.debt += b.owe - n; me.t.paid += n; S.bills += n; refreshMoneyUI(); save(); return n; }
-  function owe(n){ if (!(me.debt > 0) || !(n > 0)) return; const p = Math.min(Math.ceil(me.debt), Math.round(n * .10), Math.max(0, Math.round(S.money))); me.debt = Math.max(0, me.debt - p); S.money -= p; me.t.paid += p; dirty = 1; }
-  function payDebt(){ const p = Math.min(Math.ceil(me.debt), Math.max(0, Math.round(S.money) - KEEP)); if (p <= 0) return 0; me.debt = Math.max(0, me.debt - p); S.money -= p; me.t.paid += p; refreshMoneyUI(); save(); return p; }
+  /* pay: what is in the pocket above the floor. all: everything that can be paid now. Otherwise a fifth now and the rest in parts */
+  const KEEP = 500, can = () => Math.max(0, Math.round(S.money) - KEEP), down = b => Math.min(b.owe, can(), Math.max(100, Math.ceil(b.owe * .2)));
+  const put = p => { me.debt = Math.max(0, me.debt - p); S.money -= p; me.t.paid += p; if (me.debt < 1){ me.debt = 0; me.plan = null; } };
+  function pay(b, all){ const n = clamp(all ? b.owe : down(b), 0, can()), left = b.owe - n; S.money -= n; me.t.paid += n; S.bills += n; me.open = null; if (left >= 1) addDebt(left); refreshMoneyUI(); save(); return n; }
+  function addDebt(n){ const w = me.plan; me.debt += n; me.plan = planOf(me.debt); if (w) Object.assign(me.plan, { fees:w.fees, miss:w.miss, col:w.col, first:w.first + n }); }
+  /* a part of all real income goes to the bill, whatever it came from: a tenth, or a quarter once it is with the collectors. It counts toward the week's payment */
+  const share = () => me.plan && me.plan.col ? .25 : .10;
+  function owe(n){ if (!(me.debt > 0) || !(n > 0)) return 0; const p = Math.min(Math.ceil(me.debt), Math.round(n * share()), Math.max(0, Math.round(S.money))); if (me.plan) me.plan.got += p; put(p); save(); return p; }
+  function payDebt(){ const p = Math.min(Math.ceil(me.debt), can()); if (p <= 0) return 0; put(p); if (me.plan) me.plan.got += p; refreshMoneyUI(); save(); return p; }
+  /* the week's payment comes off by itself. Too little in the pocket is a late fee, twice in a row and the collectors take over. Fees stop at a fifth of the bill, and two good weeks get you out */
+  const usd = n => "$" + Math.round(n).toLocaleString("en-US");
+  function week(d){
+    const p = me.plan; if (!p || !(me.debt > 0) || (p.due -= d) > 0) return; p.due = WEEK; const want = Math.max(0, Math.min(Math.ceil(me.debt), p.pay - p.got)), n = Math.min(want, can()); p.got = 0; put(n);
+    if (!me.debt) say("The hospital bill is paid off", true);
+    else if (n < want * .5){ const cap = Math.max(0, p.first * .2 - p.fees), first = !p.col && ++p.miss >= 2, fee = Math.round(Math.min(cap, LATE + (first ? me.debt * .1 : 0))); p.good = 0; p.fees += fee; me.debt += fee; if (first) p.col = 1;
+      say(first ? "Collectors took over your hospital bill. They take a quarter of what you earn." : "Hospital payment missed" + (fee ? ", " + usd(fee) + " late fee" : "") + ". You owe " + usd(me.debt) + ".", true); }
+    else { if (++p.good >= 2){ p.miss = 0; p.col = 0; } if (want) say("Hospital: paid " + usd(n) + ", " + usd(me.debt) + " left", true); }
+    refreshMoneyUI(); save(); if (window.__saveGame) __saveGame(); }
+  /* the bill stands from the moment help is called: closing the game in the hospital doesn't get you out of it */
+  function hold(r, b){ me.open = { owe:b.owe, full:b.full, paid:b.paid, icu:r.icu || 0, ward:r.ward || 0 }; save(); }
+  function unopened(){ const o = me.open; if (!o) return; me.open = null; if (o.owe >= 1) addDebt(o.owe); treat(o, o); }
 
   /* a stay in hospital, or one visit: the nights pass, everything is found, bones are set */
   function treat(r, b){ const n = (r.icu || 0) + (r.ward || 0), t = me.t; t.visits++; t.nights += n; t.cost += b.full; t.insured += b.paid; me.last = { when:Date.now(), full:b.full, owe:b.owe, nights:n };
     pass(n); me.inj.forEach(i => { i.sure = .98; if (!i.seen){ i.seen = 1; i.left *= .34; } }); if (n) me.blur = 0; save(); return n; }
   /* a visit on foot for what is still untreated */
   function visit(){ const l = me.inj.filter(i => !i.seen); if (!l.length) return null; const r = { inj:l.map(i => ({ a:i.a, lv:i.lv, x:i.lv })), kind:"visit" }; Object.assign(r, chance(r.inj)); r.sev = Math.min(2, r.sev); r.lost = 0; return r; }
-  function bury(r, b){ const t = me.t, n = Math.max(0, Math.min(b ? b.owe : 0, Math.round(S.money) - 1000)); S.money -= n; refreshMoneyUI();
+  function bury(r, b){ const t = me.t, n = Math.max(0, Math.min((b ? b.owe : 0) + me.debt, Math.round(S.money) - 1000)); S.money -= n; refreshMoneyUI();
     const g = { name:me.name || "Driver " + me.n, dead:r.dead || "", when:Date.now(), v:r.v, kind:r.kind, what:r.what, bike:r.gear.bike ? 1 : 0, car:r.car, live:r.live, inj:r.inj.slice(0, 3).map(sided), days:Math.floor(t.days), km:Math.round(t.km), crashes:t.crashes, paid:n, look:r.look || null };
     me.gone.push(g); const keep = me.gone.slice(-40), no = me.n + 1; me = fresh(); me.gone = keep; me.n = no; save(); return g; }
 
-  const api = { AREA, HURT, DO, LOSS, FLOOR, DAY, KEEP, SAY, judge, take, odds, chance, blows, gear, ride, harm, help, bill, pay, owe, payDebt, treat, visit, bury, eff, feel, step, pass, save, fix, off, soft, nameOf, sided, kindOf,
+  unopened();
+  const api = { AREA, HURT, DO, LOSS, FLOOR, DAY, KEEP, SAY, judge, take, odds, chance, blows, gear, ride, harm, help, bill, pay, owe, payDebt, down, can, share, week, hold, WEEK, PARTS, treat, visit, bury, eff, feel, step, pass, save, fix, off, soft, nameOf, sided, kindOf,
     get me(){ return me; }, set me(v){ me = v; }, heal(){ me.inj = []; me.blur = 0; save(); }, wipe(){ wiped = 1; try{ localStorage.removeItem(KEY); }catch(e){} }, fresh };
   return api;
 })();
