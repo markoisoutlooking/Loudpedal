@@ -46,7 +46,7 @@ window.paintMap=function(mode,night){
  for(let y=0;y<Hh;y++)for(let x=0;x<W;x++){const q=y*W+x;if(!water[q]&&onSt(x,y)&&dist[q]<95+vn(x/12,y/12,2)*20){RL(x,y,1,1,css("#5b5e63",(ih(x,y,2)-.5)*.08));}}
  /* the road: shadow, kerb, tarmac, lines */
  const path=()=>{g.beginPath();G.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();};
- const wide=mode==="highway"?2.2:0,ring=(rad,c,k,oy)=>{const v=css(c,k);g.fillStyle=v;for(let i=0;i<N;i++){const x=Math.round(G[i][0]),y=Math.round(G[i][1]+(oy||0));for(let dy=-Math.ceil(rad);dy<=rad;dy++){const w=Math.floor(Math.sqrt(Math.max(0,rad*rad-dy*dy)));g.fillRect(x-w,y+dy,w*2+1,1);}}};
+ const wide=mode==="highway"?2.2:0,ring=(rad,c,k,oy)=>{const v=css(c,k);g.fillStyle=v;for(let y=0;y<Hh;y++)for(let x=0;x<W;x++)if(y>=(oy||0)&&dist[(y-(oy||0))*W+x]<=rad+.35)g.fillRect(x,y,1,1);};      /* by distance, so the kerb has no gaps */
  ring(6.6+wide,"#2c3126",0,1);ring(6+wide,"#d9d6c8");ring(5+wide,"#4a4d53");
  for(let i=0;i<N;i++){if(i%8<4)RL(G[i][0],G[i][1],1,1,css("#f2e9c0"));if(mode==="highway"&&i%8<4){const n=nrm(i);for(const s of[-3.2,3.2])RL(G[i][0]+n[0]*s,G[i][1]+n[1]*s,1,1,css("#e6e6e0"));}}
  for(const m of riv){const n=nrm(m),t=[n[1]*-1,n[0]];for(let k=-9;k<=9;k++)for(const s of[-7-wide,7+wide]){RL(G[m][0]+t[0]*k+n[0]*s,G[m][1]+t[1]*k+n[1]*s-1,1,3,css(k%3?"#c9ccd0":"#8c9298"));}}
@@ -96,7 +96,7 @@ window.paintMap=function(mode,night){
  const roof={garage:"#a8563c",store:"#4a5462",shop:"#2f6fb0",dealer:"#e4eaee",auction:"#6d5a80",crews:"#59616c",mine:"#8a5a3c"};
  spots.forEach(s=>{const x=Math.round(s.x),y=Math.round(s.y),p=s.p;
   /* the drive up to it */
-  for(let k=0;k<=16;k++){const a=s.i,px=G[a][0]+(x-G[a][0])*k/16,py=G[a][1]+(y-2-G[a][1])*k/16;const o=dist[(Math.max(0,py|0))*W+(px|0)]>4.5+wide;if(o&&!p.toll)O.push([-1,()=>R(px-3,py-2,7,4,"#8d8c84")]);}
+  for(let k=0;k<=16;k++){const a=s.i,px=G[a][0]+(x-G[a][0])*k/16,py=G[a][1]+(y-2-G[a][1])*k/16;const o=dist[(Math.max(0,py|0))*W+(px|0)]>4.5+wide;if(o&&!p.toll)O.push([-1,()=>{for(let v=0;v<4;v++)for(let u=0;u<7;u++){const X=Math.round(px-3)+u,Y=Math.round(py-2)+v;if(X>=0&&Y>=0&&X<W&&Y<Hh&&dist[Y*W+X]>6.35+wide)R(X,Y,1,1,"#8d8c84");}}]);}      /* it stops at the kerb */
   if(p.toll){add(x,y+8,()=>{const t=[-s.n[1],s.n[0]];for(let k=-12;k<=12;k++){R(G[s.i][0]+s.n[0]*k-1,G[s.i][1]+s.n[1]*k-7,3,3,k%4<2?"#e2b43a":"#c9ced2");}for(const k of[-9,0,9])R(G[s.i][0]+s.n[0]*k-1,G[s.i][1]+s.n[1]*k-4,3,5,"#5c6b78");lit(x,y-4,14,"255,240,200",.6);});return;}
   if(p.gas){add(x,y,()=>{RL(x-13,y-1,28,3,"rgba(14,16,20,.3)");R(x-13,y-6,26,7,"#a8a79e");R(x-9,y-8,3,8,"#d9dde0");R(x+6,y-8,3,8,"#d9dde0");R(x-3,y-5,2,5,"#d13b2c");R(x+2,y-5,2,5,"#d13b2c");R(x-13,y-13,26,5,"#d13b2c");R(x-13,y-14,26,2,"#f6f5f0");R(x-13,y-9,26,1,"#8f1f16");lit(x,y-3,15,"235,245,255",.42);});return;}
   const c=roof[p.id]||"#777";add(x,y,()=>{const w=26,h=8,X=x-13;RL(X-1,y,w+4,3,"rgba(14,16,20,.35)");R(X,y-h,w,h,"#d9d2c2");R(X+w-5,y-h,5,h,"#b2aa98");R(X-1,y-h-8,w+2,8,c);R(X-1,y-h-8,w+2,1,c,.4);R(X-1,y-h-1,w+2,1,c,-.35);for(let u=3;u<w;u+=5)R(X+u,y-h-7,1,6,c,-.1);R(x-4,y-7,9,7,"#3a4049");if(night)RL(x-3,y-6,7,6,"#ffcf7a");else R(x-3,y-6,7,6,"#6d757e");R(X+2,y-6,4,3,"#5b7686");if(night)RL(X+2,y-6,4,3,"#ffd98a");lit(x,y-3,16,"255,205,120",.75);});});

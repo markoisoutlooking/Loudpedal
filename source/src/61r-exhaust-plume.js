@@ -77,9 +77,9 @@ const PLUME = window.PLUME = (function(){
   }
   /* your own car: the fumes go through the muffler that is on it (EXF.muff, 45c). An open pipe lets them out in the beat of the engine */
   const mine = stage(), raw = mine.fume;
-  return Object.assign(mine, { stage, fume(v, life, c, size, climb){
+  return Object.assign(mine, { stage, fume(v, life, c, size, climb, thick){
     const m = typeof EXF === "object" ? EXF.muff() : null; if (!m) return raw(v, life, c, size, climb); let d = m.fd; const rv = S.rpm/eng().redline;
     if (m.beat && !climb){ const b = Math.sin((S.time || 0)*(16 + 46*rv)); if (b < -.1 && R() < m.beat) return; d *= 1 + .45*m.beat*b; }
-    if (climb) raw(v*(.6 + .4*m.fv), life, c, size*(.65 + .35*m.fs), true, .7 + .3*m.fd); else raw(v*m.fv, life*m.fl, c, size*m.fs, false, d, m.tint);
+    if (climb) raw(v*(.6 + .4*m.fv), life, c, size*(.65 + .35*m.fs), true, (.7 + .3*m.fd)*(thick || 1)); else raw(v*m.fv, life*m.fl, c, size*m.fs, false, d, m.tint);
   } });
 })();
