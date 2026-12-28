@@ -9,7 +9,7 @@ var TX = 2.1, BIG = 1e9, cl = function(v, a, b){ return v < a ? a : v > b ? b : 
 /* ---- a thing: triangles with a small grid of spots on each ---- */
 function thing(M, paint, o){
   o = o || {}; var n = M.length, P = new Float32Array(n * 9), N = new Float32Array(n * 9), nu = new Uint16Array(n), nv = new Uint16Array(n), off = new Int32Array(n + 1), i, j, q, tot = 0, tx = o.tx || TX;
-  for (i = 0; i < n; i++){ var t = M[i]; for (j = 0; j < 3; j++) for (q = 0; q < 3; q++){ P[i*9 + j*3 + q] = t[j][q]; N[i*9 + j*3 + q] = t[3 + j][q]; }
+  for (i = 0; i < n; i++){ var t = M[i]; tx = t.tx || o.tx || TX; for (j = 0; j < 3; j++) for (q = 0; q < 3; q++){ P[i*9 + j*3 + q] = t[j][q]; N[i*9 + j*3 + q] = t[3 + j][q]; }
     var a = t[0], b = t[1], c = t[2]; nu[i] = Math.min(400, Math.max(1, Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]) / tx))); nv[i] = Math.min(400, Math.max(1, Math.ceil(Math.hypot(c[0]-a[0], c[1]-a[1], c[2]-a[2]) / tx))); off[i] = tot; tot += nu[i] * nv[i]; }
   off[n] = tot; return { n:n, M:M, P:P, P0:P, N:N, nu:nu, nv:nv, off:off, tex:new Uint8Array(tot * 4), base:new Uint8Array(n * 4), mask:null, may:null, paint:paint, C:new Float32Array(n * 9), two:!!o.two, line:o.line, fx:0 };
 }

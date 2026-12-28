@@ -127,15 +127,7 @@ function under(c, W, H, t, R, o){
 /* ================= the scanner ================= */
 function scan(){ return []; } function inside(){ return []; } function book(){ return []; }
 /* ================= the pictures on the tabs ================= */
-function icon(cv, k){
-  var c = cv.getContext("2d"), K = kit(c, 0, 0), i, a, F = 3; c.setTransform(F, 0, 0, F, 0, 0); c.clearRect(0, 0, 30, 24);
-  if (k === "hood"){ K.box(6, 9, 18, 12, "#59626e", { r:2 }); K.box(7, 4, 16, 6, "#d0332a", { r:2 }); [9, 13.5, 18].forEach(function(x){ K.disc(x, 6.4, 1, "#f4f2ec"); }); K.can(8, 11, 4, 8, "#aab3bf"); K.can(13, 11, 4, 8, "#aab3bf"); K.can(18, 11, 4, 8, "#aab3bf"); K.face(4.6, 16, 4, "#c9d1db"); K.hose([24, 8, 28, 7, 28, 14, 25, 17], "#2b303a", 2.4); }
-  else if (k === "wheels"){ K.disc(14.5, 11.5, 11, OUT); K.disc(14.5, 11.5, 10.4, "#2b303a"); K.disc(14.5, 11.5, 7.6, OUT); K.face(14.5, 11.5, 7.4, "#aab3bf"); for (i = 0; i < 5; i++){ a = i * TAU / 5 - 1.57; K.ln(14.5, 11.5, 14.5 + Math.cos(a) * 6.4, 11.5 + Math.sin(a) * 6.4, "#f0f4f8", 1.8); } K.ball(14.5, 11.5, 2, "#d0332a"); }
-  else if (k === "under"){ K.box(4, 4, 3, 19, "#d0332a", { r:1, flat:1 }); K.box(23, 4, 3, 19, "#d0332a", { r:1, flat:1 }); K.box(7, 6, 16, 5.6, "#3f8fd8", { r:2.2, flat:1 }); K.box(10.5, 2, 9, 5, "#9cc9dd", { r:2, flat:1 }); [10.5, 19].forEach(function(x){ K.disc(x, 11.6, 2.4, OUT); K.disc(x, 11.6, 1.1, "#c9d1db"); }); K.pipe(5, 14, 20, 2.6, "#8b95a3"); K.ball(15, 19, 2, "#ffb02e"); }
-  else if (k === "scan"){ K.box(4, 2, 22, 19, "#d8641f", { r:4 }); K.box(7, 4.6, 16, 10.4, "#0d2420", { r:1.4, flat:1 }); [[8, 11, 11, 11], [11, 11, 12.6, 6.4], [12.6, 6.4, 14.6, 13], [14.6, 13, 16, 9.4], [16, 9.4, 21.4, 9.4]].forEach(function(l){ K.ln(l[0], l[1], l[2], l[3], "#5ff0b8", 1.2); }); [9, 14.5, 20].forEach(function(x, n){ K.ball(x, 17.4, 1.6, ["#ffd21f", "#c9d1db", "#43e07b"][n]); }); }
-  else if (k === "inside"){ K.disc(14.5, 11.5, 11, OUT); K.disc(14.5, 11.5, 10.4, "#454d59"); K.disc(14.5, 11.5, 7.8, OUT); c.clearRect(0, 0, 0, 0); c.save(); c.globalCompositeOperation = "destination-out"; c.beginPath(); c.arc(15, 12, 7.5, 0, TAU); c.fill(); c.restore(); c.save(); c.beginPath(); c.arc(15, 12, 9.4, 0, TAU); c.clip(); K.box(4, 9.4, 22, 5, "#59626e", { r:2, flat:1 }); K.box(12.6, 13, 5, 10, "#59626e", { r:2, flat:1 }); c.restore(); K.ball(14.5, 11.5, 3.6, "#d0332a"); }
-  else { K.box(3, 3, 24, 18, "#1f5fa8", { r:2 }); K.grad(5, 4.4, 10, 14, [[0, "#ffffff"], [1, "#d8d0ba"]], true, 1); K.grad(15, 4.4, 10, 14, [[0, "#cfc6ae"], [1, "#fbf7ec"]], true, 1); for (i = 0; i < 4; i++){ K.r(6.4, 7 + i * 2.8, 6.8, .9, "#8a8272"); if (i < 2) K.r(16.8, 7 + i * 2.8, 6.8, .9, "#8a8272"); } K.disc(20, 14, 2.7, "#c2271d"); K.disc(20, 14, 1.6, "#fbf7ec"); }
-}
+function icon(cv, k){ SIGNS.put(cv, { hood:"d_hood", wheels:"g_wheels", under:"d_under", scan:"scan", inside:"steer", book:"book" }[k], 0); }
 return { kit:kit, icon:icon, depth:depth, hood:hood, dip:dip, volt:volt, coolant:coolant, filter:filter, fuses:fuses, belt:belt, strip:strip, wheels:wheels, tire:tire, under:under, scan:scan, inside:inside, book:book, mark:mark, room:room, engine:engine, backdrop:backdrop, oilCol:oilCol };
 })();
 </script>
