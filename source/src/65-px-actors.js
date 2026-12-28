@@ -191,9 +191,7 @@
   const fume = (v, life, col, size) => { if ((hero.ex || []).length && !window.__upOpen) PLUME.fume(v, life, col, size, true); };
   const spd = Math.abs(S.speed || 0);
   const rateHit = perSec => Math.random() < Math.min(1, perSec * dt);
-  /* what every running engine breathes out: a lazy breath at idle, a hard gray stream when you rev it, a thin haze behind you when you pull. Held up high it runs rich and the stream turns darker */
-  if (S.engineOn && !onDyno && !eng().electric){ const rv = clamp(S.rpm / eng().redline, 0, 1.05), th = S.throttle || 0, hd = EXF.st.hold || 0, rich = Math.round(196 - 82 * hd - 24 * th); 
-    if (rateHit(spd < 2 ? 15 + 34 * th * rv : (4 + 24 * th * rv) * clamp(1.3 - spd / 60, .35, 1))) puff(12 + 62 * th * rv, spd < 2 ? .9 : .45, "rgba(" + rich + "," + (rich + 4) + "," + (rich + 12) + ",", 2 + (th * rv > .5 ? 1 : 0)); }
+  /* a warm engine in good health shows nothing at the pipe. What you see is a cold engine, cold air, or a fault */
   if (onDyno && !DYP.ready && S.dynoV > 12 && S.dynoTq > 0 && S.throttle > 0.5 && rateHit(6 + Math.min(26, S.dynoTq / 25))) for (const [i, x] of [hero.wxR, hero.wxF || hero.wxR].entries()) if (S.drivetrain === "awd" || (S.drivetrain === "fwd") === (i === 1)) spawn(x - 4, heroGY - 2, -26 - Math.random() * 22, -10 - Math.random() * 12, 0.8, "rgba(215,220,228,", 3);   /* tyres get hot on the rollers */
   if ((S.soot || 0) > .12 && rateHit(46 * S.soot)) fume(30 + 14 * S.soot, .75 + .5 * S.soot, S.soot > .7 ? "rgba(30,31,34," : "rgba(58,60,66,", 3 + Math.round(2 * S.soot));      /* a diesel with your foot down: more fuel than air for a moment (45c) */
   if (window.REAL && REAL.start) REAL.start.pipe(c, hero, { spawn, puff, fume, rate:rateHit });      /* breath and water of a cold engine, 97r1 */
@@ -215,7 +213,7 @@
     else if ((S.lug || 0) > 0.3 && rateHit(20 * S.lug)) fume(18, 0.9, "rgba(150,153,160,", 4);
     if ((S.knock || 0) > 0.3 && rateHit(12 * S.knock)) puff(20, 0.7, "rgba(168,171,178,", 3);
   }
-  if (S.engineOn && (S.cold || 0) > 0.15 && rateHit(26 * S.cold)) puff(16, 1.1, "rgba(236,242,250,", 3);
+  if (S.engineOn && (S.cold || 0) > 0.15 && rateHit(26 * S.cold * (window.engineAmbient ? clamp(1 - engineAmbient() / 20, .2, 1) : .5))) puff(16, 1.1, "rgba(236,242,250,", 3);
   if (smokes && (S.hurt || 0) > 0.1 && rateHit((10 + 30 * gas) * S.hurt)) fume(20, 1.3, "rgba(134,138,148,", 3 + Math.round(2 * S.hurt));
   if (S.engineOn && S.pistonBroken && rateHit(26 + 20 * gas)) fume(24, 1.4, "rgba(96,126,206,", 5);
   if (S.engBlown && S.blowAt !== undefined && S.time >= S.blowAt && S.time - S.blowAt < 14){
