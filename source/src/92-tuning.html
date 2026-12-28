@@ -158,7 +158,7 @@ function usefulSet(k, t){
 /* A motorcycle's engine leaves the factory far closer to its limit than a car's, and a bike has no room for a turbo, so the same parts add less.
    With every part on it ends where real ones do: a 1000 cc superbike goes from about 215 hp to 237 with a race exhaust and its map (Ducati V4 R),
    a big V-twin from 94 at the wheel to 126 as the largest engine its maker sells (Harley 117 and 135). What each part adds is in fitTune(), after the car's. */
-var BIKE_ROOM = { sb4:1, vtwin:1.4, mv4:.9, hf4:1, mt3:.55 };      /* the triple comes with cams, pistons and porting already done */
+var BIKE_ROOM = { sb4:1, vtwin:1.4, mv4:.9, hf4:1, mt3:.55, sm1:1.1 };      /* the triple comes with cams, pistons and porting already done */
 /* ---------- parts + settings -> the numbers the physics uses ---------- */
 function fitTune(t){
   var f = {}, V = function(k){ return val(t, k); }, L = function(p, a){ return a[Math.min(f[p] || 0, a.length - 1)]; };
@@ -278,7 +278,7 @@ function boostAt(E, rpm){                                 /* full gas, settled *
 /* mph where the factory stops these, as in real life: city buses near 65, trucks at 75 to 80, small Japanese cars at 87. A remapped computer takes it off */
 var GOVERNED = { bus:68, truck:78, foodtruck:75, van:106, van2:100, limo:112, kei:87, taxi:118, minivan:115, monster:85, armored:100, pickup_volt:112 };
 /* the same engine leaves the factory milder in a cab and in the smallest car: 64 hp is the most a real one may have */
-var MILD = { kei:.43, taxi:.60 };
+var MILD = { kei:.43, taxi:.60, adventure:.86 };
 window.stockPow = function(E, i){ var b = BODIES[i] || {}; return E && E.id === b.sig && MILD[b.style] || 1; };
 function pullAt(E, rpm, boost){
   return torqueAt(E, Math.max(rpm, 500)) * boostF(E, boost) * powerFactor() * (E.id === "i4t" && rpm > 5200 ? 1.085 : E.id === "flat6" && rpm > 6200 ? 1.05 : 1);

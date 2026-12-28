@@ -4,6 +4,7 @@
    their kind (BIKES.BASE), so the engine swap and the springs fit each one.
      sport    RACE the Kazeno RR   ENDURO the Kazeno Endurance   FIGHTER the Velloro Nuda
      cruiser  BOBBER the Brannock Drifter   BAGGER the Brannock Longhaul   CHOPPER the Brannock Highbar
+     tall     the Rennholt Fernweg and the Nordhem Kvick, in 61j2: a sport frame that stands higher (up)
    Each is drawn whole and hurt. D holds how badly the front, the side and
    the rear were hit (pack): 1 scraped, 2 badly bent, 3 a wreck.
    tag() names what a shape belongs to: far, arm, frame, engine, pipes,
@@ -52,8 +53,8 @@ const cast = (n, split, cols, w, rimc, twist) => function(g, i, f, d){ const c =
   if (d > 2 && i) bent(g, c, r, 0, .062, rimc, sp, .17, .30, this.fold); else { g.part("hoop").z(0, i ? .06 : .096).ring(c, r * .70, r, TIRE, { round:1 }); g.skin().ring(c, r * .955, r, ["#23272f","#14171c","#0c0e12"]); g.z(0, .05).ring(c, r * .655, r * .725, rimc); g.skin().ring(c, r * .668, r * .68, [rimc[0]]); tread(g, c, r, f, 14, 0); for (let k = 0; k < 10; k++) if (k % 5 < 3){ const a = k / 10 * 6.2832 + f, q = u => [c[0] + Math.cos(u) * r * .84, c[1] + Math.sin(u) * r * .84]; g.tube(q(a), q(a + .20), .010, ["#4d5561"], { plain:1 }); } g.z(0, .022); sp((a, q) => [c[0] + Math.cos(a) * r * q, c[1] + Math.sin(a) * r * q]); }
   const D = i ? .165 : .11; g.z(.06, .004, i); rotor(g, c, D, f); g.z(.05, .012, 1); hub(g, c, D, f); };
 const wire = (n, o) => function(g, i, f, d){ const c = i ? this.B : this.A, r = c[1], fat = i ? o.f : o.r; g.soft(); const sp = at => { for (let k = 0; k < n; k++){ if (d > 2 && i && k % 7 === 2) continue; const a = k / n * 6.2832 + f, s = k % 2 ? .5 : -.5; g.tube(at(a + s, .13), at(a, 1 - fat - .05), k % 4 ? .0045 : .008, [k % 4 ? "#8b97a4" : "#f4f8fb"], { plain:1 }); } };
-  if (d > 2 && i) bent(g, c, r, 0, o.w || .055, o.rim, sp, .15, fat, this.fold); else { g.part("hoop").z(0, i ? o.w || .055 : .078).ring(c, r * (1 - fat), r, TIRE, { round:1 }); if (o.white) g.skin().ring(c, r * (1 - fat * .86), r * (1 - fat * .46), ["#f6f2e6","#e9e3d2","#cbc4b1"]); g.z(0, .045).ring(c, r * (1 - fat - .065), r * (1 - fat + .01), o.rim); tread(g, c, r, f, 18, 0); g.z(0, .02); sp((a, q) => [c[0] + Math.cos(a) * r * q, c[1] + Math.sin(a) * r * q]); }
-  const D = i ? .13 : .12; g.z(.05, .004, i ? 1 : 0); rotor(g, c, D, f); g.z(.045, .014, 1); hub(g, c, D, f); };
+  if (d > 2 && i) bent(g, c, r, 0, o.w || .055, o.rim, sp, .15, fat, this.fold); else { g.part("hoop").z(0, i ? o.w || .055 : .078).ring(c, r * (1 - fat), r, TIRE, { round:1 }); if (o.white) g.skin().ring(c, r * (1 - fat * .86), r * (1 - fat * .46), ["#f6f2e6","#e9e3d2","#cbc4b1"]); g.z(0, .045).ring(c, r * (1 - fat - .065), r * (1 - fat + .01), o.rim); tread(g, c, r, f, o.knobs || 18, 0); g.z(0, .02); sp((a, q) => [c[0] + Math.cos(a) * r * q, c[1] + Math.sin(a) * r * q]); }
+  const D = i ? o.disc || .13 : o.disc2 || .12; g.z(.05, .004, i ? 1 : 0); rotor(g, c, D, f); g.z(.045, .014, 1); hub(g, c, D, f); };
 
 /* ================= the sport bike ================= */
 const HEAD = [1.185, .86], SB = [1.41, .305], back = d => d > 2 ? -.17 : d > 1 ? -.06 : 0;      /* how far the fork is bent back, in radians round the steering head */
@@ -260,5 +261,5 @@ const CHOPPER = Object.assign(Object.create(BIKES.BASE.cruiser), { look:"chopper
 const own = { hit(g, D){ return front(g, D & 3, this.HEAD || HEAD, this.B, this.harm); }, axle(D){ return curl(this.B, D & 3, this.HEAD || HEAD, this.B, this.harm); } };
 for (const L of [RACE, ENDURO, FIGHTER, BAGGER, BOBBER, CHOPPER]) Object.assign(L, own);
 BIKES.add("superbike", RACE); BIKES.add("cruiser", BOBBER); BIKES.add("endurance", ENDURO); BIKES.add("fighter", FIGHTER); BIKES.add("bagger", BAGGER); BIKES.add("chopper", CHOPPER);
-return { RACE, ENDURO, FIGHTER, BAGGER, BOBBER, CHOPPER, S, pack, kit:{ curl, HEAD, moved, engine, scuff, dent, torn, crack, front } };
+return { RACE, ENDURO, FIGHTER, BAGGER, BOBBER, CHOPPER, S, pack, kit:{ curl, HEAD, moved, engine, scuff, dent, torn, crack, front, hull, bar, foam, leak, hurt, wire, arch, own, C:{ STEEL, CHROME, DARK, BLACK, SEAT, GOLD, ALU, CARB, TI, WHITE, GLASS, LAMP, REDL, AMB } } };
 })();

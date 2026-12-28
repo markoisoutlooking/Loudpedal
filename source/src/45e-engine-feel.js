@@ -11,7 +11,7 @@
    ================================================================ */
 const FEEL = window.FEEL = (function(){
   /* idle: how hard an uneven beat rocks the car. push: how much the torque moves it */
-  const W = { v8:[1.0,1.0], bbv8:[1.45,1.3], scv8:[1.1,1.3], ttv8:[0.35,0.95], fpv8:[0.25,0.55], vtwin:[1.35,0.7], i8:[0.45,0.5], dsl:[0.75,0.75], dslv8:[1.1,0.95], rotary:[0.45,0.40], rot4:[0.55,0.55], flat4t:[0.45,0.5], i5t:[0.35,0.5], i3t:[0.35,0.25], i4t:[0.18,0.40], na4:[0.15,0.25], sb4:[0.10,0.20], mv4:[0.25,0.24], hf4:[0.10,0.28], mt3:[0.70,0.60], v6:[0.12,0.30], v6t:[0.15,0.5], i6:[0.05,0.30], i6t:[0.08,0.5], flat6:[0.20,0.45], v10:[0.15,0.5], v12:[0.05,0.5], w16:[0.15,0.7] };
+  const W = { v8:[1.0,1.0], bbv8:[1.45,1.3], scv8:[1.1,1.3], ttv8:[0.35,0.95], fpv8:[0.25,0.55], vtwin:[1.35,0.7], i8:[0.45,0.5], dsl:[0.75,0.75], dslv8:[1.1,0.95], rotary:[0.45,0.40], rot4:[0.55,0.55], flat4t:[0.45,0.5], i5t:[0.35,0.5], i3t:[0.35,0.25], i4t:[0.18,0.40], na4:[0.15,0.25], sb4:[0.10,0.20], mv4:[0.25,0.24], hf4:[0.10,0.28], mt3:[0.70,0.60], sm1:[1.05,0.55], v6:[0.12,0.30], v6t:[0.15,0.5], i6:[0.05,0.30], i6t:[0.08,0.5], flat6:[0.20,0.45], v10:[0.15,0.5], v12:[0.05,0.5], w16:[0.15,0.7] };
   const SOFT = /^(muscle|classic|lowrider|vintage|monster|buggy|pickup|driftpickup)/, CALM = /^(luxury|limo|gt|sedan|wagon|crossover|minivan|taxi|kei)/;
   let still = false; try{ still = matchMedia("(prefers-reduced-motion:reduce)").matches; }catch(e){}
   const s = { t:0, y:0, v:0, p:0, pv:0, next:0, cam:0, dash:0, thr:0, gear:0, cars:1 };

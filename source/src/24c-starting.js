@@ -56,7 +56,7 @@ function simPlay(name, at, gain, loop){
 
 /* one engine on the starter. P: parts, 0 new to 1 broken */
 function crankNew(E, kind, P, motor){
-  const n = E.rotors ? E.rotors : Math.max(2, E.cyl || 4), cyl = [];
+  const n = E.rotors ? E.rotors : E.cyl || 4, cyl = [];
   for (let i=0;i<n;i++) cyl.push((0.93 + Math.random()*0.12)*(1 - 0.42*(P.pistons || 0)));      /* worn rings leak on every cylinder */
   const bad = 1 % n;
   if (kind === "dead") cyl[bad] = 0.04;

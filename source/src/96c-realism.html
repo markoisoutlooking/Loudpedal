@@ -242,13 +242,13 @@ toggleEngine = function(){
   prevToggle();
 };
 /* a diesel has the pull to creep away by itself; a high-revving engine needs real gas */
-function stallGas(){ var E = eng(); return E.diesel ? (S.brake > .3 ? .12 : 0) : /^(v8|scv8|bbv8|ttv8|vtwin|mt3|i8)$/.test(E.id) ? .07 : /^(i4t|i3t|i5t|i6t|v6|v6t|i6|flat4t|w16|hf4)$/.test(E.id) ? .12 : .18; }
+function stallGas(){ var E = eng(); return E.diesel ? (S.brake > .3 ? .12 : 0) : /^(v8|scv8|bbv8|ttv8|vtwin|mt3|sm1|i8)$/.test(E.id) ? .07 : /^(i4t|i3t|i5t|i6t|v6|v6t|i6|flat4t|w16|hf4)$/.test(E.id) ? .12 : .18; }
 function stall(msg){
   S.engineOn = false; S.stalled = true; S.fuelCut = false; S.shake = Math.max(S.shake, .9); S.speed += .45 * Math.sign(S.gear); S.rpm *= .4;
   audioStall(); say(msg, true); refreshStartUI();
 }
 /* how long it cranks, and how hard it holds the car back when you lift off */
-var CRANK = { dsl:1.15, v8:.8, scv8:.75, v10:.6, flat6:.6, rotary:.95, i4t:.65, i3t:.6, na4:.6, i5t:.75, i6t:.75, v6:.7, fpv8:.6, bbv8:1, v12:.85, flat4t:.75, v6t:.7, i6:.7, ttv8:.75, i8:1.2, w16:1, vtwin:.8, sb4:.5, mv4:.55, hf4:.55, mt3:.85, rot4:1, dslv8:1.3 }, HOLD = { dsl:.25, v8:.6, scv8:.65, v10:.45, flat6:.45, rotary:-.45, i4t:.1, i3t:.05, na4:.35, i5t:.2, i6t:.3, v6:.35, fpv8:.5, bbv8:.7, v12:.5, flat4t:.25, v6t:.3, i6:.35, ttv8:.5, i8:.5, w16:.5, vtwin:.6, sb4:.4, mv4:.45, hf4:.42, mt3:.6, rot4:-.35, dslv8:.35 };
+var CRANK = { dsl:1.15, v8:.8, scv8:.75, v10:.6, flat6:.6, rotary:.95, i4t:.65, i3t:.6, na4:.6, i5t:.75, i6t:.75, v6:.7, fpv8:.6, bbv8:1, v12:.85, flat4t:.75, v6t:.7, i6:.7, ttv8:.75, i8:1.2, w16:1, vtwin:.8, sb4:.5, mv4:.55, hf4:.55, mt3:.85, sm1:.62, rot4:1, dslv8:1.3 }, HOLD = { dsl:.25, v8:.6, scv8:.65, v10:.45, flat6:.45, rotary:-.45, i4t:.1, i3t:.05, na4:.35, i5t:.2, i6t:.3, v6:.35, fpv8:.5, bbv8:.7, v12:.5, flat4t:.25, v6t:.3, i6:.35, ttv8:.5, i8:.5, w16:.5, vtwin:.6, sb4:.4, mv4:.45, hf4:.42, mt3:.6, sm1:.55, rot4:-.35, dslv8:.35 };
 var outAt = -9, clutchHeld = 0;
 var econ = 0, powNow = 0, regen = false;
 function after(dt){
