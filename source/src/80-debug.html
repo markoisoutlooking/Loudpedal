@@ -79,10 +79,19 @@ $("dbgRepair").addEventListener("click", function(){
   S.damage = 0; S.engDmg = 0; S.pads = 0; S.discs = 0; S.brakesOut = false; S.align = 0; S.gearboxDmg = 0; S.clutchWear = 0; S.tireWear = 0; S.flatTire = false;
   S.spikeDamage = 0; S.fuel = 100; S.temp = Math.min(S.temp, 90); S.oilLevel = 1;
   S.coolantLow = false; S.plugFoul = 0; S.battery = 12.7; S.chargeTemp = 32;
+  S.beltBroken = false; Object.assign(CARS.now(), { drv:"", links:0, beltAt:0, nail:0, hot:0, fall:0 });
   S.dirtLevel = 0; S.headlightOut = false; S.engineFire = false; S.burnt = 0;
   S.slowMeter = 100; S.extinguisher = 2; status();
   say("Debug: repaired, tank full, slow-mo refilled.", true);
 });
+/* a bike by the road: pick what breaks, stop, and see it fixed */
+(function(){
+  var BREAK = { "Nail in the tire":function(){ BIKE_TROUBLE.nail(); }, "Torn tire":function(){ SMASH.blow("r", "worn", true); }, "Chain or belt off":function(){ BIKE_TROUBLE.drive("off"); }, "Chain or belt snapped":function(){ BIKE_TROUBLE.drive("snap"); }, "Flat battery":function(){ S.battery = 10.8; S.engineOn = false; refreshStartUI(); }, "Out of gas":function(){ S.fuel = 0; }, "Brakes gone":function(){ S.pads = 1; S.brakesOut = true; },
+    "Too hot":function(){ if (BIKE_TROUBLE.sport()) S.coolantLow = true; else { CARS.now().hot = 1; S.temp = 122; } }, "Fouled plugs":function(){ S.plugFoul = .8; }, "Low oil":function(){ S.oilLevel = .2; }, "Small fall":function(){ CARS.now().fall = 1; }, "Bad fall":function(){ CARS.now().fall = 2; S.damage = Math.max(S.damage, 30); }, "Bent fork":function(){ CARS.now().fall = 3; S.damage = Math.max(S.damage, 60); } };
+  var row = document.createElement("div"), sel = $("dbgCond").cloneNode(false), go = document.createElement("button"); row.className = $("dbgRepair").parentNode.className; sel.id = "dbgBreak"; sel.setAttribute("aria-label", "What breaks on the bike"); Object.keys(BREAK).forEach(function(k){ var o = document.createElement("option"); o.textContent = o.value = k; sel.appendChild(o); });
+  go.className = "ui-btn"; go.id = "dbgBreakGo"; go.textContent = "Break the bike"; row.appendChild(sel); row.appendChild(go); $("dbgRepair").parentNode.after(row);
+  go.addEventListener("click", function(){ if (!onBike()){ say("Take a bike out first."); return; } BREAK[sel.value](); closeDebug(); });
+})();
 $("dbgGod").addEventListener("click", function(){
   DBG.god = !DBG.god;
   this.textContent = "God / no damage: " + (DBG.god ? "On" : "Off");

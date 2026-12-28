@@ -1,0 +1,99 @@
+/* ================================================================
+   A BIKE BY THE ROADSIDE: what goes wrong on two wheels, and what can be
+   done about it there. 58 asks BIKE_TROUBLE.LIST instead of its own list
+   when you sit on a bike. The scene is 97t2-bike-roadside.html.
+     Kazeno RR          water cooled, chain, cast wheels with no tube
+     Brannock Drifter   air cooled, toothed belt, wire wheels with tubes
+   Kept with the bike, next to its other faults (CARS.now()):
+     drv    "off"   the chain jumped off      "snap"  chain or belt broke
+            both go with S.beltBroken: nothing turns the wheel any more
+     links  0..1    how worn and loose the chain or belt is
+     nail   1       a nail in the tire, so a sport bike's tire can be plugged
+     hot    1       the air cooled engine ran too hot
+     fall   0..3    after a fall: 1 bent, 2 broken, 3 the fork is bent
+   The falls themselves are 39. This starts when the bike lies still and
+   its rider is alive: BIKE_TROUBLE.fell(speed) if another file wants to
+   decide that moment, or by itself when S.wreck ends.
+   ================================================================ */
+const BIKE_TROUBLE = window.BIKE_TROUBLE = (() => {
+  const sport = () => bodyDef().style === "superbike", rec = () => CARS.now(), play = (n, o) => { if (window.sfx) sfx(n, o); };
+  const save = () => { if (window.__saveGame) __saveGame(); };
+  const plugs = () => (S.flatTire && rec().nail || S.spikeDamage > 0) && S.rimWear < .12;      /* a clean hole in a tire that wasn't ridden flat */
+  const LIST = [
+    { id:"fall", get dead(){ return rec().fall > 1; }, test:() => rec().fall > 0 && S.damage < 99.5,
+      title:() => ["", "The lever is bent", "The bike is down", "The fork is bent"][rec().fall],
+      text:() => rec().fall === 1 ? "You picked it up. The mirror is gone too." : rec().fall === 2 ? "You're on your feet. A lever snapped and the bar is bent." : "You're on your feet. This bike can't be ridden.",
+      own:{ has:() => rec().fall === 1, name:"Bend it back yourself", does:"Free, with the tools under the seat" },
+      call:{ on:() => rec().fall < 3, name:"Call a mechanic", does:() => rec().fall === 1 ? "New lever and mirror" : "New lever and mirror, straight bar", get cost(){ return rec().fall === 1 ? 110 : 240; } },
+      fix:() => { rec().fall = 0; }, done:how => "It rides straight again. The scratches are for the workshop.", job:"align",
+      talk:["I dropped the bike. I'm okay.", "You first, then the bike. I've got levers and a bar with me."] },
+    { id:"frame", dead:1, test:() => S.damage >= 99.5, title:"The bike is finished", text:"The frame is bent. Nobody can fix that by the road.", job:"front" },
+    { id:"engine", dead:1, test:() => S.engDmg >= 100, title:"The engine is finished", text:"It has to come out of the frame, and that takes a workshop.", job:"engine" },
+    { id:"box", dead:1, test:() => S.boxBroken, title:"The gearbox is broken", text:"No gear goes in. The engine has to come out for that.", job:"gearbox" },
+    { id:"chain", dead:1, test:() => S.beltBroken, title:() => !sport() ? "The rear belt tore" : rec().drv === "off" ? "The chain came off" : "The chain snapped",
+      text:() => "The engine runs, but nothing turns the back wheel.",
+      own:{ has:() => sport() && rec().drv === "off", name:"Put the chain back on", does:"Free, and dirty hands" },
+      call:{ name:"Call a mechanic", does:() => !sport() ? "Emergency belt, good for 25 miles" : rec().drv === "off" ? "Puts it on and sets it right" : "New chain, riveted here", get cost(){ return !sport() ? 150 : rec().drv === "off" ? 60 : 190; } },
+      fix:how => { const c = rec(); c.links = sport() ? how === "own" ? .45 : 0 : .5; c.beltAt = sport() ? 0 : S.carKm + 40; c.drv = ""; S.beltBroken = false; },
+      done:() => sport() ? "The chain sits tight again." : "The emergency belt holds for about 25 miles. Get a real one in the workshop.", job:"belt",
+      get talk(){ return !sport() ? ["The back belt tore.", "A real one means taking the arm off. I've got one with pins."] : ["The chain's gone.", "Don't roll it any further. I'll bring one."]; } },
+    { id:"battery", dead:1, test:() => batteryFlat() && !S.engineOn && !(S.cranking > 0), title:"The battery is flat", text:"It only clicks when you press the starter.",
+      own:{ has:() => S.jumpPack, name:"Use your jump pack", does:"Free, every time" }, call:{ name:"Call for a jump start", does:"A van comes to you", cost:80 },
+      fix:() => { S.battery = 12.2; }, done:"It has power again. Start it up.", job:"battery", talk:["It only clicks.", "Get the seat off, I'll bring the leads."] },
+    { id:"fuel", dead:1, test:() => S.fuel <= 0, title:"Out of gas", text:"The tank is dry.",
+      own:{ item:"can", name:"Pour in your gas can", does:"One gallon from your bag" }, call:{ name:"Call the gas van", does:"Brings you two gallons", cost:45 },
+      fix:how => { S.fuel = Math.min(100, S.fuel + (how === "own" ? 22 : 44)); S.stalled = false; }, done:"That gets you going. Find a gas station soon.", talk:["I ran dry.", "Small tank, happens to every rider. I'll bring some."] },
+    { id:"piston", test:() => S.pistonBroken && !S.engBlown, title:"Broken piston", text:"One cylinder is dead. Keep pushing and the engine blows.", job:"pistons" },
+    { id:"flat", test:() => S.flatTire || S.spikeDamage > 0, title:() => plugs() ? "A nail in the tire" : "Flat tire", text:() => !sport() ? "Wire wheels have a tube inside, so the wheel has to come off." : plugs() ? "It can be plugged with the wheel on." : "It's torn. It needs a new one.",
+      own:{ has:() => sport() && plugs(), name:"Plug the hole yourself", does:"Free, the kit is under the seat" }, call:{ name:"Call the tire van", does:() => plugs() && !sport() ? "New tube, fitted here" : "New tire, fitted here", get cost(){ return plugs() && !sport() ? 90 : 170; } },
+      fix:how => { S.flatTire = false; S.spikeDamage = 0; S.flatFix = 0; rec().nail = 0; if (how === "own") S.tireWear = Math.max(S.tireWear, .55); }, done:how => how === "own" ? "The plug holds. Get a new tire soon." : "Full of air again.", job:"tires",
+      get talk(){ return sport() ? ["I've got a flat.", "Stay off it. I've got one in your size."] : ["I've got a flat.", "Wire wheel? Then I'll bring a tube too."]; } },
+    { id:"brakes", test:() => S.brakesOut, title:"The front brake failed", text:"The lever comes back to the bar and nothing happens.",
+      call:{ name:"Call a mechanic", does:"New pads and fluid, fitted here", cost:210 }, fix:() => { S.pads = 0; S.brakesOut = false; }, done:"The lever is firm again. Have the discs looked at in the workshop.", job:"pads", talk:["The front brake is gone.", "Then walk it off the road. I'm coming with pads."] },
+    { id:"leak", test:() => sport() && S.coolantLow, title:"The radiator is leaking", text:"Steam behind the front wheel. It gets hotter the longer you ride.",
+      own:{ item:"coolant", name:"Pour in coolant", does:"Holds for about 4 miles" }, call:{ name:"Call a mechanic", does:"Clamps the hose and fills it up", cost:85 },
+      fix:how => { S.coolantLow = false; S.temp = Math.min(S.temp, 88); rec().leakAt = S.carKm + (how === "own" ? 6.4 : 60); }, done:how => how === "own" ? "Topped up. It still leaks a little." : "The hose is tight. Have the radiator checked in the workshop.", job:"cooling", talk:["There's steam behind the wheel.", "Switch it off and keep your hands off the cap."] },
+    { id:"hot", notow:1, test:() => !sport() && rec().hot, title:"The engine is too hot", text:"Only wind cools it, so it has to stand for a while.",
+      own:{ has:() => true, name:"Let it cool down", does:"Free, about half an hour" }, fix:() => { rec().hot = 0; S.temp = 84; S.oilTemp = Math.min(S.oilTemp || 90, 90); }, done:"Cool enough to touch. Keep it moving, it needs the wind." },
+    { id:"plugs", test:() => S.plugFoul > .6 && !eng().electric, title:"The spark plugs are fouled", text:"It coughs and misses a beat.",
+      own:{ has:() => true, name:"Clean them yourself", does:"Free, with a wire brush" }, call:{ name:"Call a mechanic", does:() => sport() ? "Four new plugs" : "Two new plugs", get cost(){ return sport() ? 120 : 70; } },
+      fix:how => { S.plugFoul = how === "own" ? .30 : 0; }, done:how => how === "own" ? "They're clean enough. New ones run better." : "It runs clean again.", job:"plugs", talk:["It coughs and won't pull.", "Sounds like plugs. Ten minutes."] },
+    { id:"oil", test:() => !eng().electric && S.oilLevel < .3, title:"The oil is very low", text:() => sport() ? "The little window shows no oil at all." : "The dipstick comes out dry.",
+      own:{ item:"oil", name:"Pour in motor oil", does:"One jug from your bag" }, call:{ name:"Call a mechanic", does:"Fills the oil back up", cost:70 },
+      fix:how => { S.oilLevel = how === "own" ? Math.min(1, S.oilLevel + .5) : 1; }, done:"The oil is back up.", job:"oil", talk:["The oil light is on.", "Engine off, now. I'll bring oil."] }
+  ];
+
+  /* ---------- how it gets that way ---------- */
+  /* chain or belt gone. It can come off when it hangs loose, or break when it is worn out */
+  function drive(kind){
+    if (S.beltBroken || DBG.god || !onBike()) return false; const c = rec(); c.drv = sport() && kind === "off" ? "off" : "snap"; c.beltAt = 0; S.beltBroken = true;
+    S.shake = Math.max(S.shake, .5); audioClunk(.7); play(c.drv === "off" ? "metal_drop" : "belt_snap"); say(!sport() ? "The rear belt tore! Roll to the side of the road." : c.drv === "off" ? "The chain jumped off! Roll to the side of the road." : "The chain snapped! Roll to the side of the road.", true); return true;
+  }
+  function nail(){ if (S.flatTire || DBG.god || !onBike()) return false; S.flatTire = true; S.blownWheel = "r"; S.rimWear = .02; rec().nail = 1; play("tire_pop", { gain:.3, rate:1.4 }); say("The back goes soft. There's a nail in the tire.", true); return true; }
+  /* a fall that is over: how bad is the bike. v is how fast it was, in m/s */
+  function fell(v){
+    if (DBG.god || !onBike() || S.damage >= 99.5) return 0; const bad = v / 30 + Math.max(0, S.damage - 20) / 80 + Math.random() * .25, c = rec();
+    c.fall = Math.max(c.fall || 0, bad < .45 ? 0 : bad < .85 ? 1 : bad < 1.45 ? 2 : 3); if (c.fall > 2) S.align = clamp((S.align || 0) + .35, -1, 1); if (c.fall && S.engineOn && c.fall > 1){ S.engineOn = false; S.stalled = true; refreshStartUI(); } save(); return c.fall;
+  }
+  let down = null;
+  const STILL = ["dyno", "mechanic", "meet", "parking"];
+  function step(dt){
+    if (!onBike()){ down = null; return; } const c = rec(), v = Math.abs(S.speed);
+    /* a fall in 39: judged once it has slid out. A bike that is badly hurt stays down, the scene picks it up */
+    if (S.wreck){ const w = S.wreck; if (!down || down.w !== w) down = { w, v:w.v0 || v }; if (!down.l && w.t >= w.dur){ down.l = 1 + fell(down.v); if (down.l > 2 && w.up > 0) w.up = 0; } return; }
+    if (down){ if (!down.l) down.l = 1 + fell(down.v); const bad = down.l > 2; down = null; if (bad && !S.uiPaused && ROADSIDE.needed()){ S.speed = 0; ROADSIDE.open(); } }
+    if (S.coolantLow && !sport()){ S.coolantLow = false; c.leakAt = 0; c.hot = 1; }      /* no water in it to leak */
+    if (!sport() && S.temp > 121 && !c.hot && !DBG.god){ c.hot = 1; say("The engine is too hot. Stop and let it cool down.", true); } if (c.hot && S.temp < 92) c.hot = 0;
+    if (DBG.god || STILL.includes(S.mode) || S.help || S.pull || v < 1) return;
+    /* the chain wears with the miles, and faster when you hammer it */
+    const hard = S.throttle > .8 && S.gear === 1 && v < 14 ? 1 : 0; c.links = Math.min(1, (c.links || 0) + v * dt / 1000 / (sport() ? 420 : 900) + hard * dt / (sport() ? 240 : 700));
+    if (c.links > .72 && !S.beltBroken && S.throttle > .6 && Math.random() < dt * (c.links - .72) * (hard ? .20 : .03)) drive(c.links > .92 || Math.random() < .35 ? "snap" : "off");
+    if (c.beltAt && S.carKm > c.beltAt) drive("snap");
+    if (v > 5 && Math.random() < v * dt / 260000) nail();
+  }
+  /* a new drive starts at home: whatever lay by the road was picked up, and the workshop still has to straighten it */
+  const reset = resetRoadLife; resetRoadLife = function(){ reset(); down = null; const c = rec(); if (c.fall){ if (c.fall > 1) S.align = clamp((S.align || 0) + .25, -1, 1); c.fall = 0; } };
+  const phys = megaPhysics; megaPhysics = function(dt){ step(dt); phys(dt); };
+  const start = toggleEngine; toggleEngine = function(){ if (onBike() && !S.engineOn && rec().fall > 1){ say(rec().fall > 2 ? "The fork is bent. It can't be ridden." : "It has to be fixed first.", true); if (Math.abs(S.speed) < 1 && ROADSIDE.needed()) ROADSIDE.open(); return; } return start.apply(this, arguments); };
+  return { LIST, sport, plugs, drive, nail, fell, step, belt:() => S.beltBroken && onBike(), hauled(){ rec().fall = 0; } };
+})();

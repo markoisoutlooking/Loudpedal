@@ -946,7 +946,7 @@ function physicsCore(dt){
   /* oil warms after the coolant, and thick cold oil shows high pressure */
   S.oilTemp = clamp((S.oilTemp ?? 70) + (((S.engineOn ? Math.min(92, S.temp + 9) + S.load*26 + Math.max(0,S.temp-100)*0.7 : typeof engineAmbient === "function" ? engineAmbient() : 24)) - (S.oilTemp ?? 70)) * (1 - Math.exp(-dt/(S.engineOn ? 26 : 110))), -20, 150);
   S.oilPressure = S.engineOn ? clamp((0.85 + S.rpm/1900 + clamp((60 - S.oilTemp)/50, 0, 1.4)*1.5) * (1 - 0.42*wBear) * (window.ENGINE_BUILD && !E.electric ? ENGINE_BUILD.fx().oilP : 1) - Math.max(0,(S.oilTemp||90)-112)*0.028 - Math.max(0,S.temp-112)*0.02 - ((S.oilLevel??1)<0.45?1.25:(S.oilLevel??1)<0.7?0.45:0), 0, 5.8) : 0;
-  S.voltage = clamp((S.battery||12.6) + (S.engineOn && !S.beltBroken ? 1.7 : 0) - (S.cond==="night"||S.cond==="storm"?0.25:0), 9.5, 14.8);
+  S.voltage = clamp((S.battery||12.6) + (S.engineOn && (!S.beltBroken || onBike()) ? 1.7 : 0) - (S.cond==="night"||S.cond==="storm"?0.25:0), 9.5, 14.8);
   if (S.engineOn && S.oilPressure < 1.0 && S.rpm > 1600 && Math.random() < dt*0.8)
     say("Oil pressure low! Check the oil in the Garage before it eats a bearing.");
   if (S.engineOn && autoThrottle < 0.08 && S.rpm < E.idle + 500 && (S.tuneMix||100) > 106)
@@ -958,7 +958,7 @@ function physicsCore(dt){
   const tempTarget = S.engineOn
     ? 84 + engHeat - S.mod.cool + S.mod.heat*S.load + (S.nosOn ? 14 : 0) + (S.load*19 + Math.max(0, rpmNorm-0.80)*62)*(1 - 0.5*airflow) - airflow*7
       + (S.mode === "desert" ? 6 : 0)
-      + (S.coolantLow ? 17 : 0) + wGask*(3 + 20*S.load) + S.engDmg*0.10 + (window.ENGINE_BUILD && !E.electric ? ENGINE_BUILD.fx().heat * (.4 + S.load) : 0) + (S.beltBroken ? 30 : 0) + (S.revHeat || 0)*46
+      + (S.coolantLow ? 17 : 0) + wGask*(3 + 20*S.load) + S.engDmg*0.10 + (window.ENGINE_BUILD && !E.electric ? ENGINE_BUILD.fx().heat * (.4 + S.load) : 0) + (S.beltBroken && !onBike() ? 30 : 0) + (S.revHeat || 0)*46
     : typeof engineAmbient === "function" ? engineAmbient() : 24;
   S.temp += (tempTarget - S.temp) * (1 - Math.exp(-dt/(!S.engineOn ? 90 : S.temp >= tempTarget ? 11 : S.temp < 70 ? 24 : 16)));   // a cold engine takes most of a minute to warm up
   S.temp = clamp(S.temp, -20, 138);
@@ -966,7 +966,7 @@ function physicsCore(dt){
   {
     const oilBad = S.engineOn && !E.electric && S.rpm > 1600 && S.oilPressure < 1.0;
     const serious = S.engineFire || S.engBlown || S.pistonBroken || S.boxBroken || S.temp > 118 || oilBad || (S.plugFoul > 0.75 && S.rpm > E.redline*0.55);
-    const fault = serious || S.beltBroken || S.temp > 108 || S.coolantLow || (S.plugFoul > 0.6)
+    const fault = serious || S.beltBroken && !onBike() || S.temp > 108 || S.coolantLow || (S.plugFoul > 0.6)
       || (S.gearboxDmg > .45) || (S.clutchWear > 0.72) || (S.battery < 11.2 && S.engineOn)
       || ((S.oilLevel ?? 1) < 0.35) || S.valveFloat > 0 || S.engDmg > 35;
     S.celFlash = !!serious;
@@ -975,7 +975,7 @@ function physicsCore(dt){
       : S.engBlown ? "ENGINE BLOWN"
       : S.boxBroken ? "GEARBOX BROKEN"
       : S.pistonBroken ? "BROKEN PISTON"
-      : S.beltBroken ? "BELT SNAPPED"
+      : S.beltBroken && !onBike() ? "BELT SNAPPED"
       : S.temp > 115 ? "OVERHEATING — lift off, let it cool"
       : oilBad ? "LOW OIL PRESSURE — ease off"
       : S.temp > 108 ? "RUNNING HOT"
