@@ -98,7 +98,7 @@ function carPic(c, i, cx, cy, L){
 var buf = null;
 function frame(t, dt){
   var cv = $("dvCanvas"), w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, window.devicePixelRatio || 1); if (!w) return; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
-  var up = h > w || !$("dvPanel").offsetLeft, x0 = up ? 0 : $("dvRail").offsetWidth, x1 = up ? w : $("dvPanel").offsetLeft, top = $("dvHead").offsetHeight, bot = h - 58, cx = (x0 + x1) / 2, H = bot - top, c = cv.getContext("2d"), aim = page()[2], near = view === "foot" && (aim === "head" || aim === "lid");
+  var up = h > w || !$("dvPanel").offsetLeft, x0 = up ? 0 : $("dvRail").offsetWidth, x1 = up ? w : $("dvPanel").offsetLeft, top = $("dvHead").offsetHeight, bot = h - 58, cx = (x0 + x1) / 2, H = bot - top, c = cv.getContext("2d"), aim = page()[2], near = view === "foot" && (aim === "head" || aim === "lid"); if (H < 40) return;
   var want = { man:near ? H * 2.7 : H * .97, up:near ? .885 : .50 }; if (!cam) cam = want; var e = 1 - Math.exp(-dt * 7); cam = { man:cam.man + (want.man - cam.man) * e, up:cam.up + (want.up - cam.up) * e };
   var man = view === "foot" ? cam.man : H * .9, foot = view === "foot" ? top + H / 2 + cam.up * man : bot - 4, s = Math.max(man / 188 * (near ? .62 : 1), w / 1500), o = { s:s, x:cx - 760 * s, y:Math.max(foot - 512 * s, h - 640 * s), w:w }; o.x = Math.min(0, Math.max(w - 1920 * s, o.x)); o.y = Math.min(0, o.y);
   c.setTransform(d, 0, 0, d, 0, 0); c.globalAlpha = 1; c.fillStyle = "#14171d"; c.fillRect(0, 0, w, h); HOME_ROOM.back(c, w, h, o, t); c.fillStyle = "rgba(8,10,15," + (near ? .42 : .20) + ")"; c.fillRect(0, 0, w, h);

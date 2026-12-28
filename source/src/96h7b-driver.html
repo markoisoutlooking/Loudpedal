@@ -50,7 +50,7 @@ function dress(as, who){
   return o; }
 var KIND = ["foot", "car", "race", "superbike", "cruiser"], first = 95000;
 function id(as){ var n = KIND.indexOf(as); if (n < 0) n = 0; if (made[n]) return made[n]; if (!window.FOLK || !window.SHOP_ROOM || !SHOP_ROOM.atlas || !SHOP_ROOM.atlas()) return null; var k = "folk" + (first + rev * KIND.length + n); FOLK.add(k, dress(KIND[n])); FOLK.tidy(k); return made[n] = k; }
-var RACES = /^(airace|autocross|championship|drag|drift|hill|pinkslip|rally|runway|stunt|tandem|topspeed|touge|weave)$/;
+var RACES = /^(airace|autocross|championship|drag|drift|hill|pinkslip|rally|runway|stunt|tandem|topspeed)$/;
 /* show: the screen of 96h8 says for a moment how to dress */
 function now(){ if (api.show) return api.show; var b = BODIES[S.bodyIdx]; return onBike(S.bodyIdx) ? b.style : RACES.test(S.mode) ? "race" : "car"; }
 
