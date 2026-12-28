@@ -22,7 +22,7 @@ var FALLS = (() => {
   const LO = [0, -.55, -.35, 0, -.35, 0, -.9, 0, -.9, 0], HI = [0, .85, 2.35, 2.45, 2.35, 2.45, 3.2, 2.45, 3.2, 2.45];
   const P = {
     slide:[-.95, .50, .50, .50, .80, 1.05, -.55, .30, .75, 1.35], fly:[.6, -.3, .55, .9, .25, .5, 2.5, .35, 2.2, .5], tuck:[1, .6, 1.7, 1.75, 1.5, 1.6, 1.3, 1.7, 1.1, 1.6], brace:[1.45, -.35, .06, .15, .02, .4, 2.9, .15, 2.7, .3],
-    back:[-1.5, .12, .55, 1.10, .03, .08, .30, .5, .15, .3], belly:[1.52, -.18, .03, .10, .06, .3, 2.95, .1, .35, .2],
+    back:[-1.5, .12, .04, .08, .02, .05, .30, .5, .15, .3], belly:[1.52, -.18, .03, .10, .06, .3, 2.95, .1, .35, .2],
     sit:[-.32, .30, 1.85, 1.80, 1.55, 1.35, -.62, .15, -.75, .2], hug:[.05, .45, 2.0, 1.85, 1.75, 1.6, .95, 1.9, .75, 1.75], push:[1.12, -.35, .30, .55, .15, .35, 1.35, .12, 1.25, .15], four:[1.30, -.35, 1.30, 1.50, 1.42, 1.55, 1.38, .08, 1.30, .10],
     knee:[.38, -.1, 1.78, 1.45, .28, 1.45, .85, .7, .5, .5], squat:[.80, -.35, 2.40, 2.10, 2.15, 2.05, 1.15, .45, 1.0, .5], half:[.52, -.25, 1.25, 1.10, 1.05, .95, .80, .35, .6, .4],
     stand:[.03, .02, .06, .05, -.02, .06, .08, .16, -.04, .18], hurt:[.16, .22, .10, .10, .02, .10, .28, 1.45, .42, 1.62], bend0:[1.02, -.15, 1.28, .62, 1.10, .50, 1.45, .25, 1.35, .3], bend1:[.36, .1, .42, .20, .30, .15, 1.25, .30, 1.15, .35] };
@@ -176,7 +176,7 @@ var FALLS = (() => {
     S.throttle = 0; S.brake = 0; S.steer *= Math.exp(-dt * 6); S.slip = w.phase === "fall" ? .7 * (1 - u) : 0; S.spinW = 0; S.pushUse = 0; S.fuelCut = false; S.latVel = 0; S.yawVel = 0; S.slideA = 0; S._attitude = 0; S.lockF = S.lockR = 0; S.load *= Math.exp(-dt * 4); if (S.engineOn) S.rpm += (E.idle - S.rpm) * (1 - Math.exp(-dt / .4));
     if (w.t > .25 && S.engineOn && !E.electric){ S.engineOn = false; S.stalled = true; refreshStartUI(); }      /* it cuts out when it lies down */
     bike(w, dt); bits(w, dt); let done = false;
-    if (w.phase === "fall"){ tumble(w, dt); if (w.t > 1 && w.b.v < 1.5 && (Math.abs(vx(w.man)) < .45 && w.man.down > .2 || w.t > 5.5)) plan(w); }
+    if (w.phase === "fall"){ tumble(w, dt); if (w.t > 1 && w.b.v < 1.5 && (Math.abs(vx(w.man)) < .45 && w.man.down > .2 && (w.man.y[H] < .24 || (w.calm = (w.calm || 0) + dt) > .7) || w.t > 5.5)) plan(w); }
     else if (w.phase === "tip") tip(w, dt); else if (w.phase === "rise") rise(w, dt); else if (w.phase === "walk") walk(w, dt); else if (w.phase === "lift") done = lift(w, dt);
     else if (w.phase === "lie"){ w.pt += dt; const m = w.man; if (w.pt < .5) for (let n = steps(w, dt); n > 0; n--) tick(m, 1 / 240, .7, 20); if (!w.told && w.pt > .7){ w.told = 1; if (window.HOSPITAL) HOSPITAL.scene(w); else w.free = 1; } if (w.free) done = true; }
     if (w.skip && /rise|walk|lift/.test(w.phase) && w.pt + w.kn > .1) done = true;

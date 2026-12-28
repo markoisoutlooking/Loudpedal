@@ -99,7 +99,7 @@ const smFx = window.smFx = (() => {
     const v = Math.abs(S.speed), X = x => S.distance + (x - e.playerX) / e.ppm, lat = S.lat + .03, wet = S.cond === "rain" || S.cond === "storm", snow = S.cond === "snow", dirt = S.offroad || S.mode === "offroad" || S.mode === "rally";
     const w = S.wreck, fwd = S.drivetrain === "fwd", awd = S.drivetrain === "awd", peel = S.time < S.peelUntil && S.throttle > .4;
     let rate = 0, size = 1, life = 1, ends = [fwd ? hero.wxF : hero.wxR]; if (awd) ends = [hero.wxR, hero.wxF];
-    if (w){ if (w.kind === "spin"){ ends = [hero.wxR, hero.wxF]; if (dirt) rate = 40 * Math.sqrt(1 - w.t / w.dur); } }      /* no tire smoke in a crash (the owner, Dec 26): only black marks on the road, and dust off it */
+    if (w){ if (w.kind === "spin" && !w.fall){ ends = [hero.wxR, hero.wxF]; if (dirt) rate = 40 * Math.sqrt(1 - w.t / w.dur); } }      /* no tire smoke in a crash (the owner, Dec 26): only black marks on the road, and dust off it */
     else if (S.burnout){ const k = clamp(S.burnT / 1.4, .25, 1); rate = (30 + 14 * S.throttle) * k; size = 1 + 1.0 * k + S.burnHeat * .6; life = 1.6 + 1.5 * k; }
     else if (peel){ rate = 34; size = 1.3; life = 1.5; }
     else if (S.lockF > .5 || S.lockR > .5){ rate = 20; size = .8; ends = S.lockF > .5 ? S.lockR > .5 ? [hero.wxF, hero.wxR] : [hero.wxF] : [hero.wxR]; }
@@ -110,7 +110,7 @@ const smFx = window.smFx = (() => {
       /* thrown off the back of the tread, then it billows up round the arch and drifts */
       puff(X(x) - rnd(.05, .3), rnd(.03, .22), lat, still ? rnd(-6.5, -.6) : v * rnd(.10, .35) - rnd(0, 1.5), rnd(.15, .75) + (still ? .25 : 0), .14, rnd(.55, 1.05) * size, rnd(.9, 1.5) * life, dirt ? .6 : .70, dirt, R() < .42); }
     /* rubber left behind */
-    const lay = S.burnout || peel || w && w.kind === "spin" || S.lockF > .5 || S.lockR > .5 || Math.abs(S.slideA || 0) > .3 && v > 8 || S.slip > .7 && v > 1;
+    const lay = S.burnout || peel || w && w.kind === "spin" && !w.fall || S.lockF > .5 || S.lockR > .5 || Math.abs(S.slideA || 0) > .3 && v > 8 || S.slip > .7 && v > 1;
     if (lay && !snow && !dirt && !S.airborne){
       if (S.burnout) ends.forEach(x => { const at = X(x), m = marks.find(q => q.burn && Math.abs(q.a - at) < .5 && Math.abs(q.la - S.lat) < .06); if (m){ m.k = Math.min(1, m.k + dt * .5); m.b = Math.max(m.b, at + .16); m.a = Math.min(m.a, at - .20); } else put({ a:at - .20, b:at + .16, la:S.lat, lb:S.lat, k:.2, burn:1 }); });
       else { const at = X(ends[0]); if (lastMark && Math.abs(at - lastMark.at) < 6){ if (at - lastMark.at > .35){ put({ a:lastMark.at, b:at, la:lastMark.lat, lb:S.lat, k:peel ? .9 : .62 }); lastMark = { at, lat:S.lat }; } } else lastMark = { at, lat:S.lat }; }
