@@ -7,11 +7,11 @@
 const DRV = (() => {
 const MAN = .0178, PER = 4.4, KEEP = new Map(), SEAT = new WeakMap(), H = { t:0, nod:0, nodV:0, side:0, sideV:0, turn:0 };
 /* where they sit. head: middle of the head, top: the highest it may reach, z: how far to our side, U: units in a metre */
-const OWN = { roadster:{ x:376, top:304, z:78 }, buggy:{ x:360, top:352, z:59 } }, TALL = { bus:236, foodtruck:348 };
+const OWN = { roadster:{ x:376, top:304, z:78 }, buggy:{ x:360, top:352, z:59 } }, TALL = { bus:236, foodtruck:348 }, DROP = { supercar_elettra:.045, evhyper:.045, lowrider:.05 };      /* DROP: a dark or thick roof comes further down over their glass */
 function seat(s){ let q = SEAT.get(s); if (q) return q; const U = 1000 / s.len, k = U / 250, W = OWN[s.id] || s.open && { x:s.seat + 36 * k, top:P3.lerpT(s.sh, s.seat) + 102 * k, z:75 * k };      /* the open cars of 61h have their seats at s.seat */ if (W) q = Object.assign({ U, open:1 }, W, { y:0 }); else {
-    const g = s.cab, z = g.w0 * .50, big = s.panes.length ? s.panes.reduce((a, b) => b[1] > a[1] ? b : a) : [s.seat - 90, s.seat + 120], w = big[1] - big[0], shift = (g.w0 * .92 - z) * .60;      /* low: glass like a slit, they lie further back in it. shift: how much further forward someone inside looks than the glass they are behind */
-    let x = s.seat > big[0] && s.seat < big[1] ? s.seat - 4 : big[0] + w * .45; x = clamp(x, big[0] + Math.min(.17 * U, w * .4), big[1] - Math.min(.30 * U, w * .45)) - shift; const roof = P3.lerpT(g.roof, clamp(x + shift * .5, g.roof[0][0], g.ws)); low = TALL[s.id] ? 0 : Math.max(0, .32 * U - (roof - g.belt)); q = { U, x:x - low * 1.2, z, top:TALL[s.id] || Math.min(roof - .045 * U - low * .3, g.belt + .60 * U) }; }
-  q.rec = .20; q.wheel = [q.x + .47 * U, q.top - .47 * U]; SEAT.set(s, q); return q; }
+    const g = s.cab, z = g.w0 * .50, big = s.panes.length ? s.panes.reduce((a, b) => b[1] > a[1] ? b : a) : [s.seat - 90, s.seat + 120], w = big[1] - big[0], shift = (g.w0 * .92 - z) * .60;      /* fit: the lowest cars are drawn lower than real ones, so whoever sits in them is a little smaller, or only hair would show. shift: how much further forward someone inside looks than the glass they are behind */
+    let x = s.seat > big[0] && s.seat < big[1] ? s.seat - 4 : big[0] + w * .45; x = clamp(x, big[0] + Math.min(.17 * U, w * .4), big[1] - Math.min(.30 * U, w * .45)) - shift; const roof = P3.lerpT(g.roof, clamp(x + shift * .5, g.roof[0][0], g.ws)), room = (roof - g.belt) / U, fit = TALL[s.id] ? 1 : clamp(.74 + (room - .25) * 1.53, .74, 1), low = TALL[s.id] ? 0 : Math.max(0, .32 - room) * U; q = { U:U * fit, x:x - low * .6, z, top:TALL[s.id] || Math.min(roof - (.015 + .03 * clamp((room - .30) / .15, 0, 1) + (DROP[s.id] || 0)) * U, g.belt + .60 * U) }; }
+  q.rec = .20; q.wheel = [q.x + .47 * q.U, q.top - .47 * q.U]; SEAT.set(s, q); return q; }
 /* which dots of the picture the person shows through: 0 to 255 in the alpha of a small canvas. q: the buffers of slices() */
 function* cabinMask(s, V, o, q){
   const { ID, Z, W, H:HH, SS, w, h, at, shade } = q, p = seat(s), U = p.U, open = !!p.open; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;

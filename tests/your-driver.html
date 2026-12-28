@@ -34,7 +34,9 @@ frame.addEventListener("load", async function(){
       S.mode = "drive"; const cars = BODIES.filter((b, i) => !onBike(i)); let n = 0;
       for (const b of cars){ const [a, q] = pic(b, { driver:true }); if (!q.cabin){ bad.push((b.name || b.style) + " has no seat you can see into"); continue; }
         g.clearRect(0, 0, 340, 260); const px = 40, py = 20; who = new Set(); DRV.draw(g, q, a.s, px, py, true); const d = g.getImageData(0, 0, 340, 260).data; let m = 0; for (let j = 3; j < d.length; j += 4) if (d[j] > 30) m++;
-        ok(m > 14, (b.name || b.style) + " has nobody at the wheel (" + m + ")"); ok(who.size === 1 && who.has(DRIVER.id("car")), (b.name || b.style) + " has somebody else at the wheel"); who = null; n++; }
+        ok(m > 14, (b.name || b.style) + " has nobody at the wheel (" + m + ")"); ok(who.size === 1 && who.has(DRIVER.id("car")), (b.name || b.style) + " has somebody else at the wheel"); who = null; n++;
+        /* the hair is under the roof and the chin above the door, also in the lowest car */
+        { const p = DRV.seat(a.s), c = a.s.cab; if (!p.open && c) ok(p.top <= P3.lerpT(c.roof, Math.min(p.x + 40, c.ws)) + 6 && p.top - .23 * p.U > c.belt - 6, (b.name || b.style) + " hides the driver's face behind the door"); } }
       ok(n === cars.length, "Not every car was looked at");
       { const [a, q] = pic(cars[0], {}); ok(!q.cabin, "A car nobody asked a driver for gets one"); }
 
