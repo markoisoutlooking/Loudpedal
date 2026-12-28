@@ -14,8 +14,9 @@ function thing(M, paint, o){
   off[n] = tot; return { n:n, M:M, P:P, P0:P, N:N, nu:nu, nv:nv, off:off, tex:new Uint8Array(tot * 4), base:new Uint8Array(n * 4), mask:null, may:null, paint:paint, C:new Float32Array(n * 9), two:!!o.two, line:o.line, fx:0 };
 }
 /* ---- the frame ---- */
+var ON = null, RA = 0, RB = 0, L0 = 0, L1 = 0;      /* laid over a kept frame: which one, the rows touched now and the time before */
 var W = 0, H = 0, Z, ID, U, V, GZ, GI, GU, GV, D, im, cv, cx, T2I = [], BASE = [], FA = new Uint8Array(60000);
-function size(w, h){ if (w === W && h === H) return; W = w; H = h; var n = w * h; Z = new Float32Array(n); ID = new Int32Array(n); U = new Float32Array(n); V = new Float32Array(n); GZ = new Float32Array(n); GI = new Int32Array(n); GU = new Float32Array(n); GV = new Float32Array(n); cv = document.createElement("canvas"); cv.width = w; cv.height = h; cx = cv.getContext("2d"); im = cx.createImageData(w, h); D = im.data; bgKey = ""; }
+function size(w, h){ if (w === W && h === H) return; W = w; H = h; var n = w * h; Z = new Float32Array(n); ID = new Int32Array(n); U = new Float32Array(n); V = new Float32Array(n); GZ = new Float32Array(n); GI = new Int32Array(n); GU = new Float32Array(n); GV = new Float32Array(n); cv = document.createElement("canvas"); cv.width = w; cv.height = h; cx = cv.getContext("2d"); im = cx.createImageData(w, h); D = im.data; bgKey = ""; ON = null; }
 var CAM = { p:[0,0,0], R:[1,0,0], U:[0,1,0], F:[0,0,-1], f:900, cx:0, cy:0 };
 /* a = the way round (0 looks at the near side, 90 degrees at the nose), p = how high, d = how far, t = the point you look at */
 function camera(a, p, d, t, f, ox, oy){ var ca = Math.cos(a), sa = Math.sin(a), cp = Math.cos(p), sp = Math.sin(p), C = CAM; C.p = [t[0] + d*sa*cp, t[1] + d*sp, t[2] + d*ca*cp]; if (C.p[1] < 40) C.p[1] = 40; var F = [t[0]-C.p[0], t[1]-C.p[1], t[2]-C.p[2]], l = Math.hypot(F[0], F[1], F[2]); C.F = F = F.map(function(q){ return q/l; }); l = Math.hypot(F[0], F[2]) || 1; C.R = [-F[2]/l, 0, F[0]/l]; var R = C.R; C.U = [R[1]*F[2]-R[2]*F[1], R[2]*F[0]-R[0]*F[2], R[0]*F[1]-R[1]*F[0]]; C.f = f; C.cx = W/2 + (ox || 0); C.cy = H/2 + (oy || 0); return C; }
@@ -35,7 +36,7 @@ function put(I, k){
     var ar = (X1-X0)*(Y2-Y0) - (X2-X0)*(Y1-Y0); if (ar < 1e-5 && ar > -1e-5) continue;
     /* seen from the front or from behind */
     nx = N[q]+N[q+3]+N[q+6]; ny = N[q+1]+N[q+4]+N[q+7]; nz = N[q+2]+N[q+5]+N[q+8]; if (X){ var u_ = nx, v_ = ny, w_ = nz; nx = X[0]*u_+X[1]*v_+X[2]*w_; ny = X[4]*u_+X[5]*v_+X[6]*w_; nz = X[8]*u_+X[9]*v_+X[10]*w_; } var fr = nx*(ax+bx+dx) + ny*(ay+by+dy) + nz*(az+bz+dz) < 0; FA[base+i] = fr ? 1 : 0;
-    var sx = mx < 0 ? 0 : Math.ceil(mx - .5), ex = Mx > W-1 ? W-1 : Math.floor(Mx - .5), sy = my < 0 ? 0 : Math.ceil(my - .5), ey = My > H-1 ? H-1 : Math.floor(My - .5); if (sx > ex || sy > ey) continue;
+    var sx = mx < 0 ? 0 : Math.ceil(mx - .5), ex = Mx > W-1 ? W-1 : Math.floor(Mx - .5), sy = my < 0 ? 0 : Math.ceil(my - .5), ey = My > H-1 ? H-1 : Math.floor(My - .5); if (sx > ex || sy > ey) continue; if (sy < RA) RA = sy; if (ey > RB) RB = ey;
     var ia = 1/ar, du = (Y2-Y0)*ia, dv = -(Y1-Y0)*ia, eu = -(X2-X0)*ia, ev = (X1-X0)*ia, u0 = (sx+.5-X0)*du + (sy+.5-Y0)*eu, v0 = (sx+.5-X0)*dv + (sy+.5-Y0)*ev, wu = wb-wa, wv = wd-wa, g = base + i, mm = may && may[i], ck = mm && take !== undefined, nu = o.nu[i], nv = o.nv[i], of = o.off[i], mk = o.mask, bias = I.bias || 1;
     for (var y = sy; y <= ey; y++, u0 += eu, v0 += ev){ var u = u0, v = v0, r = y*W + sx;
       for (var x = sx; x <= ex; x++, r++, u += du, v += dv){ if (u < -1e-5 || v < -1e-5 || u+v > 1.00001) continue; var w = (wa + u*wu + v*wv) * bias; if (w <= Z[r]) continue;
@@ -80,14 +81,16 @@ function backdrop(beam){      /* only where the car does not cover it; what was 
 function mirror(x, y, z){ var c0 = PL.c0, s0 = PL.s0, a = x*c0 - z*s0, b = x*s0 + z*c0, u = turnOf(a, b)*PL.ew | 0, v = (1 - y)*.5*PL.eh | 0; if (v >= PL.eh) v = PL.eh-1; if (u >= PL.ew) u = 0; return (v*PL.ew + u)*3; }
 function draw(list, o){
   var i, B = 0; o = o || {}; PL.c0 = Math.cos(PL.turn); PL.s0 = Math.sin(PL.turn);
-  Z.fill(0); GZ.fill(0); ID.fill(-1); GI.fill(-1); BASE.length = 0; T2I = list; for (i = 0; i < list.length; i++){ BASE.push(B); B += list[i].o.n; } BASE.push(B); if (FA.length < B) FA = new Uint8Array(B + 9000);
-  for (i = 0; i < list.length; i++) put(list[i], i); if (o.stop1) return 0; if (o.noBg) D.fill(0); else backdrop(o.beam); LATE.n = 0; LATE.stop = performance.now() + (o.ms || 9); solid(); panes(o.glass === undefined ? .35 : o.glass, o.glassCol || [10,13,17], o.crack); if (!o.noInk) ink(); cx.putImageData(im, 0, 0); return LATE.n;
+  var K = o.over, a0 = 0, a1 = H; if (K && ON === K){ a0 = Math.min(L0, L1 + 1); a1 = L1 + 1; } ON = K || null; a0 *= W; a1 *= W;
+  if (K){ Z.set(K.Z.subarray(a0, a1), a0); D.set(K.D.subarray(a0*4, a1*4), a0*4); } else Z.fill(0); GZ.fill(0, a0, a1); ID.fill(-1, a0, a1); GI.fill(-1, a0, a1); a0 /= W; a1 /= W; RA = H; RB = -1; BASE.length = 0; T2I = list; for (i = 0; i < list.length; i++){ BASE.push(B); B += list[i].o.n; } BASE.push(B); if (FA.length < B) FA = new Uint8Array(B + 9000);
+  for (i = 0; i < list.length; i++) put(list[i], i); if (o.stop1) return 0; if (K){ if (RB < 0) RA = 0; RA = Math.max(0, RA - 1); RB = Math.min(H - 1, RB + 1); } else { RA = 0; RB = H - 1; } L0 = RA; L1 = RB; if (K); else if (o.noBg) D.fill(0); else backdrop(o.beam); LATE.n = 0; LATE.stop = performance.now() + (o.ms || 9); solid(); panes(o.glass === undefined ? .35 : o.glass, o.glassCol || [10,13,17], o.crack); if (!o.noInk) ink(); if (K){ a0 = Math.min(a0, RA); a1 = Math.max(a1, RB + 1); cx.putImageData(im, 0, 0, 0, a0, W, a1 - a0); } else cx.putImageData(im, 0, 0); return LATE.n;
 }
 var LATE = { n:0, stop:0, c:0, b:0 };
 /* the color of every spot you see. One long loop with nothing shared, because phones run that fastest */
 function solid(){
   var C = CAM, E = PL.env, tr = PL.tint[0], tg = PL.tint[1], tb = PL.tint[2], k0 = PL.dir[0], k1 = PL.dir[1], k2 = PL.dir[2], amb = PL.amb, key = PL.key, lo = 0, hi = 0, li = 0, I, O, X = null, N, T, U0, nn, id, t, u, v, w, nu, nv, iu, iv, a, q, z, n0, n1, n2, l, e0, e1, e2, gl, L, r, g, b, d0, d1, d2, dn, f, m, i = 0, j = 0, x, y, F0 = C.F[0], F1 = C.F[1], F2 = C.F[2], R0 = C.R[0], R2 = C.R[2], u0 = C.U[0], u1 = C.U[1], u2 = C.U[2], inv = 1/C.f, vx, vy, c0 = PL.c0, s0 = PL.s0, ew = PL.ew, eh = PL.eh, line = null, lit = 1, glow = 0, two = 0, cnt = 0, late = 0, stop = LATE.stop, W1 = W, H1 = H, face, y0, y1, y2;
-  for (y = 0; y < H1; y++){ vy = (C.cy - y - .5)*inv; y0 = F0 + u0*vy; y1 = F1 + u1*vy; y2 = F2 + u2*vy; for (x = 0; x < W1; x++, i++, j += 4){
+  i = RA*W; j = i*4; H1 = RB + 1;
+  for (y = RA; y < H1; y++){ vy = (C.cy - y - .5)*inv; y0 = F0 + u0*vy; y1 = F1 + u1*vy; y2 = F2 + u2*vy; for (x = 0; x < W1; x++, i++, j += 4){
     id = ID[i]; if (id < 0) continue;
     if (id < lo || id >= hi){ li = 0; while (BASE[li+1] <= id) li++; I = T2I[li]; O = I.o; lo = BASE[li]; hi = BASE[li+1]; X = I.x; N = O.N; T = O.tex; line = O.line; lit = I.lit || O.lit || 1; glow = O.glow || 0; two = O.two; }
     t = id - lo; u = U[i]; v = V[i]; w = 1-u-v; z = t*9; face = FA[id]; n0 = N[z]*w + N[z+3]*u + N[z+6]*v; n1 = N[z+1]*w + N[z+4]*u + N[z+7]*v; n2 = N[z+2]*w + N[z+5]*u + N[z+8]*v;
@@ -104,8 +107,8 @@ function solid(){
 }
 /* glass: you look through it, and it mirrors */
 function panes(ga, gc, crack){
-  var C = CAM, E = PL.env, n = W*H, i, j, inv = 1/C.f, lo = 0, hi = 0, li, I, O, X, N, T, tr = PL.tint[0], tg = PL.tint[1], tb = PL.tint[2];
-  for (i = 0, j = 0; i < n; i++, j += 4){ var gi = GI[i]; if (gi < 0 || GZ[i] <= Z[i]) continue; if (gi < lo || gi >= hi){ li = 0; while (BASE[li+1] <= gi) li++; I = T2I[li]; O = I.o; lo = BASE[li]; hi = BASE[li+1]; X = I.x; N = O.N; T = O.tex; }
+  var C = CAM, E = PL.env, n = (RB + 1)*W, i, j, inv = 1/C.f, lo = 0, hi = 0, li, I, O, X, N, T, tr = PL.tint[0], tg = PL.tint[1], tb = PL.tint[2];
+  for (i = RA*W, j = i*4; i < n; i++, j += 4){ var gi = GI[i]; if (gi < 0 || GZ[i] <= Z[i]) continue; if (gi < lo || gi >= hi){ li = 0; while (BASE[li+1] <= gi) li++; I = T2I[li]; O = I.o; lo = BASE[li]; hi = BASE[li+1]; X = I.x; N = O.N; T = O.tex; }
     var t = gi-lo, u = GU[i], v = GV[i], w = 1-u-v, z = t*9, n0 = N[z]*w + N[z+3]*u + N[z+6]*v, n1 = N[z+1]*w + N[z+4]*u + N[z+7]*v, n2 = N[z+2]*w + N[z+5]*u + N[z+8]*v, e0, e1, e2; if (X){ e0 = n0; e1 = n1; e2 = n2; n0 = X[0]*e0+X[1]*e1+X[2]*e2; n1 = X[4]*e0+X[5]*e1+X[6]*e2; n2 = X[8]*e0+X[9]*e1+X[10]*e2; } var l = 1/(Math.sqrt(n0*n0+n1*n1+n2*n2) + 1e-9); n0 *= l; n1 *= l; n2 *= l;
     var r = D[j], g = D[j+1], b = D[j+2]; r += (gc[0]*tr-r)*ga; g += (gc[1]*tg-g)*ga; b += (gc[2]*tb-b)*ga;
     if (crack){ var nu = O.nu[t], nv = O.nv[t], iu = u*nu | 0, iv = v*nv | 0; if (iu >= nu) iu = nu-1; if (iv >= nv) iv = nv-1; var q = (O.off[t] + iv*nu + iu)*4; if (T[q+3]){ var lum = T[q]+T[q+1]+T[q+2]; if (lum > 330){ r += (T[q]-r)*.62; g += (T[q+1]-g)*.62; b += (T[q+2]-b)*.62; } } }
@@ -114,13 +117,15 @@ function panes(ga, gc, crack){
 }
 /* dark ink where one thing stands in front of another */
 function ink(){
-  for (var y = 1; y < H-1; y++) for (var i = y*W+1, k = i+W-2; i < k; i++){ if (ID[i] < 0) continue; var z0 = Z[i], lim = z0*.965, a0 = Z[i-1], a1 = Z[i+1], a2 = Z[i-W], a3 = Z[i+W]; if (a0 < lim || a1 < lim || a2 < lim || a3 < lim){ var s1 = a0+a1-2*z0, s2 = a2+a3-2*z0; if (s1 < -z0*.02 || s2 < -z0*.02){ var mm = a0 === 0 || a1 === 0 || a2 === 0 || a3 === 0 ? .32 : .5, j = i*4; D[j] *= mm; D[j+1] *= mm; D[j+2] *= mm; } } }
+  for (var y = Math.max(1, RA), ye = Math.min(H-1, RB + 1); y < ye; y++) for (var i = y*W+1, k = i+W-2; i < k; i++){ if (ID[i] < 0) continue; var z0 = Z[i], lim = z0*.965, a0 = Z[i-1], a1 = Z[i+1], a2 = Z[i-W], a3 = Z[i+W]; if (a0 < lim || a1 < lim || a2 < lim || a3 < lim){ var s1 = a0+a1-2*z0, s2 = a2+a3-2*z0; if (s1 < -z0*.02 || s2 < -z0*.02){ var mm = a0 === 0 || a1 === 0 || a2 === 0 || a3 === 0 ? .32 : .5, j = i*4; D[j] *= mm; D[j+1] *= mm; D[j+2] *= mm; } } }
 }
+/* the frame as it is now, to lay moving things over it: draw(list, { over:keep() }) */
+function keep(){ return { Z:Z.slice(), D:D.slice(), W:W, H:H }; }
 /* what is under a finger: the thing, its part, and the place on it before it was swung open */
 function pick(x, y){ x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return null; var i = y*W+x, id = ID[i], u = U[i], v = V[i]; if (GI[i] >= 0 && GZ[i] > Z[i]){ id = GI[i]; u = GU[i]; v = GV[i]; } if (id < 0) return null; var k = 0; while (BASE[k+1] <= id) k++; var I = T2I[k], O = I.o, t = id - BASE[k], q = t*9, w = 1-u-v, P = O.P0, N = O.N, p = [0,1,2].map(function(j){ return P[q+j]*w + P[q+3+j]*u + P[q+6+j]*v; }), n = [0,1,2].map(function(j){ return N[q+j]*w + N[q+3+j]*u + N[q+6+j]*v; }), l = Math.hypot(n[0], n[1], n[2]) || 1; return { I:I, part:O.M[t][6], p:p, n:n.map(function(a){ return a/l; }) }; }
 /* turning about a line: a = point on it, axis x y or z, angle; then moved by m */
 function hinge(ax, p, ang, mv){ var c = Math.cos(ang), s = Math.sin(ang), M = ax === "y" ? [c,0,s,0, 0,1,0,0, -s,0,c,0] : ax === "z" ? [c,-s,0,0, s,c,0,0, 0,0,1,0] : [1,0,0,0, 0,c,-s,0, 0,s,c,0]; for (var i = 0; i < 3; i++) M[i*4+3] = p[i] - (M[i*4]*p[0] + M[i*4+1]*p[1] + M[i*4+2]*p[2]) + (mv ? mv[i] : 0); return M; }
 function mul(A, B){ var o = [], i, j; for (i = 0; i < 3; i++) for (j = 0; j < 4; j++) o[i*4+j] = A[i*4]*B[j] + A[i*4+1]*B[4+j] + A[i*4+2]*B[8+j] + (j === 3 ? A[i*4+3] : 0); return o; }
-return { thing:thing, size:size, camera:camera, spot:spot, pick:pick, draw:draw, hinge:hinge, mul:mul, lay:lay, CAM:CAM, PL:PL, get W(){ return W; }, get H(){ return H; }, get cv(){ return cv; }, get cx(){ return cx; }, scale:function(v){ m1 = v; }, shade:function(v){ SH = v; }, depth:function(x, y){ x |= 0; y |= 0; return x < 0 || y < 0 || x >= W || y >= H ? 0 : Z[y*W+x]; }, stale:function(){ bgKey = ""; }, free:function(){ W = H = 0; Z = ID = U = V = GZ = GI = GU = GV = D = im = cv = cx = BG = null; T2I = []; } };
+return { thing:thing, size:size, camera:camera, spot:spot, pick:pick, draw:draw, keep:keep, hinge:hinge, mul:mul, lay:lay, CAM:CAM, PL:PL, get W(){ return W; }, get H(){ return H; }, get cv(){ return cv; }, get cx(){ return cx; }, scale:function(v){ m1 = v; }, shade:function(v){ SH = v; }, depth:function(x, y){ x |= 0; y |= 0; return x < 0 || y < 0 || x >= W || y >= H ? 0 : Z[y*W+x]; }, stale:function(){ bgKey = ""; }, free:function(){ W = H = 0; Z = ID = U = V = GZ = GI = GU = GV = D = im = cv = cx = BG = ON = null; T2I = []; } };
 })();
 </script>
