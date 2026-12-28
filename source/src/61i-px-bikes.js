@@ -310,8 +310,9 @@ function* flat(sets, E, sc, f, dirt, os, wheels){
 }
 /* same call and same answer as P3.slices: a whole bike that stands still */
 function* slices(s, color, L, o){
-  const B = KIND[s.id], k0 = L / B.len, k = Math.min(k0 * .72, 190), u = 1000 / B.len, d = o.bikeHurt || 0, fin = o.finish || "", bike = yield* dots(s.id, k, color, fin, d), sets = [bike, bike.t]; if (o.rider) sets.push(yield* dots(s.id, Math.min(k0, FINE), color, fin, d, { tuck:B.sport ? .45 : .1, down:0 }));
-  const W = P3.view(o), sc = L / 1000, O = W.p(0, 0, 0), e = [W.p(1, 0, 0), W.p(0, 1, 0), W.p(0, 0, 1)].map(p => p.map((v, i) => (v - O[i]) * u)), E = [0, 1, 2].map(i => [O[i] - B.x0 * e[0][i], e[0][i], e[1][i], e[2][i]]), r = yield* flat(sets, E, sc, k0 / k > 1.01 ? Math.ceil(k0 / k) : 1, o.dirt || 0, 1);
+  const B = KIND[s.id], k1 = L / B.len, z = k1 < 150 ? 2 : 1, k0 = k1 * z, k = Math.min(k0 * .72, 190), u = 1000 / B.len, d = o.bikeHurt || 0, fin = o.finish || "", bike = yield* dots(s.id, k, color, fin, d), sets = [bike, bike.t]; if (o.rider) sets.push(yield* dots(s.id, Math.min(k0, FINE), color, fin, d, { tuck:B.sport ? .45 : .1, down:0 }));
+  const W = P3.view(o), sc = L / 1000, O = W.p(0, 0, 0), e = [W.p(1, 0, 0), W.p(0, 1, 0), W.p(0, 0, 1)].map(p => p.map((v, i) => (v - O[i]) * u)), E = [0, 1, 2].map(i => [O[i] - B.x0 * e[0][i], e[0][i], e[1][i], e[2][i]]), r = yield* flat(sets, E, sc * z, Math.ceil(k0 / k), o.dirt || 0, z);
+  if (z > 1){ const c = pxCanvas(Math.ceil(r.cv.width / z), Math.ceil(r.cv.height / z)), x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(r.cv, 0, c.height - r.cv.height / z, r.cv.width / z, r.cv.height / z); r.oy = r.oy / z + c.height - r.cv.height / z; r.ox /= z; r.cv = c; }      /* small: painted twice as fine, then made small */
   const at = (x, y, z) => { const q = W.p(x, y, z); return [r.ox + q[0] * sc, r.oy - q[1] * sc]; };
   return { cv:r.cv, at, k:sc, sq:W.ca, slope:W.res, wheels:[B.A, axle(B, d)].map(p => at((p[0] - B.x0) * u, p[1] * u, 0).concat(1)) };
 }
