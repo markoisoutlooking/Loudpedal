@@ -375,7 +375,7 @@ PWS.scene = function(c, E, V){
   if (!t){ scene0(c, E, V); if (E === R.E){ warmUp(E, V); under(c, E, V, null); } return; }
   const EA = tripEnv(E.cond, V, t.a), EB = tripEnv(E.cond, V, t.b), W = t.down ? EA : EB, N = t.down ? EB : EA, g1 = V.glow, PWl = PW.left;
   if (!oc){ oc = document.createElement("canvas"); } if (oc.width !== V.VW || oc.height !== V.VH){ oc.width = V.VW; oc.height = V.VH; og = null; } og = og || oc.getContext("2d"); og.imageSmoothingEnabled = false;
-  scene0(c, W, V); const wide = V.glow; if (g1) V.glow = []; PW.left = Math.max(PW.left, Math.min(3, PWl)); scene0(og, N, V); const thin = V.glow;
+  RUSH.st.skip = true; scene0(c, W, V); const wide = V.glow; if (g1) V.glow = []; PW.left = Math.max(PW.left, Math.min(3, PWl)); scene0(og, N, V); RUSH.st.skip = false; const thin = V.glow;
   const X0 = Math.round(t.z0 * V.ppm) - V.off, X1 = Math.round(t.z1 * V.ppm) - V.off, h0 = Math.round(V.H0), a = t.down ? X1 : -6, b = t.down ? V.VW + 6 : X0;
   if (b > a){ const x = Math.max(0, a), w = Math.min(V.VW, b) - x; if (w > 0) c.drawImage(oc, x, 0, w, V.VH, x, 0, w, V.VH); }
   const st = V.VW > 700 ? 10 : 8, T4 = E.T[4], hatch = T4.c(E.snow ? "#8f98a2" : "#c9ccca"), line = T4.c("#e6e8e6");
@@ -389,7 +389,7 @@ PWS.scene = function(c, E, V){
     c.fillStyle = line; if (paved && u < .97){ c.fillRect(x, dT + 3, w, 2); c.fillRect(x, dB - 6, w, 2); }
   }
   if (g1){ const out = t.down ? wide.filter(o => o.x < X0).concat(thin.filter(o => o.x >= X0)) : thin.filter(o => o.x < X1).concat(wide.filter(o => o.x >= X1)); V.glow = out; }
-  under(c, E, V, { t, W, N });
+  RUSH.flat(c, E); under(c, E, V, { t, W, N });
 };
 /* paint the next road width a little every frame before it comes into view */
 function warmUp(E, V){
@@ -447,7 +447,7 @@ function arrowArt(E, V, e){ return art(E, "arr" + e, () => { const u = V.ppm / 1
 function crumbArt(E, h, down){ return art(E, "crumb" + h + down, () => { const T4 = E.T[4], w = Math.round(3.4 * E.ppm), o = mk(w, h + 10), g = o.getContext("2d"), sg = down ? 1 : -1, dirt = ["#8a6a48","#7a5c3e","#a08058"], tar = ["#4a4c52","#3f4147","#5a5c61"], mid = w / 2;
   for (let y = 0; y < h + 10; y++){ const e = (H(y >> 2, 61) - .5) * w * .34 + (H(y, 62) - .5) * w * .10 + Math.sin(y * .21) * w * .06; const a = Math.min(0, e), z = Math.max(0, e); if (e * sg > 0) box(g, mid + a, y, z - a, 1, T4.c(tar[y % 3])); else box(g, mid + a, y, z - a, 1, T4.gc(dirt[(y >> 1) % 3])); box(g, mid + e - 1, y, 2, 1, T4.c("#26272b")); }
   for (let i = 0; i < 70; i++){ const on = H(i, 63) - .5, x = mid + on * w * .94, k = 1 + (H(i, 64) * 3 | 0); box(g, x, H(i, 65) * (h + 6), k + 1, k, on * sg > 0 ? T4.c(tar[i % 3], H(i, 66) * .3) : T4.gc(dirt[i % 3], H(i, 66) * .3 - .1)); } return o; }); }
-const wetNow = () => S.cond === "rain" || S.cond === "storm";
+const wetNow = () => WEA.wet > .2;
 /* branch roads and road paint: part of the ground, under everything else */
 function under(c, E, V, q){
   const m0 = V.off / V.ppm, m1 = (V.off + V.VW) / V.ppm, X = m => Math.round(m * V.ppm) - V.off;

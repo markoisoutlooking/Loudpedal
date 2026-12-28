@@ -129,6 +129,7 @@ var seg = function(attr){ var all = document.querySelectorAll("#uiSettings [data
 var flip = []; function toggle(el, name, note, get, set, has){          /* has: does this car have it at all */
   var b = mk("button", "ui-btn"), r, paint = function(){ var none = b.disabled = !!has && !has(); b.textContent = none ? "None" : get() ? "On" : "Off"; press(b, !none && get()); if (has && r) r.querySelector(".lb span").textContent = none ? "This car is too old to have it." : note; }; b.setAttribute("aria-label", name); b.addEventListener("click", function(){ set(!get()); paint(); }); flip.push(paint); r = row(el, name, note, b); paint(); return r; }
 var range = function(id){ return [$(id), $(id + "Out")]; };
+toggle(pb.sky, "Changing weather", "Day, sunset and night: storms come and go while you drive.", function(){ return WEA.on(); }, WEA.on);
 
 /* ---------- money: loan, insurance, auction ---------- */
 var BK = page("uiBank", "Money", "cash", [], function(){}), bb = box(BK.el);

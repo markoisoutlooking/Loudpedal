@@ -58,7 +58,7 @@ function holeForce(o, v){
   return clamp(o.deep * v * v / (v * v + 220) * 1.35 * soft, 0, 1);
 }
 function hitHole(o, front, side){
-  const v = Math.abs(S.speed), f = holeForce(o, v), wet = S.cond === "rain" || S.cond === "storm"; if (f < 0.04) return;
+  const v = Math.abs(S.speed), f = holeForce(o, v), wet = WEA.wet > .3; if (f < 0.04) return;
   /* the wheel drops in and the springs let the whole body bob; nothing bends */
   S.hopV += f * 0.62; S.pitchVel = clamp((S.pitchVel || 0) + (front ? -1 : 1) * f * 0.30, -0.35, 0.35);
   S.shake = Math.max(S.shake, f * 0.55); S.speed *= 1 - f * 0.022; S.latVel += side * f * 0.22; S.yawVel = (S.yawVel || 0) + side * f * 0.10;
