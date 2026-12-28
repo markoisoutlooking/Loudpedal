@@ -246,7 +246,7 @@ function save(){
   try{
     if (window.__tune) __tune.sync();
     var bk = window.__career && __career.RUN.back;
-    var d = { v:1, eng:S.engIdx, body:S.testDriveBody >= 0 ? S.testDrivePrev : S.bodyIdx, auto:S.auto, units:S.units, sound:S.sound !== false, mode:(bk ? bk.mode : S.mode), cond:(bk ? bk.cond : S.evt && S.evt.was || S.cond), records:RECORDS, snd:{ antilag:SND.antilag }, s:{} };
+    var d = { v:1, eng:S.engIdx, body:S.testDriveBody >= 0 ? S.testDrivePrev : S.bodyIdx, auto:S.auto, units:S.units, sound:S.sound !== false, mode:(bk ? bk.mode : S.mode), cond:(bk ? bk.cond : WEA.pick()), records:RECORDS, snd:{ antilag:SND.antilag }, s:{} };
     KEEP.forEach(function(k){ if (S[k] !== undefined && S[k] !== null) d.s[k] = S[k]; });
     var j = JSON.stringify(d); if (j !== lastSave){ localStorage.setItem(KEY, j); lastSave = j; }
   }catch(e){}
@@ -283,6 +283,6 @@ setInterval(save, 4000); document.addEventListener("visibilitychange", function(
 /* reset, with a second tap to confirm */
 var sheet = document.querySelector("#uiSettings .ui-sheet"), rs = mk("div", null, '<div class="lab"><b>Progress</b><span>Money, cars, upgrades and records save on this device by themselves.</span></div><button class="ui-btn ui-danger" id="uiResetSave">Erase progress</button>');
 rs.className = "ui-setting"; sheet.appendChild(rs); var armed = 0;
-$("uiResetSave").addEventListener("click", function(){ var b = this; if (!armed){ armed = 1; b.textContent = "Tap again to erase"; setTimeout(function(){ armed = 0; b.textContent = "Erase progress"; }, 3500); return; } wiped = true; try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); });
+$("uiResetSave").addEventListener("click", function(){ var b = this; if (!armed){ armed = 1; b.textContent = "Tap again to erase"; setTimeout(function(){ armed = 0; b.textContent = "Erase progress"; }, 3500); return; } wiped = true; try{ localStorage.removeItem(KEY); }catch(e){} if (window.HARM) HARM.wipe(); location.reload(); });
 })();
 </script>

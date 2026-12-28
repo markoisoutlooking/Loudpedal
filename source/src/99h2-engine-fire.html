@@ -70,7 +70,7 @@ function stage(n){ if (!F || F.said >= n) return; F.said = n; var e = F.ev;
 /* how much of its pull the engine still has */
 API.power = function(){ var k = 1; if (F && S.engineFire) k *= 1 - .74 * SM(18, 88, F.size); var b = car().burnt || 0; if (b > 8) k *= 1 - .22 * clamp(b / 100, 0, 1); return k; };
 function burn(dt){
-  var on = S.engineOn && S.cranking <= 0, wet = S.cond === "rain" || S.cond === "storm", k = F.ev ? 25 / 30 : (on ? 1 + .22 * (S.throttle || 0) : .6) * (wet ? .85 : 1) * (eng().diesel ? .85 : 1), z;
+  var on = S.engineOn && S.cranking <= 0, wet = WEA.rain > .3, k = F.ev ? 25 / 30 : (on ? 1 + .22 * (S.throttle || 0) : .6) * (wet ? .85 : 1) * (eng().diesel ? .85 : 1), z;
   if (!SPRAY) F.size += GROW * k * dt; z = F.size; F.peak = MX(F.peak, z); API.size = z;
   if (z > 26){ var b1 = Math.round((z - 16) * .8); if (b1 > (car().burnt || 0) + 5) car().burnt = b1; } if (z > 64 && !F.next){ F.next = true; ahead(); }
   if (z >= 24) stage(1); if (z >= 60) stage(2); if (z >= 86) stage(3);

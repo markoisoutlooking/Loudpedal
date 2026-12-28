@@ -34,7 +34,7 @@ X.sys("fluids", {
       /* cheap gas in an engine that wants better: it pulls the timing back. The other way round changes nothing */
       var wants = wantsOctane(), has = grade(r), short = Math.max(0, wants - has); put("torque", "oct", short && load > .5 ? 1 - .028 * short * clamp((load - .5) * 2.5, 0, 1) : 1); if (short > 1 && load > .85 && S.temp > 96) S.knock = Math.max(S.knock, .22 * short);
     } else { put("load", "oldoil", 0); }
-    if (S.wipe) r.wiper = Math.min(2, r.wiper + d * 6e-5 * (S.cond === "rain" || S.cond === "storm" || S.cond === "snow" ? 1 : 8));
+    if (S.wipe) r.wiper = Math.min(2, r.wiper + d * 6e-5 * (WEA.rain > .04 || WEA.snow > .1 || WEA.wetHere() > .3 ? 1 : 8));
     /* a leaking A/C cools a little less each year */
     r.gas = Math.max(0, r.gas - d * 4e-7); if (r.gas < .35 && X.byName.climate.now.comp) r.tCabin += d * .1;
     /* salt on winter roads eats the underside, washing takes it off */

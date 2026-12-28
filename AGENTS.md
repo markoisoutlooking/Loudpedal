@@ -28,6 +28,10 @@ cd out && python3 -m http.server 8000    # open http://localhost:8000 at about 8
 - Don't commit `out/` or `dist/`.
 
 ## Who does what
+**Agreed by the owner on December 28, 2026.** The owner's other agent finishes the main game, and the Claude team helps with parts.
+- The other agent: motorcycles, people, the car check, engine swaps and the open to-do list below.
+- The Claude team hands in: the gauges on top, the dash, the driver's seat view, living weather, the feeling of speed, blinkers, icons, and fixes for train hits, race results, power lost by a hurt engine, quarter mile times, repeated warnings, people in the lane, and prizes and prices. Leave these to them. In the list below they are marked "taken".
+
 One agent for one area. Work only in your own files, so two agents never change the same one.
 
 | Area | Files in source/src/ |
@@ -139,7 +143,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - Home gets only the packs it needs next. A map marker without its picture shows a drawn one (`lpk.js`, `99v3-nav.html`)
 
 - People on the street, in the stands and in the rear camera are the painted ones (`LIFE`, `98u5`). Whatever a place needs loads while you are there, however the drive began (`sweep` in `source/split/lpk.js`, `tests/street-people.html`). `FOLK.mini`, the block figure, is only the last resort: don't use it for anything new
-- Two motorcycles, a superbike and a cruiser, at the end of the cars list (`31b-bikes.js`). `onBike(i)` says whether a car is one. `61i-px-bikes.js` draws and moves them, with the player (`DRIVER`) as the rider. Every part is painted once (`piece`, `wheel`, `limbPic`) and then only moved: `move()` holds the springs, `hang()` says where each part sits. Up to about .4 of yaw it stays the moving side view, turned a little; beyond that `turned()` shows it from its real angle with live wheels, and one view fades into the other. They fall over instead of rolling (`39`, `BIKES.wreck`), and `99z2-bikes.html` shuts what they don't have: car check, up close, sit in. New cars go below them, never between. Check with `tests/bikes.html`
+- Two motorcycles, a superbike and a cruiser, at the end of the cars list (`31b-bikes.js`). `onBike(i)` says whether a car is one. `61i-px-bikes.js` draws and moves them, with the player (`DRIVER`) as the rider. Every part is painted once (`piece`, `wheel`, `limbPic`) and then only moved: `move()` holds the springs, `hang()` says where each part sits. Up to about .4 of yaw it stays the moving side view, turned a little; beyond that `turned()` shows it from its real angle with live wheels, and one view fades into the other. They fall instead of rolling (`39b`), and `99z2-bikes.html` shuts what they don't have: car check, up close, sit in. New cars go below them, never between. Check with `tests/bikes.html`
 - Nobody walks past twice (`98u6-crowd.html`, `tests/crowd-variety.html`). There are 46 painted people. `LIFE.cast(key, pool)` gives a spot its person, keeps them while they are in view and sends them to the back of the line. `LIFE.paint` shows them in other clothes, hair and skin, each part on its own, so the painting keeps its light. It works a little per frame, before they come into view. Draw anybody on the street through these two. The crossings have ten people of their own, because only those were painted from the front and the back
 - A bike takes only motorcycle engines (`BIKE_ENGINES`) and no car parts or car settings (`CAR_PARTS`, `CAR_SETTINGS`), all in `31b-bikes.js`. `engineOk(id)` says whether an engine is yours and fits what you drive, `engineMine(id)` only whether it is yours. `rec()` in `92-tuning.html` takes the rest off a bike, whoever put it there, also in an old save. New ways to hand out an engine or a part need nothing more. Check with `tests/bike-parts.html`
 - A bike has its own share of what a part adds (`BIKE_ROOM` and the second list of each `add()` and `times()` in `fitTune()`, `92-tuning.html`), so that with every part on it makes what a real one does. In the workshop it stands on a scissor table (`SHOP_ROOM.bikeLift`, `96h4b-bike-lift.html`), never on a car's two posts, and `SHOP_ROOM.bikeSpot` says where each job sits on it. No windshield means no wiper switch: a blank plate takes its place. Check with `tests/bike-real.html`
@@ -148,8 +152,12 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 
 - An engine swap on a motorcycle has its own scene (`96h2b-bike-swap.html`): on stands, bodywork off, the engine out below the superbike's frame or out at the side of the cruiser's. Parts are painted with the bikes' own painter (`BIKES.Sheet`). The far-side chain or belt comes off, and the other engine gets its own pipes (`other`). A job may bring its own hand games as `plan`. Check with `tests/engine-swap.html`
 - An engine swap on a car (`96h2c-car-swap.html`) uses the solid car and engines of "up close", in the garage picture. `CAR_SWAP.way(body, engine)` says how it leaves: `top` (crane, front or behind the seats), `under` (lift and table: electric, vans, kei, box trucks), `rear` (bus, buggy). The car is drawn once and kept (`UPC.keep`); a frame only lays the moving things over it (`UPC.draw(list, { over })`). The bay's radiator, air box, battery and computer are runs of triangles (`R.runs`) that can come off alone; a new computer or cooler (`bayJob`) uses them too. The last hand job goes by the engine (`after` in `96h6`): timing only where there is a distributor
+- A motorcycle falls as a bike and a body (`39b-falls.js`): low side, high side, over the bars, bad landing, tip-over. The body is eleven joints with weight, reach and a little muscle; `61o3-px-falls.js` draws it from the rider's own limbs (`BIKES.man`). `S.wreck.fall` says which fall, `phase` where it is (fall, rise, walk, lift, or lie until help comes). It moves in steps of 1/240 s whatever the game's step is: keep that, or joints throw it about. Check with `tests/falls.html`, and look at it, frame by frame
+- What a crash does to the driver is `HARM` (`39a-injury.js`), saved in `carsim.health.v1`: blows from speed, what was hit and gear, then injuries by area, then the chance to live from the trauma formula doctors use. One number sets the floor (`FLOOR`, 0.1%, the owner's number for 200 mph). It heals by driving. Casual handling, god mode and the calm places never kill. A new kind of crash calls `SMASH.hurt` or gives `HARM.take` its numbers; never roll dice for an injury elsewhere. Check with `tests/injuries.html`
+- Help on the road, the hospital, the bill, the health page with its X-ray, the memorial and the crash tests in the debug menu are `98u1-health.html` (`HOSPITAL`, `INJURY`). A death takes nothing from the player but costs, down to $1,000: never cars, progress or the save. No blood
+- An engine swap on a motorcycle has its own scene (`96h2b-bike-swap.html`): on stands, bodywork off, the engine out below the superbike's frame or out at the side of the cruiser's. Parts are painted with the bikes' own painter (`BIKES.Sheet`). A job may bring its own hand games as `plan`. Check with `tests/engine-swap.html`
 
-**Just joined, build on them:** the real cars in the rear camera and maps (`99v4-around.html`: one list, `AROUND.list()`), how a run starts (`99v4-starts.html`: five lamps on top of the gauges, red ones go out, green ones mean go when you like; no countdown, nobody with a flag), the dash lamps (`98x0`, `98x0b`, `98x0c`, moved by `98x1`: every icon in the game is one, drawn in code, so a new button gets a lamp too), pulling in (`rollTo()` in `58` drives the car to any door or pump, backs up when it is past, and `canPull()` says from where it is offered), the way from the garage into a career or crew race (`OUT.first()` in `99v1`), the flat tire (`97t1`).
+**Just joined, build on them:** living weather (`WEA` in `36e-weather.js`, drawn by `weaArt` in `61t-px-weather-art.js`). Storms, showers, fog, dust and snow come in, stay a while and clear by themselves. Ask `WEA.rain`, `WEA.wet`, `WEA.pool`, `WEA.snow`, `WEA.fog`, `WEA.wind` and `WEA.gloom` (0 to 1, gloom to 1.6) instead of comparing `S.cond` with "rain" or "storm", and never set `S.cond` alone. `nrain` is rain at night: every table by weather needs it. The feeling of speed (`RUSH` in `61t-px-rush.js`, sounds in `99v5`): blur, shake, seams and wind, all from the real speed. the real cars in the rear camera and maps (`99v4-around.html`: one list, `AROUND.list()`), how a run starts (`99v4-starts.html`: five lamps on top of the gauges, red ones go out, green ones mean go when you like; no countdown, nobody with a flag), the dash lamps (`98x0`, `98x0b`, `98x0c`, moved by `98x1`: every icon in the game is one, drawn in code, so a new button gets a lamp too), pulling in (`rollTo()` in `58` drives the car to any door or pump, backs up when it is past, and `canPull()` says from where it is offered), the way from the garage into a career or crew race (`OUT.first()` in `99v1`), the flat tire (`97t1`).
 
 Before any new content, area 6 makes room.
 
@@ -172,11 +180,11 @@ Area 3, car art, light and damage
 
 Area 4, world, navigation, traffic and weather
 1. Potholes, 4: in Mountain and Desert the steering is bent within 20 seconds. Make them rarer, or let only hard hits bend it.
-2. Traffic lights, 6: in City, "light is red" comes seconds after the start.
+2. Taken. Traffic lights, 6: in City, "light is red" comes seconds after the start.
 3. The guide says "on the left" for the far side of the road, which is the driver's left. Check that a player understands it.
 
 Area 5, garage, shop, tuning and dealer
-1. One quarter mile time per car: the Pico shows 14.3 seconds in Tune and 13.7 at the strip. Use one source for both, as the power number now does. Also show how much power a hurt engine has lost.
+1. Taken. One quarter mile time per car: the Pico shows 14.3 seconds in Tune and 13.7 at the strip. Use one source for both, as the power number now does. Also show how much power a hurt engine has lost.
 2. Car check, 5: with a dead piston it lists 2 faults where the workshop lists 8. Both should show the same list.
 3. Parts store, 5: the owner doesn't like its layout. Only the look of the selected item has changed so far.
 4. Tune, 6: show before and after.
@@ -188,11 +196,11 @@ Area 6, menus, pop-ups, settings and saving
 Area 7, modes, police, career and money
 1. Taxi, 4: it says "pickup in 0 ft" and then nothing happens. That was before the new navigation, so play it first.
 2. Parking, 4: an open street with no bay and no parked cars to fit between.
-3. Circuit Race and Championship, 4: they look the same, and no rival is in sight at 55 to 70 mph.
-4. Money, 4: a near miss pays $180, while the gas truck costs only $45.
+3. Circuit Race and Championship, 4 (their results screen is taken): they look the same, and no rival is in sight at 55 to 70 mph.
+4. Taken. Money, 4: a near miss pays $180, while the gas truck costs only $45.
 5. Autocross, 5: there is no line to follow. Runway, 5: it is bare. Car Meet, 5: the rev game overheats the engine in about 20 seconds.
 6. Not reached by the inspector: Drag Race, Pink Slip, Drift scoring, Fire Truck, Train Crossing, Drawbridge, Road Trip, Kestrel Pass, Rival Crews races, the career and the licenses. Play them and open issues.
 
 Any area: nobody has tried this build on a real phone or listened to its sounds. If you can, open an issue for what you find.
 
-**Ideas the owner hasn't picked yet, so don't build them:** the driver's seat view, living weather.
+**Picked by the owner on December 27:** living weather (in the game now) and the driver's seat view (the Claude team is drawing it).

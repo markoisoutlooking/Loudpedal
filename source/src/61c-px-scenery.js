@@ -478,7 +478,7 @@ function pwBlockHD(E, L, v, seed){ const s = E.s[L], T = E.T[L], r = pwRng(seed 
 const PW_SHC = { day:"#0b1838", desert:"#1d1534", snow:"#12264e", sunset:"#26112f" };
 function pwSunDir(E, V){                       /* [lean sideways, length, strength] or null */
   if (E.night || V.indoor || !["day","desert","sunset","snow"].includes(E.cond)) return null; const p = pwSunP(E, V);
-  if (p > 1.02 || p < 0) return null; const low = Math.abs(p - 0.5) * 2; return [(0.5 - pwSunX(E, V) / E.VW) * 3.6, 0.18 + low * low * 0.42, E.cond === "snow" ? 0.14 : 0.30 - low * 0.06];
+  if (p > 1.02 || p < 0) return null; const low = Math.abs(p - 0.5) * 2; return [(0.5 - pwSunX(E, V) / E.VW) * 3.6, 0.18 + low * low * 0.42, (E.cond === "snow" ? 0.14 : 0.30 - low * 0.06) * Math.max(0, 1 - WEA.gloom * 1.25)];
 }
 function pwCast(c, o, x, y, sd, most){
   if (!sd || o.glow && o.glow[0].k === "sign") return; let m = o.sh; if (!m){ const hh = Math.max(1, Math.min(o.ay, o.h)); m = o.sh = document.createElement("canvas"); m.width = Math.max(1, o.w >> 1); m.height = Math.max(1, hh >> 1); const g = m.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(o.cv, 0, 0, o.w, hh, 0, 0, m.width, m.height); g.globalCompositeOperation = "source-in"; g.fillStyle = PW.cur && PW_SHC[PW.cur.cond] || "#070a18"; g.fillRect(0, 0, m.width, m.height); }
@@ -596,9 +596,9 @@ function pwSun(E){
   return o;
 }
 function pwCloud(E, v){
-  const r = pwRng(v * 31 + 5), hv = E.cond === "rain" || E.cond === "storm", w = (hv ? 260 : 90 + r() * 90) * E.z, h = w * (hv ? 0.22 : 0.26), o = pwS(w + 8, h * 1.5 + 6, w / 2 + 4, h * 1.35 + 2, true), bl = [], n = hv ? 11 : 7, sky = PX_PAL[E.cond].sky;
+  const r = pwRng(v * 31 + 5), hv = E.cond === "rain" || E.cond === "storm" || E.cond === "nrain", w = (hv ? 260 : 90 + r() * 90) * E.z, h = w * (hv ? 0.22 : 0.26), o = pwS(w + 8, h * 1.5 + 6, w / 2 + 4, h * 1.35 + 2, true), bl = [], n = hv ? 11 : 7, sky = PX_PAL[E.cond].sky;
   for (let i = 0; i < n; i++){ const t = i / (n - 1) - 0.5; bl.push([t * w * 0.82, -h * (0.34 + (0.25 - t * t) * 0.9 * r()), h * (0.34 + (0.25 - t * t) * 1.1) * (0.8 + r() * 0.4), 0.85]); }
-  const rp = { day:["#a9c3d6","#c3d6e3","#dde9f0","#f1f6f8","#ffffff"], desert:["#c3c8c4","#d8d8cc","#ece6d4","#f7f1e2","#fffaf0"], sunset:["#6a3f63","#8d4f66","#c0675f","#ea9468","#ffcf94"], night:["#141d38","#1a2544","#223052","#2c3c62","#3a4c76"], rain:["#59656e","#66727a","#737f87","#808c93","#8d989e"], storm:["#262d38","#303843","#3a434e","#454f59","#525c66"], snow:["#b2c2d2","#c4d2df","#d6e1ea","#e6edf3","#f6f9fb"], fog:["#b8c5c8","#bfcbcd","#c6d1d2","#cdd7d7","#d4dddc"] }[E.cond].map(c => { const q = pwRgb(c); return (255 << 24 | q[2] << 16 | q[1] << 8 | q[0]) >>> 0; });
+  const rp = { day:["#a9c3d6","#c3d6e3","#dde9f0","#f1f6f8","#ffffff"], desert:["#c3c8c4","#d8d8cc","#ece6d4","#f7f1e2","#fffaf0"], sunset:["#6a3f63","#8d4f66","#c0675f","#ea9468","#ffcf94"], night:["#141d38","#1a2544","#223052","#2c3c62","#3a4c76"], nrain:["#0b0f18","#10151f","#151c29","#1b2434","#232d40"], rain:["#59656e","#66727a","#737f87","#808c93","#8d989e"], storm:["#262d38","#303843","#3a434e","#454f59","#525c66"], snow:["#b2c2d2","#c4d2df","#d6e1ea","#e6edf3","#f6f9fb"], fog:["#b8c5c8","#bfcbcd","#c6d1d2","#cdd7d7","#d4dddc"] }[E.cond].map(c => { const q = pwRgb(c); return (255 << 24 | q[2] << 16 | q[1] << 8 | q[0]) >>> 0; });
   pwBlobs(o, bl, rp, v * 13, null); for (let y = Math.round(o.ay - 1); y < o.h; y++) o.d.fill(0, y * o.w, (y + 1) * o.w); return pwFlush(o);
 }
 /* ================= ROAD: verge + surface + near shoulder in one tile ================= */
@@ -964,7 +964,7 @@ function pwEnv(cond, V, mode){
   const sn = seasonNow();
   let hit = null; for (const e of PW.envs) if (e.th === th && e.sn === sn && e.cond === cond && e.VW === V.VW && e.VH === V.VH && e.H0 === V.H0 && e.Y0 === V.Y0 && e.ppm === V.ppm && e.lanes.length === V.lanes.length && e.dirtOff === V.hilly){ hit = e; break; }
   if (hit){ hit.seen = PW.frame; return hit; }
-  const G = th.hd ? Object.assign({}, PW_GRADE[cond], { sat:PW_GRADE[cond].sat * 1.16, hz:PW_GRADE[cond].hz * 0.85, pop:0.10 }) : PW_GRADE[cond], z = V.zoom * 0.80, E = { hd:th.hd || 0, th, cond, sn, G, VW:V.VW, VH:V.VH, H0:V.H0, Y0:V.Y0, ppm:V.ppm, lanes:V.lanes, lanePx:V.lanePx, roadTop0:V.topOff, dirtOff:V.hilly, z, seen:PW.frame, px:0, sp:[], tl:new Map(), q:[], qb:-1, night:cond === "night", snow:cond === "snow" || sn === "winter", fall:cond === "snow", wet:cond === "rain" || cond === "storm" };
+  const G = th.hd ? Object.assign({}, PW_GRADE[cond], { sat:PW_GRADE[cond].sat * 1.16, hz:PW_GRADE[cond].hz * 0.85, pop:0.10 }) : PW_GRADE[cond], z = V.zoom * 0.80, E = { hd:th.hd || 0, th, cond, sn, G, VW:V.VW, VH:V.VH, H0:V.H0, Y0:V.Y0, ppm:V.ppm, lanes:V.lanes, lanePx:V.lanePx, roadTop0:V.topOff, dirtOff:V.hilly, z, seen:PW.frame, px:0, sp:[], tl:new Map(), q:[], qb:-1, night:cond === "night" || cond === "nrain", snow:cond === "snow" || sn === "winter", fall:cond === "snow", wet:cond === "rain" || cond === "storm" || cond === "nrain" };
   const top = Math.round(V.Y0 - V.topOff), bot = Math.round(V.Y0 + V.botOff), F = PW_F, gd = V.Y0 - V.H0, fa = V.VH - bot; E.top = top; E.bot = bot; E.roadH = bot - top; E.rail = Math.round(RAIL_BACK * V.lanePx); E.verge = Math.max(Math.round(20 * z), E.rail + 4);
   E.by = [0, 1, 2, 3].map(i => Math.round(V.H0 + gd * F[i])); E.by[3] = Math.min(E.by[3], top - E.verge - 3); E.by[4] = top - E.verge; E.by[5] = Math.round(V.H0); E.by[6] = bot + Math.max(10, Math.round(fa * 0.26)); E.by[7] = bot + Math.round(fa * 0.62);
   E.amp = [3, 4, 6, 8, 0, 0, 5, 8].map(a => Math.round(a * z)); const ex = V.hilly ? Math.round(V.VH * 0.2) : 0; E.nearH = E.by[6] - bot + 4 + ex;
@@ -1029,11 +1029,12 @@ function pwDrain(E, ms){
 function pwPut(c, o, x, y){ c.drawImage(o.cv, x - o.ax, y - o.ay); const V = PW.V; if (o.glow && V.glow) for (const q of o.glow) V.glow.push({ k:q.k, x:x + q.x, y:y + q.y, gy:y, w:q.w, r:q.r, low:q.low, col:q.col }); }   /* o.glow: where a sprite shines, see 61j */
 function pwSkyLayer(c, E, V){
   const sky = pwTile(E, 1, () => pwSky(E)); if (sky) c.drawImage(sky.cv, -4, -4); else { c.fillStyle = PX_PAL[E.cond].sky[1]; c.fillRect(-4, -4, E.VW + 8, E.H0 + 30); }
-  const cond = E.cond, over = cond === "rain" || cond === "storm" || cond === "fog", now = V.now;
+  const cond = E.cond, over = cond === "rain" || cond === "storm" || cond === "fog" || cond === "nrain", now = V.now;
   if (!over){ const s = pwTile(E, 2, () => pwSun(E)); if (s){ const low = cond === "sunset"; let y = low ? E.H0 - 26 * E.z : E.H0 * 0.36; if (V.cycle && !E.night) y = E.H0 - 18 - Math.sin(Math.min(1, V.sunT / 0.52) * Math.PI) * E.H0 * 0.6; pwPut(c, s, pwSunX(E, V), Math.round(y)); } }
-  const n = cond === "fog" ? 0 : over ? 7 : cond === "night" ? 5 : 7, span = E.VW + 320, off = V.far * 0.012 + now * (cond === "storm" ? 9 : 2.4);
+  const n = cond === "fog" ? 0 : over ? 7 : cond === "night" ? 5 : 7, span = E.VW + 320, off = V.far * 0.012 + now * (cond === "storm" ? 9 : 2.4);      /* the front itself: 61t */
   for (let i = 0; i < n; i++){ const o = pwTile(E, 10 + i % 4, () => pwCloud(E, i % 4)); if (!o) continue; let x = (pwH(i, 41) * 0.6 + i / n) * span - off * (0.7 + pwH(i, 3) * 0.6); x = ((x % span) + span) % span - 160; pwPut(c, o, Math.round(x), Math.round(E.H0 * (over ? 0.10 + (i % 3) * 0.13 : 0.18 + pwH(i, 8) * 0.42) + o.h * 0.4)); }
   if (cond === "day" || cond === "sunset" || cond === "desert"){ c.fillStyle = cond === "sunset" ? "#4a2f45" : "#5d7a8c"; for (let i = 0; i < 6; i++){ const sp = E.VW + 200, x = ((pwH(i, 5) * 120 + now * 9 - V.far * 0.02 + 300) % sp + sp) % sp - 60 + (i % 3) * 13, y = E.H0 * 0.34 + Math.abs(i - 3) * 5 + Math.sin(now * 1.1 + i) * 2, f = Math.sin(now * 7 + i * 1.9) > 0 ? -2 : 1; c.fillRect(x | 0, y | 0, 2, 1); c.fillRect((x | 0) - 3, (y | 0) + f, 3, 1); c.fillRect((x | 0) + 2, (y | 0) + f, 3, 1); } }
+  weaArt.sky(c, E, V);
 }
 const PW_OPEN = new Set(["beach","headland","marina","harbour","hwRiver","lake"]);   /* open water */
 const PW_PATH = { night:["206,220,255", 1], sunset:["255,206,140", 1.15], day:["255,255,246", .75], desert:["255,250,226", .75] };
@@ -1123,9 +1124,9 @@ function pwScene(c, E, V){
   if (E.cond === "sunset" && !V.indoor && !PX.low){            /* 10: the same sun breaks into shafts over the near land. They end where the road begins, so no car or hazard is ever behind them */
     const y0 = Math.round(E.H0 - 26 * E.z), h = Math.round((E.top - y0) / 8) * 4, w = Math.round(E.VW * 0.75 / 8) * 4; if (h > 8){
       c.globalCompositeOperation = "screen"; c.globalAlpha = 0.42; c.imageSmoothingEnabled = false; c.drawImage(pxlSpr("shaft", w, h, "#ffb070", pwShaft), pwSunX(E, V) - w, y0, w * 2, h * 2); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; } }
-  pwRoad(c, E, V); pwBands(c, E, V, 6, 7);
+  RUSH.hills(c, E); pwRoad(c, E, V); pwBands(c, E, V, 6, 7);
   if (E.snow && !V.indoor && E.cond !== "fog" && !E.wet) pwGlint(c, E, V);
-  pwSide(c, E, V);
+  RUSH.ground(c, E, V); pwSide(RUSH.layer(c), E, V);
 }
 const PW_TREES = new Set(Object.keys(PD).filter(k => /^(oak|pine|birch|aut|poplar|cyp|elm|tree|lind|maple|fir|olive|plane)/i.test(k)).map(k => PD[k]));
 /* roadside: frontage, regular furniture, odds and ends — all world-locked */
@@ -1146,5 +1147,5 @@ function pwSide(c, E, V){
   if (window.LIFE && LIFE.flow) LIFE.flow(c, E, V, y0, gy, off);
   for (let r = 0; r < 2; r++) for (let bi = 0; bi < E.th.b.length; bi++){ const bb = E.th.b[bi], g = bb.reg && bb.reg[r]; if (!g || E.th.b.indexOf(bb) !== bi) continue; for (let k = Math.floor(m0 / g[0]) - 1; k * g[0] < m1; k++){ const m = k * g[0], X = Math.round(m * ppm); if (!k && g[0] === 50 && S.mode === "topspeed") continue; if (pwBiome(E, m) !== bb || V.clear && V.clear(m)) continue; const o = pwGet(E, g[1], 4, g[1].n > 1 ? (k % g[1].n + g[1].n) % g[1].n : 0); if (o){ pwCast(c, o, X - off, y0 + gy(X) + g[2], sd && g[1] !== PD.pole && sd, roadW); if (g[1].b !== pwOverpass){ pwFoot(c, o, X - off, y0 + gy(X) + g[2]); if (mir) pwMirror(c, E, o, X - off, y0 + gy(X) + g[2], E.top + gy(X)); } pwPut(c, o, X - off, y0 + gy(X) + g[2]); } } }
 }
-return { hd:m => !!PT[PW_MODE[m] || "drive"].hd, trim:pwTrim, PW, X:PW_EX, P:PD, F:PW_F, env:pwEnv, sun:pwSunDir, scene:pwScene, sky:pwSkyLayer, road:pwRoad, get:pwGet, put:pwPut, tile:pwTile, biome:pwBiome, at:(mode, m) => pwBiome({ th:PT[PW_MODE[mode] || "drive"] }, (Math.floor(m / 20) + 0.5) * 20), ahead:pwAhead, drain:pwDrain, car:pwCarSprite, H:pwH, text:pwText, gradeDay:PW_GRADE.day, kit:{ pool:pwPool, front:pwFront, tree:pwTree, lit:PW_LIT, tone:pwTone, ink:pwInk, D, G$, PB, P:PD, G:PG, RD, ST:PW_ST, S:pwS, R, flush:pwFlush, rng:pwRng } };
+return { vn:pwVn, bay:PW_BAY, hd:m => !!PT[PW_MODE[m] || "drive"].hd, trim:pwTrim, PW, X:PW_EX, P:PD, F:PW_F, env:pwEnv, sun:pwSunDir, scene:pwScene, sky:pwSkyLayer, road:pwRoad, get:pwGet, put:pwPut, tile:pwTile, biome:pwBiome, at:(mode, m) => pwBiome({ th:PT[PW_MODE[mode] || "drive"] }, (Math.floor(m / 20) + 0.5) * 20), ahead:pwAhead, drain:pwDrain, car:pwCarSprite, H:pwH, text:pwText, gradeDay:PW_GRADE.day, kit:{ pool:pwPool, front:pwFront, tree:pwTree, lit:PW_LIT, tone:pwTone, ink:pwInk, D, G$, PB, P:PD, G:PG, RD, ST:PW_ST, S:pwS, R, flush:pwFlush, rng:pwRng } };
 })();

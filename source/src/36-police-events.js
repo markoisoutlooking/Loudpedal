@@ -173,11 +173,10 @@ const ROAD_EVENTS = [
   { kind:"works", w:3, start(at){ const lanes = lanesForMode(), side = Math.random() < 0.5 ? 0 : lanes.length - 1, l = lanes[side], inn = l + (side ? -0.34 : 0.34); for (let i = 0; i < 9; i++) addThing({ kind:"cone", dist:at + i * 9, lat:i < 3 ? l + (inn - l) * (i / 3) : inn, len:0.5, w:0.12 }); addThing({ kind:"barrier", dist:at + 12, lat:l, len:1.2, w:0.5 }); addThing({ kind:"barrier", dist:at + 62, lat:l, len:1.2, w:0.5 }); say("Roadworks ahead. Lane closed."); } },
   { kind:"spill", w:2, start(at){ const lanes = lanesForMode(); let last = -1; for (let i = 0; i < 7; i++){ let k = Math.floor(Math.random() * lanes.length); if (k === last) k = (k + 1) % lanes.length; last = k; addThing({ kind:Math.random() < 0.6 ? "crate" : "tyre", dist:at + i * 24, lat:lanes[k], len:1.1, w:0.24 }); } say("A truck lost its load. Watch out!"); } },
   { kind:"cash", w:2, start(at){ const lanes = lanesForMode(); for (let i = 0; i < 16; i++) addThing({ kind:"cash", dist:at + i * 15, lat:lanes[Math.floor((Math.sin(i * 0.55) * 0.5 + 0.5) * (lanes.length - 0.01))], len:0.8, w:0.34, solid:false }); say("A money van sprang a leak. Grab the cash!", true); } },
-  { kind:"sheep", w:2, need:() => ["drive","freeroam","mountain","coast"].includes(S.mode), start(at){ for (let i = 0; i < 6; i++) addThing({ kind:"sheep", dist:at + rnd(-6, 7), lat:-1.5 - i * 0.42, len:1.3, w:0.2, solid:true, walk:0.26 + Math.random() * 0.06, phase:Math.random() * 9 }); say("Sheep crossing! Slow down or honk."); } },
-  { kind:"rain", w:1, need:() => ["day","sunset"].includes(S.cond), start(){ S.evt.was = S.cond; S.cond = "rain"; S.evt.until = S.time + 32; say("A sudden downpour. Grip is going!", true); }, step(){ if (S.time > S.evt.until) endEvent(); } }
+  { kind:"sheep", w:2, need:() => ["drive","freeroam","mountain","coast"].includes(S.mode), start(at){ for (let i = 0; i < 6; i++) addThing({ kind:"sheep", dist:at + rnd(-6, 7), lat:-1.5 - i * 0.42, len:1.3, w:0.2, solid:true, walk:0.26 + Math.random() * 0.06, phase:Math.random() * 9 }); say("Sheep crossing! Slow down or honk."); } }
 ];
 function payEvent(n, msg){ S.money += n; S.earned += n; refreshMoneyUI(); say(msg + " +" + fmtMoney(n), true); }
-function endEvent(){ const e = S.evt; if (!e) return; if (e.was && S.cond === "rain") S.cond = e.was; S.evt = null; S.evtT = rnd(24, 46); }
+function endEvent(){ const e = S.evt; if (!e) return; S.evt = null; S.evtT = rnd(24, 46); }
 function startEvent(kind){
   const list = ROAD_EVENTS.filter(e => kind ? e.kind === kind : e.kind !== S.evtLast && (!e.need || e.need())); if (!list.length) return;
   let tot = 0; for (const e of list) tot += e.w; let r = Math.random() * tot, d = list[0]; for (const e of list){ r -= e.w; if (r <= 0){ d = e; break; } }
