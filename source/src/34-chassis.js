@@ -110,7 +110,7 @@ const CHASSIS = (function(){
     S.brakeTempR = heat(S.brakeTempR || 40, rolling ? o.r * G * v * (o.lockR ? .15 : 1) : 0, v, k, dt);
     S.brakeHeat = clamp((S.brakeTemp - 40) / 960, 0, 1); S.absPulse = !!(o.abs && v > 5 && S.brake > .3);
     if (S.absPulse) S.absFlashUntil = S.time + .2;
-    if (!carHasAids() && S.lockF > .8 && S.brake > .3 && v > 6 && S.time - (S._lockSaid ?? -99) > 25){ S._lockSaid = S.time; say("Wheels locked. No ABS in this car: ease off the brake until they roll."); }
+    if (!carHasAids() && S.lockF > .8 && S.brake > .3 && v > 6 && S.time - (S._lockSaid ?? -99) > 25){ S._lockSaid = S.time; say(rideWord("Wheels locked. No ABS in this car: ease off the brake until they roll.")); }
     if (S.lockF > .5 || S.lockR > .5){ S.slip = Math.max(S.slip, .62); S.tireTemp = Math.min(150, S.tireTemp + dt * 9); S.tireWear = Math.min(1, S.tireWear + dt * .004); if (typeof addSkidMark === "function") addSkidMark(); }
     if (typeof window.carWear === "function" && rolling && S.brake > .02){ const w = o.g * G * v * dt * 1.6e-5; window.carWear("pads", w * (S.brakeTemp > k.at ? 4 : 1)); window.carWear("discs", w * .4 * (S.brakeTemp > k.at + 120 ? 4 : 1)); if (!DBG.god && !S.brakesOut) wearOut(w, S.brakeTemp > k.at, v, dt); }
     if (S.brakesOut && S.brake > .3 && v > 3) warnWorn("out", 14, "No brakes! " + SLOW());
