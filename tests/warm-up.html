@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Warm it up: the engine sounds, revs, moves and pops only where it would</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), nap = ms => new Promise(done => setTimeout(done, ms));
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await nap(50);
+      try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.WARM_UP && !!window.CAR_CHECK"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    run("CAR_CHECK.open('hood')"); for (let i = 0; i < 200 && !run("CAR_CHECK.isOpen()"); i++) await nap(50); run("CAR_CHECK.close()");
+    run(`window.T0 = 5e5; performance.now = () => T0; say = () => {}; S.money = 0; S.sound = true;
+      window.bad = []; window.ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); };
+      window.go = (s, f) => { for (let i = 0, n = Math.round(s * 60); i < n; i++){ T0 += 1000 / 60; WARM_UP.step(1 / 60); if (f) f(); } };
+      window.ride = (i, warm) => { CAR_CHECK.close(); S.ownedBodies[i] = true; equipBody(i, true); S.fuel = 80; S.battery = 12.6; S.engDmg = 0; S.plugFoul = 0; S.temp = S.oilTemp = warm ? 88 : 12; S.exhaustHeat = 0; S.backfireMode = "realistic"; LOOKS.set({ pipe:"" }); __carSets(); CAR_CHECK.open("hood"); REAL.R.idling = 0; };
+      window.warm = () => { const b = CAR_CHECK.kit.warm(REAL.R); ok(b, "No Warm it up on the " + BODIES[S.bodyIdx].name); b.go(); };
+      window.blips = n => { const at = EXF.log.length ? EXF.log[EXF.log.length - 1] : 0; let k = 0, last = at; for (let i = 0; i < n; i++){ const see = () => { const l = EXF.log[EXF.log.length - 1] || 0; if (l !== last){ last = l; k++; } }; WARM_UP.gas(true); go(1.1, see); WARM_UP.gas(false); go(1.3, see); } return k; }; 0`);
+    const many = run("BODIES.length");
+    for (let i = 0; i < many; i++){ run(`(() => { const i = ${i}, n = BODIES[i].name; ride(i, false); warm(); const E = eng(); ok(REAL.R.idling, "The " + n + " doesn't start"); ok(WARM_UP.shown(), "No page to rev the " + n + " on");
+      if (E.electric){ go(1); ok(!HEAR.hold && !WARM_UP.mo.rpm, "The " + n + " sounds like an engine"); WARM_UP.gas(true); go(.4); ok(!WARM_UP.mo.rpm && !WARM_UP.mo.thr, "The " + n + " revs"); ok(!/gas and let go|Rev it/.test(document.getElementById("kBody").textContent), "The page of the " + n + " asks for gas"); WARM_UP.off(); return; }
+      ok(HEAR.hold && HEAR.hold.real && S.hearRevAt > 0, "The " + n + " is silent"); let shook = 0, crank = false; go(3, () => { crank = crank || WARM_UP.mo.crank; shook = Math.max(shook, Math.abs(WARM_UP.mo.r)); }); ok(crank, "The starter of the " + n + " doesn't turn"); ok(shook > .15, "The " + n + " doesn't jerk when it catches");
+      const idle = () => { let hi = 0, sum = 0, k = 0, m = 0; go(2, () => { sum += WARM_UP.mo.rpm; k++; m += Math.abs(WARM_UP.mo.x) + Math.abs(WARM_UP.mo.r); }); return [sum / k, m / k]; }, c = idle(); S.temp = S.oilTemp = 88; go(.5); const w = idle(); ok(c[0] > w[0] * 1.03, "The " + n + " doesn't idle higher cold (" + c[0] + ", " + w[0] + ")"); ok(c[1] > w[1] * 1.1, "The " + n + " isn't rougher cold");
+      let top = 0, lean = 0; WARM_UP.gas(true); go(2.2, () => { top = Math.max(top, WARM_UP.mo.rpm); lean = Math.max(lean, Math.abs(WARM_UP.mo.r)); }); ok(top > E.redline * .85, "The " + n + " only revs to " + Math.round(top)); ok(lean > .2, "The " + n + " doesn't lean on the gas"); WARM_UP.gas(false); go(3.5); ok(WARM_UP.mo.rpm < E.redline * .35, "The " + n + " hangs up at " + Math.round(WARM_UP.mo.rpm));
+      if (i % 2) CAR_CHECK.close(); else WARM_UP.off(); ok(!HEAR.hold && !S.hearRevAt && !WARM_UP.on, "The " + n + " keeps sounding after " + (i % 2 ? "leaving" : "switching off")); })()`); await nap(0); }
+    /* pops: never on a stock pipe, a diesel, a cold engine or with backfires off; always on an open, hot one */
+    const pops = run(`(() => { const out = {}, put = (i, t, map, set) => { ride(i, true); LOOKS.set({ pipe:t }); __carSets(); S.crackleMap = map; warm(); go(2.5); S.temp = S.oilTemp = 88; if (set) set(); const n = blips(12); CAR_CHECK.close(); return n; }, at = f => BODIES.findIndex((b, i) => { S.ownedBodies[i] = true; equipBody(i, true); return f(eng()); });
+      const v8 = at(E => E.id === "v8"), d = at(E => E.diesel), bike = BODIES.findIndex((b, i) => onBike(i)); ok(!put(v8, "", 0), "A stock pipe pops in the check"); ok(!put(d, "straight", 2), "A diesel pops in the check"); ok(!put(v8, "straight", 2, () => { S.backfireMode = "off"; }), "Backfires turned off still pop");
+      ok(!put(v8, "straight", 2, () => { S.temp = S.oilTemp = 5; }), "A cold engine pops"); ok(put(v8, "straight", 2) > 1, "An open, hot V8 never pops"); ok(!put(bike, "", 0), "A stock bike pops"); ok(put(bike, "straight", 2) > 1, "A bike on an open pipe never pops"); S.crackleMap = 0; return 0; })()`);
+    /* the phone put away: silence. Back again: it still runs */
+    run(`ride(0, true); warm(); go(3); WARM_UP.leave(); ok(!HEAR.hold && !S.hearRevAt, "It sounds on with the phone away"); go(.3); ok(REAL.R.idling && WARM_UP.on && HEAR.hold && HEAR.hold.warm, "It isn't running any more when you come back"); go(.5); ok(!WARM_UP.mo.crank, "It cranks again when you come back"); CAR_CHECK.close(); 0`);
+    /* four different views, each of them moving */
+    const kinds = run(`(() => { const seen = {}, l = []; BODIES.forEach((b, i) => { const k = onBike(i) ? b.style : b.style; if (!seen[k] && l.length < 40){ seen[k] = 1; l.push(i); } }); return JSON.stringify(l.filter((q, i) => onBike(q) || i % 4 === 0)); })()`);
+    for (const i of JSON.parse(kinds)){ run(`(() => { const n = BODIES[${i}].name, cv = document.createElement("canvas"); cv.width = 168; cv.height = 104; const c = cv.getContext("2d", { willReadFrequently:true }), pics = {}; ride(${i}, true); warm(); go(3); let t = 1;
+      const shot = (r, k) => { const fn = WARM_UP.art("hood", "") || onBike() && BIKE_CHECK.art("hood", "", { run:true, bad:{} }, {}, "") || CHECK_ART.hood; for (let q = 0; q < k; q++){ t += .05; WARM_UP.mo.r = r; WARM_UP.mo.x = 0; WARM_UP.mo.b = r * .5; c.setTransform(.5, 0, 0, .5, 0, 0); c.clearRect(0, 0, 336, 208); const o = { bad:{}, run:true, now:true, lights:0 }; fn(c, 336, 208, t, REAL.R, o); } c.setTransform(1, 0, 0, 1, 0, 0); return c.getImageData(0, 0, 168, 104).data; };
+      const far = (a, b) => { let d = 0; for (let q = 0; q < a.length; q += 4) if (Math.abs(a[q] - b[q]) + Math.abs(a[q + 1] - b[q + 1]) + Math.abs(a[q + 2] - b[q + 2]) > 30) d++; return d / (a.length / 4); };
+      const V = eng().electric ? ["bay", "gauge", "side"] : ["bay", "pipe", "gauge", "side"]; for (const v of V){ WARM_UP.look(v); const a = shot(0, 14), b = shot(2.2, 1); pics[v] = a; if (!eng().electric && v !== "gauge") ok(far(a, b) > .004, "Nothing moves in the " + v + " view of the " + n); }
+      V.forEach((v, q) => { if (q) ok(far(pics[v], pics[V[q - 1]]) > .25, "The " + v + " view of the " + n + " looks like the " + V[q - 1] + " view"); }); CAR_CHECK.close(); })()`); await nap(0); }
+    const bad = run("bad");
+    show(bad.length ? "FAIL: " + bad.length + " faults. " + bad.slice(0, 12).join("; ") : "PASS: every car and bike cranks, jerks, idles rough and high when cold, revs to its red line and leans on the gas, goes silent when you leave, pops only on an open, hot petrol engine and shows four moving views");
+  } catch (error) { show("FAIL: " + error.message); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>

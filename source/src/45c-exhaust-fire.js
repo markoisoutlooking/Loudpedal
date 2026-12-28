@@ -94,7 +94,7 @@ const EXF = window.EXF = (function(){
     s *= (1 - 0.38*rings)*(1 - 0.25*valves)*(1 - 0.35*cool)*(1 - 0.20*hurt)*(S.fuel !== undefined && S.fuel < 6 ? 0.65 : 1)*(S.temp < 60 ? 0.6 : 1);
     return { s:clamp(s, 0, 1), wild:clamp(0.9*foul + 0.6*valves + 0.4*hurt + ((S.missUntil || 0) > (S.time || 0) ? 0.5 : 0), 0, 1), rich:clamp(foul + 0.4*st.hold, 0, 1), smoke:cool > 0.4 ? [232, 236, 242] : rings > 0.4 || (S.oilLevel ?? 1) < 0.35 ? [112, 134, 196] : foul > 0.5 ? [40, 38, 40] : null };
   }
-  function pop(g, why, force){
+  function pop(g, why, force){ if (mute) return;
     const q = row(), E = eng(), now = S.time || 0; if (!q && !force) return 0; if (now - st.at < 0.03 + 0.03*R() && now >= st.at) return 0; st.at = now; const p = q || ENG.v8, sh = clamp(S.rpm/E.redline, 0.1, 1.1);
     g = clamp(g, 0.05, 1.5); if (!open() && !force) g = Math.min(g, 0.34);
     /* big ones, and only through an open pipe, reach the tip still burning */
@@ -136,6 +136,14 @@ const EXF = window.EXF = (function(){
     if (S.fuelCut && thr > 0.4 && S.limiterType !== "soft" && rpm > LOW && M > 0.2){ st.ext += dt*(S.limiterType === "twostep" ? 15 : 9)*M*(0.25 + 0.75*H)*(0.2 + 1.6*R()); if (st.ext > st.need){ st.ext = 0; fresh(); pop((0.30 + 0.55*M*H)*(0.7 + 0.6*R()), "limiter"); } }
     /* anti-lag burns fuel in the manifold to keep the turbo spinning. That is what the bangs are */
     if (lag && thr < 0.25 && rpm > Math.max(LOW, E.redline*0.45) && H > 0.18){ const a = clamp(pass()*1.15, 0.10, 1.15); st.lag += dt*6.5*a*(0.25 + 1.5*R())*(0.4 + 0.6*H); if (st.lag > 0.35 + st.need){ st.lag = 0; fresh(); pop((0.45 + 0.75*a*H)*(0.65 + 0.7*R()), "antilag"); } }
+  }
+  /* revved while it stands, on a screen of its own (up close, the check): the same rules, fed with the revs of HEAR (45b).
+     q keeps the heat of the pipe. What this borrows of the car's state it puts back */
+  let clock = -1, mute = false;      /* standing still nothing slips past a stock pipe or a cold engine */
+  function stand(q, dt, rpm, temp, ran){
+    if (S.time === clock) S.time += dt; clock = S.time; const E = eng(), sh = clamp(rpm/E.redline, 0, 1), thr = HEAR.thr ? 1 : 0, want = .25 + .35*sh + (thr ? .30 + .55*sh : .12*sh); if (q.heat === undefined) q.heat = Math.max(.30, S.exhaustHeat || 0); q.heat += (want - q.heat)*(1 - Math.exp(-dt/(want > q.heat ? 3.2 : 11)));
+    const k = {}, own = { rpm, engineOn:ran, cranking:ran ? 0 : 1, temp, exhaustHeat:q.heat, throttle:thr, fuelCut:!!HEAR.hold && HEAR.hold.cut > (performance.now() - S.hearRevAt)/1000, shake:S.shake }; for (const n in own){ k[n] = S[n]; S[n] = own[n]; }
+    try{ mute = amount() < 0.1 || temp < 50; step(dt, ran ? thr : 0); } finally { mute = false; for (const n in k) S[n] = k[n]; }
   }
   /* a downshift with a blip, an upshift with your foot in it, launch control: called by the gearbox and the launch code */
   function event(why){
@@ -184,7 +192,7 @@ const EXF = window.EXF = (function(){
   }
   /* 0..1, how bright the fire is right now, for the light on the bumper and the road */
   const glow = () => Math.max(PLUME.glow(), (S.flameUntil || 0) > (S.time || 0) ? 0.12 : 0);
-  return { step, event, pop, button, amount, heat, open, map, tongue, glow, log, st, ENG, PASS, MUFF, muff, state, look, KINDS, raw:f => { popRaw = f; } };
+  return { step, stand, event, pop, button, amount, heat, open, map, tongue, glow, log, st, ENG, PASS, MUFF, muff, state, look, KINDS, raw:f => { popRaw = f; } };
 })();
 /* the old doors lead here now */
 backfirePop = function(scale){ const down = S.lastShiftDir < 0 && S.time - (EXF.downAt || -9) > 0.05; if (scale === 0.9 && down && S.mode !== "meet"){ EXF.downAt = S.time; EXF.event("down"); } };
