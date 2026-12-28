@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Motorcycle checks</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.BOXES && !!window.FOLK"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v) bad.push(t); };
+      window.say = () => {};
+      const at = s => BODIES.findIndex(b => b.style === s), bikes = [at("superbike"), at("cruiser")];
+      ok(bikes[0] === 64 && bikes[1] === 65 && !BODIES.slice(0, 64).some((b, i) => onBike(i)), "The bikes must stand after the 64 cars, or old saves open the wrong car");
+      let pull = { throttle:1, brake:0, clutch:0 }; inputTargets = () => ({ ...pull });
+      const go = i => { S.ownedBodies[i] = true; equipBody(i, true); S.auto = true; S.mode = "topspeed"; resetMode(false);
+        Object.assign(S, { engineOn:true, cranking:0, temp:90, oilTemp:95, engDmg:0, engBlown:false, pistonBroken:false, clutchWear:0, damage:0, speed:0, rpm:eng().idle, eventsOn:false }); requestGear(1); };
+      const step = () => { S.traffic = []; S.fuel = 100; S.temp = Math.min(S.temp, 92); physics(1 / 120); };
+      for (const [i, slow] of [[bikes[0], 4.5], [bikes[1], 7]]){
+        const name = BODIES[i].name; pull = { throttle:1, brake:0, clutch:0 }; go(i); let t = 0; while (t < 15 && S.speed < 26.82){ step(); t += 1 / 120; }
+        ok(t < slow, name + " takes " + t.toFixed(1) + " s to 60 mph");
+        pull = { throttle:0, brake:1, clutch:0 }; let x = S.distance; for (t = 0; t < 12 && S.speed > .3; t += 1 / 120) step(); x = S.distance - x; ok(x > 25 && x < 65, name + " stops from 60 mph in " + Math.round(x) + " m");
+        pull = { throttle:0, brake:0, clutch:0 }; go(i); S.speed = 24; SMASH.wreck("roll", 24, 1); ok(S.wreck && S.wreck.kind === "spin", name + " rolls over like a car");
+        for (t = 0; t < 12 && S.wreck; t += 1 / 120) step(); ok(!S.wreck && S.speed < 1 && S.damage > 5, name + " never gets up after a fall");
+        const c = document.createElement("canvas"); c.width = 400; c.height = 300; const ink = o => { const g = c.getContext("2d"); g.clearRect(0, 0, 400, 300); const r = pxCar(g, 100, 280, 200, BODIES[i].style, BODIES[i].paint, Object.assign({ time:1, lenM:2, seed:1 }, o)); return [g.getImageData(0, 0, 400, 300).data.filter((v, q) => q % 4 === 3 && v > 200).length, r]; };
+        const a = ink({ rider:false }), b = ink({ rider:true }); ok(a[0] > 3000 && b[0] > a[0] * 1.15, name + " has no picture or no rider"); ok([b[1].noseX, b[1].wxF, b[1].wxR, b[1].roofY].every(isFinite), name + " gives back a place that is not a number");
+      }
+      go(0); S.speed = 24; SMASH.wreck("roll", 24, 1); ok(S.wreck.kind === "roll" && !S.wreck.up, "A car no longer rolls");
+      return bad;
+    })()`);
+    show(bad.length ? "FAIL: " + bad.join("; ") : "PASS: both motorcycles ride, stop, fall, get up and have a rider, and cars still roll");
+  } catch (error) { show("FAIL: " + error.message); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>

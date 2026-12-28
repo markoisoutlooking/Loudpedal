@@ -134,7 +134,7 @@ function partsBack(i){
 /* turbo is a choice of two (bit 1 small, bit 2 big); the rest are stages that build on each other */
 function owns(t, p, n){ return n === 0 || (PARTS[p].pick ? !!((t.own[p] || 0) & n) : (t.own[p] || 0) >= n); }
 function useful(p){
-  var E = eng();
+  var E = eng(); if (onBike() && /^(kit|turbo|nos|meth|diff|mounts|drv|brace|aero|cage|cool)$/.test(p)) return false;      /* car parts: no room for them on a bike */
   if (p === "turbo") return !!E.turbo && E.id !== "scv8";
   if (p === "kit") return !E.electric && !ENGINES[S.engIdx].turbo;
   if (["e85","meth","air","exh","cams","forged","ign","fuel"].indexOf(p) >= 0) return !E.electric;
@@ -321,9 +321,9 @@ function stats(t){
         boost += (want - boost) * (1 - Math.exp(-dt / (want < boost ? 0.16 : E.id === "scv8" ? 0.07 : lerp(1.5, 0.42, clamp(flow, 0, 1)) * (sz === 2 ? 1.75 : sz === 0 ? 0.62 : 1))));
         ct = S.chargeTemp = clamp(ct + (boost * 46 - (ct - 30) * (S.intercooler ? 0.30 : 0.16)) * dt, 24, 150);
       }
-      { var cap = CHASSIS.driveCap(shift) * m * 9.81 * gripFactor() * S.mod.trac * CHASSIS.rolling(v); F = Math.min(F, cap * (tcNow() ? .96 : CHASSIS.spinPush(F / cap - 1, v))); } shift += (clamp(F / m / 9.81 * lift, 0, .3) - shift) * (1 - Math.exp(-dt / .20));
+      { var cap = CHASSIS.driveCap(shift) * m * 9.81 * gripFactor() * S.mod.trac * CHASSIS.rolling(v), held = F > cap && onBike(); F = Math.min(F, cap * (tcNow() ? .96 : CHASSIS.spinPush(F / cap - 1, v))); } shift += (clamp(F / m / 9.81 * lift, 0, .3) - shift) * (1 - Math.exp(-dt / .20));
       if (wr > E.redline - (g === top ? 420 : -160)) F = 0;      /* the limiter bounces a little under the line in top gear */
-      v = Math.max(0, Math.min(S.mod.vmax, v + (F - cd * v * v - (v > 0.05 ? roll : 0)) / (m + E.inertia * S.mod.inertia * R * R / WHEEL_R / WHEEL_R) * dt)); x += v * dt;
+      v = Math.max(0, Math.min(S.mod.vmax, v + (F - cd * v * v - (v > 0.05 ? roll : 0)) / (m + (held ? 0 : E.inertia) * S.mod.inertia * R * R / WHEEL_R / WHEEL_R) * dt)); x += v * dt;
       if (!t60 && v >= 26.82) t60 = n * dt + .32;                /* the clutch and the first turn of the wheels take a moment too */
       if (!q && x >= 402.3) q = n * dt + .32;
     }

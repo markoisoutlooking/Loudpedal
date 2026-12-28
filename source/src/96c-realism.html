@@ -99,7 +99,9 @@ var CAR = {
   hatch_cabrio:    ["mint","twin",    "chrome","white", "tbar",   5,"L",1.10,1.10],
   hatch_estate:    ["blue","twin",    "rubber","ball",  "tbar",   5,"L",1.15,1.15],
   hatch_pick:      ["work","solo",    "rubber","ball",  "tbar",   5,"L",1.15,1.20],
-  hatch_cup:       ["rally","center", "carbon","tall",  "tbar",   6,"P", .75, .60]
+  hatch_cup:       ["rally","center", "carbon","tall",  "tbar",   6,"P", .75, .60],
+  superbike:       ["s_red","screen", "carbon","metal", "buttons",6,"P", .45, .30],
+  cruiser:         ["cream","solo",   "metal","ball",   "buttons",5,"P", .70, .60]
 };
 function spec(){ var b = BODIES[S.bodyIdx] || {}; return CAR[b.style] || CAR[b.like] || CAR.coupe; }
 function gearsOf(){ return eng().electric ? 1 : window.__box && __box.gears(eng().id) || Math.max(4, spec()[5]); }     /* a swapped engine brings its own number of gears */
@@ -264,7 +266,7 @@ function after(dt){
   if (E.electric && S.engineOn && g > 0 && S.throttle < .04 && S.speed > 1.5 && S.brake < .8){ S.speed = Math.max(0, S.speed - 1.1 * dt); regen = true; }
   /* engine braking: big and high-compression engines drag, a rotary barely does */
   if (!E.electric && S.engineOn && g && e > .6 && S.throttle < .05 && Math.abs(S.speed) > 3 && S.rpm > E.idle + 300){
-    var pull = (HOLD[E.id] || 0) * clamp(S.rpm / E.redline, 0, 1) * clamp(Math.abs(ratioOf(g)) / 6, .3, 1.6) * 1500 / effMass(); S.speed -= Math.sign(S.speed) * pull * dt; }
+    var pull = (HOLD[E.id] || 0) * clamp(S.rpm / E.redline, 0, 1) * clamp(Math.abs(ratioOf(g)) / 6, .3, 1.6) * (onBike() ? 0.4 : 1500 / effMass()); S.speed -= Math.sign(S.speed) * pull * dt; }
   /* instant fuel use, from the power really being made */
   var kw = g ? (S.clutchTorque || 0) * S.rpm / 9549 : 0;
   powNow += ((regen ? -S.speed * 1.1 * effMass() / 1000 : kw) - powNow) * (1 - Math.exp(-dt / .12));

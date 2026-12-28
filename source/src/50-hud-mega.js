@@ -1862,7 +1862,8 @@ function drawBackupCam(){
     for (let i=0;i<4;i++){ ctx.beginPath(); ctx.moveTo(W*(0.14+i*0.24),10); ctx.lineTo(W*(0.14+i*0.24),H-10); ctx.stroke(); }
     ctx.fillStyle = S.parkDone ? "rgba(53,208,127,.8)" : "rgba(53,208,127,.4)";
     ctx.fillRect(W*0.62,H*0.10,W*0.24,H*0.30);
-    drawCarTop(ctx, W/2 + S.lat*W*0.20, H*0.58 + clamp(S.distance,-20,10)*H*0.012, H*0.52, S.look.paint, { yaw:-S.yaw*0.7 });
+    if (onBike()) BIKES.top(ctx, W/2 + S.lat*W*0.20, H*0.58 + clamp(S.distance,-20,10)*H*0.012, H*0.26, -S.yaw*0.7);
+    else drawCarTop(ctx, W/2 + S.lat*W*0.20, H*0.58 + clamp(S.distance,-20,10)*H*0.012, H*0.52, S.look.paint, { yaw:-S.yaw*0.7 });
   } else {
     const g = ctx.createLinearGradient(0,0,0,H);
     g.addColorStop(0,"#2c3e5c"); g.addColorStop(0.45,"#4b5058"); g.addColorStop(1,"#22262e");

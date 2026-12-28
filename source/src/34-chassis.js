@@ -26,7 +26,7 @@ const CHASSIS = (function(){
   function spec(i){
     let c = cache.get(i); if (c) return c; const b = BODIES[i] || BODIES[0], st = b.like || b.style;
     const nose = b.nose || MID[st] || (b.sig === "flat6" ? .43 : b.drive === "fwd" ? .61 : b.drive === "awd" ? .55 : .53);
-    const base = b.len * .58, cg = b.cg || clamp(.50 * Math.pow(b.h, 1.35), .33, 1.25), soft = clamp(b.roll || 1, .5, 1.6);
+    const base = b.base || b.len * .58, cg = b.cg || clamp(.50 * Math.pow(b.h, 1.35), .33, 1.25), soft = clamp(b.roll || 1, .5, 1.6);
     c = { nose, base, cg, lift:cg / base, soft, tier:b.brakeTier !== undefined ? clamp(b.brakeTier | 0, 0, 3) : { Exotic:3, Sport:/muscle|driftpickup/.test(st) ? 1 : 2 }[b.tier] || (/luxury|police|evhatch/.test(st) ? 1 : 0),
       tail:(b.drive === "rwd" ? 1.05 : 1.09) + (b.tier === "Exotic" ? .06 : 0) - (/muscle|drift|classic|vintage|lowrider/.test(st) ? .05 : 0) };
     cache.set(i, c); return c;
