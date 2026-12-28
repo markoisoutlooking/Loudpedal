@@ -2,7 +2,7 @@
  "files": [
   {
    "as": "index.html",
-   "bytes": 6350098
+   "bytes": 6416299
   },
   {
    "as": "packs/engine-7cfe31d9.json",
@@ -749,10 +749,6 @@
    "bytes": 25244
   },
   {
-   "as": "img/nosb-25e02bce.webp",
-   "bytes": 31788
-  },
-  {
    "as": "img/nozzle-39c2645a.webp",
    "bytes": 26180
   },
@@ -1041,5 +1037,5 @@
    "bytes": 53472
   }
  ],
- "total": 65235292
+ "total": 65269705
 }
