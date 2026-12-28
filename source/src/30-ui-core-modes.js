@@ -872,7 +872,26 @@ ENGINES.push(
     finalDrive:3.10, ratios:[3.00,3.30,1.95,1.32,1.00,0.78,0.62],
     curve:[[600,560],[1000,860],[1600,1010],[2400,990],[3000,850],[3900,600]],
     turbo:{ maxBoost:1.80, spoolStart:900, spoolFull:1650, share:0.52, bov:false },
-    cdA:0.72, clutchMax:1900, voice:{ bright:0.4, rumble:1.3, burble:0.6 } }
+    cdA:0.72, clutchMax:1900, voice:{ bright:0.4, rumble:1.3, burble:0.6 } },
+  /* three more for motorcycles only (BIKE_ONLY in 31b), each larger and faster than the one before it. New engines go at the end: a save keeps the place in this list */
+  { id:"mv4", name:"Superbike V4", short:"1.2L Superbike V4", vee:true,
+    desc:"1.2L superbike V4 · an uneven growl that turns into a howl at 13,000",
+    cyl:4, idle:1300, redline:13000, inertia:0.065, mass:948, rub:0.38,
+    finalDrive:6.05, ratios:[3.10,3.15,2.20,1.66,1.34,1.12,0.95],
+    curve:[[1300,62],[3000,86],[5000,100],[7000,117],[9000,129],[10000,130],[11500,122],[12500,114],[13000,106]],
+    turbo:null, cdA:0.60, clutchMax:390, voice:{ bright:1.6, rumble:0.6, burble:0.4 } },
+  { id:"hf4", name:"Hyperbike Four", short:"1.4L Hyperbike I4",
+    desc:"1.4L hyperbike inline-4 · pulls from any speed in any gear, and does not stop",
+    cyl:4, idle:1100, redline:11000, inertia:0.078, mass:964, rub:0.44,
+    finalDrive:5.40, ratios:[3.10,3.05,2.12,1.62,1.32,1.11,0.95],
+    curve:[[1100,84],[2500,113],[4000,134],[6000,150],[7500,158],[9000,154],[10500,142],[11000,133]],
+    turbo:null, cdA:0.60, clutchMax:450, voice:{ bright:1.5, rumble:0.55, burble:0.3 } },
+  { id:"mt3", name:"Big Triple", short:"2.3L Big Triple",
+    desc:"2.3L motorcycle triple · each piston is bigger than a V8's, tuned with race cams and ram air",
+    cyl:3, idle:900, redline:8500, inertia:0.125, mass:1012, rub:0.62,
+    finalDrive:4.30, ratios:[3.10,3.05,2.10,1.60,1.28,1.05,0.88],
+    curve:[[900,158],[2000,206],[3500,238],[5500,264],[6800,252],[7800,228],[8500,198]],
+    turbo:null, cdA:0.62, clutchMax:720, voice:{ bright:1.1, rumble:1.0, burble:0.6 } }
 );
 /* a car always comes with its own engine; any other has to be owned */
 /* cars that got a new engine of their own later on; an older save keeps the one it had */
