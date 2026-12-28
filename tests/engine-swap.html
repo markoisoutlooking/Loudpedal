@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Engine swap checks</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.WORKSHOP && !!window.PART_ART && !!window.HAND"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    /* 1. every vehicle, every engine step: it draws, the spot to tap is on the screen and above the text bar, and each step moves something */
+    const bad = [];
+    const count = run("BODIES.length");
+    for (let i = 0; i < count; i++){
+      const out = run(`(() => {
+        const bad = [], i = ${i}, W = 956, H = 582, name = BODIES[i].name; window.say = () => {};
+        S.ownedBodies[i] = true; equipBody(i, true); ENGINES.forEach(e => { S.ownedEngines[e.id] = true; });
+        const from = eng().id, to = WORKSHOP.yours("engine").find(e => e !== from); if (!to) return bad;
+        const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d", { willReadFrequently:true }), K = engKit(g), s = (H / 2 - 92) / 272, job = PART_ART.job("engine", from, to);
+        const shot = (step, tap, f) => { const P = { q:n => n < step ? 1 : n > step ? 0 : Math.min(1, (tap + f) / job.steps[n].n), n:(n, k) => n < step ? 1 : n > step ? 0 : k < tap ? 1 : k === tap ? f : 0 }; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(2 * s, 0, 0, 2 * s, W / 2, 92 + (H - 184) / 2); job.draw(K, P, {}, 1); return g.getImageData(0, 0, W, H).data; };
+        const hood = /hood|crane|hoist|headlight/i; job.steps.forEach((st, n) => {
+          if (onBike() && hood.test(st.t)) bad.push(name + ": a bike has no " + st.t.match(hood)[0].toLowerCase());
+          const a = shot(n, 0, 0), at = st.at(0), x = W / 2 + at[0] * 2 * s, y = H / 2 + at[1] * 2 * s; if (!(x > 30 && x < W - 30 && y > 20 && y < H * .80)) bad.push(name + ": the spot for '" + st.t + "' is off the screen (" + Math.round(x) + "," + Math.round(y) + ")");
+          if (n === job.steps.length - 1) return; const b = shot(n, 0, .5); let d = 0; for (let q = 0; q < a.length; q += 16) if (Math.abs(a[q] - b[q]) + Math.abs(a[q + 1] - b[q + 1]) + Math.abs(a[q + 2] - b[q + 2]) > 24) d++; if (d < 40) bad.push(name + ": nothing moves in '" + st.t + "' (" + d + ")"); });
+        return bad; })()`);
+      bad.push(...out);
+      if (!(i % 6)) await new Promise(done => setTimeout(done));
+    }
+    /* 2. in the workshop, tap by tap: the new engine is in at the end; leaving halfway keeps the old one in and the new one on the shelf; the mechanic can take over */
+    for (const [style, how] of [["superbike", "taps"], ["cruiser", "leave"], ["superbike", "mechanic"], ["coupe", "taps"], ["supercar", "leave"], ["pickup", "mechanic"]]){
+      run(`(() => { const i = BODIES.findIndex(b => b.style === "${style}"); S.ownedBodies[i] = true; equipBody(i, true); selectEngine(ENGINES.findIndex(e => e.id === BODIES[i].sig)); S.money = 50000; window.__to = WORKSHOP.yours("engine").find(e => e !== eng().id); if (__to) WORKSHOP.open("fit", "engine", __to); })()`);
+      if (!run("!!window.__to")) continue;
+      for (let i = 0; i < 100 && !run("document.getElementById('uiWorkshop').classList.contains('open')"); i++) await new Promise(done => setTimeout(done, 50));
+      const press = word => run(`(() => { const b = [...document.querySelectorAll("#wFoot .w-go")].find(b => /${word}/.test(b.textContent)); if (b) b.click(); return !!b; })()`);
+      if (!press("yourself")){ bad.push(style + ": no way to fit it yourself"); continue; }
+      const was = run("eng().id"); let time = 5, taps = 0;
+      for (let n = 0; n < 4000 && run("!!WORKSHOP.run && !WORKSHOP.run.end"); n++){
+        if (how === "leave" && taps > 7){ run("document.getElementById('wClose').click()"); break; }
+        if (how === "mechanic" && taps === 5){ if (!press("mechanic|Mechanic")) bad.push(style + ": the mechanic can't take over"); taps++; }
+        if (run("WORKSHOP.run.self && WORKSHOP.run.f < 0")){ if (run("!!WORKSHOP.game")) press("simple way"); run("WORKSHOP.tap()"); taps++; }
+        run(`WORKSHOP.frame(${time += .05}, .05)`);
+      }
+      const now = run("eng().id"), to = run("__to");
+      if (how === "leave" ? now !== was || !run("!!S.ownedEngines[__to]") || !!run("!!WORKSHOP.run") : now !== to) bad.push(style + ", " + how + ": " + now + " is in the car");
+      if (taps > 24) bad.push(style + ": " + taps + " taps is too many");
+      run("WORKSHOP.close()");
+    }
+    show(bad.length ? "FAIL: " + bad.join("; ") : "PASS: every vehicle that takes another engine shows its swap from start to end, by hand, halfway and by the mechanic");
+  } catch (error) { show("FAIL: " + error.message); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>
