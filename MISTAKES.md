@@ -47,3 +47,4 @@ Read it before you start and once more before you hand over. When the owner poin
 - Built on old source or wrote over someone's file. Start from the newest zip, compare again before you hand over.
 - Offered the owner money for testing, while the debug menu has had it for months. Know what the game already has before you suggest anything.
 - Used too many agents and too much usage. Few, short runs.
+- Painted a wheel anew for every step of the camera, a tenth of a second each time. Paint it in one size and scale it.

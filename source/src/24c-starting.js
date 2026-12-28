@@ -22,7 +22,7 @@ const START_LEVEL = 0.62;      /* cranking against the idle that follows */
 /* what is wrong with it, when nobody says */
 function startKindOf(){
   const d = S.engDmg || 0;
-  return S.engBlown ? "blown" : batteryFlat() ? "flat" : S.fuel <= 0 ? "nofuel" : S.pistonBroken ? "dead" : S.beltBroken ? "belt" : S.battery < 11.9 ? "weak" : d > 25 ? "worn" : S.temp < 45 ? "cold" : S.temp > 105 ? "hot" : "ok";
+  return S.engBlown ? "blown" : batteryFlat() ? "flat" : S.fuel <= 0 ? "nofuel" : S.pistonBroken ? "dead" : S.beltBroken && !onBike() ? "belt" : S.battery < 11.9 ? "weak" : d > 25 ? "worn" : S.temp < 45 ? "cold" : S.temp > 105 ? "hot" : "ok";
 }
 
 /* ---- recordings of this engine starting, from the simulation in 21b. They are made ahead for the car you
