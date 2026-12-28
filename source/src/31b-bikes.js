@@ -25,7 +25,7 @@ const CAR_PARTS = /^(kit|turbo|meth|diff|mounts|drv|brace|aero|cage|cool)$/, CAR
 /* what a bike weighs on the road (effMass in 30 asks). massKg has a rider of 75 kg on it. Another engine makes it as much heavier as that engine
    weighs more than its own; lighter parts come off the bike, not off the rider; and a bike's exhaust saves about a third of what a car's does */
 const RIDER_KG = 75, bikeMass = () => { const b = BODIES[S.bodyIdx], kg = id => (ENGINE_FACTS[id] || {}).kg || 0;
-  return RIDER_KG + (b.massKg - RIDER_KG) * (1 - 0.045 * (S.weightStage || 0)) + kg(eng().id) - kg(b.sig) + (S.pipeFit ? S.pipeFit.kg * .3 : 0); };
+  return RIDER_KG + (b.massKg - RIDER_KG) * (1 - 0.045 * (S.weightStage || 0)) + kg(eng().id) - kg(b.sig) + (S.pipeFit ? S.pipeFit.kg : 0); };
 /* a motorcycle's gearbox: a tall first gear, then steps that get closer. mph is the speed at the red line in top gear, set by the chain or belt the builder
    picks for that engine. Used in every bike, by 92b. The gears of a 1000 cc superbike and of a big V-twin with five.
    spin: how much of the weight that turns in the engine is left without a car's flywheel and clutch */

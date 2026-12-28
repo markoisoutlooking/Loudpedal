@@ -80,7 +80,7 @@ const EXF = window.EXF = (function(){
   const lagOn = () => !!(SND.antilag && S.driveMode === "track" && eng().turbo && eng().id !== "scv8");
   const sporty = () => { const b = BODIES[S.bodyIdx] || {}; return FACTORY.test(b.style || "") || FACTORY.test(b.like || ""); };
   /* what this engine, tune and pipe let out */
-  function amount(){ const q = row(); if (!q) return 0; const t = map(), a = pass()*(q.own + Math.max(0, q.map - q.own)*Math.min(1, t)); return !open() && sporty() ? Math.max(a, 0.15) : a; }
+  function amount(){ const q = row(); if (!q) return 0; const t = map(), a = pass()*(q.own + Math.max(0, q.map - q.own)*Math.min(1, t)); return !open() && onBike() ? a*0.3 : !open() && sporty() ? Math.max(a, 0.15) : a; }      /* a bike's own big silencer lets next to nothing out */
   function heat(){ const h = Math.max(clamp(((S.exhaustHeat || 0) - 0.52)/0.50, 0, 1), clamp(st.hold*1.15 - 0.1, 0, 1)), c = clamp((S.temp - 45)/38, 0, 1); return Math.pow(h, 1.2)*(0.10 + 0.90*c); }
   const gearF = () => { const g = Math.abs(effGear()); return g === 0 ? 0.80 + 0.30*st.hold : clamp(1.16 - 0.055*(g - 1), 0.85, 1.16); };
   const fresh = () => { st.need = 0.16 + 0.95*Math.pow(R(), 1.7); };
@@ -141,13 +141,13 @@ const EXF = window.EXF = (function(){
   function event(why){
     const q = row(); if (!q || !S.engineOn || S.rpm < LOW) return; const E = eng(), sh = S.rpm/E.redline, M = amount(), H = heat();
     if (why === "down"){ if (sh < 0.52 || M < 0.02) return; const e = M*H*(0.45 + 0.55*sh)*gearF(); if (R() < clamp(e*1.35, 0, 0.92)){ st.over = { e:e*0.9, from:S.rpm, wait:0.02 + R()*0.07, left:0.12 + R()*0.35*q.run, n:R() < 0.6 ? 1 : 2 + Math.floor(R()*2) }; st.pocket = 0.3; fresh(); if (S.throttle > 0.2) { pop((0.25 + 0.8*e)*(0.7 + 0.6*R()), "down"); st.over = null; } } }
-    else if (why === "up"){ if (S.throttle < 0.8 || sh < 0.62 || M < 0.45) return; if (R() < 0.42*M*H*map()) pop((0.30 + 0.45*M*H)*(0.7 + 0.5*R()), "up"); }
+    else if (why === "up"){ const two = onBike(); if (S.throttle < 0.8 || sh < 0.62 || M < (two ? 0.1 : 0.45)) return;      /* a bike cuts the spark for the shift, not the fuel: a crack on an open pipe, map or not */ if (R() < (two ? 1.15*Math.min(1, M*1.2)*H*Math.max(0.5, map()) : 0.42*M*H*map())) pop((0.30 + 0.45*M*H)*(0.7 + 0.5*R()), "up"); }
     else if (why === "launch"){ if (M > 0.2 && R() < 0.75) pop((0.30 + 0.5*M*Math.max(0.35, H))*(0.65 + 0.7*R()), "limiter"); }
   }
   /* the pop button cuts the spark for a moment. It does what a real car would do, or says why nothing happens */
   function button(){
     const E = eng(); if (E.electric) return say("Electric motors don't backfire."); if (E.diesel) return say("A diesel burns all its fuel. It smokes, it never pops.");
-    if (S.backfireMode === "off") return say("Backfires are off in Settings."); if (!open()) return say("The stock exhaust swallows every pop. A sport, titanium or straight pipe lets them out.");
+    if (S.backfireMode === "off") return say("Backfires are off in Settings."); if (!open()) return say(onBike() ? "The stock silencer swallows every pop. A slip-on, a titanium system or an open pipe lets them out." : "The stock exhaust swallows every pop. A sport, titanium or straight pipe lets them out.");
     if (S.rpm < LOW) return say("Nothing to light below 3,000 rpm. Bring the revs up."); if (heat() < 0.12) return say(S.temp < 60 ? "The engine is still cold. Warm it up first." : "The exhaust is too cool. Drive it hard first.");
     if (S.time - (S.backfireAt || -9) < 0.5) return; S.backfireAt = S.time; const e = amount()*heat(); if (e < 0.10) return say("The engine computer cuts the fuel when you lift. A sport map with a crackle tune makes it pop.");
     pop((0.35 + 0.7*e)*(0.8 + 0.4*R()), "button"); if (R() < 0.5*e){ st.over = { e, from:S.rpm, wait:0.06 + R()*0.1, left:0.2 + 0.4*R(), n:2 }; }
