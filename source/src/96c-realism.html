@@ -134,7 +134,7 @@ effRatio = function(g){ return on ? ratioOf(g) * (inCore ? spin() : 1) : baseRat
 
 /* full-throttle shift point: where the next gear pulls harder than this one.
    The engine's own friction (10-core-physics) grows with the revs and eats most of what a small, high-revving engine makes up there */
-function pull(E, r){ return torqueAt(E, r) - 10 - r * .0055 * (E.rub || 1); }
+function pull(E, r){ return torqueAt(E, r) - engLoss(E, r); }
 function bestShift(g){
   var E = eng(), top = E.redline - 180; if (g >= gearsOf()) return E.redline + 9999;
   var a = ratioOf(g), b = ratioOf(g + 1);

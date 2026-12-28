@@ -971,7 +971,7 @@ Object.assign(S, {
   oilTemp:70, celReason:"", celFlash:false, limp:false, sigTurnAcc:0, sigLat0:0, sigSince:0
 });
 
-const effMass = () => ((BODIES[S.bodyIdx].massKg || eng().mass * BODIES[S.bodyIdx].massF)
+const effMass = () => onBike() ? bikeMass() : ((BODIES[S.bodyIdx].massKg || eng().mass * BODIES[S.bodyIdx].massF)
     + (eng().mass - 1400) * 0.35) *
   (1 - 0.045*(S.weightStage||0)) * (S.rollCage ? 1.025 : 1) * (S.convertible && !S.topDown ? 1.015 : 1) + (S.pipeFit ? S.pipeFit.kg : 0);
 const effCdA  = () => eng().cdA * BODIES[S.bodyIdx].cdF * (window.BENT ? BENT.drag() : 1 + 0.0030 * (S.damage || 0)) *      /* bent panels catch the air */
