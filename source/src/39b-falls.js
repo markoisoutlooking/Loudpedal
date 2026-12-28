@@ -151,7 +151,7 @@ var FALLS = (() => {
     if (sp < 3 && w.land) for (const [i, j] of [[B.AL, 1], [B.AR, 2], [B.WL, 3], [B.WR, 4], [B.KL, 5], [B.KR, 6]]) if (m.y[i] > .22){ const a = hash(w.seed + j) * 6.28; m.v[i] -= 7 * dt; m.u[i] += Math.cos(a) * 9 * dt; m.w[i] += Math.sin(a) * 9 * dt; w.up = w.t; }
     W.now = now; W.n = Math.max(1, n); let hard = 0, part = 0; for (let i = 0; i < n; i++){ B.tick(m, STEP, W); for (const q of m.hits){ strike(w, q[0], q[1], q[2]); const e = q[1] * KG[q[0]] / 9; if (e > hard){ hard = e; part = q[0]; } } }
     /* over a car, not into the sky */
-    { const up = mid(m, "v"), most = w.land && w.t - (w.onBike || -9) < .25 ? .9 : w.met ? 2.9 : 99; if (up > most) for (let i = 0; i < COUNT; i++) m.v[i] -= up - most; }
+    { const up = mid(m, "v"), most = w.land && w.t - (w.onBike || -9) < .25 ? .9 : w.met ? clamp(w.v0 * .12, 1.8, 2.9) : 99; if (up > most) for (let i = 0; i < COUNT; i++) m.v[i] -= up - most; }
     if (n) w.was = now; if (m.down > .02 && !w.land && !w.hold.some(h => h.i === B.PL)) w.land = w.t;
     if (hard > 1.5 && w.t - (w.knock || -9) > .13){ w.knock = w.t; thump(hard * .075); if (part === B.HD) play("knock", { gain:.7 }); S.shake = Math.max(S.shake, clamp(hard * .06, .1, .7)); if (!S.uiPaused && window.FALLFX) FALLFX.dust(w, m.x[part], Math.min(1, hard / 6)); }
     ending(w); }
