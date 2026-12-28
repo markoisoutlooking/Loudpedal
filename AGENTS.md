@@ -21,7 +21,7 @@ node split/build-voice.mjs src out/      # adds voice.js, always run it second
 cd out && python3 -m http.server 8000    # open http://localhost:8000 at about 870 x 302
 ```
 
-- Three lines that start with `!` are expected: `30z-brand-pics.js`, `uiCareerEnd` and `uiModes`. Read any other line that starts with `!`.
+- Four lines that start with `!` are expected: `30z-brand-pics.js`, `98x0b-menu-lamps.html`, `uiCareerEnd` and `uiModes`. Read any other line that starts with `!`.
 - From an unchanged `main`, `out/` is the same as the built game at the top, byte for byte.
 - For one big file: `mkdir -p dist && ./build.sh` writes `dist/Loud_Pedal.html`.
 - Opening `index.html` straight from a folder doesn't load every part, so serve it.
@@ -148,7 +148,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - An engine swap on a motorcycle has its own scene (`96h2b-bike-swap.html`): on stands, bodywork off, the engine out below the superbike's frame or out at the side of the cruiser's. Parts are painted with the bikes' own painter (`BIKES.Sheet`). The far-side chain or belt comes off, and the other engine gets its own pipes (`other`). A job may bring its own hand games as `plan`. Check with `tests/engine-swap.html`
 - An engine swap on a car (`96h2c-car-swap.html`) uses the solid car and engines of "up close", in the garage picture. `CAR_SWAP.way(body, engine)` says how it leaves: `top` (crane, front or behind the seats), `under` (lift and table: electric, vans, kei, box trucks), `rear` (bus, buggy). The car is drawn once and kept (`UPC.keep`); a frame only lays the moving things over it (`UPC.draw(list, { over })`). The bay's radiator, air box, battery and computer are runs of triangles (`R.runs`) that can come off alone; a new computer or cooler (`bayJob`) uses them too. The last hand job goes by the engine (`after` in `96h6`): timing only where there is a distributor
 
-**Just joined, build on them:** the real cars in the rear camera and maps (`99v4-around.html`: one list, `AROUND.list()`), how a run starts (`99v4-starts.html`: lamps, flag or go when ready; no countdown), the metal emblems (`98x0`), the way from the garage into a career or crew race (`OUT.first()` in `99v1`), the flat tire (`97t1`).
+**Just joined, build on them:** the real cars in the rear camera and maps (`99v4-around.html`: one list, `AROUND.list()`), how a run starts (`99v4-starts.html`: five lamps on top of the gauges, red ones go out, green ones mean go when you like; no countdown, nobody with a flag), the dash lamps (`98x0`, `98x0b`, `98x0c`, moved by `98x1`: every icon in the game is one, drawn in code, so a new button gets a lamp too), pulling in (`rollTo()` in `58` drives the car to any door or pump, backs up when it is past, and `canPull()` says from where it is offered), the way from the garage into a career or crew race (`OUT.first()` in `99v1`), the flat tire (`97t1`).
 
 Before any new content, area 6 makes room.
 
@@ -167,7 +167,7 @@ Area 3, car art, light and damage
 3. A pale, see-through block was seen once at the right edge of the screen on a phone. Likely found: the beam of the lighthouse on the coast ended in a square edge while the tower was out of view. It now fades out (`pwLight.anim` in `61c`). Reopen this if it is seen anywhere but the coast.
 4. Not rated yet: a blown tire and bare rims up close.
 5. Leave the car drawings alone, 8. They are the best part of the game.
-6. New: turn signals follow the car's year. Every place that shows one asks `BLINK` in `31a-years.js` (`me()`, `car(o)`, `lv(style, t)`), so don't write a flash of your own. Rain takes dirt off (`50-hud-mega.js`, `wetFx.raining()` in `61p-px-wet.js`). The three clicks are in `24-sfx.js`; they were too quiet to hear on a phone at first, so measure a new sound against a running engine.
+6. New: turn signals follow the car's year. Every place that shows one asks `BLINK` in `31a-years.js` (`me()`, `car(o)`, `lv(style, t)`), so don't write a flash of your own. Rain takes dirt off (`50-hud-mega.js`, `wetFx.raining()` in `61p-px-wet.js`). The click is a soft relay behind the dash, picked by the owner from samples (`blink_old`, `blink_mid`, `blink_new` in `24-sfx.js`), and every car has its own pitch (`BLINK.of(style).tone`). Measure a new sound against a running engine: heard, but never sharp.
 
 Area 4, world, navigation, traffic and weather
 1. Potholes, 4: in Mountain and Desert the steering is bent within 20 seconds. Make them rarer, or let only hard hits bend it.

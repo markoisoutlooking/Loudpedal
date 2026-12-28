@@ -30,7 +30,7 @@ There are many near-twins of these in the source (#ffd21f, #ffb52e, #ff4b3e, #3f
 
 ## Pictures and icons
 - Pixel art drawn by us, light from the top left, hard edges, few colors to an object, real proportions.
-- An icon is the real part: key, lever, gauge, wrench, can. One size in a row, readable at 24 px, a different picture on every button.
+- An icon is a lamp of the dashboard: one lit symbol on a dark key. White tells, green goes, amber is about the car, blue is water and light, red is stop. It warms up, moves once every few seconds and flares on a press. One size in a row, readable at 24 px, a different picture on every button.
 - Cars: the ones in the game, right model, right paint, dirt and dents. Tires touch the ground.
 - Every place has its own light, weather and buildings. Something always moves, for a reason.
 
