@@ -267,7 +267,7 @@ applyLayout();
       say(BODIES[i].name + " is yours. Balance " + fmtMoney(S.money) + "."); if (window.__saveGame) __saveGame(); return true;
     },
     sell:function(i){
-      if (!CARLOT.canSell(i)) return 0; var val = CARLOT.worth(i); drop(i, val);
+      if (!CARLOT.canSell(i)) return 0; var val = CARLOT.worth(i); drop(i, 0); cashIn(val);
       if (S.bodyIdx === i) equipBody(owned()[0], true); CARS.fresh(i);
       say("Sold the " + BODIES[i].name + " for " + fmtMoney(val) + ". Cash " + fmtMoney(S.money) + "."); if (window.__saveGame) __saveGame(); return val;
     },

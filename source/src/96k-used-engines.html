@@ -155,7 +155,7 @@ function buy(e){
   Y.sale.splice(Y.sale.indexOf(e), 1); Y.mine.push(e); parts(e).forEach(function(p){ e.known[p.id] = 1; }); e.paid = e.price; snd("buy"); snd("jack"); MOVE = { t:0 }; tab = "mine"; sel = null;
   var bad = parts(e).filter(function(p){ return p.due && p.id !== "engine"; }).sort(function(a, b){ return b.bad - a.bad; }); note = e.hid && bad.length ? "On your stand. The seller left something out: " + bad[0].name.toLowerCase() + ", " + bad[0].say.split(".")[0].toLowerCase() + "." : "Yours. It's on your stand, opened up, so you see every part."; save(); render(); return true;
 }
-function sell(e){ var Y = yard(), i = Y.mine.indexOf(e); if (i < 0 || MOVE) return; var v = worth(e); Y.mine.splice(i, 1); S.money += v; refreshMoneyUI(); snd("cash"); on = sel = null; save(); tell("Sold for " + fmtMoney(v) + "."); }
+function sell(e){ var Y = yard(), i = Y.mine.indexOf(e); if (i < 0 || MOVE) return; var v = worth(e); Y.mine.splice(i, 1); cashIn(v); snd("cash"); on = sel = null; save(); tell("Sold for " + fmtMoney(v) + "."); }
 
 /* ---------- tests before you buy ---------- */
 var TESTS = { start:{ name:"Start it", cost:0, secs:7, sees:["plugs"] }, comp:{ name:"Compression", cost:40, secs:4.4, sees:["pistons","valves","gasket"] }, oil:{ name:"Oil check", cost:25, secs:3.6, sees:["bearings","turbo","oil"] } };
