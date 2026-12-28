@@ -6,7 +6,8 @@ body.on-bike [data-gs="check"],body.on-bike [data-gs="close"],body.on-bike #pChe
 /* ================================================================
    Motorcycles in the menus. The drawing is 61i, the data 31b, the
    fall 39. Here: which doors stay shut, the rider's pictures and the
-   word "bike" in messages about your own ride.
+   words about your own ride: a bike, with a bag and no trunk.
+   What fits a bike (engines, parts, settings) is in 31b.
    ================================================================ */
 (function(){
 "use strict";
@@ -19,6 +20,15 @@ function look(){
   if ((on || onBike(id)) && !asked && window.LPK){ asked = true; LPK.fetch("people").catch(function(){ asked = false; }); }      /* the rider is one of the painted people */
 }
 setInterval(look, 250); look();
-var talk = say; say = function(t){ if (onBike() && typeof t === "string") arguments[0] = t.replace(/\b(your|this|the) car\b(?! (ahead|in front|behind|beside|next))/gi, function(m, w){ return w + " bike"; }); return talk.apply(this, arguments); };
+/* the same words in the shops, the garage and at the roadside. Anything about a car that isn't yours says "a car" and stays */
+var WORDS = [[/\b(your|this|the) car\b(?! (ahead|in front|behind|beside|next|dealer|auction|wash))/gi, "$1 bike"], [/\b(the|your) trunk\b/gi, "your bag"],
+  [/^In car$/, "On bike"], ["Engines, turbos, brakes, tires", "Engines, brakes, tires"], ["answers the wheel quicker", "turns in quicker"], ["Seats and trim out", "Rear seat and trim off"], ["Light panels and glass", "Light panels"], [" and less body roll", ""], ["Less weight spinning at each corner", "Less weight spinning in each wheel"], ["You can see them through the wheels.", "You can see them at the wheels."]];
+function words(t){ return WORDS.reduce(function(s, w){ return s.replace(w[0], w[1]); }, t); }
+var talk = say; say = function(t){ if (onBike() && typeof t === "string") arguments[0] = words(t); return talk.apply(this, arguments); };
+if (window.MutationObserver){
+  var fix = function(n){ if (n.nodeType === 3){ var w = words(n.data); if (w !== n.data) n.data = w; } else if (n.nodeType === 1) n.childNodes.forEach(fix); };
+  var eye = new MutationObserver(function(l){ if (onBike()) l.forEach(function(m){ if (m.type === "characterData") fix(m.target); else m.addedNodes.forEach(fix); }); });
+  ["uiStore","uiWorkshop","uiYard","uiGarage","uiGas","uiHelp","uiEngRoom"].forEach(function(id){ var e = document.getElementById(id); if (e) eye.observe(e, { childList:true, characterData:true, subtree:true }); });
+}
 })();
 </script>

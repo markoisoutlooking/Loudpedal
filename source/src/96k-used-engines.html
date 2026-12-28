@@ -90,7 +90,7 @@ var STORIES = [
   { t:"Threw a rod right through the block.", say:"Blown", km:[40, 200], hurt:[], blown:true, also:{ oilLevel:.15, coolantLow:true }, w:2 } ];
 var SHRUG = ["Ran fine when we pulled it. That's all I know.", "No papers with this one. It's priced to go.", "Should be good. We didn't have time to test it."];
 function make(taken){
-  var l = ENGINES.filter(function(e){ return !e.electric && taken.indexOf(e.id) < 0; }), fresh = l.filter(function(e){ return !engineOk(e.id); }), E = any(fresh.length && Math.random() < .7 ? fresh : l);
+  var l = ENGINES.filter(function(e){ return !e.electric && taken.indexOf(e.id) < 0; }), fresh = l.filter(function(e){ return !engineMine(e.id); }), E = any(fresh.length && Math.random() < .7 ? fresh : l);
   var st = STORIES.filter(function(s){ return !s.turbo || E.turbo; }), roll = rnd(0, st.reduce(function(a, s){ return a + s.w; }, 0)), s = st.find(function(q){ return (roll -= q.w) <= 0; }) || st[0];
   var c = {}, Y = S.engYard, put = function(k, v){ if (k === "wValve" && E.rotors || k === "wTurbo" && !E.turbo) k = "wPiston"; c[k] = Math.min(60, (c[k] || 0) + v); }; OWN.forEach(function(k){ c[k] = CARS.NEW[k]; });
   var e = { n:Y.n = (Y.n || 0) + 1, id:E.id, km:Math.round(rnd(s.km[0], s.km[1])), story:s.t, said:s.say, c:c, known:{ belt:1, cooling:1 }, did:{} };
@@ -106,6 +106,7 @@ function make(taken){
 function yard(){
   var Y = S.engYard; if (!Y || typeof Y !== "object" || !Array.isArray(Y.sale) || !Array.isArray(Y.mine)) Y = S.engYard = { sale:[], mine:[], next:0, n:0 };
   var ok = function(e){ return e && engOf(e.id) && e.c && typeof e.c === "object"; }; Y.sale = Y.sale.filter(ok); Y.mine = Y.mine.filter(ok); if (!S.engUsed || typeof S.engUsed !== "object") S.engUsed = {};
+  if (Y.put && !engineFits(Y.put.id, Y.put.car)){ S.engUsed[Y.put.id] = { c:copy(Y.put.c), car:null }; delete Y.put; }      /* it waited for a bike it doesn't fit: on the shelf, for a car */
   return Y;
 }
 /* every few minutes a truck fills one empty place, or takes away the engine that stood longest */
@@ -135,6 +136,7 @@ var worn = function(id){ if (id === eng().id) return S.engBlown || S.engDmg > 30
 /* why it can't go in the car, or "" */
 function noFit(e){
   if (!bodyOwned(S.bodyIdx)) return "This is a test drive, so nothing can be fitted.";
+  if (!engineFits(e.id)) return "This is a car engine. It doesn't fit a motorcycle, so keep it for a car or sell it.";
   if (T.waiting().new_engine === e.id || engineOk(e.id) && !worn(e.id)) return "You already have a good one of these, so this one is for selling."; return ""; }
 function toCar(e, self){
   var no = noFit(e); if (no) return tell(no); var labour = W.labour("engine"); if (!self && S.money < labour){ snd("no"); return tell("You need " + fmtMoney(labour - S.money) + " more."); }
@@ -230,7 +232,7 @@ function ours(B, e, l, p){
 }
 function list(B, Y){
   [["sale", "For sale", Y.sale.length], ["mine", "Yours", Y.mine.length]].forEach(function(q){ var b = mk("button", "", q[1] + " " + q[2]); b.dataset.tab = q[0]; b.setAttribute("aria-pressed", String(tab === q[0])); b.addEventListener("click", function(){ tab = q[0]; snd("ok", { gain:.4 }); render(); }); $("yTabs").appendChild(b); });
-  Y[tab].forEach(function(e){ var b = mk("button", "y-row"), i = mk("i"), bad = tab === "mine" ? parts(e).filter(function(p){ return p.due; }).length : 0; i.style.setProperty("--c", e.c.engBlown || e.c.pistonBroken ? "#ff4b3e" : /well/.test(e.said) ? "#3fd17a" : "#ffd21f"); b.dataset.yeng = e.n; b.appendChild(i); b.appendChild(mk("b", "", engOf(e.id).name)); b.appendChild(mk("span", "", tab === "mine" ? bad ? bad + (bad > 1 ? " things to fix" : " thing to fix") : "Ready to go in" : grade(e) + ", " + (built(e) ? built(e) + ", " : "") + driven(e))); b.appendChild(mk("em", "", tab === "mine" ? "" : fmtMoney(e.price))); b.addEventListener("click", function(){ pickOne(e); }); B.appendChild(b); });
+  Y[tab].forEach(function(e){ var b = mk("button", "y-row"), i = mk("i"), bad = tab === "mine" ? parts(e).filter(function(p){ return p.due; }).length : 0; i.style.setProperty("--c", e.c.engBlown || e.c.pistonBroken ? "#ff4b3e" : /well/.test(e.said) ? "#3fd17a" : "#ffd21f"); b.dataset.yeng = e.n; b.appendChild(i); b.appendChild(mk("b", "", engOf(e.id).name)); b.appendChild(mk("span", "", (tab === "mine" ? bad ? bad + (bad > 1 ? " things to fix" : " thing to fix") : "Ready to go in" : grade(e) + ", " + (built(e) ? built(e) + ", " : "") + driven(e)) + (engineFits(e.id) ? "" : ", for cars only"))); b.appendChild(mk("em", "", tab === "mine" ? "" : fmtMoney(e.price))); b.addEventListener("click", function(){ pickOne(e); }); B.appendChild(b); });
   if (tab === "mine" && !Y.mine.length) B.appendChild(mk("p", "y-say dim", "You have no engines here. Buy one, fix it on this stand, then fit it in your car or sell it."));
   if (tab === "sale") B.appendChild(mk("p", "y-say dim", "The next truck comes in about " + Math.max(1, Math.ceil((Y.next - Date.now()) / 60000)) + " min."));
 }
