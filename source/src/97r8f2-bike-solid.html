@@ -1,0 +1,101 @@
+<script>
+/* =====================================================================
+   A MOTORCYCLE AS A SOLID, for walking round it from close by. The same
+   drawing as everywhere (61j), but its painter hands out surfaces in place
+   of dots: pipes are round, panels are arched, and every edge stays sharp
+   however near you stand.
+     make(style, paint, finish, D, dirt)   the bike, once, in steps
+     draw(bike, cam, w, h)                 a picture of it, in steps
+     cam: yaw, k dots to a metre, x, y where the middle of the bike stands
+     at(cam, bike)(x, y, z)                where a point of it is
+   Metres, x forward from the rear axle, y up, z towards you, like 61i.
+   ===================================================================== */
+window.BIKE_SOLID = (function(){
+"use strict";
+var hex = function(s){ return [1, 3, 5].map(function(i){ return parseInt(s.substr(i, 2), 16); }); }, TAU = Math.PI * 2, INK = [11, 13, 17], MUD = [104, 82, 54], G = 170, GX = 1.0, GW = Math.ceil(3.9 * G), GH = Math.ceil(2 * G);
+/* a color out of a ramp, t from 0 to 1 */
+function shade(R, t){ var q = clamp(t * R.length - .5, 0, R.length - 1), i = Math.floor(q), f = q - i, a = R[i], b = R[Math.min(R.length - 1, i + 1)]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
+var dim = function(c, f){ return [c[0] * f, c[1] * f, c[2] * f]; };
+
+/* the painter that builds: same calls as BIKES.Sheet */
+function Build(dirt){
+  var P = [], C = [], K = [], top = new Float32Array(GW * GH), lz = new Float32Array(GW * GH), li = new Int32Array(GW * GH), own = 0, zc = 0, zh = .1, zf = null, both = 0, skin = 0, nth = 0, g;
+  function vert(p, c){ if (P.length % 9 === 0) K.push(skin); var m = dirt > .05 ? clamp(dirt * (1.0 - p[1] * .9), 0, 1) * .55 : 0; P.push(p[0], p[1], p[2]); C.push(c[0] + (MUD[0] - c[0]) * m, c[1] + (MUD[1] - c[1]) * m, c[2] + (MUD[2] - c[2]) * m); }
+  function quad(a, b, c, d, A, B, D, E){ vert(a, A); vert(b, B); vert(c, D); vert(a, A); vert(c, D); vert(d, E); }
+  /* the surface so far, seen from the side: what is painted on lies on it */
+  function put(x, y, z){ var i = Math.floor((x + GX) * G), j = Math.floor((y + .1) * G); if (i < 0 || j < 0 || i >= GW || j >= GH) return; i += j * GW; if (top[i] < z) top[i] = z; if (li[i] !== nth || lz[i] < z){ li[i] = nth; lz[i] = z; } own = nth; }
+  /* on the last shape, where that reaches, else on the highest thing there */
+  function on(x, y){ var u = (x + GX) * G - .5, v = (y + .1) * G - .5, i = Math.round(u), j = Math.round(v), s = 0, w = 0, hi = 0, a, b, I; if (i < 2 || j < 2 || i > GW - 3 || j > GH - 3) return 0; for (b = -1; b < 2; b++) for (a = -1; a < 2; a++){ I = (j + b) * GW + i + a; if (li[I] === own){ var f = 1 / (.02 + (u - i - a) * (u - i - a) + (v - j - b) * (v - j - b)); s += lz[I] * f; w += f; } hi = Math.max(hi, top[I]); } return w ? s / w : hi && hi - 9; }
+  /* four corners of a bit of paint: one that hangs over the edge of the shape stays level with the rest */
+  function level(l){ var m = Math.max.apply(0, l); return m > 0 ? l.map(function(v){ return v > 0 ? v : m; }) : l.map(function(v){ return v ? v + 9 : 0; }); }
+  var mids = function(x, y){ return zf ? zf(x, y) : zc; }, sides = function(f){ f(1); if (both) f(-1); }, lift = function(){ return .0022 + nth * 2e-5; };
+
+  function poly(pts, cols, o){
+    o = o || {}; nth++; if (o.curve) pts = smooth(pts); var R = cols.map(hex), n = pts.length, X = pts.map(function(p){ return p[0]; }), x0 = Math.min.apply(0, X), x1 = Math.max.apply(0, X), st = skin ? .011 : .035, L = [], i, j; if (x1 - x0 < 1e-5) return;
+    /* the shape cut into upright strips, at every corner and in between */ X.sort(function(a, b){ return a - b; }).forEach(function(x){ var l = L[L.length - 1]; if (l === undefined){ L.push(x); return; } if (x - l < 2e-4) return; var m = Math.ceil((x - l) / st); for (var q = 1; q <= m; q++) L.push(l + (x - l) * q / m); });
+    var cut = function(x){ var Y = []; for (var i = 0, j = n - 1; i < n; j = i++){ var a = pts[i], b = pts[j]; if ((a[0] > x) !== (b[0] > x)) Y.push((b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) + a[1]); } return Y.sort(function(a, b){ return b - a; }); };
+    var H = function(x, y, Y){ var u = (Y[0] - y) / Math.max(1e-6, Y[0] - Y[Y.length - 1]); return zh * (o.taper ? o.taper(x) : 1) * (zh > .05 ? Math.sqrt(Math.max(.05, 1 - Math.pow(2 * u - 1, 2) * .7)) : 1); }, col = function(x, y, Y){ var t = (Y[0] - y) / Math.max(1e-6, Y[0] - Y[Y.length - 1]); if (o.tilt) t += (x - (x0 + x1) / 2) / (x1 - x0) * o.tilt; return shade(R, t); };
+    for (i = 0; i + 1 < L.length; i++){ var a = L[i], b = L[i + 1], e = Math.min(1e-5, (b - a) / 4), A = cut(a + e), B = cut(b - e); if (A.length !== B.length || A.length < 2) continue;
+      for (j = 0; j + 1 < A.length; j += 2){ var d = Math.max(A[j] - A[j+1], B[j] - B[j+1]), m = clamp(Math.ceil(d / (skin ? .011 : .03)), skin ? 1 : zh > .05 ? 5 : R.length > 1 ? 2 : 1, 16), last = null; for (var q = 0; q <= m; q++){ var ya = A[j] + (A[j+1] - A[j]) * q / m, yb = B[j] + (B[j+1] - B[j]) * q / m, ca = col(a, ya, A), cb = col(b, yb, B), za, zb; if (skin){ za = on(a, ya); zb = on(b, yb); } else { za = H(a, ya, A) + nth * 2e-5; zb = H(b, yb, B) + nth * 2e-5; } var now = [ya, yb, za, zb, ca, cb, mids(a, ya), mids(b, yb)];
+          if (last) strip(a, b, last, now); last = now; } } }
+    if (skin) return;
+    /* the edge all round, from the front face to the back */
+    for (i = 0, j = n - 1; i < n; j = i++){ var p = pts[j], r = pts[i], len = Math.hypot(r[0] - p[0], r[1] - p[1]); if (len < 1e-5) continue; var N = clamp(Math.ceil(len / .03), 1, 24), prev = null, f = Math.abs(r[0] - p[0]) > Math.abs(r[1] - p[1]) ? null : .84; for (q = 0; q <= N; q++){ var x = p[0] + (r[0] - p[0]) * q / N, y = p[1] + (r[1] - p[1]) * q / N, xi = clamp(x, x0 + 1e-4, x1 - 1e-4), Y = cut(xi + 2e-6); if (Y.length < 2) Y = cut(xi - 2e-6); if (Y.length < 2){ prev = null; continue; } var h = H(xi, clamp(y, Y[Y.length - 1], Y[0]), Y), c = dim(col(x, y, Y), f || (Y[0] - y < y - Y[Y.length - 1] ? 1.05 : .74)), k = [x, y, h, c, mids(x, y)]; if (prev) sides(function(s){ quad([prev[0], prev[1], s * prev[4] + prev[2]], [k[0], k[1], s * k[4] + k[2]], [k[0], k[1], s * k[4] - k[2]], [prev[0], prev[1], s * prev[4] - prev[2]], prev[3], k[3], k[3], prev[3]); }); prev = k; } }
+    for (x = x0; x < x1; x += 1 / G){ Y = cut(x + 1e-5); for (j = 0; j + 1 < Y.length; j += 2) for (y = Y[j+1]; y < Y[j]; y += .8 / G) put(x, y, mids(x, y) + H(x, y, Y)); }
+  }
+  /* one step of a strip, front and back. s: z of each corner is thickness, or for paint the surface under it */
+  function strip(a, b, l, k){
+    if (skin){ if (!l[2] && !l[3] && !k[2] && !k[3]) return; var up = lift(), z = level([l[2], l[3], k[3], k[2]]).map(function(v){ return v + up; }); [1].concat(both || !zc ? [-1] : []).forEach(function(s){ quad([a, l[0], s * z[0]], [b, l[1], s * z[1]], [b, k[1], s * z[2]], [a, k[0], s * z[3]], l[4], l[5], k[5], k[4]); }); return; }
+    sides(function(s){ [1, -1].forEach(function(d){ quad([a, l[0], s * l[6] + d * l[2]], [b, l[1], s * l[7] + d * l[3]], [b, k[1], s * k[7] + d * k[3]], [a, k[0], s * k[6] + d * k[2]], l[4], l[5], k[5], k[4]); }); });
+  }
+  var smooth = function(p){ var o = [], N = p.length; for (var i = 0; i < N; i++){ var a = p[(i+N-1)%N], b = p[i], c = p[(i+1)%N], d = p[(i+2)%N]; for (var j = 0; j < 6; j++){ var t = j / 6, f = function(q){ return .5 * (2*b[q] + (c[q]-a[q])*t + (2*a[q]-5*b[q]+4*c[q]-d[q])*t*t + (3*b[q]-a[q]-3*c[q]+d[q])*t*t*t); }; o.push([f(0), f(1)]); } } return o; };
+  /* a round pipe along p. up: the light side is the upper one, else the left of the way it runs, as in 61i */
+  function pipe(p, t, cols, up, zs){
+    nth++; var R = cols.map(hex), r = Math.max(t, .004) / 2, n = t > .02 ? 14 : 8, rz = Math.min(zh, r * 1.5), rings = p.map(function(c, i){ var u = p[Math.max(0, i - 1)], v = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, nx = -(v[1] - u[1]) / l, ny = (v[0] - u[0]) / l; if (up && (ny < -.02 || Math.abs(ny) <= .02 && nx > 0)){ nx = -nx; ny = -ny; } return { c:c, x:nx, y:ny, z:zs ? zs[i] : mids(c[0], c[1]) }; });
+    var cs = []; for (var i = 0; i <= n; i++) cs.push(shade(R, .5 - .5 * Math.cos(i / n * TAU))); var pt = function(q, i, s){ var a = i / n * TAU; return [q.c[0] + q.x * r * Math.cos(a), q.c[1] + q.y * r * Math.cos(a), s * q.z + rz * Math.sin(a)]; };
+    sides(function(s){ for (var j = 1; j < rings.length; j++) for (var i = 0; i < n; i++) quad(pt(rings[j-1], i, s), pt(rings[j], i, s), pt(rings[j], i + 1, s), pt(rings[j-1], i + 1, s), cs[i], cs[i], cs[i+1], cs[i+1]); [rings[0], rings[rings.length - 1]].forEach(function(q){ var m = [q.c[0], q.c[1], s * q.z]; for (var i = 0; i < n; i++){ vert(m, dim(cs[Math.floor(n / 4)], .75)); vert(pt(q, i, s), dim(cs[i], .8)); vert(pt(q, i + 1, s), dim(cs[i+1], .8)); } }); });
+    for (var j = 1; j < p.length; j++){ var a = p[j-1], b = p[j], l = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * G * 1.4) || 1, q = rings[j]; for (i = 0; i <= l; i++) for (var w = -r; w <= r; w += .7 / G){ var x = a[0] + (b[0] - a[0]) * i / l + q.x * w, y = a[1] + (b[1] - a[1]) * i / l + q.y * w; put(x, y, mids(x, y) + rz * Math.sqrt(Math.max(.05, 1 - w * w / r / r))); } }
+  }
+  /* a painted line along p, with its own light and dark side */
+  function ribbon(p, t, cols){ nth++; var R = cols.map(hex), r = Math.max(t, .003) / 2, m = clamp(Math.ceil(t / .009), R.length > 1 ? 3 : 1, 10), l = null, up = lift(), Q = []; p.forEach(function(c, i){ var b = p[i + 1]; Q.push(c); if (b){ var s = Math.ceil(Math.hypot(b[0] - c[0], b[1] - c[1]) / .012); for (var q = 1; q < s; q++) Q.push([c[0] + (b[0] - c[0]) * q / s, c[1] + (b[1] - c[1]) * q / s]); } });
+    Q.forEach(function(c, i){ var u = Q[Math.max(0, i - 1)], v = Q[Math.min(Q.length - 1, i + 1)], h = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, nx = -(v[1] - u[1]) / h, ny = (v[0] - u[0]) / h, row = []; for (var q = 0; q <= m; q++){ var f = r - 2 * r * q / m, x = c[0] + nx * f, y = c[1] + ny * f; row.push([x, y, on(x, y), shade(R, q / m)]); }
+      if (l) for (q = 0; q < m; q++){ var A = l[q], B = row[q], D = row[q+1], E = l[q+1], z = level([A[2], B[2], D[2], E[2]]); if (Math.max.apply(0, z)) [1].concat(both || !zc ? [-1] : []).forEach(function(s){ var w = function(k, i){ return [k[0], k[1], s * (z[i] + up)]; }; quad(w(A, 0), w(B, 1), w(D, 2), w(E, 3), A[3], B[3], D[3], E[3]); }); } l = row; }); }
+  function disc(c, r, cols, o){
+    o = o || {}; nth++; var R = cols.map(hex), h = o.hole || 0, n = clamp(Math.round(r * 260), 10, 72), m = o.round ? 9 : skin ? clamp(Math.ceil((r - h) / .02), 1, 6) : 1, e = nth * 2e-5, up = lift(), H = function(d){ return o.round ? zh * Math.sqrt(Math.max(.04, 1 - Math.pow((d - h) / (r - h), 2.4))) : zh; };
+    var pt = function(d, i){ var a = i / n * TAU, x = Math.cos(a) * d, y = Math.sin(a) * d; return { x:c[0] + x, y:c[1] + y, c:shade(R, (x * .45 - y * .85) / r * .5 + .5) }; }, face = function(zs, s, d){ for (var j = 0; j < m; j++){ var a = h + (r - h) * j / m, b = h + (r - h) * (j + 1) / m; for (var i = 0; i < n; i++){ var q = [pt(a, i), pt(b, i), pt(b, i + 1), pt(a, i + 1)], z = zs(q, a, b); if (z) quad([q[0].x, q[0].y, s + d * z[0]], [q[1].x, q[1].y, s + d * z[1]], [q[2].x, q[2].y, s + d * z[2]], [q[3].x, q[3].y, s + d * z[3]], q[0].c, q[1].c, q[2].c, q[3].c); } } };
+    if (skin){ var lay = function(q){ var t = level(q.map(function(k){ return on(k.x, k.y); })); return Math.max.apply(0, t) ? t.map(function(v){ return v + up; }) : null; }; face(lay, 0, 1); if (both || !zc) face(lay, 0, -1); return; }
+    var M = mids(c[0], c[1]); sides(function(s){ [1, -1].forEach(function(d){ face(function(q, a, b){ return [H(a) + e, H(b) + e, H(b) + e, H(a) + e]; }, s * M, d); }); [r].concat(h > .002 ? [h] : []).forEach(function(d){ var z = H(d); for (var i = 0; i < n; i++){ var a = pt(d, i), b = pt(d, i + 1); quad([a.x, a.y, s * M + z], [b.x, b.y, s * M + z], [b.x, b.y, s * M - z], [a.x, a.y, s * M - z], dim(a.c, .82), dim(b.c, .82), dim(b.c, .82), dim(a.c, .82)); } }); });
+    for (var y = -r; y <= r; y += .8 / G) for (var x = -r; x <= r; x += .8 / G){ var d = Math.hypot(x, y); if (d <= r && d >= h) put(c[0] + x, c[1] + y, M + H(d)); }
+  }
+  /* a handlebar, outward as it runs back: a pipe on each side and a straight piece between them */
+  function rail(p, t, cols, z0, z1){ var n = p.length - 1; zh = t / 2; zf = null; both = 1; skin = 0; pipe(p, t, cols, 0, p.map(function(q, i){ return z0 + (z1 - z0) * i / n; })); if (z0 < .06){ zc = 0; both = 0; disc(p[0], t / 2, cols); var m = nth; zh = z0 + .004; nth = m; disc(p[0], t / 2, cols); } both = 1; }
+  g = { vox:1, rail:rail, k:G, w:0, h:0, poly:poly, disc:disc, ring:function(c, a, b, r, o){ disc(c, b, r, Object.assign({ hole:a }, o)); },
+    tube:function(a, b, t, r, o){ var l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, q = Math.max(t, .004) / 2, nx = -(b[1] - a[1]) / l * q, ny = (b[0] - a[0]) / l * q; if (skin || zh > q * 2.2 && !(o && o.plain && t < .016 && zh < .04)) poly([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], r, o); else pipe([a, b], t, r, 1); },
+    path:function(p, t, r){ if (skin) ribbon(p, t, r); else pipe(p, t, r); }, bez:function(a, b, c, d, n){ n = n || 14; var o = []; for (var i = 0; i <= n; i++){ var t = i / n, u = 1 - t; o.push([0, 1].map(function(q){ return u*u*u*a[q] + 3*u*u*t*b[q] + 3*u*t*t*c[q] + t*t*t*d[q]; })); } return o; },
+    z:function(c, h, b, fn){ zc = c; zh = h; both = b || 0; zf = fn || null; skin = 0; return this; }, soft:function(){ return this; }, skin:function(){ skin = 1; return this; }, part:function(){ return this; }, tag:function(){ return this; }, only:function(){ return this; }, done:function(){ return { p:new Float32Array(P), c:new Uint8ClampedArray(C), k:new Uint8Array(K) }; } };
+  return g;
+}
+function* make(style, paint, finish, D, dirt){
+  var B = BIKES.of(style), g = Build(dirt || 0), P = BIKES.ramp(paint, finish || ""); B.wheel(g, 0, .4, 0); yield; B.wheel(B.hit(g, D), 1, .4, D & 3); yield; B.body(g, P, D); yield; var r = g.done(); r.mid = B.B[0] / 2; return r;
+}
+
+/* ---------- a picture ---------- */
+var TILT = .13, FAR = .10;
+function view(cam, mid){ var c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), k = cam.k; return function(x, y, z){ var X = x - mid, d = s * X + TILT * (y - .5) + c * z, p = k / (1 - d * FAR); return [cam.x + (c * X - s * z) * p, cam.y - ((y - .5) - TILT * (s * X + c * z)) * p - .5 * k, d]; }; }
+var at = function(cam, m){ return view(cam, m.mid); };
+function* draw(m, cam, w, h){
+  var ZB = new Float32Array(w * h).fill(-1e9), cv = document.createElement("canvas"); cv.width = w; cv.height = h; var cx = cv.getContext("2d"), im = cx.createImageData(w, h), D = im.data, P = m.p, C = m.c, V = view(cam, m.mid), n = P.length, i, x, y, t, q;
+  for (i = 0; i < n; i += 9){ if (i % 18000 === 17991) yield; var a = V(P[i], P[i+1], P[i+2]), b = V(P[i+3], P[i+4], P[i+5]), c = V(P[i+6], P[i+7], P[i+8]), x0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - .5)), x1 = Math.min(w - 1, Math.floor(Math.max(a[0], b[0], c[0]) - .5)), y0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - .5)), y1 = Math.min(h - 1, Math.floor(Math.max(a[1], b[1], c[1]) - .5)), ar = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (x1 < x0 || y1 < y0 || Math.abs(ar) < 1e-7) continue;
+    var ux = (c[1] - a[1]) / ar, uy = -(c[0] - a[0]) / ar, vx = -(b[1] - a[1]) / ar, vy = (b[0] - a[0]) / ar, eu = -.3 * Math.hypot(ux, uy), ev = -.3 * Math.hypot(vx, vy), eo = 1 + .3 * Math.hypot(ux + vx, uy + vy), lay = m.k[i / 9] ? .016 : 0;      /* paint lies on what is under it, however that is arched */
+    for (y = y0; y <= y1; y++){ var py = y + .5 - a[1]; for (x = x0; x <= x1; x++){ var px = x + .5 - a[0], u = px * ux + py * uy, v = px * vx + py * vy; if (u < eu || v < ev || u + v > eo) continue; var z = a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * v; t = y * w + x; if (z + lay <= ZB[t]) continue; if (z > ZB[t]) ZB[t] = z; var o = 1 - u - v; q = t * 4; for (var j = 0; j < 3; j++) D[q+j] = C[i+j] * o + C[i+3+j] * u + C[i+6+j] * v; D[q+3] = 255; } } }
+  yield;
+  /* a slit one dot wide, where two surfaces meet, is closed */
+  [1, w].forEach(function(st){ for (t = w; t < w * h - w; t++){ var a = ZB[t - st], b = ZB[t + st], z = Math.min(a, b); if (z < -1e8 || z - ZB[t] < .02 || Math.abs(a - b) > .03) continue; ZB[t] = (a + b) / 2; for (var j = 0; j < 3; j++) D[t*4+j] = (D[(t - st)*4+j] + D[(t + st)*4+j]) / 2; D[t*4+3] = 255; } }); yield;
+  /* where one part stands in front of another a dark line runs along it, and a full one runs round the bike */
+  var r = Math.max(1, Math.round(cam.k / 330)), L = new Uint8Array(w * h); for (y = r; y < h - r; y++){ if (y % 160 === 159) yield; for (x = r; x < w - r; x++){ t = y * w + x; z = ZB[t]; var far = Math.max(ZB[t-r], ZB[t+r], ZB[t-r*w], ZB[t+r*w]); if (far < -1e8) continue; if (z < -1e8) L[t] = 2; else if (far - z > .035) L[t] = 1; } } yield;
+  for (t = 0; t < w * h; t++) if (L[t]){ q = t * 4; if (L[t] === 2){ D[q] = INK[0]; D[q+1] = INK[1]; D[q+2] = INK[2]; D[q+3] = 255; } else { D[q] *= .38; D[q+1] *= .38; D[q+2] *= .4; } }
+  cx.putImageData(im, 0, 0); return cv;
+}
+return { make:make, draw:draw, at:at, run:function(g){ var r; do r = g.next(); while (!r.done); return r.value; } };
+})();
+</script>
