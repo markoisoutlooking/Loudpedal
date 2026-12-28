@@ -6,6 +6,7 @@
    map, darker at night, turned round when they go the other way, and with a
    limit on how many strips are kept ready (phones).
      LIFE.draw(c, key, frame, x, y, ppm, { flip, a, night, dy })  x, y = the ground under them
+     o.who: the person of LIFE.cast (98u6), so the strip is shown in their clothes, height and build
      LIFE.at(key, t)   which frame at t seconds
      LIFE.on(fn)       fn(layer, c, view, hero) each picture; layer "back" (behind your car), "car" (right on it), "front"
    ===================================================================== */
@@ -21,6 +22,7 @@ function img(k){
 L.pack = function(n){ var p = window.LPK && LPK.packs && LPK.packs[n]; return !p || p.st === 2; };
 L.has = function(k){ return !!LIFE_PICS[k] && L.pack((window.LIFE_OF || {})[k]); };
 L.ready = function(k){ var q = img(k); return !!(q && q.ok); };
+L.pic = function(k){ return img(k).i; };
 L.want = function(){ for (var i = 0; i < arguments.length; i++) img(arguments[i]); };
 L.drop = function(re){ Object.keys(IM).forEach(function(k){ if (!re || re.test(k)){ delete IM[k]; NT.delete(k); } }); };
 L.len = function(k){ var p = LIFE_PICS[k]; return p ? p[4] / (p[5] / 10) : 1; };
@@ -32,10 +34,10 @@ function dark(k, q){
   c.globalCompositeOperation = "source-atop"; c.fillStyle = "rgba(12,18,46,.24)"; c.fillRect(0, 0, o.width, o.height); NT.set(k, o);
   while (NT.size > MAXN){ var f = NT.keys().next().value; NT.get(f).width = 0; NT.delete(f); } return o; }
 L.draw = function(c, k, f, x, y, ppm, o){
-  var q = img(k); if (!q || !q.ok) return false; o = o || {}; var p = LIFE_PICS[k], w = p[0], h = p[1], n = p[7] || p[4], s = ppm / SC * (o.s || 1), src = o.night ? dark(k, q) : q.i;
+  var q = img(k); if (!q || !q.ok) return false; o = o || {}; var p = LIFE_PICS[k], w = p[0], h = p[1], n = p[7] || p[4], s = ppm / SC * (o.s || 1), who = o.who, src = who ? L.paint(k, who.look, o.night) : o.night ? dark(k, q) : q.i; if (!src) return false; if (who) s *= who.h;
   c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "medium"; if (o.a !== undefined) c.globalAlpha *= o.a;
   if (!o.noShade){ c.fillStyle = "rgba(6,8,12,.30)"; c.beginPath(); c.ellipse(x, y, 11 * s * (o.wide || 1.4), 3.4 * s, 0, 0, 7); c.fill(); }
-  c.translate(x, y - (o.dy || 0)); if (o.flip) c.scale(-1, 1);
+  c.translate(x, y - (o.dy || 0)); if (o.flip || who) c.scale((o.flip ? -1 : 1) * (who ? who.w : 1), 1);
   c.drawImage(src, (f % n) * w, (f / n | 0) * h, w, h, -p[2] * s, -p[3] * s, w * s, h * s); c.restore(); L.n++; return true; };
 /* a face for a mirror or a card: fills w x h, standing on the bottom edge */
 L.face = function(c, k, f, x, y, w, h, flip){
