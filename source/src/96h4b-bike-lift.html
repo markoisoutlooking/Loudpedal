@@ -1,0 +1,55 @@
+<script>
+/* =====================================================================
+   A MOTORCYCLE'S LIFT. A bike doesn't go between a car's two posts: it
+   stands on a table that a pair of scissor arms pushes up. The front wheel
+   sits in a clamp, the swingarm on the same red stand as in the engine swap
+   (96h2b). SHOP_ROOM.bikeLift does it all, for the workshop (96i).
+     len(w, h)               how long the bike is when table, bike and mechanic have to fit in w x h
+     draw(c, mid, gy, L, u)  the table with your bike on it, u from 0 down to 1 all the way up.
+                             Gives k (dots a metre), y (the wheels' height) and l, r, h of the bike
+   Sizes are in metres like 61i: x forward from the rear axle, y up.
+   ===================================================================== */
+SHOP_ROOM.bikeLift = (function(){
+"use strict";
+var RM = SHOP_ROOM, LOW = .20, HIGH = .80, BACK = -.48, KEEP = {}, KEY = "";
+var STEEL = ["#eef3f7","#bcc7d2","#8793a0","#56606d","#2f3743"], DARK = ["#59626e","#3d4550","#292f38","#191d24"], RUB = ["#3a3f49","#23262d","#121418"], RED = ["#ff7a66","#d8342b","#9c1f18","#5c110d"], YEL = ["#ffe07a","#e8b01f","#9a6f0c"];
+var kind = function(){ return BIKES.KIND[BODIES[S.bodyIdx].style]; };
+/* the room's light falls on it too */
+function lit(cv){ var col = RM.light().thing; if (col === "#ffffff") return cv; var o = document.createElement("canvas"), c = o.getContext("2d"); o.width = cv.width; o.height = cv.height; c.drawImage(cv, 0, 0); c.globalCompositeOperation = "multiply"; c.fillStyle = col; c.fillRect(0, 0, o.width, o.height); c.globalCompositeOperation = "destination-in"; c.drawImage(cv, 0, 0); return o; }
+function pic(id, K, draw){ var key = [K, BODIES[S.bodyIdx].style, RM.sky()].join(); if (key !== KEY){ KEY = key; KEEP = {}; } if (KEEP[id] === undefined){ var g = BIKES.Sheet(Math.ceil(3.6 * K), Math.ceil(1.5 * K), K, Math.round(1 * K), Math.ceil(1.1 * K), null, 0, 1); draw(g); var p = g.finish(0); if (p) p.cv = lit(p.cv); KEEP[id] = p; } return KEEP[id]; }
+
+/* the top: a steel deck with a rubber mat and a yellow edge. 0,0 is where the rear wheel stands */
+function deck(g, B){ var e = B.B[0] + .52, i; g.poly([[BACK,0],[e,0],[e,-.075],[BACK,-.075]], RED); g.poly([[BACK,.012],[e,.012],[e,-.012],[BACK,-.012]], RUB, { plain:1 }); for (i = BACK + .1; i < e - .05; i += .16) g.tube([i,-.045], [i + .06,-.045], .012, YEL, { plain:1 }); }
+/* the clamp behind the front wheel, and the half of it on your side */
+function clampFar(g, B){ var x = B.B[0]; g.tube([x + .40,.01], [x + .34,.50], .045, RED); g.tube([x + .47,.02], [x + .36,.30], .03, RED); }
+function clampNear(g, B){ var x = B.B[0], r = B.B[1]; g.poly([[x - .30,.0],[x + .42,.0],[x + .42,.05],[x + .34,.17],[x + .25,.17],[x + .17,.055],[x - .17,.055],[x - .22,.12],[x - .30,.12]], RED); g.disc([x + .30,.105], .022, STEEL); g.disc([x - .25,.07], .016, STEEL); g.tube([x + .30,.105], [x + .47,.16], .016, STEEL); g.disc([x + .48,.163], .022, DARK); }
+/* the stand under the swingarm */
+function stand(g){ var x = .17, y = .335; g.tube([x, y], [x - .03,.05], .034, RED); g.tube([x, y], [x + .24,.05], .034, RED); g.tube([x - .12,.045], [x + .30,.045], .036, RED); g.poly([[x - .035, y + .02],[x + .035, y + .02],[x + .03, y - .012],[x - .03, y - .012]], RUB); [-.11, .28].forEach(function(o){ g.disc([x + o,.03], .03, RUB); g.disc([x + o,.03], .011, STEEL); }); }
+function base(g, B){ var e = B.B[0] + .36; g.tube([BACK + .10,.045], [e,.045], .07, DARK); [BACK + .10, e].forEach(function(x){ g.poly([[x - .09,.0],[x + .09,.0],[x + .07,.05],[x - .07,.05]], RED); }); g.disc([BACK + .22,.05], .03, STEEL); }
+
+function draw(c, mid, gy, L, u){
+  var B = kind(), k = L / B.len, d = RM.scale(c), K = clamp(Math.round(k * d / 6) * 6, 24, 420), up = LOW + (HIGH - LOW) * clamp(u, 0, 1), x0 = mid - (B.A[0] + B.B[0]) / 2 * k, X = function(x){ return x0 + x * k; }, Y = function(y){ return gy - y * k; }, e = B.B[0], i;
+  var put = function(p, y){ if (!p) return; var z = k / K; c.save(); c.translate(X(0), Y(y)); c.scale(z, z); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(p.ink, -p.ox, -p.oy); c.drawImage(p.cv, -p.ox, -p.oy); c.restore(); };
+  c.fillStyle = "rgba(4,6,10,.46)"; c.beginPath(); c.ellipse(X((BACK + e + .5) / 2), gy + 1, (e + 1.05) / 2 * k, .07 * k, 0, 0, 7); c.fill();
+  /* two arms crossed on one bolt: the higher the table, the steeper they stand and the closer their feet are */
+  var top = up - .075, l = 1.02, run = Math.sqrt(Math.max(.01, l * l - Math.pow(top - .05, 2))), a0 = (BACK + e + .46) / 2 - .46, arm = function(p, q, f){ [[.085, "#0b0d11"], [.062, f ? "#6d1510" : "#b32a22"], [.018, f ? "#8f231b" : "#e4574a"]].forEach(function(s){ c.lineCap = "round"; c.lineWidth = s[0] * k; c.strokeStyle = s[1]; c.beginPath(); c.moveTo(X(p[0]), Y(p[1])); c.lineTo(X(q[0]), Y(q[1])); c.stroke(); }); };
+  put(pic("base", K, function(g){ base(g, B); }), 0);
+  arm([a0 + run, .06], [a0, top], true);
+  /* the ram that pushes it up */
+  [[.075, "#0b0d11", .62], [.05, "#8793a0", .62], [.045, "#0b0d11", 1], [.026, "#eef3f7", 1]].forEach(function(s){ var p = [a0 + run * .92, .07], q = [a0 + run * .36, .05 + (top - .05) * .64]; c.lineCap = "butt"; c.lineWidth = s[0] * k; c.strokeStyle = s[1]; c.beginPath(); c.moveTo(X(p[0]), Y(p[1])); c.lineTo(X(p[0] + (q[0] - p[0]) * s[2]), Y(p[1] + (q[1] - p[1]) * s[2])); c.stroke(); });
+  arm([a0, .06], [a0 + run, top], false);
+  [[a0 + run / 2, (top + .06) / 2], [a0, .06], [a0 + run, top]].forEach(function(p){ [[.045, "#0b0d11"], [.032, "#bcc7d2"], [.012, "#2f3743"]].forEach(function(s){ c.fillStyle = s[1]; c.beginPath(); c.arc(X(p[0]), Y(p[1]), s[0] * k, 0, 7); c.fill(); }); });
+  /* the ramp at the back: on the floor when the table is down, hanging when it is up */
+  var w = Math.min(1.2, Math.asin(clamp((up - .05) / .46, 0, 1))), p0 = [BACK + .01, up - .03], p1 = [p0[0] - Math.cos(w) * .44, p0[1] - Math.sin(w) * .44]; [[.075, "#0b0d11"], [.05, "#9c1f18"], [.018, "#d8342b"]].forEach(function(s){ c.lineCap = "round"; c.lineWidth = s[0] * k; c.strokeStyle = s[1]; c.beginPath(); c.moveTo(X(p0[0]), Y(p0[1])); c.lineTo(X(p1[0]), Y(p1[1])); c.stroke(); });
+  put(pic("far", K, function(g){ clampFar(g, B); }), up); put(pic("deck", K, function(g){ deck(g, B); }), up);
+  /* the bike itself: the picture the whole room uses */
+  var q = RM.car(L * d), z = 1 / d * (L * d / q.L), wy = up + .015; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(q.cv, X(0) - q.at.wxR * z, Y(wy) - q.h * z, q.cv.width * z, q.cv.height * z);
+  put(pic("stand", K, stand), up); put(pic("near", K, function(g){ clampNear(g, B); }), up);
+  return { k:k, y:up * k, l:X(B.x0), r:X(B.x0 + B.len), h:(q.h - q.m) * z };
+}
+/* the ramp and the table are longer than the bike, and a man of 1.8 m stands next to it */
+return { len:function(w, h){ return Math.min(w / 2.95, h / 2.15) * kind().len; }, draw:draw };
+})();
+/* where things sit on a bike, seen from its right: across from the tail to the nose, down from the top to the road */
+SHOP_ROOM.bikeSpot = { front:[.90,.40], side:[.62,.52], rear:[.10,.30], engine:[.52,.66], oil:[.55,.84], cooling:[.67,.56], clutch:[.45,.74], gearbox:[.42,.80], box:[.42,.80], pads:[.84,.80], discs:[.84,.80], cal:[.84,.80], disc:[.84,.80], tires:[.15,.78], tire:[.15,.78], align:[.80,.52], susp:[.80,.52], battery:[.36,.40], wash:[.46,.36], exh:[.30,.74], e85:[.52,.36], weight:[.30,.34] };
+</script>
