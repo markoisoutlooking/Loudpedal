@@ -7,7 +7,7 @@
    Each is drawn whole and hurt. D holds how badly the front, the side and
    the rear were hit (pack): 1 scraped, 2 badly bent, 3 a wreck.
    tag() names what a shape belongs to: far, arm, frame, engine, pipes,
-   cooler, cleaner, belly, fairing, front, tank, seat. The engine swap
+   cooler, cleaner, airbox, cover, belly, fairing, front, tank, seat. The engine swap
    (96h2b) takes the bike apart by those names.
    Metres, x forward from the rear axle, y up from the road.
    ================================================================ */
@@ -70,7 +70,7 @@ function chassis(g, P, D, o){
   if (o.hugger !== 0) g.z(0, .095).poly(S("M-.18 .615 C-.10 .675 .06 .69 .17 .655 C.27 .62 .33 .56 .345 .50 L.32 .49 C.29 .555 .22 .60 .12 .635 C.02 .655 -.10 .64 -.165 .595 Z"), CARB);
   g.tag("fill").part("main").z(0, .12).poly(S("M.50 .32 L.53 .62 L.74 .70 L1.02 .70 L1.02 .30 L.90 .22 L.60 .22 Z"), ["#1b1f25","#101318"]);
   g.tag("frame").z(0, .05).tube([.455, .655], [.50, .40], .052, ["#ffd96a","#e0a51c","#8a5a08"]); for (let i = 0; i < 5; i++) g.tube([.43 + i * .009, .625 - i * .038], [.488 + i * .009, .61 - i * .038], .013, ["#ff7a66","#d8342b","#8c1812"]);
-  g.z(0, .10).poly([[.63,.79],[.68,.89],[.80,.935],[.98,.92],[1.05,.87],[1.00,.78],[.80,.72]], BLACK); g.poly([[.70,.75],[.80,.77],[.795,.70],[.73,.675]], STEEL);      /* the airbox, under the tank */
+  g.tag("airbox").z(0, .10).poly([[.63,.79],[.68,.89],[.80,.935],[.98,.92],[1.05,.87],[1.00,.78],[.80,.72]], BLACK); g.poly([[.70,.75],[.80,.77],[.795,.70],[.73,.675]], STEEL);      /* the airbox, under the tank */
   g.tag("engine").z(0, .165); engine(g, BIKES.engineOf(D, this.eng), this.engAt);
   /* four pipes round the front into one under the engine */
   g.tag("pipes").z(.09, .045); for (let i = 0; i < 4; i++) g.path(g.bez([.955 + i * .012, .575 + i * .010], [1.09 + i * .018, .52], [1.09 + i * .012, .19 - i * .008], [.90, .17]), .036, o.pipe || TI);
@@ -178,7 +178,7 @@ function cradle(g, K, o){ const c = o.frame || BLACK, h = o.neck; g.tag("frame")
   g.tag("arm").part("arm").z(.11, .022, 1); if (o.hard){ g.tube([.44, .215], [-.01, .315], .040, c); g.tube([.52, .70], [0, .345], .040, c); } else { g.tube([.44, .31], [0, .325], .052, c); g.tube([.40, .56], [-.01, .35], .034, c); } g.z(.12, .03, 1).disc([0, .325], .034, CHROME); g.skin().disc([0, .325], .015, DARK);
   g.tag("engine").part("eng").z(0, .14); engine(g, o.eng, K.engAt); }
 /* oil tank or side cover behind the engine */
-const cover = (g, cols) => { g.tag("frame").part("main").z(0, .14).poly(S("M.375 .42 L.36 .60 C.42 .645 .52 .645 .565 .60 L.585 .50 L.555 .425 Z"), cols); };
+const cover = (g, cols) => { g.tag("cover").part("main").z(0, .14).poly(S("M.375 .42 L.36 .60 C.42 .645 .52 .645 .565 .60 L.585 .50 L.555 .425 Z"), cols); };
 const aircan = (g, P, d, cols) => { g.tag("cleaner").part("eng").z(.14, .05).disc([.80, .575], .088, cols || CHROME); g.skin().ring([.80, .575], .058, .066, ["#4a525d"]); g.disc([.80, .575], .044, P); g.disc([.80, .575], .008, STEEL); if (d) scuff(g, .73, .60, .87, .57, 7, 33, ["#ffffff","#5e646c","#a5acb4"]); };
 /* front end: two plain legs, axle, caliper. The whole of it bends round the steering head */
 function legs(g0, d, B, top, w, o){ g0.tag("front"); const g = front(g0, d, o.h, B, o.harm), at = u => [B[0] + (top[0] - B[0]) * u, B[1] + (top[1] - B[1]) * u]; g.part("back").z(-.10, .02).tube(at(.02), at(1), .05, DARK); g.part("low").z(.10, .03, 1).tube(at(0), at(.46), w * 1.12, o.lower || CHROME); g.part("cap").z(.10, .026, 1).tube(at(.44), at(1), w * .72, o.upper || STEEL); if (o.sleeve) g.tube(at(.62), at(1), w * 1.2, o.sleeve); g.part("low").z(.08, .03, 1).poly([[-.13,.12],[-.19,.08],[-.17,-.02],[-.11,.0]].map(p => [B[0] + p[0], B[1] + p[1]]), o.cal || CHROME); g.z(.11, .03, 1).disc(B, .033, CHROME); g.skin().disc(B, .013, DARK); return g; }

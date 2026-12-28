@@ -110,7 +110,7 @@ function job(from, to){
     put(pic("stand0", k, function(g){ stands(g, B, style); }), 0, 0); bike("arm"); if (!sb) bike("seat");
     if (G && !G.near) E(id, x0 + sh * 2, G.y + sh, 1);
     if (G && !G.near && held) jack(x0, G.y + low - (O > 0 || I > 0 ? 0 : (q("do") > 0 ? gone : 1 - rise) * Math.max(0, jy - .14)), 1, false);
-    bike("frame"); if (sb) bike("seat");
+    bike("airbox"); bike("frame"); bike("cover"); if (sb) bike("seat");
     B.bolts.forEach(function(b, i){ var o = q("do") > 0 ? 1 - n("do", i) : n("undo", i); W.bolt(K, V.x(b[0]), V.y(b[1] + B.up), .021 * u, o); });
     var pipes = state(n("free", 1), back0), first = state(n("free", 0), back0); if (sb){ loose("cooler", first); loose("pipes", pipes); } else { loose("pipes", pipes); loose("cleaner", first); }
     bike("front"); loose("tank", state(q("tank"), back1)); if (sb){ loose("belly", state(n("skin", 1), back1)); loose("fairing", state(n("skin", 0), back1)); }
@@ -122,6 +122,6 @@ function job(from, to){
 }
 /* the workshop asks for the job of fitting an engine: a bike gets its own */
 PART_ART.job = (function(f){ return function(p, from, to){ return p === "engine" && onBike() ? job(from, to) : f.apply(this, arguments); }; })(PART_ART.job);
-return { job:job, ENG:ENG, BIKE:BIKE, pic:pic };
+return { job:job, ENG:ENG, BIKE:BIKE, pic:pic, layer:layer, stands:stands, drive:drive };
 })();
 </script>
