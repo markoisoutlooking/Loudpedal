@@ -79,7 +79,7 @@ A.hood = function(c, W, H, t, R, o){
   /* the lamp you hold goes to what needs a look */
   var go = marks.length ? marks[Math.floor(t / 2.6) % marks.length] : null, gx = go ? go[0] : W / 2 + Math.cos(t * .5) * 50, gy = go ? go[1] : H * .52 + Math.sin(t * .8) * 18; if (!look.x){ look.x = gx; look.y = gy; } look.x += (gx - look.x) * .06; look.y += (gy - look.y) * .06; var r = Math.max(W * .42, 190), g = c.createRadialGradient(look.x, look.y, r * .2, look.x, look.y, r); g.addColorStop(0, "rgba(4,6,12,0)"); g.addColorStop(1, "rgba(4,6,12,.26)"); c.fillStyle = g; c.fillRect(0, 0, W, H); K.glow(look.x, look.y, r * .7, "255,232,190", .14); marks.forEach(function(q){ A.mark(K, q[0], q[1], t, q[2]); }); return HOT;
 };
-window.REALBAY_ON = 1;
+window.REALBAY_ON = { light:light, aim:aim, shade:shade, copy:copy, sign:sign };      /* the underside (97r8h) works the same way */
 /* the same car, light and shadows for the views from outside (97r9c) */
 window.REALBAY = { model:function(){ return V && V.m && V.i === S.bodyIdx ? V.m : UPSCENE.ready(S.bodyIdx, {}); }, light:light, shade:shade, copy:copy, get at(){ return V; } };
 if (window.LPK) LPK.onLeave(["uiCheck"], function(){ V = NEAR = null; if (window.UPC && !window.__upOpen) UPC.free(); });

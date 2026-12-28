@@ -25,22 +25,22 @@
    ===================================================================== */
 window.TUNE_MORE = (function(){
 "use strict";
-var IDS = ["", "quiet", "sport", "titan", "straight", "none"];
+var IDS = ["", "quiet", "sport", "titan", "straight", "none"], bike = function(){ return onBike(); }, ids = function(){ return EXHAUST.ids(); };      /* a motorcycle has no sixth one: the first five are the same ones */
 var mk = function(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-function idOf(n){ return IDS[n] || ""; }
+function idOf(n){ return ids()[n] || ""; }
 function fitted(){ return EXHAUST.of(S.look, S.bodyIdx); }
 function owns(id){ return LOOKS.owns("pipe", id); }
 function cost(id){ return LOOKS.price("pipe", id); }
 function can(){ return LOOKS.fits(S.bodyIdx, "pipe") && !eng().electric; }
-function name(id){ return EXHAUST.LIST[id].name; }
-function state(id){ return id === fitted() ? "In the car" : !cost(id) ? "Free" : owns(id) ? "Yours" : fmtMoney(cost(id)); }
-var SHORT = { "":"Factory", quiet:"Quiet", sport:"Sport", titan:"Titanium", straight:"Straight", none:"Open" };
+function name(id){ return EXHAUST.list()[id].name; }
+function state(id){ return id === fitted() ? bike() ? "On the bike" : "In the car" : !cost(id) ? "Free" : owns(id) ? "Yours" : fmtMoney(cost(id)); }
+var SHORT = { "":"Factory", quiet:"Quiet", sport:"Sport", titan:"Titanium", straight:"Straight", none:"Open" }, BSHORT = { "":"Factory", quiet:"Quiet", sport:"Slip-on", titan:"Titanium", straight:"Open" };
 /* what the exhaust lets through: pops and flames need the sport map too, except on the old V8s and rotaries */
 function pops(id){ return id === "straight" || id === "none" ? "Cracks and spits on lift" : id === "titan" || id === "sport" ? "Some pops get through" : "Swallows the pops"; }
 
 function shelf(B, api){
   if (!can()) return;
-  IDS.forEach(function(id, n){ var b = api.item(B, "pipe", n, id === "none" ? "No exhaust" : name(id) + " exhaust", EXHAUST.LIST[id].db + " dB", state(id), id === fitted() || owns(id) && !!cost(id), null, function(){ api.show("pipe", n); }); b.dataset.pipe = id; });
+  ids().forEach(function(id, n){ var b = api.item(B, "pipe", n, id === "none" ? "No exhaust" : bike() ? name(id) + (id === "straight" ? "" : " silencer") : name(id) + " exhaust", EXHAUST.list()[id].db + " dB", state(id), id === fitted() || owns(id) && !!cost(id), null, function(){ api.show("pipe", n); }); b.dataset.pipe = id; });
 }
 
 var listening = null;
@@ -55,23 +55,23 @@ function hear(id, btn){
 function stop(){ if (!listening) return; window.__lookTry = listening.before; if (window.__carSets) __carSets(); if (listening.btn) listening.btn.classList.remove("on"); listening = null; }
 
 function detail(B, n, api){
-  var id = idOf(n), q = EXHAUST.LIST[id], cur = fitted(), Q = EXHAUST.LIST[cur], W = window.WORKSHOP;
+  var id = idOf(n), q = EXHAUST.list()[id], cur = fitted(), Q = EXHAUST.list()[cur], W = window.WORKSHOP;
   var g = mk("div", "six"); g.id = "sStg";
-  IDS.forEach(function(x, i){ var b = mk("button"); b.type = "button"; b.dataset.stage = i; b.setAttribute("aria-pressed", String(i === n)); b.title = name(x); if (W && W.pic) b.appendChild(W.pic("pipe", i, 66, 46)); b.appendChild(mk("span", "", SHORT[x])); b.appendChild(mk("small", "", state(x))); b.addEventListener("click", function(){ api.show("pipe", i); }); g.appendChild(b); });
+  ids().forEach(function(x, i){ var b = mk("button"); b.type = "button"; b.dataset.stage = i; b.setAttribute("aria-pressed", String(i === n)); b.title = name(x); if (W && W.pic) b.appendChild(W.pic("pipe", i, 66, 46)); b.appendChild(mk("span", "", (bike() ? BSHORT : SHORT)[x])); b.appendChild(mk("small", "", state(x))); b.addEventListener("click", function(){ api.show("pipe", i); }); g.appendChild(b); });
   B.appendChild(g);
-  var row = mk("div", "tm-hear"), h = mk("button"); h.type = "button"; h.dataset.hear = id; h.appendChild(mk("i")); h.appendChild(document.createTextNode(id === cur ? "Hear yours rev" : "Hear it on your car")); h.addEventListener("click", function(){ hear(id, h); }); row.appendChild(h); B.appendChild(row);
+  var row = mk("div", "tm-hear"), h = mk("button"); h.type = "button"; h.dataset.hear = id; h.appendChild(mk("i")); h.appendChild(document.createTextNode(id === cur ? "Hear yours rev" : bike() ? "Hear it on your bike" : "Hear it on your car")); h.addEventListener("click", function(){ hear(id, h); }); row.appendChild(h); B.appendChild(row);
   var pct = function(v){ return (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%"; };
   api.bar(B, "Low revs", Q.lo, q.lo, -.09, .06, pct); api.bar(B, "High revs", Q.hi, q.hi, -.04, .06, pct);
   api.bar(B, "Weight", Q.kg, q.kg, -30, 10, function(v){ return (v > 0 ? "+" : "") + v + " kg"; }, true);
   api.bar(B, "Loudness", Q.db, q.db, 78, 122, function(v){ return v + " dB"; }, true);
   var tags = mk("div", "tm-tags"), tag = function(t, c){ tags.appendChild(mk("span", c || "", t)); };
   tag(pops(id), id === "straight" || id === "none" ? "good" : ""); if (id === "none" || id === "straight") tag("Patrol cars can write a noise ticket", "warn"); if (id === "quiet") tag("Calm on long trips", "good"); B.appendChild(tags);
-  B.appendChild(mk("p", "w-text", (id === cur ? "This is what is on the car now. " : "") + q.text));
-  B.appendChild(mk("p", "w-text dim", "Flames and big pops also need the sport map from the engine computer, except on old V8s and rotaries. The pipe ends you see are picked in Looks."));
+  B.appendChild(mk("p", "w-text", (id === cur ? bike() ? "This is what is on the bike now. " : "This is what is on the car now. " : "") + q.text));
+  B.appendChild(mk("p", "w-text dim", bike() ? "Pops come when you lift off or shift under full throttle, once the pipe is hot. The sport map from the engine computer makes them bigger and brings the fire." : "Flames and big pops also need the sport map from the engine computer, except on old V8s and rotaries. The pipe ends you see are picked in Looks."));
   var c = cost(id);
-  if (id === cur) api.go("", "It's on your car", "", 0, function(){ api.show("pipe", n); });
+  if (id === cur) api.go("", bike() ? "It's on your bike" : "It's on your car", "", 0, function(){ api.show("pipe", n); });
   else if (!owns(id)) api.go("hot", "Buy and fit", "Fitted at the counter", c, function(){
-    if (!bodyOwned(S.bodyIdx)) return api.tell("This is a test drive. Buy the car first.");
+    if (!bodyOwned(S.bodyIdx)) return api.tell(bike() ? "This is a test ride. Buy the bike first." : "This is a test drive. Buy the car first.");
     if (S.money < c){ api.snd("no"); return api.tell("You need " + fmtMoney(c - S.money) + " more."); }
     if (!spendMoney(c, name(id) + " exhaust")) return; S.ownedLooks["pipe:" + id] = true; put(id); api.paid(); api.tell("Fitted. Start the engine and listen."); });
   else api.go("hot", "Fit it", c ? "It's yours, no charge" : "Free", 0, function(){ put(id); api.tell("Fitted. Start the engine and listen."); });

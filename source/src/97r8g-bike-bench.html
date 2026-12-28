@@ -82,7 +82,7 @@ function place(id, u){      /* where a loose part is: moved by x, y, turned roun
 }
 function frame(c, W, H, t, R, o){
   var T = c.getTransform(), F = T.a * Math.max(1, W / 420, H / 240); var dt = clamp(t - last, 0, .1); last = t; BUSY = 0; MISS = false; setup(F); L.back(c, W, H, walk ? 7 : 5, walk ? .34 : .28); if (walk) return round3(c, W, H, t, dt, F, o);
-  var run = !!o.run, twin = eng().id === "vtwin" || !sb && eng().layout !== "i4", id; if (!run) gear = false;
+  var run = !!o.run, twin = eng().cyl === 2, id; if (!run) gear = false;
   for (id in OFF[kind()]){ var tg = aim[id] || 0, v = on[id] || 0; if (grab && grab.id === id && grab.moved) continue; on[id] = v < tg ? Math.min(tg, v + dt * 2.4) : Math.max(tg, v - dt * 2.4); if (v !== on[id] && on[id] === tg) snd(tg ? "metal_drop" : "ratchet", { gain:.35 }); }
   /* wheels: the engine drives the rear one in gear, a push rolls on, and tight pads or a dry chain stop it sooner */
   var drag = [.35 + .5 * clamp(R.warp, 0, 1), .8 + .8 * clamp(1 - R.lube, 0, 1) * (C.belt() ? 0 : 1)]; if (!(grab && grab.wheel === 1)) w[1] += ((gear ? 7.5 : 0) - w[1]) * (gear ? 1 - Math.exp(-dt * 1.6) : 1 - Math.exp(-dt * drag[1])); if (!(grab && grab.wheel === 0)) w[0] *= Math.exp(-dt * drag[0]); spin[0] += w[0] * dt; spin[1] += w[1] * dt;

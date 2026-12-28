@@ -13,7 +13,7 @@
 #yHead{ display:flex; align-items:center; justify-content:space-between; gap:8px; } #yHead h2{ margin:0; font-family:var(--head); font-weight:800; font-size:22px; line-height:1; min-width:0; }
 #uiYard button{ position:relative; isolation:isolate; border:0; background:none; color:var(--ink); font-family:var(--head); font-weight:800; line-height:1.05; } #uiYard button::before{ content:""; position:absolute; inset:0; z-index:-1; background:var(--bg, var(--panel2)); border-bottom:3px solid var(--edge, var(--line)); border-radius:3px; }
 #yClose{ height:46px; padding:0 16px; font-size:19px; flex:none; --bg:var(--hot, #e8342b); --edge:#8c1812; } #yClose::before{ transform:skewX(-8deg); }
-#yTabs{ display:flex; gap:6px; flex:1; } #yTabs button{ flex:1; min-height:46px; font-size:17px; padding:0 6px; } #yTabs button[aria-pressed="true"]{ --bg:#2c2611; --edge:var(--accent); color:var(--accent); }
+#yTabs{ display:flex; gap:6px; flex:1; } #yTabs button{ flex:1; min-height:46px; font-size:17px; padding:0 6px; } #yTabs button[aria-pressed="true"]{ --bg:var(--sel); --edge:var(--seledge);color:var(--accent); }
 #yPart{ display:block; width:100%; height:118px; } #uiYard #yInfo{ height:46px; padding:0 12px; font-size:16px; flex:none; margin-left:auto; }
 .y-go small .mny{ display:inline-block; margin-top:3px; }
 #yBody{ flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin; padding:7px 4px 4px 0; } #yFoot{ padding:5px 4px 0; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
@@ -136,7 +136,7 @@ var worn = function(id){ if (id === eng().id) return S.engBlown || S.engDmg > 30
 /* why it can't go in the car, or "" */
 function noFit(e){
   if (!bodyOwned(S.bodyIdx)) return "This is a test drive, so nothing can be fitted.";
-  if (!engineFits(e.id)) return "This is a car engine. It doesn't fit a motorcycle, so keep it for a car or sell it.";
+  if (!engineFits(e.id)) return onBike() ? "This is a car engine. It doesn't fit a motorcycle, so keep it for a car or sell it." : "This is a motorcycle engine. It doesn't fit a car, so keep it for a bike or sell it.";
   if (T.waiting().new_engine === e.id || engineOk(e.id) && !worn(e.id)) return "You already have a good one of these, so this one is for selling."; return ""; }
 function toCar(e, self){
   var no = noFit(e); if (no) return tell(no); var labour = W.labour("engine"); if (!self && S.money < labour){ snd("no"); return tell("You need " + fmtMoney(labour - S.money) + " more."); }

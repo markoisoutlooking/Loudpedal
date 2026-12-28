@@ -302,7 +302,8 @@ const ENGINE_SHOP = {
   fpv8:{ price:8200, lic:"S" }, v12:{ price:9800, lic:"S" },
   vtwin:{ price:1400, lic:"B" }, i6:{ price:2000, lic:"B" }, flat4t:{ price:3600, lic:"B" },
   i8:{ price:3900, lic:"A" }, sb4:{ price:4400, lic:"A" }, dslv8:{ price:4800, lic:"A" }, v6t:{ price:6200, lic:"A" },
-  ttv8:{ price:7800, lic:"S" }, rot4:{ price:9200, lic:"S" }, w16:{ price:16000, lic:"S" }
+  ttv8:{ price:7800, lic:"S" }, rot4:{ price:9200, lic:"S" }, w16:{ price:16000, lic:"S" },
+  mv4:{ price:6900, lic:"A" }, hf4:{ price:8600, lic:"S" }, mt3:{ price:12500, lic:"S" }
 };
 function fmtMoney(n){ return "$" + Math.round(n).toLocaleString(); }
 /* lineup economy: jobs pay toward real cars. Messages must show payOf(n),
@@ -347,7 +348,7 @@ function onCrash(impact, sideSwipe, mechanical){
 const _selectEngine = selectEngine;
 selectEngine = function(i){
   const e = ENGINES[i];
-  if (!engineFits(e.id)){ say(e.name + " is a car engine. It doesn't fit a motorcycle.", true); return; }
+  if (!engineFits(e.id)){ say(whyNoFit(), true); return; }
   if (!engineOk(e.id)){
     const info = ENGINE_SHOP[e.id];
     say(e.name + " is locked — " + fmtMoney(info.price) + ", or pass License " + info.lic + ".", true);
@@ -379,7 +380,7 @@ const SHOP_ITEMS = [
   { id:"jump", name:"Jump pack", desc:"Starts the car when the battery is flat, for free, every time.", price:300, can:()=>!S.jumpPack, buy:()=>{S.jumpPack=true;} },
   { id:"ext", name:"Fire extinguisher refill", desc:"2 charges.", price:120, can:()=>S.extinguisher<2, buy:()=>{S.extinguisher=2;} }
 ];
-["i3t","v6","na4","i5t","bbv8","i6t","fpv8","v12","vtwin","i6","flat4t","i8","sb4","dslv8","v6t","ttv8","rot4","w16"].forEach((id, n) => {
+["i3t","v6","na4","i5t","bbv8","i6t","fpv8","v12","vtwin","i6","flat4t","i8","sb4","dslv8","v6t","ttv8","rot4","w16","mv4","hf4","mt3"].forEach((id, n) => {
   const e = ENGINES.find(x => x.id === id), p = ENGINE_SHOP[id];
   SHOP_ITEMS.splice(6 + n, 0, { id:"eng_" + id, name:e.name, desc:e.desc.split("· ")[1].replace(/^./, c => c.toUpperCase()) + ". Or License " + p.lic + ".",
     price:p.price, can:()=>!S.ownedEngines[id], buy:()=>{ S.ownedEngines[id] = true; } });

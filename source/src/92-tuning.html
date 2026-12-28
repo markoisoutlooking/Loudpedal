@@ -10,7 +10,8 @@
 "use strict";
 /* stage i of a list is values[i], stage 0 is the standard part */
 var PARTS = {
-  ecu:   { name:"Engine computer", cost:[900,2400,5200], hp:1, stages:["Street map","Sport map and injectors","Race computer"], note:"More power everywhere, a higher speed limiter, and more room to tune boost and timing. The sport map adds crackle when you lift, if the exhaust lets it out." },
+  ecu:   { get name(){ return eng().electric ? "Motor computer" : "Engine computer"; }, cost:[900,2400,5200], hp:1, get stages(){ return ["Street map", eng().electric ? "Sport map" : "Sport map and injectors", "Race computer"]; },
+    get note(){ var E = eng(); return "More power everywhere" + (E.electric ? " and a higher speed limiter. It lets more current through to the motor." : E.diesel ? ", a higher speed limiter, and more room to tune boost. It injects more fuel." : ", a higher speed limiter, and more room to tune boost and timing. The sport map adds crackle when you lift, if the exhaust lets it out."); } },
   air:   { name:"Air intake", cost:[350,1500], hp:1, stages:["Cone filter, metal plenum","Throttle body per cylinder"], note:"Lets the engine breathe. Helps most at high revs." },
   exh:   { name:"Exhaust headers", cost:[500,1800], hp:1, stages:["Steel headers","Titanium race headers"], note:"Gets burnt gas out faster. Helps most in the middle of the revs." },
   cams:  { name:"Camshafts", cost:[800,2100], hp:1, stages:["Street cams","Race cams"], note:"More power at the top, a little less down low. Unlocks cam timing." },
@@ -33,10 +34,10 @@ var PARTS = {
   cage:  { name:"Roll cage and harness", cost:[1300], stages:["Welded cage"], note:"Less crash damage. Adds a little weight." },
   ign:   { name:"Plugs and coils", cost:[300,1100], hp:1, stages:["Iridium plugs","Race coil packs"], note:"A hotter, steadier spark. A little more power, and room for 1 to 2 more degrees of timing." },
   fuel:  { name:"Fuel pump and injectors", cost:[650,1700], hp:1, stages:["High-flow pump","Big injectors and rail"], note:"More fuel when boost and revs are high: room for more boost and a richer mix, and the engine runs a little cooler. You hear the bigger pump prime when you start." },
-  mounts:{ name:"Engine mounts", cost:[400,1100], stages:["Poly mounts","Solid race mounts"], note:"The engine rocks less, so shifts land quicker and the tires hop less on launch. Harsher on rough roads and dirt." },
+  mounts:{ get name(){ return eng().electric ? "Motor mounts" : "Engine mounts"; }, cost:[400,1100], stages:["Poly mounts","Solid race mounts"], get note(){ return (eng().electric ? "The motor rocks less, so" : "The engine rocks less, so shifts land quicker and") + " the tires hop less on launch. Harsher on rough roads and dirt."; } },
   brace: { name:"Chassis bracing", cost:[500,2400], stages:["Strut tower bar","Seam welded chassis"], note:"A stiffer body: sharper turn-in, quicker response and less body roll." },
   rims:  { name:"Light wheels", cost:[1200,3400], stages:["Flow formed wheels","Forged magnesium wheels"], note:"Less weight spinning at each corner, so the car speeds up and stops a little better and answers the wheel quicker. The wheel style you picked stays the same." },
-  drv:   { name:"Driveshaft and axles", cost:[700,1600], stages:["Carbon driveshaft","Race axles"], note:"Less spinning weight between the gearbox and the wheels, so the engine revs up quicker and the car pulls harder in low gears." }
+  drv:   { name:"Driveshaft and axles", cost:[700,1600], stages:["Carbon driveshaft","Race axles"], get note(){ return "Less spinning weight between the " + (eng().electric ? "motor and the wheels, so the car pulls away harder." : "gearbox and the wheels, so the engine revs up quicker and the car pulls harder in low gears."); } }
 };
 var TIRES = {
   street: { name:"Street", cost:0, note:"Fine for everything, best at nothing." },
@@ -119,7 +120,7 @@ function dropNitrous(t, i){
 }
 function now(){ return rec(S.bodyIdx); }
 function range(t, k){ return SET[k].lim(t.fit, SET[k].part); }
-function val(t, k){ var r = range(t, k), v = onBike() && CAR_SETTINGS.test(k) ? undefined : t.set[k]; return clamp(typeof v === "number" && isFinite(v) ? v : SET[k].def, r[0], r[1]); }
+function val(t, k){ var r = range(t, k), v = onBike() && CAR_SETTINGS.test(k) || noSetting(k) ? undefined : t.set[k]; return clamp(typeof v === "number" && isFinite(v) ? v : SET[k].def, r[0], r[1]); }
 
 /* prices follow the kind of car */
 function price(part, stage, i){
@@ -137,29 +138,31 @@ function partsBack(i){
 }
 /* turbo is a choice of two (bit 1 small, bit 2 big); the rest are stages that build on each other */
 function owns(t, p, n){ return n === 0 || (PARTS[p].pick ? !!((t.own[p] || 0) & n) : (t.own[p] || 0) >= n); }
+/* An electric motor has no clutch, no gears to change, no spark and no boost to cool. A diesel lights its fuel by squeezing it: no plugs, no race gas, no ignition to move.
+   Such a part isn't sold and does nothing, but one you already have stays yours, for the day an engine that wants it goes in */
+var NO_EV = /^(e85|meth|air|exh|cams|forged|ign|fuel|box|clutch|cool)$/, NO_DIESEL = /^(ign|e85)$/;
+function noPart(p){ var E = eng(); return E.electric ? NO_EV.test(p) : !!E.diesel && NO_DIESEL.test(p); }
+function noSetting(k){ var E = eng(); return E.electric ? /^(timing|mix|rev|cam|launch|spacing|g[1-8])$/.test(k) : !!E.diesel && k === "timing"; }
 function useful(p){
   var E = eng(); if (onBike() && CAR_PARTS.test(p)) return false;
   if (p === "turbo") return !!E.turbo && E.id !== "scv8";
   if (p === "kit") return !E.electric && !ENGINES[S.engIdx].turbo;
-  if (["e85","meth","air","exh","cams","forged","ign","fuel"].indexOf(p) >= 0) return !E.electric;
-  return true;
+  return !noPart(p);
 }
 function usefulSet(k, t){
-  var E = eng(); if (onBike() && CAR_SETTINGS.test(k)) return false;
+  var E = eng(); if (onBike() && CAR_SETTINGS.test(k) || noSetting(k)) return false;
   if (k === "boost") return !!E.turbo;
-  if (k === "timing" || k === "mix" || k === "rev") return !E.electric;
-  if (k === "cam" && E.electric) return false;
   return !SET[k].need || !!t.fit[SET[k].need];
 }
 
 /* A motorcycle's engine leaves the factory far closer to its limit than a car's, and a bike has no room for a turbo, so the same parts add less.
    With every part on it ends where real ones do: a 1000 cc superbike goes from about 215 hp to 237 with a race exhaust and its map (Ducati V4 R),
    a big V-twin from 94 at the wheel to 126 as the largest engine its maker sells (Harley 117 and 135). What each part adds is in fitTune(), after the car's. */
-var BIKE_ROOM = { sb4:1, vtwin:1.4 };
+var BIKE_ROOM = { sb4:1, vtwin:1.4, mv4:.9, hf4:1, mt3:.55 };      /* the triple comes with cams, pistons and porting already done */
 /* ---------- parts + settings -> the numbers the physics uses ---------- */
 function fitTune(t){
-  var f = t.fit, V = function(k){ return val(t, k); }, L = function(p, a){ return a[Math.min(f[p] || 0, a.length - 1)]; };
-  var ev = eng().electric, M = S.mod, st = (V("stiff") - 50) / 50, h = (V("height") - 50) / 50, psi = V("psi") - 32,
+  var f = {}, V = function(k){ return val(t, k); }, L = function(p, a){ return a[Math.min(f[p] || 0, a.length - 1)]; };
+  Object.keys(t.fit).forEach(function(p){ if (!noPart(p)) f[p] = t.fit[p]; }); var ev = eng().electric, M = S.mod, st = (V("stiff") - 50) / 50, h = (V("height") - 50) / 50, psi = V("psi") - 32,
       b = (V("bias") - 58) / 12, lk = f.diff ? (V("lock") - 50) / 50 : 0, tim = ev ? 0 : V("timing"), mix = ev ? 100 : V("mix");
   S.tireSet = t.tire; S.tirePressure = V("psi"); S.suspStiff = Math.max(0.01, V("stiff") / 100); S.suspHeight = V("height") / 100; S.aeroAngle = V("wing") / 100;
   S.turboSize = f.turbo === 1 ? 0 : f.turbo === 2 ? 2 : 1; S.intercooler = !!f.cool; S.e85 = !!f.e85 && !ev; S.methKit = !!f.meth; if (!f.meth || ev) S.methOn = false;
