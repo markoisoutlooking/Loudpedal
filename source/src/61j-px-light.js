@@ -234,12 +234,14 @@ function pxlWreck(raw, c, cx, gy, L, w0, e){
   if (S.hazard) (f > 0 ? r.heads : r.tails || []).forEach(p => shine(p, Math.min(9, L * .07), "#ff9a28", .6 * BLINK.me()));
   c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; return r;
 }
+const PXL_BOX0 = { l:-.32, r:1.12, h:.82 }, pxlBox = (style, o) => { try { return pxSolidBox(style, { kit:o.kit, spoiler:o.spoiler, roofCargo:o.roofCargo, flat:o.flat }) || PXL_BOX0; } catch (e){ return PXL_BOX0; } };
 const pxCarFineRaw = pxCarFine;
 pxCarFine = function(c, x, gy, L, style, color, o){
   const mid = x + L / 2, inT = S.mode === "tunnel" && pxlInTunnel((S.distance || 0) + (mid - PXL.px) / PXL.ppm), n = inT ? .62 : PXL.n;
-  const fade = o.fade === undefined ? 1 : o.fade, dark = n >= .03, gloss = PX.low || L < 18 || inT || dark && !PXL.dusk && !PXL.wet || !o.plume && (window.__fpsNow || 60) < 48 ? 0 : PXL.gloss || 0;      /* a phone that is behind keeps it for your own car only */
+  const fade = o.fade === undefined ? 1 : o.fade, dark = n >= .03, gloss = PX.low || L < 18 || inT || dark && !PXL.dusk && !PXL.wet || !dark && o.flame || !o.plume && (window.__fpsNow || 60) < 48 ? 0 : PXL.gloss || 0;      /* a flame in daylight reaches out of the car's own picture: that car goes without */      /* a phone that is behind keeps it for your own car only */
   if (!dark && !gloss && fade > .99 || !(L > 0) || S.mode === "dyno" || S.mode === "mechanic") return pxCarFineRaw(c, x, gy, L, style, color, o);
-  const D = PX.fine || 1, ox = Math.floor(x - L * .32) - 2, oy = Math.floor(gy - L * .82) - 4, w = Math.ceil(L * 1.44) + 4, h = Math.ceil(L * .96) + 6;
+  /* the car's own picture has to hold all of it: the box the drawing really fills (pxSolidBox in 61g, kept per body) with a margin for pitch and bounce, never less than before */
+  const bx = pxlBox(style, o), D = PX.fine || 1, ox = Math.min(Math.floor(x - L * .32) - 2, Math.floor(x + bx.l * L) - 4), oy = Math.min(Math.floor(gy - L * .82) - 4, Math.floor(gy - bx.h * L) - 6), w = Math.max(Math.floor(x - L * .32) + Math.ceil(L * 1.44) + 2, Math.ceil(x + bx.r * L) + 4) - ox, h = Math.floor(gy - L * .82) + Math.ceil(L * .96) + 2 - oy;
   let P = PXL.pool[PXL.used]; if (!P) P = PXL.pool[PXL.used] = document.createElement("canvas"); PXL.used = Math.min(PXL.used + 1, 23);
   if (P.width < w * D || P.height < h * D){ P.width = pxlStep(w * D + 31, 32); P.height = pxlStep(h * D + 31, 32); }
   const g = P.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w * D, h * D); g.imageSmoothingEnabled = false; g.setTransform(D, 0, 0, D, 0, 0);
