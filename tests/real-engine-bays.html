@@ -10,7 +10,7 @@ frame.addEventListener("load", async function(){
   const run = code => this.contentWindow.eval(code), assert = (ok, message) => { if (!ok) throw new Error(message); };
   try {
     for (let i = 0; i < 100; i++){ try { if (run("typeof S !== 'undefined' && !!window.__tune && !!window.REAL")) break; } catch (error) {} await new Promise(r => setTimeout(r, 50)); }
-    const res = JSON.parse(run(`JSON.stringify(BODIES.map((b, i) => { if (/bike|cruiser/.test(b.style)) return null; const m = UPSCENE.ready(i, { stock:1 }), P = m.R.spot, ev = !!m.eng.electric;
+    const res = JSON.parse(run(`JSON.stringify(BODIES.map((b, i) => { if (b.bike) return null; const m = UPSCENE.ready(i, { stock:1 }), P = m.R.spot, ev = !!m.eng.electric;
       return { n:b.name, eng:!!m.R.eng, x:m.R.eng ? m.R.eng.x : 0, tail:/^(supercar|vanta|hyperion|trackhyper|evhyper|buggy|bus|track$)/.test(b.style), lid:m.mid ? m.trunk : m.hood, gone:["volt", "fuses", "coolant", "strip", "washer"].concat(ev ? [] : ["filter", "dip", "belt"]).filter(k => !P[k]) }; }).filter(Boolean))`));
     for (const q of res){ assert(q.eng && q.lid, q.n + ": no engine under a lid"); assert(q.tail === q.x < 400, q.n + ": the engine is at the wrong end"); assert(!q.gone.length, q.n + ": nowhere to check " + q.gone); }
     const hot = run(`(() => { const c = document.createElement("canvas"); c.width = 600; c.height = 208; S.ownedBodies[3] = true; equipBody(3, true); return CHECK_ART.hood(c.getContext("2d"), 600, 208, 1, REAL.R || { level:.9, coolAge:0, tBlock:20 }, { now:1, bad:{} }).map(q => q.id).sort().join(); })()`);
