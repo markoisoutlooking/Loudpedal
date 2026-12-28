@@ -833,12 +833,11 @@ function sndTone(freq, dur, gain, type, delay, freqEnd, pan, bus){
   o.start(t0); o.stop(t0+dur+0.05);
 }
 function beep(freq, dur, gain){ sndTone(freq||880, dur||0.09, gain||0.05, "sine", 0, null, 0, "ui"); }
-/* one click on each blink edge, a little higher when the lamp comes on. The car's year decides what clicks
-   (BLINK, 31a): a metal strip snapping, a relay, or the tock a computer plays through a speaker. Sounds and levels: 24-sfx.
-   Measured 5 dB or more over the car's own engine, idling and flat out: any quieter and a phone hides it */
+/* one soft click on each blink edge: a dull relay behind the dash. The car's year picks the relay, the car itself how high it
+   sounds and how far the "off" drops (BLINK, 31a), so no two cars click alike. Recipes and levels: 24-sfx */
 function relayClick(on, kind){
-  const f = BLINK.of(BLINK.mine()); if (kind === undefined) kind = f.kind;
-  sfx(["blink_strip", "relay_click", "blink_chip"][kind], { rate:(.9 + f.hz * .07) * (on ? 1.06 : .84), gain:kind === 1 ? 1.6 : 1 });
+  const f = BLINK.of(BLINK.mine()), k = kind === undefined ? f.kind : kind, r = () => Math.random() - .5;
+  sfx(["blink_old", "blink_mid", "blink_new"][k], { rate:(.9 + f.tone * .24) * (on ? 1 : .78 + f.tone * 7 % 1 * .12) * (1 + r() * .03), gain:1 + r() * .2 });
 }
 function honk(dur, truck, opt){
   if (!AC || !A || !S.sound) return;
