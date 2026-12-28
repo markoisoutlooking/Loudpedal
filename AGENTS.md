@@ -1,7 +1,7 @@
 # Loud Pedal: guide for AI agents and people
 Loud Pedal is a realistic 2D pixel driving game that runs in a phone's browser, held sideways. It is plain HTML and JavaScript with no framework. Read this page before you change anything, then `MISTAKES.md` (faults the owner already pointed out) and `LOOK.md` (sizes, colors and shapes). It works for any coding agent: ChatGPT, Codex, Gemini, Cursor, Copilot, Claude or others.
 
-`main` holds the newest game, the build of December 27, 2026. Start from it. The pull requests numbered 2 to 6 were made for an older layout, so don't build on them.
+`main` holds the newest game, the build of December 28, 2026. Start from it. The pull requests numbered 2 to 6 were made for an older layout, so don't build on them.
 
 ## Where things are
 - `source/src/`: the real source, 300 numbered files that are joined in name order. All of them share one global scope, so a later file can wrap a function from an earlier one.
@@ -128,7 +128,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - The dyno reads the same power as every other screen for a healthy car (`fair()` in `96g-dyno.html`)
 - The Pause menu has six buttons and More (`99z-select.html`). One banner at a time over the road, danger first, and other messages wait their turn (`98y-one-at-a-time.html`)
 - "You switched it off" only follows the player's own key (`S.keyOff`, set in `toggleEngine`)
-- A car in the next lane only warns when it is close and moving over. Parked cars in City stand in painted bays
+- A car in the next lane only warns when it is close and moving over. Parked cars in City stand in painted bays, and never on a crossroads (`parkedSlot` in `30`, `tests/city-parking.html`)
 - A broken or empty car is pushed out of the garage into the lane. A manual leaves in 1st, not in neutral, and stands on its brake at a start on a hill. People wait beside the doorway (`99v0`, `99v1`, `58`, `99e`)
 - Settings, Manual shifting, Lever: the player shifts every car that has gears. By car: each car keeps its own gearbox (`92a-gearbox.html`)
 - Light, rain and dashboard speed: darks and lights have their own tint per weather (`lo`, `hi` in `61b-px-palette.js`), cars take the color of the air and reflect in a wet road (`PXL.air`, `PXL.wet` in `61j`), puddles react to tires (`61p`). Weather moves by `PX.air`, added up per frame: never use time x speed, it jumps. Write a label that changes while driving with `putText()` (`30`): a new text node costs a full style pass
@@ -146,9 +146,8 @@ Area 1, driving and physics
 2. A turbo kit adds a lot of power, but the Classic's time to 60 mph hardly changes, because grip holds it back. That is true to life, so tell the player that it needs better tires.
 
 Area 2, engine, gearbox and sound
-1. Hurt engine, 2: with one dead piston and 30% damage, 40 to 100 mph isn't reached in 40 seconds. One dead cylinder of eight should cost about a fifth of the power.
-2. The superbike engine in the Classic with an automatic gearbox needs 40 seconds to 57 mph. Give it shorter gearing.
-3. Cold engine, 6: a newly fitted engine feels weak for its first minute and nothing says why. One short note is enough.
+1. The superbike engine in the Classic with an automatic gearbox now pulls well at full gas, but at 30% gas it only reaches 15 mph in 20 seconds. Give it shorter gearing.
+2. Cold engine, 6: a newly fitted engine feels weak for its first minute and nothing says why. One short note is enough.
 
 Area 3, car art, light and damage
 1. Not tested yet: cars standing on the ground at the gas station, at the auction and in a roll.
@@ -160,7 +159,7 @@ Area 3, car art, light and damage
 
 Area 4, world, navigation, traffic and weather
 1. Potholes, 4: in Mountain and Desert the steering is bent within 20 seconds. Make them rarer, or let only hard hits bend it.
-2. People, 5: some stand in the lane.
+2. People, 5: some wait at the near edge of the road (1.25 in `99e-people-react.html`), so they cover a car in the near lane.
 3. Traffic lights, 6: in City, "light is red" comes seconds after the start.
 4. The guide says "on the left" for the far side of the road, which is the driver's left. Check that a player understands it.
 

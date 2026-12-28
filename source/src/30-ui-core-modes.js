@@ -1296,7 +1296,9 @@ function parkedSlot(idx){
   const h = Math.sin(idx * 127.1 + 311.7) * 43758.5453;
   const frac = h - Math.floor(h);
   if (frac < 0.45 || Math.abs(idx * 41 + 24 - (S.fuelStationAt || -99)) < 17 || RING.near(idx * 41 + 24, 13)) return null;      /* nobody parks across a gas station or the drive of a place */
-  return { dist: idx * 41 + 20 + frac * 9, bay: idx * 41 + 20 + frac * 9, lat: -1.14,
+  const at = idx * 41 + 20 + frac * 9, light = nextCityLight(at - 17).dist;
+  if (Math.abs(light - at) < 17) return null;      /* nor on a crossroads: half the side street, the corner and the bay */
+  return { dist: at, bay: at, lat: -1.14,
            style: frac > 0.8 ? "hatch" : frac > 0.62 ? "crossover" : "sedan",
            color: ["#8a939e","#7f1d1d","#1e3a5f","#c8ccd2","#365314","#5b6470"][idx % 6 < 0 ? (idx % 6) + 6 : idx % 6] };
 }
