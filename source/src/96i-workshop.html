@@ -96,8 +96,8 @@ var toStore = function(cat, id){ close(); PARTS_STORE.open(cat, id); };
 
 /* ---------- the shelf: parts that are yours but not in the car. A job here looks like a repair, but costs only labour ---------- */
 var T = window.__tune, BOX = window.__box;
-var LABOUR = { engine:450, gearbox:260, ecu:60, air:50, exh:120, cams:180, forged:300, kit:220, turbo:160, cool:110, e85:60, meth:80, nos:90, box:240, clutch:200, diff:170, cal:120, disc:90, pads:60, duct:50, susp:160, aero:90, weight:120, cage:250, tire:40, ign:60, fuel:140, mounts:180, brace:90, rims:80, drv:200 };
-var SPOT = { engine:[.76, .42, 0], gearbox:[.50, .84, 1], box:[.50, .84, 1], clutch:[.58, .84, 1], diff:[.2, .84, 1], exh:[.66, .8, 1], cal:[.8, .8, .6], disc:[.8, .8, .6], pads:[.8, .8, .6], duct:[.8, .8, .6], susp:[.8, .72, .6], tire:[.22, .8, .6], nos:[.12, .5, 0], meth:[.12, .5, 0], e85:[.12, .5, 0], aero:[.08, .3, 0], weight:[.45, .4, 0], cage:[.45, .3, 0] };
+var LABOUR = { engine:450, gearbox:260, ecu:60, air:50, exh:120, cams:180, forged:300, kit:220, turbo:160, cool:110, e85:60, meth:80, box:240, clutch:200, diff:170, cal:120, disc:90, pads:60, duct:50, susp:160, aero:90, weight:120, cage:250, tire:40, ign:60, fuel:140, mounts:180, brace:90, rims:80, drv:200 };
+var SPOT = { engine:[.76, .42, 0], gearbox:[.50, .84, 1], box:[.50, .84, 1], clutch:[.58, .84, 1], diff:[.2, .84, 1], exh:[.66, .8, 1], cal:[.8, .8, .6], disc:[.8, .8, .6], pads:[.8, .8, .6], duct:[.8, .8, .6], susp:[.8, .72, .6], tire:[.22, .8, .6], meth:[.12, .5, 0], e85:[.12, .5, 0], aero:[.08, .3, 0], weight:[.45, .4, 0], cage:[.45, .3, 0] };
 var KINDS = function(){ return ["engine","gearbox"].concat(Object.keys(T.PARTS).filter(T.useful), ["tire"]); };
 function kindName(k){ return k === "engine" ? "Engine" : k === "gearbox" ? "Gearbox type" : k === "tire" ? "Tires" : T.PARTS[k].name; }
 function inCar(k){ var t = T.now(); return k === "engine" ? eng().id : k === "gearbox" ? BOX.fitted() : k === "tire" ? t.tire : t.fit[k] || 0; }
@@ -105,7 +105,7 @@ function yours(k){ var t = T.now(), o = [], n;
   if (k === "engine") return ENGINES.map(function(e){ return e.id; }).filter(engineOk).sort(function(a, b){ return (b === inCar(k)) - (a === inCar(k)); });
   if (k === "gearbox") return eng().electric ? [BOX.fitted()] : ["manual","auto"].filter(BOX.has); if (k === "tire") return Object.keys(t.tires).filter(function(x){ return T.TIRES[x]; });
   for (n = 0; n <= T.PARTS[k].stages.length; n++) if (T.owns(t, k, n)) o.push(n); return o; }
-function choiceName(k, n){ if (k === "engine") return (ENGINES.find(function(e){ return e.id === n; }) || eng()).name; if (k === "gearbox") return n === "auto" ? "Automatic" : "Manual"; if (k === "tire") return T.TIRES[n].name; return n ? T.PARTS[k].stages[n - 1] : T.PARTS[k].stages.length === 1 || k === "nos" || k === "kit" || k === "aero" ? "Without" : "Standard"; }
+function choiceName(k, n){ if (k === "engine") return (ENGINES.find(function(e){ return e.id === n; }) || eng()).name; if (k === "gearbox") return n === "auto" ? "Automatic" : "Manual"; if (k === "tire") return T.TIRES[n].name; return n ? T.PARTS[k].stages[n - 1] : T.PARTS[k].stages.length === 1 || k === "kit" || k === "aero" ? "Without" : "Standard"; }
 function isNew(k){ return T.waiting()[k]; }
 function fresh(k, n){ return T.waiting()["new_" + k] === n; }                    /* a brand new copy of an engine or gearbox you had */
 function fitJob(k, n){ var a = SPOT[k] || [.78, .44, 0]; return { fit:true, id:"fit_" + k, kind:k, n:n, name:kindName(k), at:a, lift:a[2], art:function(){ return PART_ART.job(k, inCar(k), n); }, bad:function(){ return 0; }, cost:function(){ return LABOUR[k] || 100; }, fix:function(){ putIn(k, n); } }; }
@@ -130,7 +130,7 @@ partHealth = function(){
   var o = LIST.filter(fits).map(function(j){ return { id:j.id, job:true, name:j.name, health:1 - (j.id === "engine" ? S.engDmg / 100 : j.bad()), desc:due(j) ? j.say() + "." : "In good shape.", cost:j.cost(), need:!!(j.need && j.need()), fix:j.fix }; });
   if (S.battery < 11.4){ var b = o.find(function(p){ return p.id === "battery"; }); o.splice(o.indexOf(b), 1); o.unshift({ id:"battery", name:"Battery", health:b.health, desc:S.battery.toFixed(1) + " volts. Too weak to start the engine.", cost:jumpCost(), act:"Jump start", need:true, fix:function(){ S.battery = 12.2; } }); }
   o.push({ id:"turbo", name:eng().electric ? "Motor" : eng().id === "scv8" ? "Supercharger" : "Turbo", health:clamp(1 - (S.chargeTemp - 45) / 117, .25, 1), desc:"Charge temp " + Math.round(S.chargeTemp) + "°C, boost " + S.boost.toFixed(2) + " bar. Cools by itself." });
-  o.push({ id:"fuel", name:eng().electric ? "Charge" : "Fuel", health:S.fuel / 100, desc:eng().electric ? "Charge here or at a charging stop." : "Fill up here or at a gas station.", cost:fuelCost(), act:fuelCost() ? (eng().electric ? "Charge" : "Fill up") : "Free top-up", fix:function(){ if (fuelCost() || S.fuel > 90) S.fuel = 100; else S.fuel = Math.max(S.fuel, 30); S.nos = 100; } });
+  o.push({ id:"fuel", name:eng().electric ? "Charge" : "Fuel", health:S.fuel / 100, desc:eng().electric ? "Charge here or at a charging stop." : "Fill up here or at a gas station.", cost:fuelCost(), act:fuelCost() ? (eng().electric ? "Charge" : "Fill up") : "Free top-up", fix:function(){ if (fuelCost() || S.fuel > 90) S.fuel = 100; else S.fuel = Math.max(S.fuel, 30); } });
   return o;
 };
 

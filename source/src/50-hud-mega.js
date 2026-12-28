@@ -475,7 +475,7 @@ function partHealth(){
     { id:"body", name:"Bodywork", health:1-S.damage/100, desc:"Damage " + Math.round(S.damage) + "%" + (S.headlightOut?" · headlight out":"") + (S.dirtLevel>0.3?" · dirty":""), cost:Math.max(1,Math.round(S.damage*20*(S.insurance?0.25:1)) + (S.headlightOut?40:0)), need:S.headlightOut || S.engineFire,
       fix:()=>{ S.damage=0; S.headlightOut=false; S.engineFire=false; S.burnt=0; } },
     { id:"fuel", name:eng().electric?"Charge":"Fuel", health:S.fuel/100, desc:eng().electric?"Charge here or at a charging stop.":"Fill up here or at a gas station.", cost:fuelCost(), act:fuelCost()?(eng().electric?"Charge":"Fill up"):"Free top-up",
-      fix:()=>{ if (fuelCost() || S.fuel > 90) S.fuel=100; else S.fuel=Math.max(S.fuel,30); S.nos=100; } }
+      fix:()=>{ if (fuelCost() || S.fuel > 90) S.fuel=100; else S.fuel=Math.max(S.fuel,30); } }
   ];
 }
 /* the Mechanic tab itself is drawn in 55-mechanic.js */

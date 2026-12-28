@@ -56,7 +56,7 @@ function colours(el, g){
   [["cover","Cover"],["hose","Hoses"]].forEach(function(k){ var row = mk("div", "pf-sw", "<span>" + k[1] + "</span>"); COVER.forEach(function(c){ var b = mk("button"), on = ((t.dress || {})[k[0]] || "") === c[0]; b.style.background = c[0] || (k[0] === "hose" ? "#14171c" : "#4b5462"); b.dataset.dress = k[0] + c[0]; b.setAttribute("aria-label", k[1] + " " + c[1]); b.setAttribute("aria-pressed", String(on)); b.addEventListener("click", function(){ (t.dress = t.dress || {})[k[0]] = c[0]; g.refresh(); }); row.appendChild(b); }); box.appendChild(row); });
   el.appendChild(box);
 }
-var ENDS = { boost:["Cooler, less power","More power and heat"], timing:["Safe and cool","More power, runs hot"], cam:["Pulls early, low revs","Pulls late, high revs"], rev:["Kinder to the engine","All the way up"], mix:["Lean, runs hot","Rich, pops more"], shot:["Mild and long","Strong and short"], launch:["Gentle start","Hard start"], final:["Longer, more top speed","Shorter, quicker"], spacing:["Close top gears lower","Top gears shorter"],
+var ENDS = { boost:["Cooler, less power","More power and heat"], timing:["Safe and cool","More power, runs hot"], cam:["Pulls early, low revs","Pulls late, high revs"], rev:["Kinder to the engine","All the way up"], mix:["Lean, runs hot","Rich, pops more"], launch:["Gentle start","Hard start"], final:["Longer, more top speed","Shorter, quicker"], spacing:["Close top gears lower","Top gears shorter"],
   psi:["Launches better","Steers quicker"], stiff:["Soft, better on dirt","Stiff, quicker steering"], height:["Low, corners better","High, better on dirt"], bal:["Safe, runs wide","Tail comes round"], wing:["Less drag","More grip at speed"], bias:["Rear, turns in on the brakes","Front, stays straight"], lock:["Easy to turn","Holds slides, grips on launch"],
   camber:["Leaned in, more corner grip","Upright, brakes and launches better"], toe:["Toe out, turns in sharper","Toe in, calm and steady"], thr:["Soft, easy in the wet","Sharp, the instant you press"], tcs:["Tight, no wheelspin","Lets the tires slip more"] };
 function show(k, v){ if (k === "camber" || k === "toe") return (v > 0 ? "+" : "") + (v / 10).toFixed(1) + "°"; return k === "mix" ? (14.7 * 100 / v).toFixed(1) + " AFR" : (v > 0 && (k === "timing" || k === "bal") ? "+" : "") + v + K.SET[k].unit; }
@@ -91,7 +91,7 @@ GARAGE.addTab({ id:"pf-power", group:"tune", name:"Power", render:function(el, g
   }
   var tm = setInterval(function(){ if (!x.canvas.isConnected) return clearInterval(tm); if (window.TUNE_STAGE && TUNE_STAGE.on()) draw(); }, 66);
   var go = mk("button", "pf-go", "Run it on the dyno"); go.id = "pfDyno"; go.style.width = "100%"; go.addEventListener("click", function(){ GARAGE.close(); driveNow("dyno"); }); el.appendChild(go);
-  draw(); sliders(el, g, ["boost","timing","mix","cam","rev","shot","launch","thr","tcs"], draw); colours(el, g);
+  draw(); sliders(el, g, ["boost","timing","mix","cam","rev","launch","thr","tcs"], draw); colours(el, g);
 } });
 GARAGE.addTab({ id:"pf-gears", group:"tune", name:"Gears", render:function(el, g){
   el.innerHTML = ""; top(el); view(el, "pf-gears"); var x = canvas(el, 118);

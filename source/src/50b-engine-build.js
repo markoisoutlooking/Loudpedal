@@ -25,7 +25,7 @@ const ENGINE_BUILD = window.ENGINE_BUILD = (() => {
     gap:{ name:"Ring gap", opts:[
       ["Tight", 0, "Seals best. If it gets hot the ends touch.", { low:.016, high:.006, butt:1, oil:-.2 }],
       ["Normal", 0, "Room for the heat of the road.", {}],
-      ["Wide", 0, "Made for boost and nitrous. Burns some oil.", { low:-.014, high:-.004, butt:-1, oil:.6, wPiston:.85 }]] },
+      ["Wide", 0, "Made for boost. Burns some oil.", { low:-.014, high:-.004, butt:-1, oil:.6, wPiston:.85 }]] },
     bore:{ name:"Cylinders", opts:[
       ["Fresh hone", 180, "New cross pattern, so the rings seat again.", {}],
       ["Leave them", 0, "Worn walls stay worn.", { keep:1 }],

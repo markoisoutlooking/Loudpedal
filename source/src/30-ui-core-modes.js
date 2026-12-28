@@ -1204,7 +1204,7 @@ function resetMode(announce){
   S.topSpeed = 0; S.driftChain = 0; S.airY = 0; S.airVy = 0; S.airborne = false;
   S.parkHold = 0; S.parkDone = false; S.hydro = 0;
   S.brakeTemp = S.brakeTempR = 40; S.looseUntil = -9; S._attitude = 0; S.slideA = 0; S.shiftW = 0; S.rollVel = 0; S.lockF = S.lockR = S.slideF = S.slideR = S.spinW = 0;
-  S.nos = 100; S.nosHeld = false; S.yawVel = 0; S.roll = 0; S.latAccel = 0; S.flip = 0; S.flipVel = 0; S.airTime = 0;
+  S.yawVel = 0; S.roll = 0; S.latAccel = 0; S.flip = 0; S.flipVel = 0; S.airTime = 0;
   if (typeof resetMegaMode === "function") resetMegaMode();
   if (typeof resetRoadLife === "function") resetRoadLife();
   SMASH.reset();
