@@ -2,8 +2,8 @@
   const roofed = S.mode === "dyno" || S.mode === "mechanic" || (S.mode === "tunnel" && S.inTunnel);
   const airV = (S.speed || 0) * ppm * 0.45;                    /* driving pushes the weather backwards */
   const wrap = (v, n) => ((v % n) + n) % n;
-  /* speed you can see: the grain of the road and the grass draws out into streaks from about 55 mph, more with every mile an hour. They lie on the ground and move with it */
-  const rush = isHome || onDyno ? 0 : clamp((Math.abs(S.speed || 0) - 24) / 44, 0, 1);
+  /* speed you can see: the grain of the road and the grass draws out into streaks from about 60 mph, more with every mile an hour. They lie on the ground and move with it */
+  const rush = isHome || onDyno ? 0 : clamp((Math.abs(S.speed || 0) - 27) / 41, 0, 1);
   if (rush > 0){ const top = roadY0 - roadTopOff + 1, h = roadTopOff + roadBotOff - 2, n = Math.round(10 + rush * 30), len = (S.speed || 0) * ppm * (0.10 + rush * 0.12), span = VW + len * 2;
     for (let i = 0; i < n; i++){ const under = i % 4 === 3, y = under ? roadY0 + roadBotOff + 2 + pxHash(i * 17) * 26 : top + pxHash(i * 11) * h, near = under ? 1.25 : 0.86 + 0.28 * (y - top) / h, x = wrap(pxHash(i * 7) * span * 3 - dist * ppm * near, span) - len;
       c.fillStyle = (i % 3 ? "rgba(236,240,246," : "rgba(12,14,18,") + ((under ? 0.10 : 0.07) + rush * 0.15).toFixed(3) + ")"; c.fillRect(Math.round(x), Math.round(y), Math.round(len * (0.5 + pxHash(i * 5) * 0.8)), 1); } }
