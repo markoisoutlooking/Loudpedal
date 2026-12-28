@@ -9,6 +9,7 @@ const PX_PAL = {
   night:  { sky:["#060a18","#0b1430","#152448","#2a3b62"], road:"#1e222c", line:"#b9c3d2", edge:"#8a6d2f" },
   rain:   { sky:["#48545f","#66737d","#8a979e","#adb8ba"], road:"#2d3239", line:"#ccd4da", edge:"#c9a13c" },
   snow:   { sky:["#8299b4","#a9bfd3","#cddbe8","#eef3f7"], road:"#6a737e", line:"#ffffff", edge:"#c9a23c" },
+  nrain:  { sky:["#070a12","#0c111d","#141b2a","#1e2738"], road:"#171b24", line:"#a4afbf", edge:"#7f6530" },      /* rain at night */
   storm:  { sky:["#1b212d","#2d3541","#48535d","#6d7a7e"], road:"#262b32", line:"#c2ccd4", edge:"#b98f33" },
   fog:    { sky:["#a2b2b8","#b6c4c8","#cad5d6","#d9e1e0"], road:"#4d545a", line:"#e6ebea", edge:"#c9a13c" },
   desert: { sky:["#3b7fb6","#76afd2","#bcd8dc","#f3deb0"], road:"#4b4845", line:"#ece8da", edge:"#c9a23c" }
@@ -25,6 +26,7 @@ const PW_GRADE = {
   sunset: { m:[.88,.68,.66],    sat:1,    haze:[206,122,108], hz:1.0, lit:.42, lo:[-14,-6,26],  hi:[54,20,-22] },
   night:  { m:[.30,.36,.54],    sat:.75,  haze:[34,50,86],    hz:.95,  lit:.50, lo:[0,6,17],     hi:[2,6,14] },
   rain:   { m:[.60,.67,.72],    sat:.62,  haze:[150,163,170], hz:1.3,  lit:.40, lo:[-5,1,9],     hi:[2,6,10] },
+  nrain:  { m:[.24,.29,.40],    sat:.60,  haze:[26,35,54],    hz:1.25, lit:.50, lo:[0,4,12],     hi:[2,5,10] },
   storm:  { m:[.40,.47,.55],    sat:.55,  haze:[92,105,113],  hz:1.2,  lit:.48, lo:[-4,2,11],    hi:[0,6,12] },
   snow:   { m:[.84,.89,.97],    sat:.75,  haze:[214,226,237], hz:1.15, lit:.22, lo:[-9,-2,16],   hi:[6,4,2] },
   fog:    { m:[.82,.86,.86],    sat:.55,  haze:[205,215,216], hz:2.3,  lit:.40, lo:[-2,1,5],     hi:[4,4,1] }

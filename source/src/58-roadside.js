@@ -61,7 +61,7 @@ function rollTo(p, to, v, dt, lat){
     if (R.dir || R.s * dir < 0){ R.s = Math.sign(R.s) * Math.max(0, Math.abs(R.s) - stop * dt); S.speed = R.s; S.brake = Math.max(S.brake, 0.5); if (R.s) return false; }
     if (!on && !R.key && S.fuel > 0 && !S.engBlown && Math.abs(R.s) < 1){ R.key = 1; toggleEngine(); }
     if (S.cranking > 0){ S.speed = 0; return false; }
-    R.wait = R.dir || back ? 0.4 : 0; R.dir = dir; audioClunk(0.4); box(dir < 0 ? -1 : S.auto ? 1 : 0);
+    R.wait = R.dir || back ? 0.4 : 0; R.dir = dir; audioClunk(0.4); box(dir < 0 ? onBike() ? 0 : -1 : S.auto ? 1 : 0);      /* a bike has no reverse: its rider walks it back in neutral */
   }
   if ((R.wait -= dt) > 0){ S.speed = 0; S.brake = Math.max(S.brake, 0.4); return false; }
   if (!back && gap < 0.05 && R.s < v + 1) return true;

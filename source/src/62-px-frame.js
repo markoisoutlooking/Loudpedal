@@ -63,12 +63,14 @@ function drawPixelRoad(){
   c.imageSmoothingEnabled = false;
   const now = performance.now() / 1000;
   const dt = Math.min(0.05, PX.lastT ? now - PX.lastT : 0.016); PX.lastT = now;
-  let cond = PX_PAL[S.cond] ? S.cond : "day";
+  const light = WEA.light(); let cond = PX_PAL[light] ? light : "day";
   if (S.mode === "desert" && (cond === "day" || cond === "sunset")) cond = "desert";
-  if (S.cond === "cycle"){ const ph = ((S.time || 0) % 240) / 240; PX.sunT = ph;
+  if (light === "cycle"){ const ph = ((S.time || 0) % 240) / 240; PX.sunT = ph;
     cond = ph < 0.38 ? "day" : ph < 0.52 ? "sunset" : ph < 0.86 ? "night" : "sunset"; }
+  if (cond === "desert" && (light === "sunset" || light === "cycle" && (PX.sunT || 0) >= 0.38)) cond = "sunset";   /* deserts get dusk too */
+  cond = WEA.scene(cond);                                     /* the weather passing through: 36e */
   const pal = PX_PAL[cond];
-  const night = cond === "night" || S.mode === "tunnel";
+  const night = cond === "night" || cond === "nrain" || S.mode === "tunnel";
   const indoor = ["tunnel","dyno","mechanic","meet"].includes(S.mode);
   const onDyno = S.mode === "dyno" && !document.body.classList.contains("ui-home"), dynoUp = onDyno && ch > cw;   /* car on the rollers, beside the dyno screen (96g) */
   const dynoAt = onDyno ? dynoFrame(VW, VH, dynoUp, Math.min(VW, RW / fitScale)) : null;   /* the room and where the car stands in it: 61m */
@@ -83,6 +85,7 @@ function drawPixelRoad(){
      snap to whole virtual pixels, keeping the pixel-art look. */
   const isHome = document.body.classList.contains("ui-home");
   const homePortrait = isHome && cw < ch;
+  RUSH.frame(dt, now, isHome || onDyno || S.mode === "mechanic");      /* speed you can see: 61t */
   const HF = isHome && window.HOMEFX || null; if (HF) HF.tick(now, homePortrait);          /* 98p: car changes on the main screen */
   const metres = homePortrait ? 17 : isHome ? Math.min(view.metres, HF ? HF.metres : 19) : view.metres; /* portrait home: car big in its band */
   const ppm = (VW / metres) * camZoom;       /* pixels per metre: the same at every speed */
@@ -103,7 +106,7 @@ function drawPixelRoad(){
   }
   const homeFit = isHome && (HF && HF.fit || PX.homeFit) || { x:homePortrait ? 0.50 : 0.68, w:0.44, y:0.60, h:0.2 };
   const playerX = isHome ? VW / 2 + (homeFit.x - 0.5) * RW / fitScale
-    : onDyno ? dynoAt.x : VW * (view.playerX - (S.camera === "bumper" || S.camera === "hood" ? 0.04 : 0));
+    : onDyno ? dynoAt.x : VW * (view.playerX + RUSH.lead() - (S.camera === "bumper" || S.camera === "hood" ? 0.04 : 0));
   let horizon = VH * (isHome ? (homePortrait ? 0.34 : 0.40)
     : view.horizon - (S.camera === "roof" ? 0.07 : document.body.classList.contains("rl-cock") ? 0.085 : 0));
   let roadY0 = VH * (isHome ? homeFit.y : onDyno ? dynoAt.y
@@ -122,7 +125,7 @@ function drawPixelRoad(){
   const elevHere = pxElev(dist);
   const groundAt = (wx) => roadY0 - (pxElev(wx) - elevHere) * ppm * 0.55;
   const shake = ((S.shake || 0) + (isHome || onDyno ? 0 : FEEL.cam())) * 3;
-  PX.shakeX = (Math.sin(now * 39.7) + Math.sin(now * 61.3) * 0.6) / 1.6 * shake * 0.5;
-  PX.shakeY = (Math.cos(now * 47.9) + Math.sin(now * 71.7) * 0.6) / 1.6 * shake * 0.35;
+  PX.shakeX = (Math.sin(now * 39.7) + Math.sin(now * 61.3) * 0.6) / 1.6 * shake * 0.5 + RUSH.st.x;
+  PX.shakeY = (Math.cos(now * 47.9) + Math.sin(now * 71.7) * 0.6) / 1.6 * shake * 0.35 + RUSH.st.y;
   c.save();
   c.translate(Math.round(PX.shakeX), Math.round(PX.shakeY));

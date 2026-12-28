@@ -311,7 +311,7 @@ const payOf = n => Math.round(n * 4);
 function earnMoney(n, why){
   if (!n) return;
   n = payOf(n);
-  S.money += n; S.earned += n;
+  S.money += n; S.earned += n; HARM.owe(n);
   if (S.loan > 0){ const pay = Math.min(S.loan, Math.round(n*0.25)); S.loan -= pay; S.money -= pay; }
   refreshMoneyUI();
 }
@@ -727,7 +727,7 @@ function recordReplayFrame(dt){
   replayBuffer.push({
     t:S.time, dist:S.distance, lat:S.lat, speed:S.speed, rpm:S.rpm, gear:effGear(),
     steer:S.steer, yaw:S.yaw, roll:S.roll||0, pitch:S.pitch, airY:S.airY, flip:S.flip||0,
-    mode:S.mode, cond:S.cond, bodyIdx:S.bodyIdx, look:S.look, burn:window.BURN && BURN.snap(),
+    mode:S.mode, cond:S.cond, wea:WEA.snap(), bodyIdx:S.bodyIdx, look:S.look, burn:window.BURN && BURN.snap(),
     spoiler:S.spoiler, brake:S.brake, brakeTemp:S.brakeTemp, brakeTempR:S.brakeTempR, slip:S.slip, signal:S.signal, throttle:S.throttle, handbrake:S.handbrake, traffic:snapCars(S.traffic), cops:snapCars(S.cops), opponents:snapCars(S.opponents)
   });
   if (replayBuffer.length > 320) replayBuffer.shift();   // ~32 s
@@ -745,7 +745,7 @@ function startReplay(){
   say("Replay of your last 30 seconds. Drag the bar to jump.", true);
 }
 function exitReplay(){
-  S.replayActive = false;
+  S.replayActive = false; WEA.show(null);
   $("replayBar").classList.remove("show");
   if (savedLive){
     S.distance = savedLive.dist; S.lat = savedLive.lat; S.speed = savedLive.speed;
@@ -753,7 +753,7 @@ function exitReplay(){
     S.cond = savedLive.cond; S.traffic = savedLive.traffic; S.yaw = savedLive.yaw;
     S.steer = savedLive.steer; S.airY = savedLive.airY; S.flip = savedLive.flip;
     for (const k of REPLAY_KEEP) S[k] = savedLive[k];
-    $("modeSelect").value = S.mode; $("condSelect").value = S.cond;
+    $("modeSelect").value = S.mode;
     savedLive = null;
   }
   say("Back to live driving.");
@@ -771,7 +771,7 @@ function stepReplay(dt){
   S.distance = lerp(f.dist, g.dist, t); S.lat = lerp(f.lat, g.lat, t); S.speed = f.speed; S.rpm = lerp(f.rpm, g.rpm, t);
   S.steer = f.steer; S.yaw = lerp(f.yaw, g.yaw, t); S.roll = f.roll; S.pitch = lerp(f.pitch, g.pitch, t);
   S.slip = f.slip; S.signal = f.signal; S.throttle = f.throttle; S.handbrake = f.handbrake; S.cops = mixCars(f.cops, g.cops); S.opponents = mixCars(f.opponents, g.opponents);
-  S.airY = lerp(f.airY, g.airY, t); S.flip = f.flip; S.mode = f.mode; S.cond = f.cond;
+  S.airY = lerp(f.airY, g.airY, t); S.flip = f.flip; S.mode = f.mode; S.cond = f.cond; WEA.show(f.wea);
   S.bodyIdx = f.bodyIdx; S.look = f.look;
   S.spoiler = f.spoiler; S.brake = f.brake; S.brakeTemp = f.brakeTemp || 40; S.brakeTempR = f.brakeTempR || 40; S.traffic = mixCars(f.traffic, g.traffic);
   const scrub = $("replayScrub");
@@ -1463,12 +1463,12 @@ function megaPhysics(dt){
   S.slowMeter = clamp((S.slowMeter||0) + dt*2.4, 0, 100);
   /* signal auto-cancel lives in physics(): cancels after a real turn */
   /* battery / dirt / coolant / fire / alarm */
-  if (!S.engineOn) S.battery = clamp(S.battery - dt*0.004*(S.cond==="night"?2:1), 10.2, 12.8);
+  if (!S.engineOn) S.battery = clamp(S.battery - dt*0.004*(WEA.night()?2:1), 10.2, 12.8);
   else S.battery = clamp(S.battery + dt*0.02, 10.2, 12.8);
   /* dirt: full in about 1.5 minutes off-road, 4 in snow, 9 on dry road (at 40 mph). Rain rinses it off, yours and
      everybody's: a filthy car is clean in about 50 s, 30 in a storm, sooner at speed, slower where the wheels still throw mud */
   if (wetFx.raining()){
-    const v = Math.min(1, Math.abs(S.speed)/25), k = dt*(S.cond === "storm" ? 0.028 : 0.017), was = S.dirtLevel;
+    const v = Math.min(1, Math.abs(S.speed)/25), k = dt*0.0275*WEA.rain, was = S.dirtLevel;
     for (const c of S.traffic || []) if (c.dirt) c.dirt = Math.max(0, c.dirt - k*1.4);
     if (was > 0){ if (was > 0.35) S.rinsing = true;
       S.dirtLevel = Math.max(0, was - k*(1 + 0.5*v)*(S.mode === "offroad" || S.mode === "rally" ? 1 - 0.45*v : 1));
@@ -1489,13 +1489,7 @@ function megaPhysics(dt){
   seasonTick(mph);
   checkLicense(dt);
   /* storm lightning */
-  if (S.cond === "storm"){
-    S.lightning = Math.max(0,(S.lightning||0)-dt*5);
-    if (Math.random() < dt*0.22){
-      S.lightning = 1; S.boltX = roadW*(0.15+Math.random()*0.7); S.boltSeed = Math.random()*99;
-      setTimeout(()=>thunderSound(), 350+Math.random()*900);
-      }
-  }
+  S.lightning = WEA.flash;                       /* strikes and their thunder: 36e */
   /* context action */
   let ctxLabel = "", ctxFn = null;
   const stopped = Math.abs(S.speed) < 1.2;
