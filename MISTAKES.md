@@ -19,6 +19,7 @@ Read it before you start and once more before you hand over. When the owner poin
 
 - Blocky people walked the streets for two days while the painted ones were in the game: a renamed start function had lost the line that loads them, and nothing failed. When something looks like a stand-in, check that the real picture loads (`LPK.report()`), from the start screen, before you draw a new one.
 - The same man in a black vest kept walking past: every spot rolled a die for its person and forgot it, and every drive rolled the same. Whoever is picked from a list must remember who is in view and who was just there.
+- A car engine went into a motorcycle, 286 hp on the dyno, two hours after the bikes came in: the store knew what fits, but Fit parts, the used engine yard, prizes, the debug menu and old saves didn't ask. A rule about what fits lives in one place that everything asks (`engineFits`, `CAR_PARTS` in 31b), and a test tries every way in.
 
 ## What the game says
 - Two horsepower figures for one car. Every place takes it from `__tune.power()`.

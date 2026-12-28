@@ -11,3 +11,7 @@ BODIES.push(
 for (const b of BODIES.slice(-2)) b.snd = Object.assign({}, BRANDS[b.brand].snd, b.snd);
 /* on two wheels now */
 const onBike = i => { const b = BODIES[i === undefined ? S.bodyIdx : i]; return !!b && /^(superbike|cruiser)$/.test(b.style); };
+/* a frame holds an engine made for a motorcycle and nothing else. engineOk (30) asks this, so every shop, menu and save does */
+const BIKE_ENGINES = ["sb4", "vtwin"], engineFits = (id, i) => !onBike(i) || BIKE_ENGINES.includes(id);
+/* tuning parts and settings of a car: no room for them on a bike, however they got there (rec in 92) */
+const CAR_PARTS = /^(kit|turbo|meth|diff|mounts|drv|brace|aero|cage|cool)$/, CAR_SETTINGS = /^(wing|bal|lock|camber|toe)$/;

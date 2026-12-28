@@ -198,7 +198,7 @@ GAME.pistons = function(o){
    distributor until the mark sits in the green and hold it there.
    ===================================================================== */
 GAME.timing = function(o){
-  var E = eng(), f = FX(), T = 0, goal = E.diesel ? 8 : 12, adv = goal + (Math.random() < .5 ? -1 : 1) * rnd(9, 13), dist = 0, held = null, fill = 0, flash = 0, err = [], beat = 0, rpm = 600, shown = adv, P = null, tilt = 0, spin = 0, ping = 0, idle = E.idle || 850, part = 0, sp = PACE[o && o.level || 0], g0 = goal, rev = 0, ready = 0;
+  var E = o && o.eng || eng(), f = FX(), T = 0, goal = E.diesel ? 8 : 12, adv = goal + (Math.random() < .5 ? -1 : 1) * rnd(9, 13), dist = 0, held = null, fill = 0, flash = 0, err = [], beat = 0, rpm = 600, shown = adv, P = null, tilt = 0, spin = 0, ping = 0, idle = E.idle || 850, part = 0, sp = PACE[o && o.level || 0], g0 = goal, rev = 0, ready = 0;
   var C = function(V){ return V.tall ? { x:0, y:V.h * .18, s:Math.min(1.35, V.w / 145), dx:0, dy:-V.h * .52, gx:V.w * .62, gy:-V.h * .20, gr:38 } : { x:-V.w * .30, y:16, s:Math.min(1.0, V.h / 122), dx:V.w * .55, dy:-22, gx:V.w * .55, gy:62, gr:0 }; };
   var ang = function(d){ return -Math.PI / 2 + .5 - d * .034; };
   return { name:E.diesel ? "Set the injection timing" : "Set the ignition timing", tip:"Slide left or right to turn the " + (E.diesel ? "pump" : "distributor") + ". Hold the white mark in the green.",
@@ -346,7 +346,7 @@ GAME.lap = function(o){
       c.restore(); var p = Math.round(mean(sec) * 100); dial(K, P.gx, P.gy, V.tall ? 40 : 46, p / 100 * .78, [.72, .86], (out ? 100 : Math.min(99, p)) + "%", "sealed", out ? GO : "#fff"); pips(K, P.gx, P.gy + (V.tall ? 54 : 66), N, n, marks); f.draw(K); } };
 };
 
-/* ---------- which repair gets which game. i: the step it takes the place of, pre: before that step, post: after the last ---------- */
+/* ---------- which repair gets which game. i: the step it takes the place of, pre: before that step, post: after the last. A job can bring its own as plan ---------- */
 var PLAN = {
   engine:{ i:{ 2:"pistons", 4:"torque" }, post:"timing" }, forged:{ i:{ 2:"pistons", 4:"torque" } }, pistons:{ i:{ 2:"pistons", 4:"torque" } }, gasket:{ i:{ 2:"scrape", 4:"torque" } }, bearings:{ i:{ 2:"caps" } },
   valves:{ i:{}, pre:["in", "lap"], post:"timing" }, plugs:{ i:{}, pre:[1, "gap"] }, cooling:{ i:{ "last":"bleed" } },
@@ -355,7 +355,7 @@ var label = function(id){ return eng().rotors > 0 && { pistons:"Set the rotors i
 var plan = function(j){ var p = PLAN[j.kind || j.id]; return p && (p.any || !!eng().electric === !!p.ev) && !(eng().diesel && j.id === "plugs") ? p : null; };
 var LABEL = { torque:"Torque the head bolts", caps:"Torque the crank caps", pistons:"Fit the pistons", timing:"Set the timing", gap:"Set the plug gaps", bleed:"Fill and bleed it", scrape:"Clean the old gasket off", lap:"Grind the valves in", belt:"Route the belt", oil:"Fill the oil right", balance:"Balance the turbo", gears:"Stack the gears", brakes:"Bleed the brakes", coils:"Find and rewind the coil" };
 function wrap(j, a){
-  var p = plan(j); if (!p) return a; var st = a.steps.map(function(s, i){ var g = p.i[i] || i === a.steps.length - 1 && p.i.last; return g ? Object.assign({}, s, { hand:g }) : s; });
+  var p = a.plan || plan(j); if (!p) return a; var st = a.steps.map(function(s, i){ var g = p.i[i] || i === a.steps.length - 1 && p.i.last; return g ? Object.assign({}, s, { hand:g }) : s; });
   if (p.pre){ var at = p.pre[0] === "in" ? Math.max(1, st.length - 2) : p.pre[0]; if (p.pre[0] === "end") at = st.length - 1; if (p.pre[0] === "fit"){ at = st.length - 1; st.forEach(function(s, i){ if (/^(Bolt|Slide|Set|Lift|Fit|Close|Tighten)/.test(s.t) && at === st.length - 1 && i) at = i; }); } if (p.pre[0] === "in") st.forEach(function(s, i){ if (/new valves/.test(s.t)) at = i; }); st[at] = Object.assign({}, st[at], { hand:p.pre[1], pre:true }); }
   if (p.post) st.push({ t:LABEL[p.post], n:1, dur:1.2, sfx:"ratchet", tool:"ratchet", at:function(){ return [100, -30]; }, hand:p.post });
   return Object.assign({}, a, { steps:st, hand:true });
@@ -363,7 +363,7 @@ function wrap(j, a){
 /* the game for the step the job is at. The simple way skips it */
 function now(R){
   if (!R || !R.self || R.end || !R.a.hand) return null; var s = R.a.steps[R.step]; if (!s || !s.hand || R.plain === R.step || s.pre && R.preDone === R.step || R.tap || R.f >= 0) return null;
-  if (!R.hg || R.hg.step !== R.step){ R.hg = GAME[s.hand === "caps" ? "torque" : s.hand]({ caps:s.hand === "caps", w:R.w, level:level(s.hand) }); R.hg.step = R.step; R.hg.id = s.hand; R.hg.t = 0; R.hg.end = 0; }
+  if (!R.hg || R.hg.step !== R.step){ R.hg = GAME[s.hand === "caps" ? "torque" : s.hand]({ caps:s.hand === "caps", w:R.w, eng:R.a.eng, level:level(s.hand) }); R.hg.step = R.step; R.hg.id = s.hand; R.hg.t = 0; R.hg.end = 0; }
   return R.hg;
 }
 /* the report screen and the bench use these */

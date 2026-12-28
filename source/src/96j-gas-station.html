@@ -81,7 +81,7 @@ function icon(k){
   return cv;
 }
 function shopList(){
-  var l = Object.keys(TRUNK).filter(function(k){ return !(TRUNK[k].gas && ev()); }).map(function(k){ var t = TRUNK[k], n = trunkN(k); return { id:k, name:t.name, does:t.does, price:t.price, have:n ? n + " in the trunk" : "", full:n >= t.max, buy:function(){ trunkAdd(k, 1); } }; });
+  var l = Object.keys(TRUNK).filter(function(k){ return !(TRUNK[k].gas && ev()) && !(k === "spare" && onBike()); }).map(function(k){ var t = TRUNK[k], n = trunkN(k); return { id:k, name:t.name, does:t.does, price:t.price, have:n ? n + " in the trunk" : "", full:n >= t.max, buy:function(){ trunkAdd(k, 1); } }; });
   l.push({ id:"jump", name:"Jump pack", does:"Starts a flat battery, every time.", price:300, have:S.jumpPack ? "In the trunk" : "", full:!!S.jumpPack, buy:function(){ S.jumpPack = true; } });
   l.push({ id:"ext", name:"Fire extinguisher", does:"One charge.", price:60, have:S.extinguisher + " of 2 charges", full:S.extinguisher >= 2, buy:function(){ S.extinguisher = Math.min(2, S.extinguisher + 1); } });
   l.push({ id:"drink", name:"Energy drink", does:"Refills your slow motion.", price:6, have:(S.slowMeter || 0) >= 99 ? "Slow motion is full" : "", full:(S.slowMeter || 0) >= 99, buy:function(){ S.slowMeter = 100; } }); return l;
