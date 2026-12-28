@@ -250,19 +250,25 @@ function choose(j){ if (j.stand) return toStand(j.id); pick = j; snd("jack", { g
 
 /* ---------- drawing ---------- */
 var K = null, kc = null, spot = null, marks = [], RM = SHOP_ROOM;
+/* a bike stands on a lift of its own (96h4b), and what is wrong sits elsewhere on it */
+var table = .5, spotOf = function(j){ return onBike() && (RM.bikeSpot[j.kind || j.id] || RM.bikeSpot.engine) || j.at; };
+function onTable(c, mid, gy, w, h, to, dt){ table += clamp((to - table) * dt * 2.2, -dt * .5, dt * .5); return RM.bikeLift.draw(c, mid, gy, RM.bikeLift.len(w, h), table); }
 /* where the car stands on the lift */
 function carShot(w, h){ var b = BODIES[S.bodyIdx], fit = pxSolidFit(b.style, LOOKS.opts(S.look, S.bodyIdx), w * .74, h * .42, 1e9), half = (fit.b.r - fit.b.l) * fit.L / 2; return { L:fit.L, l:w / 2 - half, r:w / 2 + half, h:fit.b.h * fit.L }; }
 function back(c, w, h, gy, t, dark, x0, x1){ RM.back(c, w, h, gy, dark, x0, x1, t); RM.live(c, w, h, gy, t, dark ? 1 - dark * .8 : 1); }
 function overview(c, w, h, t, dt){
-  var gy = Math.round(h * .86), f = carShot(w, h), room = Math.max(0, gy - f.h - 66), to = (pick ? pick.lift : .5) * Math.min(room, h * .27); lift += (to - lift) * Math.min(1, dt * 2.6); var y = lift + Math.sin(t * 9) * Math.min(.6, Math.abs(to - lift) * .1), top = Math.max(44, gy - f.h - Math.min(room, h * .27) - 8), px1 = Math.max(12, f.l - 4), px2 = Math.min(w - 12, f.r + 4); back(c, w, h, gy, t, .10, 0, 940);
-  var len = f.r - f.l, p1 = f.l + len * .30, p2 = f.l + len * .72; RM.posts(c, p1, p2, gy - 2, -6, len * .038);
-  c.fillStyle = "rgba(4,6,10," + (.5 - y / h * .5) + ")"; c.beginPath(); c.ellipse(w / 2, gy - 4, (f.r - f.l) * .46, 7, 0, 0, 7); c.fill(); RM.park(c, f.l, f.r, gy - 2, y, gy - 2); RM.arms(c, p1, p2, gy - y - f.h * .17, len);
+  var gy = Math.round(h * .86), f, y, len; back(c, w, h, gy, t, .10, 0, 940);
+  if (onBike()){ f = onTable(c, w / 2, gy, w * .96, gy - 50, pick ? pick.lift ? 1 : .35 : .6, dt); y = f.y; len = f.r - f.l; }
+  else {
+    f = carShot(w, h); var room = Math.max(0, gy - f.h - 66), to = (pick ? pick.lift : .5) * Math.min(room, h * .27); lift += (to - lift) * Math.min(1, dt * 2.6); y = lift + Math.sin(t * 9) * Math.min(.6, Math.abs(to - lift) * .1); len = f.r - f.l; var p1 = f.l + len * .30, p2 = f.l + len * .72; RM.posts(c, p1, p2, gy - 2, -6, len * .038);
+    c.fillStyle = "rgba(4,6,10," + (.5 - y / h * .5) + ")"; c.beginPath(); c.ellipse(w / 2, gy - 4, (f.r - f.l) * .46, 7, 0, 0, 7); c.fill(); RM.park(c, f.l, f.r, gy - 2, y, gy - 2); RM.arms(c, p1, p2, gy - y - f.h * .17, len);
+  }
   /* markers on what is wrong */
-  marks = []; var seen = {}; (tab === "fit" ? pick ? [pick] : waits() : faults()).forEach(function(j){ var X = f.l + (f.r - f.l) * j.at[0], Y = gy - y - f.h * (1 - j.at[1]), k = Math.round(X / 26) + "," + Math.round(Y / 26); while (seen[k]){ Y -= 27; k = Math.round(X / 26) + "," + Math.round(Y / 26); } seen[k] = 1; if (pick ? pick !== j : marks.length > 6) return; marks.push({ j:j, x:X, y:Y }); var b = j.bad(), plus = !!j.fit, col = plus ? "#3fd17a" : b > .6 ? "#ff4b3e" : b > .25 ? "#ffd21f" : "#3fd17a", p = 1 + Math.sin(t * 5) * .1; c.save(); c.translate(X, Y); c.scale(p, p); c.rotate(Math.PI / 4); c.fillStyle = "#07090c"; c.fillRect(-11, -11, 22, 22); c.fillStyle = col; c.fillRect(-9, -9, 18, 18); c.rotate(-Math.PI / 4); c.fillStyle = "#0b0d11"; if (plus){ c.fillRect(-1.8, -6, 3.6, 12); c.fillRect(-6, -1.8, 12, 3.6); } else { c.fillRect(-1.6, -7, 3.2, 8); c.fillRect(-1.6, 3, 3.2, 3.2); } c.restore(); });
+  marks = []; var seen = {}; (tab === "fit" ? pick ? [pick] : waits() : faults()).forEach(function(j){ var o = spotOf(j), X = f.l + (f.r - f.l) * o[0], Y = gy - y - f.h * (1 - o[1]), k = Math.round(X / 26) + "," + Math.round(Y / 26); while (seen[k]){ Y -= 27; k = Math.round(X / 26) + "," + Math.round(Y / 26); } seen[k] = 1; if (pick ? pick !== j : marks.length > 6) return; marks.push({ j:j, x:X, y:Y }); var b = j.bad(), plus = !!j.fit, col = plus ? "#3fd17a" : b > .6 ? "#ff4b3e" : b > .25 ? "#ffd21f" : "#3fd17a", p = 1 + Math.sin(t * 5) * .1; c.save(); c.translate(X, Y); c.scale(p, p); c.rotate(Math.PI / 4); c.fillStyle = "#07090c"; c.fillRect(-11, -11, 22, 22); c.fillStyle = col; c.fillRect(-9, -9, 18, 18); c.rotate(-Math.PI / 4); c.fillStyle = "#0b0d11"; if (plus){ c.fillRect(-1.8, -6, 3.6, 12); c.fillRect(-6, -1.8, 12, 3.6); } else { c.fillRect(-1.6, -7, 3.2, 8); c.fillRect(-1.6, 3, 3.2, 3.2); } c.restore(); });
   /* the mechanic goes to what you picked */
-  var s = clamp(len * .40 / 92, .62, 1.7); man.to = pick ? clamp(f.l + (f.r - f.l) * pick.at[0] - 34 * s, 24, w - 40) : clamp(f.l + 18 + Math.sin(Math.floor(t / 7) * 2.4) * .5 * (f.r - f.l) + (f.r - f.l) * .4, 24, w - 40); if (man.x < 1) man.x = man.to; var d = man.to - man.x, wk = Math.abs(d) > 2; man.x += clamp(d, -dt * 62, dt * 62); RM.man(c, man.x, Math.min(h - 6, gy + 18), s, t, wk ? Math.sign(d) : 1, wk, !!pick && !wk && "reach");
+  var s = f.k ? f.k * 1.8 / 92 : clamp(len * .40 / 92, .62, 1.7), po = pick && spotOf(pick); man.to = pick ? clamp(f.l + (f.r - f.l) * po[0] - 34 * s, 24, w - 40) : onBike() ? Math.max(20 * s, f.l - len * (.04 + .05 * Math.sin(Math.floor(t / 7) * 2.4))) : clamp(f.l + 18 + Math.sin(Math.floor(t / 7) * 2.4) * .5 * (f.r - f.l) + (f.r - f.l) * .4, 24, w - 40); if (man.x < 1) man.x = man.to; var d = man.to - man.x, wk = Math.abs(d) > 2; man.x += clamp(d, -dt * 62, dt * 62); RM.man(c, man.x, Math.min(h - 6, gy + 18), s, t, wk ? Math.sign(d) : 1, wk, !!pick && !wk && "reach");
   /* grinding and welding on what you picked */
-  if (pick && !pick.fit && !wk){ var X = f.l + (f.r - f.l) * pick.at[0], Y = gy - y - f.h * (1 - pick.at[1]) + 14, go = t % 3.2 < 1.5; if (go){ RM.arc(c, X, Y, 60, t); if (Math.random() < dt * 40) RM.shower(X, Y, 3, .5, gy + 4); } }
+  if (pick && !pick.fit && !wk && !onBike()){ var X = f.l + (f.r - f.l) * po[0], Y = gy - y - f.h * (1 - po[1]) + 14, go = t % 3.2 < 1.5; if (go){ RM.arc(c, X, Y, 60, t); if (Math.random() < dt * 40) RM.shower(X, Y, 3, .5, gy + 4); } }
   RM.sparks(c, dt);
 }
 function closeUp(c, w, h, t, dt){
@@ -299,12 +305,18 @@ function shopRoom(c, w, h, t, dt, px){
   if (up){ var m = q(D.y - 6); c.save(); c.beginPath(); c.rect(0, m, w, h); c.clip(); back(c, w, h, q(D.y + D.h), t, 0, 925, 1915); c.restore(); SHOP_ART.room(c, at, t, px, true); c.save(); c.beginPath(); c.rect(0, 0, w, m); c.clip(); back(c, w, m, gy, t, 0, 0, 930); c.fillStyle = "#07090c"; c.fillRect(0, m - 2, w, 3); }
   else { back(c, w, h, gy, t, 0); SHOP_ART.room(c, at, t, px, true); c.save(); }
   SHOP_ART.room(c, at, t, px, false); var sh = c.createLinearGradient(0, 0, 0, q(62)); sh.addColorStop(0, "rgba(6,8,12,.72)"); sh.addColorStop(1, "rgba(6,8,12,0)");
+  var x0 = q(L.x) + 2, x1 = q(L.x + L.w) - 2, cw = x1 - x0, mid = (x0 + x1) / 2, ill = faults().length > 0, beat = t % 18;
+  /* a bike goes up on its table and he works beside it with a wrench */
+  if (onBike()){ var B = onTable(c, mid, gy, cw, gy - q(up ? 118 : 58), ill && beat < 12 ? 1 : 0, dt), bs = B.k * 1.8 / 92, fix = ill && beat < 10.5 && table > .9; man.to = fix ? mid - B.k * .30 : mid + B.k * (.95 + Math.sin(Math.floor(t / 6) * 2.4) * .25); if (man.x < 1) man.x = man.to; var bd = man.to - man.x, bw = Math.abs(bd) > 1; man.x += clamp(bd, -dt * 36, dt * 36); RM.man(c, man.x, gy + 6, bs, t, bw ? Math.sign(bd) : fix ? 1 : -1, bw, fix && !bw && "reach"); }
+  else {
   /* the lift goes up while the mechanic welds under the car, then comes down */
-  var x0 = q(L.x) + 2, x1 = q(L.x + L.w) - 2, cw = x1 - x0, ill = faults().length > 0, beat = t % 18, b = BODIES[S.bodyIdx], f = pxSolidFit(b.style, LOOKS.opts(S.look, S.bodyIdx), cw, 1e9, 1e9), tall = f.b.h * f.L, s = cw * .37 / 92, tip = 122 * s, most = Math.max(8, Math.min(tip, gy - tall - q(up ? 118 : 58))), want = ill && beat < 12 ? most : 10; if (most < tip) s *= most / tip;
-  lift = lift || 10; lift += clamp((want - lift) * dt * 1.8, -dt * 46, dt * 46); var mid = (x0 + x1) / 2, p1 = x0 + cw * .30, p2 = x0 + cw * .72;
+  var b = BODIES[S.bodyIdx], f = pxSolidFit(b.style, LOOKS.opts(S.look, S.bodyIdx), cw, 1e9, 1e9), tall = f.b.h * f.L, s = cw * .37 / 92, tip = 122 * s, most = Math.max(8, Math.min(tip, gy - tall - q(up ? 118 : 58))), want = ill && beat < 12 ? most : 10; if (most < tip) s *= most / tip;
+  lift = lift || 10; lift += clamp((want - lift) * dt * 1.8, -dt * 46, dt * 46); var p1 = x0 + cw * .30, p2 = x0 + cw * .72;
   RM.posts(c, p1, p2, gy - 3, -4, cw * .036); c.fillStyle = "rgba(4,6,10," + (.5 - lift / 400) + ")"; c.beginPath(); c.ellipse(mid, gy + 1, cw * .46, 4, 0, 0, 7); c.fill(); RM.park(c, x0, x1, gy, lift, gy + 2); RM.arms(c, p1, p2, gy - lift - cw * .046, cw);
   var under = ill && beat < 10.5 && lift > most * .92; man.to = under ? mid + cw * .06 : ill && beat < 12 ? x1 - cw * .10 : x1 - cw * .10 + Math.sin(Math.floor(t / 6) * 2.4) * cw * .10; if (man.x < 1) man.x = man.to; var d = man.to - man.x, wk = Math.abs(d) > 1; man.x += clamp(d, -dt * 36, dt * 36);
-  var busy = under && !wk, tp = RM.man(c, man.x, gy + 6, s, t, wk ? Math.sign(d) : 1, wk, busy); if (busy && t % 1.5 < 1.1){ RM.arc(c, tp.x, tp.y, cw * .24, t); if (Math.random() < dt * 60) RM.shower(tp.x, tp.y, 3, 2.6 * (Math.random() - .5) + 3.1, gy + 8); } RM.sparks(c, dt); c.fillStyle = sh; c.fillRect(0, 0, w * (up ? 1 : .34), q(62));
+  var busy = under && !wk, tp = RM.man(c, man.x, gy + 6, s, t, wk ? Math.sign(d) : 1, wk, busy); if (busy && t % 1.5 < 1.1){ RM.arc(c, tp.x, tp.y, cw * .24, t); if (Math.random() < dt * 60) RM.shower(tp.x, tp.y, 3, 2.6 * (Math.random() - .5) + 3.1, gy + 8); } RM.sparks(c, dt);
+  }
+  c.fillStyle = sh; c.fillRect(0, 0, w * (up ? 1 : .34), q(62));
   c.restore(); var o = $("wHi"); if (o.width > 1){ o.width = o.height = 1; }
 }
 var raf = 0, last = 0, fine = 1, dots = 1, slow = .016, eased = 0;
