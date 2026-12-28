@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hands-on engine bay checks</title>
+<pre id="result">Running…</pre>
+<script>
+/* The hood opens by hand on every kind of car, the bay behind it is its own, and its parts come off and go back in the right order. */
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html", result = document.getElementById("result");
+const frame = document.createElement("iframe"); frame.style.cssText = "width:870px;height:400px;border:0"; frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), assert = (ok, message) => { if (!ok) throw new Error(message); }, wait = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    for (let i = 0; i < 100; i++){ try { if (run("typeof S !== 'undefined' && !!window.__tune && !!window.HAND_BAY && !!window.REAL")) break; } catch (error) {} await wait(50); }
+    run("CAR_CHECK.open('hood')"); for (let i = 0; i < 200 && !run("CAR_CHECK.isOpen()"); i++) await wait(50);
+    run(`(() => { const c = document.createElement("canvas"); c.width = 487; c.height = 302; const g = c.getContext("2d"); let t = 1;
+      window.__sit = i => { S.ownedBodies[i] = true; equipBody(i, true); S.fuel = 80; S.battery = 12.6; S.damage = 0; CAR_CHECK.open("hood"); HAND_BAY.bring(); };
+      window.__go = s => { let r = []; for (let k = 0; k < s * 30; k++){ t += 1 / 30; r = CHECK_ART.hood(g, 487, 302, t, REAL.R, { bad:{}, run:0 }) || []; } return r; };
+      window.__at = p => { const B = HAND_BAY, r = B.rect(p), v = B.state().view; if (!r) return null; for (let i = 0; i < 1500; i++){ const x = v.x + (r[0] + r[2] * (i * .618 % 1)) * v.k, y = v.y + (r[1] + r[3] * (i * .377 % 1)) * v.k; if (x < 0 || y < 0 || x > 487 || y > 302) continue; B.down(x, y); const h = B.hand; B.drop(); if (h && h.p === p) return [x, y]; } return null; };
+      window.__pull = p => { const B = HAND_BAY, a = __at(p); if (!a) return "none"; B.down(a[0], a[1]); B.move(a[0] + 12, a[1]); const ok = !!B.off[p]; if (ok) B.move(a[0] + 50, a[1] + 40); B.up(); __go(.8); return ok ? "off" : "held"; }; })()`);
+    const cars = JSON.parse(run(`JSON.stringify(BODIES.map((b, i) => [i, b.name, b.style, !!b.bike]).filter(q => !q[3]))`)), seen = {};
+    for (const [i, name, style] of cars){ run(`__sit(${i})`); const k = run(`HAND_BAY.kind(${i})`); assert(run(`!!LPK && !!HAND_BAY.CORE[eng().id] || eng().electric`), name + ": its engine has no place in the bay"); if (seen[k]) continue; seen[k] = 1; const shutable = /^(L1|T|C|P|V|M|E)$/.test(k);
+      for (let n = 0; n < 200 && !run("HAND_BAY.ready"); n++) await wait(50); assert(run("HAND_BAY.ready"), name + ": the bay does not load"); run("__go(.1)");
+      if (shutable){ assert(run("HAND_BAY.hood.st") === "shut" && run("__go(.1).length") === 0, name + ": the hood is not shut to begin with"); run("HAND_BAY.down(240, 150); HAND_BAY.move(240, 120)"); assert(run("HAND_BAY.hood.st") === "pop", name + ": the hood does not pop"); run("HAND_BAY.down(240, 150); HAND_BAY.move(240, 130)"); assert(run("HAND_BAY.hood.st") === "pop", name + ": the safety catch lets go by itself"); run("HAND_BAY.up(); HAND_BAY.down(240, 150); HAND_BAY.move(262, 151); HAND_BAY.move(262, 90); HAND_BAY.up(); __go(.05)");
+        assert(run("HAND_BAY.hood.st") === "free" && run("HAND_BAY.hood.a") > .2, name + ": the hood does not lift"); run("__go(3)"); if (run("HAND_BAY.hood.st") === "free"){ assert(run("HAND_BAY.hood.a") < .1, name + ": the hood hangs in the air"); run("HAND_BAY.down(240, 250); HAND_BAY.move(240, 60); HAND_BAY.up()"); } run("__go(1.5)"); if (/^(L1|T|V)$/.test(k)){ assert(run("HAND_BAY.hood.st") === "up", name + ": it holds without its rod"); run("HAND_BAY.down(240, 200); HAND_BAY.move(240, 120); HAND_BAY.up()"); } assert(run("HAND_BAY.hood.st") === "open", name + ": the hood does not stay open"); }
+      const ids = run("__go(.2).map(q => q.id)"), need = k === "E" ? ["volt", "fuses", "coolant", "strip", "washer"] : k === "M" ? ["coolant", "dip", "filter", "belt"] : k === "O" ? ["volt", "coolant", "filter", "belt"] : k === "C" ? ["volt", "coolant", "strip", "filter", "dip", "belt"] : ["volt", "fuses", "coolant", "strip", "washer", "filter", "dip", "belt"]; for (const n of need) assert([...ids].includes(n), name + ": nowhere to check " + n);
+    }
+    assert(Object.keys(seen).sort().join() === "B,C,E,L1,M,O,P,R,T,V", "Not every kind of bay is used: " + Object.keys(seen));
+    /* a six in a row: what sits on top comes off first, it all goes back, and it won't start in pieces */
+    const six = cars.find(q => run(`HAND_BAY.kind(${q[0]})`) === "L1" && (run(`__sit(${q[0]})`), run("HAND_BAY.CORE[eng().id]")) === "i6"); assert(six, "No car with a straight six"); for (let n = 0; n < 200 && !run("HAND_BAY.ready"); n++) await wait(50); run("HAND_BAY.open(); __go(4)"); assert(run("HAND_BAY.hood.st") === "open", "Open it for me does not open it"); run("S.temp = 95");
+    assert(run("__pull('battery')") !== "off", "The battery comes out with its cables on"); assert(run("__pull('cables')") === "off" && run("__pull('battery')") === "off", "The battery does not come out"); assert(run("__pull('airlid')") !== "off", "The air filter opens with the hose on"); assert(run("__pull('intake')") === "off" && run("__pull('airlid')") === "off", "The air filter does not open"); assert(run("__pull('tankcap')") !== "off", "The coolant cap comes off a hot engine"); run("S.temp = 20"); assert(run("__pull('tankcap')") === "off", "The coolant cap stays on a cold engine");
+    assert(run("__pull('e6')") !== "off", "The engine cover comes off under the intake"); if (run("HAND_BAY.V.list.includes('brace')")) assert(run("__pull('brace')") === "off", "The strut brace stays on"); assert(["dip", "e7", "e6"].every(p => (run(`__pull('${p}')`)) === "off"), "The top of the engine does not come apart: " + Object.keys(run("HAND_BAY.off"))); assert(/off/.test(run("HAND_BAY.blocks()")), "It would start in pieces"); run("REAL.R.idling = 0; CAR_CHECK.kit.warm(REAL.R).go()"); assert(!run("REAL.R.idling"), "It starts in pieces");
+    run("HAND_BAY.restore()"); await wait(1900); run("__go(1)"); assert(!run("Object.keys(HAND_BAY.off).length") && !run("HAND_BAY.blocks()"), "Not everything goes back on"); run("HAND_BAY.shut(); __go(.1)"); assert(run("HAND_BAY.hood.st") === "shut", "The hood does not shut");
+    /* the front trunk of a car with its engine behind the seats */
+    const mid = cars.find(q => run(`HAND_BAY.kind(${q[0]})`) === "M"); run(`__sit(${mid[0]})`); for (let n = 0; n < 200 && !run("HAND_BAY.ready"); n++) await wait(50); run("HAND_BAY.open(); __go(4); HAND_BAY.extra().go()"); for (let n = 0; n < 200 && !run("HAND_BAY.ready"); n++) await wait(50); assert(["volt", "fuses", "strip", "washer"].every(n => [...run("__go(.2).map(q => q.id)")].includes(n)), "The front trunk is missing something to check");
+    result.textContent = "PASS: every kind of car opens by hand (latch, catch, hood, rod), shows its own bay with every part to check, and parts come off and go back in the right order";
+  } catch (error) { result.textContent = "FAIL: " + error.message; }
+});
+fetch(gameSrc, { cache:"no-store" }).then(r => { if (!r.ok) throw new Error("Could not load the game"); return r.text(); }).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => { result.textContent = "FAIL: " + error.message; });
+</script>
