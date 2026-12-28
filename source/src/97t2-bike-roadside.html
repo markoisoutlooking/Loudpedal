@@ -408,10 +408,10 @@ function over(dt){
 /* you, off the bike: your own driver (96h7b) in riding clothes, with the helmet on the ground and their real hair */
 var ME = { of:"", id:"" };
 function you(){
-  if (!window.FOLK || !window.DRIVER) return "driver"; var k = M.st + JSON.stringify(DRIVER.me); if (ME.of === k && FOLK.has(ME.id)) return ME.id;
-  var o = DRIVER.dress(M.st), bare = DRIVER.dress("foot", Object.assign({}, DRIVER.me, { hat:"" })), over = o.over; o.hair = bare.hair; o.hat = ""; o.over = function(v, n, far){ (n === "head" ? bare.over : over)(v, n, far); };
+  if (!window.FOLK || !window.DRIVER) return "driver"; var as = BIKES.of(M.st).dress, k = as + JSON.stringify(DRIVER.me); if (ME.of === k && FOLK.has(ME.id)) return ME.id;
+  var o = DRIVER.dress(as), bare = DRIVER.dress("foot", Object.assign({}, DRIVER.me, { hat:"" })), over = o.over; o.hair = bare.hair; o.hat = ""; o.over = function(v, n, far){ (n === "head" ? bare.over : over)(v, n, far); };
   ME = { of:k, id:"folk" + (95900 + (you.n = ((you.n || 0) + 1) % 90)) }; FOLK.add(ME.id, o); FOLK.tidy(ME.id); return ME.id; }
-function lidKind(){ return window.DRIVER ? DRIVER.lid(M.st) : M.sb ? "full" : "open"; }
+function lidKind(){ return window.DRIVER ? DRIVER.lid(BIKES.of(M.st).dress) : M.sb ? "full" : "open"; }
 function ready(){ return !!(window.BIKE_SWAP && window.SHOP_ROOM && SHOP_ROOM.rig); }
 function setup(g, view, all){
   G = g; M = model(); key(); var id = g.c.id, r = CARS.now(), is = function(k){ return all.indexOf(k) >= 0; }; Object.assign(G, { bike:M.st, O:{}, hr:0, hf:0, carX:0, rot:[.4, 1.1], jolt:0, lay:0, lieTurn:0, up:"", upK:0, sag:.014, sag0:.014, lever:0, fall:r.fall || 0, drv:r.drv || "snap", K:null, wheel:S.blownWheel === "f" ? 1 : 0, view:[0, 1.34] });
