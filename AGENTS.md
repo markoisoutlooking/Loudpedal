@@ -28,6 +28,10 @@ cd out && python3 -m http.server 8000    # open http://localhost:8000 at about 8
 - Don't commit `out/` or `dist/`.
 
 ## Who does what
+**Agreed by the owner on December 28, 2026.** The owner's other agent finishes the main game, and the Claude team helps with parts.
+- The other agent: motorcycles, people, the car check, engine swaps and the open to-do list below.
+- The Claude team hands in: the gauges on top, the dash, the driver's seat view, living weather, the feeling of speed, blinkers, icons, and fixes for train hits, race results, power lost by a hurt engine, quarter mile times, repeated warnings, people in the lane, and prizes and prices. Leave these to them. In the list below they are marked "taken".
+
 One agent for one area. Work only in your own files, so two agents never change the same one.
 
 | Area | Files in source/src/ |
@@ -151,7 +155,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - Help on the road, the hospital, the bill, the health page with its X-ray, the memorial and the crash tests in the debug menu are `98u1-health.html` (`HOSPITAL`, `INJURY`). A death takes nothing from the player but costs, down to $1,000: never cars, progress or the save. No blood
 - An engine swap on a motorcycle has its own scene (`96h2b-bike-swap.html`): on stands, bodywork off, the engine out below the superbike's frame or out at the side of the cruiser's. Parts are painted with the bikes' own painter (`BIKES.Sheet`). A job may bring its own hand games as `plan`. Check with `tests/engine-swap.html`
 
-**Just joined, build on them:** the real cars in the rear camera and maps (`99v4-around.html`: one list, `AROUND.list()`), how a run starts (`99v4-starts.html`: five lamps on top of the gauges, red ones go out, green ones mean go when you like; no countdown, nobody with a flag), the dash lamps (`98x0`, `98x0b`, `98x0c`, moved by `98x1`: every icon in the game is one, drawn in code, so a new button gets a lamp too), pulling in (`rollTo()` in `58` drives the car to any door or pump, backs up when it is past, and `canPull()` says from where it is offered), the way from the garage into a career or crew race (`OUT.first()` in `99v1`), the flat tire (`97t1`).
+**Just joined, build on them:** living weather (`WEA` in `36e-weather.js`, drawn by `weaArt` in `61t-px-weather-art.js`). Storms, showers, fog, dust and snow come in, stay a while and clear by themselves. Ask `WEA.rain`, `WEA.wet`, `WEA.pool`, `WEA.snow`, `WEA.fog`, `WEA.wind` and `WEA.gloom` (0 to 1, gloom to 1.6) instead of comparing `S.cond` with "rain" or "storm", and never set `S.cond` alone. `nrain` is rain at night: every table by weather needs it. The feeling of speed (`RUSH` in `61t-px-rush.js`, sounds in `99v5`): blur, shake, seams and wind, all from the real speed. the real cars in the rear camera and maps (`99v4-around.html`: one list, `AROUND.list()`), how a run starts (`99v4-starts.html`: five lamps on top of the gauges, red ones go out, green ones mean go when you like; no countdown, nobody with a flag), the dash lamps (`98x0`, `98x0b`, `98x0c`, moved by `98x1`: every icon in the game is one, drawn in code, so a new button gets a lamp too), pulling in (`rollTo()` in `58` drives the car to any door or pump, backs up when it is past, and `canPull()` says from where it is offered), the way from the garage into a career or crew race (`OUT.first()` in `99v1`), the flat tire (`97t1`).
 
 Before any new content, area 6 makes room.
 
@@ -174,11 +178,11 @@ Area 3, car art, light and damage
 
 Area 4, world, navigation, traffic and weather
 1. Potholes, 4: in Mountain and Desert the steering is bent within 20 seconds. Make them rarer, or let only hard hits bend it.
-2. Traffic lights, 6: in City, "light is red" comes seconds after the start.
+2. Taken. Traffic lights, 6: in City, "light is red" comes seconds after the start.
 3. The guide says "on the left" for the far side of the road, which is the driver's left. Check that a player understands it.
 
 Area 5, garage, shop, tuning and dealer
-1. One quarter mile time per car: the Pico shows 14.3 seconds in Tune and 13.7 at the strip. Use one source for both, as the power number now does. Also show how much power a hurt engine has lost.
+1. Taken. One quarter mile time per car: the Pico shows 14.3 seconds in Tune and 13.7 at the strip. Use one source for both, as the power number now does. Also show how much power a hurt engine has lost.
 2. Car check, 5: with a dead piston it lists 2 faults where the workshop lists 8. Both should show the same list.
 3. Parts store, 5: the owner doesn't like its layout. Only the look of the selected item has changed so far.
 4. Tune, 6: show before and after.
@@ -190,11 +194,11 @@ Area 6, menus, pop-ups, settings and saving
 Area 7, modes, police, career and money
 1. Taxi, 4: it says "pickup in 0 ft" and then nothing happens. That was before the new navigation, so play it first.
 2. Parking, 4: an open street with no bay and no parked cars to fit between.
-3. Circuit Race and Championship, 4: they look the same, and no rival is in sight at 55 to 70 mph.
-4. Money, 4: a near miss pays $180, while the gas truck costs only $45.
+3. Circuit Race and Championship, 4 (their results screen is taken): they look the same, and no rival is in sight at 55 to 70 mph.
+4. Taken. Money, 4: a near miss pays $180, while the gas truck costs only $45.
 5. Autocross, 5: there is no line to follow. Runway, 5: it is bare. Car Meet, 5: the rev game overheats the engine in about 20 seconds.
 6. Not reached by the inspector: Drag Race, Pink Slip, Drift scoring, Fire Truck, Train Crossing, Drawbridge, Road Trip, Kestrel Pass, Rival Crews races, the career and the licenses. Play them and open issues.
 
 Any area: nobody has tried this build on a real phone or listened to its sounds. If you can, open an issue for what you find.
 
-**Ideas the owner hasn't picked yet, so don't build them:** the driver's seat view, living weather.
+**Picked by the owner on December 27:** living weather (in the game now) and the driver's seat view (the Claude team is drawing it).

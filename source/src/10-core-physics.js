@@ -947,7 +947,7 @@ function physicsCore(dt){
   /* oil warms after the coolant, and thick cold oil shows high pressure */
   S.oilTemp = clamp((S.oilTemp ?? 70) + (((S.engineOn ? Math.min(92, S.temp + 9) + S.load*26 + Math.max(0,S.temp-100)*0.7 : typeof engineAmbient === "function" ? engineAmbient() : 24)) - (S.oilTemp ?? 70)) * (1 - Math.exp(-dt/(S.engineOn ? 26 : 110))), -20, 150);
   S.oilPressure = S.engineOn ? clamp((0.85 + S.rpm/1900 + clamp((60 - S.oilTemp)/50, 0, 1.4)*1.5) * (1 - 0.42*wBear) * (window.ENGINE_BUILD && !E.electric ? ENGINE_BUILD.fx().oilP : 1) - Math.max(0,(S.oilTemp||90)-112)*0.028 - Math.max(0,S.temp-112)*0.02 - ((S.oilLevel??1)<0.45?1.25:(S.oilLevel??1)<0.7?0.45:0), 0, 5.8) : 0;
-  S.voltage = clamp((S.battery||12.6) + (S.engineOn && !S.beltBroken ? 1.7 : 0) - (S.cond==="night"||S.cond==="storm"?0.25:0), 9.5, 14.8);
+  S.voltage = clamp((S.battery||12.6) + (S.engineOn && !S.beltBroken ? 1.7 : 0) - (WEA.night() || WEA.gloom > 1.3 ? 0.25 : 0), 9.5, 14.8);
   if (S.engineOn && S.oilPressure < 1.0 && S.rpm > 1600 && Math.random() < dt*0.8)
     say("Oil pressure low! Check the oil in the Garage before it eats a bearing.");
   if (S.engineOn && autoThrottle < 0.08 && S.rpm < E.idle + 500 && (S.tuneMix||100) > 106)

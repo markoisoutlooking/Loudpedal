@@ -51,7 +51,7 @@ function loads(r){
   return L;
 }
 /* amps the alternator can give at these revs, hot ones give less */
-function altMax(r){ var z = size(), E = eng(); if (E.electric) return S.engineOn ? z.alt : 0; if (!S.engineOn || S.beltBroken || S.cranking > 0) return 0; var n = S.rpm * 2.4; return z.alt * clamp(1 - Math.exp(-(n - 900) / 1700), 0, 1) * (1 - .10 * clamp((S.temp - 95) / 25, 0, 1)) * clamp(1.15 - r.alt, 0, 1) * (r.belt > 1 && (S.cond === "rain" || S.cond === "storm") ? .82 : 1); }
+function altMax(r){ var z = size(), E = eng(); if (E.electric) return S.engineOn ? z.alt : 0; if (!S.engineOn || S.beltBroken || S.cranking > 0) return 0; var n = S.rpm * 2.4; return z.alt * clamp(1 - Math.exp(-(n - 900) / 1700), 0, 1) * (1 - .10 * clamp((S.temp - 95) / 25, 0, 1)) * clamp(1.15 - r.alt, 0, 1) * (r.belt > 1 && (WEA.wetHere() > .3) ? .82 : 1); }
 var now = { out:0, use:0, net:0, list:[], cap:0, smart:1 }, belch = 0;
 
 X.sys("electrics", {

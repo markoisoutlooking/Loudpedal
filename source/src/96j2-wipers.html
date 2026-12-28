@@ -53,7 +53,7 @@ function splash(n, kind){
 
 function frame(now){
   requestAnimationFrame(frame); var dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (bc.contains("ui-home") || S.uiPaused) return;
-  var dash = window.DASH && DASH.on() && !bc.contains("cd-clear") || bc.contains("rl-cock"), glass = dash && !onBike(), indoor = ["tunnel", "dyno", "mechanic", "meet"].indexOf(S.mode) >= 0, rain = indoor ? 0 : S.cond === "storm" ? 2 : S.cond === "rain" ? 1 : 0, snow = !indoor && S.cond === "snow", fall = rain || (snow ? .5 : 0), go = S.wipe && power();
+  var dash = window.DASH && DASH.on() && !bc.contains("cd-clear") || bc.contains("rl-cock"), glass = dash && !onBike(), indoor = ["tunnel", "dyno", "mechanic", "meet"].indexOf(S.mode) >= 0, rain = indoor || WEA.rain < .04 ? 0 : WEA.rain * 1.9, snow = !indoor && S.cond === "snow", fall = rain || (snow ? .5 : 0), go = S.wipe && power();
   /* the motor: slow waits between strokes, and a switched-off wiper finishes its stroke and parks */
   if (u > 0 || go && (wait -= dt) <= 0){ var u0 = u; u += dt / (S.wipe === 2 ? .85 : 1.35); if (Math.floor(u0 * 2) !== Math.floor(u * 2) || !u0) dispatchEvent(new CustomEvent("wiper", { detail:{ back:u >= .5, dry:!fall && !drops.length, fast:S.wipe === 2 } })); if (u >= 1){ u = go && S.wipe === 2 ? u - 1 : 0; wait = S.wipe === 2 ? 0 : fall > 1 ? .35 : 1.1; } }
   var show = fall > 0 || drops.length > 0 || glass && (u > 0 || S.wipe > 0); if (show !== bc.contains("glass-on")) bc.toggle("glass-on", show);
