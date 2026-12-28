@@ -2,7 +2,7 @@
    MOTORCYCLES in the list of cars. Saves keep the place in the list, so
    they stand after every car and new ones only ever go below them.
    base = metres between the axles (34), massKg is with the rider on.
-   Their engines are sb4 and vtwin (30). How they look: 61j, how they move: 61i.
+   They leave the factory with sb4 and vtwin (30); mv4, hf4 and mt3 are made for them too. How they look: 61j, how they move: 61i.
    like = the bike it shares its frame points, engine place and helmet with.
    ================================================================ */
 BODIES.push(
@@ -18,16 +18,18 @@ for (const b of BODIES.slice(64)){ b.bike = 1; b.snd = Object.assign({}, BRANDS[
 const onBike = i => { const b = BODIES[i === undefined ? S.bodyIdx : i]; return !!b && !!b.bike; };
 const PARK_AT = () => onBike() ? 24 : -14;             /* the middle of the parking box, in metres from the start: a bike has no reverse, so its box is ahead */
 /* a frame holds an engine made for a motorcycle and nothing else. engineOk (30) asks this, so every shop, menu and save does */
-const BIKE_ENGINES = ["sb4", "vtwin"], engineFits = (id, i) => !onBike(i) || BIKE_ENGINES.includes(id);
+const BIKE_ENGINES = ["sb4", "vtwin", "mv4", "hf4", "mt3"], BIKE_ONLY = ["mv4", "hf4", "mt3"], engineFits = (id, i) => onBike(i) ? BIKE_ENGINES.includes(id) : !BIKE_ONLY.includes(id);
+const whyNoFit = i => onBike(i) ? "That is a car engine. It doesn't fit a motorcycle." : "That is a motorcycle engine. It doesn't fit a car.";
 /* tuning parts and settings of a car: no room for them on a bike, however they got there (rec in 92) */
 const CAR_PARTS = /^(kit|turbo|meth|diff|mounts|drv|brace|aero|cage|cool)$/, CAR_SETTINGS = /^(wing|bal|lock|camber|toe)$/;
 /* what a bike weighs on the road (effMass in 30 asks). massKg has a rider of 75 kg on it. Another engine makes it as much heavier as that engine
    weighs more than its own; lighter parts come off the bike, not off the rider; and a bike's exhaust saves about a third of what a car's does */
 const RIDER_KG = 75, bikeMass = () => { const b = BODIES[S.bodyIdx], kg = id => (ENGINE_FACTS[id] || {}).kg || 0;
-  return RIDER_KG + (b.massKg - RIDER_KG) * (1 - 0.045 * (S.weightStage || 0)) + kg(eng().id) - kg(b.sig) + (S.pipeFit ? S.pipeFit.kg * .3 : 0); };
+  return RIDER_KG + (b.massKg - RIDER_KG) * (1 - 0.045 * (S.weightStage || 0)) + kg(eng().id) - kg(b.sig) + (S.pipeFit ? S.pipeFit.kg : 0); };
 /* a motorcycle's gearbox: a tall first gear, then steps that get closer. mph is the speed at the red line in top gear, set by the chain or belt the builder
    picks for that engine. Used in every bike, by 92b. The gears of a 1000 cc superbike and of a big V-twin with five.
    spin: how much of the weight that turns in the engine is left without a car's flywheel and clutch */
-const BIKE_BOX = { sb4:{ gears:[2.65,2.09,1.73,1.50,1.36,1.26], mph:198, spin:.4 }, vtwin:{ gears:[3.21,2.21,1.57,1.23,1.00], mph:142, spin:.7 } };
+const BIKE_BOX = { sb4:{ gears:[2.65,2.09,1.73,1.50,1.36,1.26], mph:198, spin:.4 }, vtwin:{ gears:[3.21,2.21,1.57,1.23,1.00], mph:142, spin:.7 },
+  mv4:{ gears:[2.78,2.14,1.75,1.52,1.36,1.25], mph:201, spin:.4 }, hf4:{ gears:[2.50,1.92,1.58,1.36,1.19,1.08], mph:200, spin:.42 }, mt3:{ gears:[2.40,1.72,1.36,1.13,.98], mph:210, spin:.5 } };
 /* what is lost between the pistons and the road, in Nm. A chain and six small gears take about a tenth; a car's gearbox, shaft and axle a good deal more */
 const engLoss = (() => { const most = new WeakMap(); return (E, rpm) => { if (!onBike()) return 10 + rpm * .0055 * (E.rub || 1); let m = most.get(E); if (!m) most.set(E, m = Math.max(...E.curve.map(p => p[1]))); return m * (.04 + .07 * rpm / E.redline); }; })();
