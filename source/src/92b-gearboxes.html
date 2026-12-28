@@ -52,6 +52,8 @@ function of(i, id, kind){
   if (id === "ev") return { type:"ev", n:1, s:.1, cut:1, bump:0 }; var key = i + id + kind; if (memo[key]) return memo[key];
   var r = row(i, id), t = kind === "manual" ? "manual" : r[1], n = kind === "manual" ? r[0] : r[2], K = KIND[t], E = ENGINES.find(function(e){ return e.id === id; }) || ENGINES[0], set = (SETS[t] || {})[n], st = (BODIES[i] || {}).style || "", b = { type:t, n:n, s:K.s, cut:K.cut, bump:K.bump, snd:K.snd, whine:K.whine }, few = t === "manual" && n <= 4;
   b.lo = E.ratios[1] * E.finalDrive * (few ? OLD4.lo : K.lo); b.hi = E.ratios[6] * E.finalDrive * (few ? OLD4.hi : t === "manual" && n === 5 ? 1.08 : K.hi); if (HEAVY.test(st)){ b.s *= 1.7; b.snd = "shift_air"; b.heavy = 1; } if (few) b.snd = "shift_iron";
+  /* a motorcycle engine in a car: little pull low down, so a shorter final drive, as real swaps have. The heavier the car, the shorter */
+  if (id === "sb4" && id !== factoryEngine(i)){ var hv = clamp((BODIES[i].massKg || E.mass * BODIES[i].massF) / 800, 1, 2); b.lo *= hv; b.hi *= Math.pow(hv, .57); }
   b.over = [0]; if (set) for (var g = 0; g < n; g++) b.over.push(b.lo * Math.pow(b.hi / b.lo, n > 1 ? Math.log(set[0] / set[g]) / Math.log(set[0] / set[n - 1]) : 0)); return memo[key] = b;
 }
 function cur(){ return of(S.bodyIdx, eng().id, S.auto ? "auto" : "manual"); }

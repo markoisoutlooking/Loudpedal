@@ -123,6 +123,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - The car leaves every place straight in its lane, also when the player steers during the drive out
 - Nothing covers the near lane any more, in any mode. The near side of the road only holds things under 0.9 m, far enough out that their top stays below the wheels in that lane. Anything taller goes on the far side, behind the cars, and so do road works (`SET` and `nearAt` in `99c-stuff.html`)
 - People wait to cross on the far side only, and walk on until their head is below the wheels in the near lane (`OFF` in `99e-people-react.html`, `tests/people-far-side.html`)
+- The superbike engine pulls a car away on light gas. In a car it gets a shorter final drive, set by the car's weight (`of()` in `92b-gearboxes.html`, `tests/auto-launch-dead-piston.html`)
 - A turbo is only blamed on the player after they turn the key
 - The camera stays close and keeps one distance at every speed. The owner tried a wide view and a small step back and wants neither, so don't add a speed zoom. The land is laid out in metres (`PW_TM`, `PW_SM` in `61c-px-scenery.js`), so a place looks the same in every camera and view: keep it that way. What is further ahead shows as signs at the edge. A radius on the road must never go below zero
 - Crash damage shows at the hit, on your car and on everyone else's, and a bent car drives worse until it is mended (`99a1-dents.html`, `61o`, `50a`, `39`). No tire smoke in a crash
@@ -149,8 +150,7 @@ Area 1, driving and physics
 2. A turbo kit adds a lot of power, but the Classic's time to 60 mph hardly changes, because grip holds it back. That is true to life, so tell the player that it needs better tires.
 
 Area 2, engine, gearbox and sound
-1. The superbike engine in the Classic with an automatic gearbox now pulls well at full gas, but at 30% gas it only reaches 15 mph in 20 seconds. Give it shorter gearing.
-2. Cold engine, 6: a newly fitted engine feels weak for its first minute and nothing says why. One short note is enough.
+1. Cold engine, 6: a newly fitted engine feels weak for its first minute and nothing says why. One short note is enough.
 
 Area 3, car art, light and damage
 1. Not tested yet: cars standing on the ground at the gas station, at the auction and in a roll.
