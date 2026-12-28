@@ -5,7 +5,7 @@
 window.UPSCENE = (function(){
 "use strict";
 var U = UPC, T = P3.T, PI = Math.PI, FRONTH = /^(gt|roadster|classic|track|vintage)/;
-var KEYS = ["ecu","air","exh","cams","forged","ign","fuel","cool","kit","turbo","nos","meth","box","clutch","diff","mounts","drv","cal","disc","susp","brace","weight","aero","cage"];
+var KEYS = ["ecu","air","exh","cams","forged","ign","fuel","cool","kit","turbo","meth","box","clutch","diff","mounts","drv","cal","disc","susp","brace","weight","aero","cage"];
 function fits(own){ var F = {}; KEYS.forEach(function(k){ var v = 0; if (own) try{ v = +WORKSHOP.inCar(k) || 0; }catch(e){} F[k] = v; }); return F; }
 function ready(i, o){
   o = o || {}; var own = i === S.bodyIdx && !o.stock, look = o.look || (i === S.bodyIdx ? S.look : LOOKS.lookOf(i)), b = BODIES[i], C = UPCAR.make(i, look, o.more || P3D.real(i)), F = fits(own), e = own ? eng() : ENGINES.find(function(q){ return q.id === (o.engine || b.sig); }) || ENGINES[0]; C.eng = e; C.drive = b.drive; C.mine = own; C.pipe = own ? (EXHAUST.of(S.look, i) || "") : ""; F.old = b.year && b.year < 1990;
