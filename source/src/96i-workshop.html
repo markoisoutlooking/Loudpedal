@@ -129,7 +129,7 @@ function faults(){ return LIST.filter(function(j){ return due(j) && !(j.inner &&
 partHealth = function(){
   var o = LIST.filter(fits).map(function(j){ return { id:j.id, job:true, name:j.name, health:1 - (j.id === "engine" ? S.engDmg / 100 : j.bad()), desc:due(j) ? j.say() + "." : "In good shape.", cost:j.cost(), need:!!(j.need && j.need()), fix:j.fix }; });
   if (S.battery < 11.4){ var b = o.find(function(p){ return p.id === "battery"; }); o.splice(o.indexOf(b), 1); o.unshift({ id:"battery", name:"Battery", health:b.health, desc:S.battery.toFixed(1) + " volts. Too weak to start the engine.", cost:jumpCost(), act:"Jump start", need:true, fix:function(){ S.battery = 12.2; } }); }
-  o.push({ id:"turbo", name:eng().electric ? "Motor" : eng().id === "scv8" ? "Supercharger" : "Turbo", health:clamp(1 - (S.chargeTemp - 45) / 117, .25, 1), desc:"Charge temp " + Math.round(S.chargeTemp) + "°C, boost " + S.boost.toFixed(2) + " bar. Cools by itself." });
+  o.push({ id:"turbo", name:eng().electric ? "Motor" : eng().id === "scv8" ? "Supercharger" : "Turbo", health:clamp(1 - (S.chargeTemp - 45) / 117, .25, 1), desc:"Charge temp " + tempText(S.chargeTemp) + ", boost " + barText(S.boost) + ". Cools by itself." });
   o.push({ id:"fuel", name:eng().electric ? "Charge" : "Fuel", health:S.fuel / 100, desc:eng().electric ? "Charge here or at a charging stop." : "Fill up here or at a gas station.", cost:fuelCost(), act:fuelCost() ? (eng().electric ? "Charge" : "Fill up") : "Free top-up", fix:function(){ if (fuelCost() || S.fuel > 90) S.fuel = 100; else S.fuel = Math.max(S.fuel, 30); } });
   return o;
 };

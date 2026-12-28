@@ -108,9 +108,9 @@ function unit(c, o, th){
 function rod(c, o, th, py){ if (o.rod === null) return; var x = CR * sin(th * RAD), y = CY + CR * cos(th * RAD), a = o.rodA !== undefined ? o.rodA : -Math.atan2(x, py - y); put(c, o.rod || "rod", 0, py, a); }
 
 /* ---------- the whole front ---------- */
-var LAY = { vtwin:[-23, 23], v6:[-30, 30], v6t:[-30, 30], v8:[-45, 45], ttv8:[-45, 45], scv8:[-45, 45], bbv8:[-45, 45], fpv8:[-45, 45], dslv8:[-45, 45], v10:[-42, 42], v12:[-30, 30], w16:[-53, 53, -37, 37], flat4t:[-90, 90], flat6:[-90, 90] };
+var LAY = { vtwin:[-23, 23], mv4:[-36, 36], v6:[-30, 30], v6t:[-30, 30], v8:[-45, 45], ttv8:[-45, 45], scv8:[-45, 45], bbv8:[-45, 45], fpv8:[-45, 45], dslv8:[-45, 45], v10:[-42, 42], v12:[-30, 30], w16:[-53, 53, -37, 37], flat4t:[-90, 90], flat6:[-90, 90] };
 function lay(E){ return LAY[E.id] || [0]; }
-function size(E, v){ if (E.rotors) return v === "row" ? [-190 - 200 * (E.rotors - 1), -190, 190 + 200 * (E.rotors - 1), 190] : [-190, -190, 190, 190]; if (v === "row"){ var n = ROW(E).length; return [-n * 54.3 - 12, -166, n * 54.3 + 12, 323]; } var L = lay(E), b = Math.abs(L[0]); return b === 0 ? [-116, -166, 116, 323] : b > 80 ? [-385, -CY - 120, 385, -CY + 108] : b < 28 ? [-255, -180, 255, 323] : b < 36 ? [-300, -150, 300, 323] : [-345, -84, 345, 323]; }
+function size(E, v){ if (E.rotors) return v === "row" ? [-190 - 200 * (E.rotors - 1), -190, 190 + 200 * (E.rotors - 1), 190] : [-190, -190, 190, 190]; if (v === "row"){ var n = ROW(E).length; return [-n * 54.3 - 12, -166, n * 54.3 + 12, 323]; } var L = lay(E), b = Math.abs(L[0]); return b === 0 ? [-116, -166, 116, 323] : b > 80 ? [-385, -CY - 120, 385, -CY + 108] : b < 28 ? [-255, -180, 255, 323] : b < 36 ? [-300, -150, 300, 323] : b < 40 ? [-322, -130, 322, 323] : [-345, -84, 345, 323]; }
 function front(c, o){
   var E = o.E; if (E.rotors) return rotary(c, o, 0); var L = lay(E), base = o.th, t = o.t || 0, k; c.save(); c.translate(0, -CY);
   var solo = o.solo; put(c, "case", 0, 0); /* oil in the pan */
@@ -123,7 +123,7 @@ function front(c, o){
 
 /* ---------- all cylinders of a bank, from the side ---------- */
 var F4 = [0, 180, 540, 360], F6 = [0, 480, 240, 600, 120, 360], F5 = [0, 144, 576, 288, 432];
-function ROW(E){ switch(E.id){ case "i3t":return [0, 240, 480]; case "i5t":return F5; case "i6":case "i6t":case "dsl":return F6; case "i8":return [0, 180, 450, 630, 270, 90, 540, 360]; case "vtwin":return [0]; case "v6":case "v6t":case "flat6":return [0, 240, 480]; case "v8":case "ttv8":case "scv8":case "bbv8":case "dslv8":return [0, 270, 450, 540]; case "fpv8":return F4; case "v10":return F5; case "v12":return F6; case "w16":return [0, 270, 450, 540, 90, 360, 180, 630]; case "flat4t":return [0, 360]; } return F4; }
+function ROW(E){ switch(E.id){ case "i3t":return [0, 240, 480]; case "i5t":return F5; case "i6":case "i6t":case "dsl":return F6; case "i8":return [0, 180, 450, 630, 270, 90, 540, 360]; case "vtwin":return [0]; case "mt3":return [0, 240, 480]; case "mv4":return [0, 540]; case "v6":case "v6t":case "flat6":return [0, 240, 480]; case "v8":case "ttv8":case "scv8":case "bbv8":case "dslv8":return [0, 270, 450, 540]; case "fpv8":return F4; case "v10":return F5; case "v12":return F6; case "w16":return [0, 270, 450, 540, 90, 360, 180, 630]; case "flat4t":return [0, 360]; } return F4; }
 function row(c, o){
   var E = o.E; if (E.rotors){ for (var r = 0; r < E.rotors; r++) { c.save(); c.translate((r - (E.rotors - 1) / 2) * 400, 0); rotary(c, o, r); c.restore(); } return; }
   var F = ROW(E), n = F.length, W = 108.6, q = o.q, N = o.n || 34, di = E.diesel, bay = di ? "rowbayd" : "rowbay", i, k, t = o.t || 0, x0 = -(n - 1) * W / 2, ths = F.map(function(f){ return mod(o.th - f, 720); });

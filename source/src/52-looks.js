@@ -86,6 +86,7 @@ const LOOKS = (function(){
     if (slot === "hood") return !slab && !M.cage && !/van|kei/.test(BODIES[i].style);
     if (slot === "roof") return !M.box && !M.cage && !M.open && !M.police && !M.taxi;
     if (slot === "wing") return !slab && !M.cage && !M.lifted;
+    if (slot === "pipe" && M.bike) return true;      /* the silencer. Its end is where the bike has it */
     if (slot === "exhaust" || slot === "pipe") return !M.ev && !M.cage && !M.lifted;
     if (slot === "wheel" || slot === "rimFin" || slot === "tyre") return !M.lifted && !M.cage && !M.box;
     if (["front","skirt","fender","rear"].indexOf(slot) >= 0) return !M.cage && !M.lifted && !(M.box && slot !== "front");

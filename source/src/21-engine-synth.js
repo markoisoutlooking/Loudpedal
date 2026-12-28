@@ -126,6 +126,20 @@ function engSynthCore(bankCore, sfxCore, simCore){
       bank:[1,0.92], hdr:[1.45,1.55], pipe:3.7, blow:40, rise:0.42, r1:0.56, r2:0.42, drive:2.3,
       form:[[420,1.3,0.9],[1180,1.8,1.35],[2750,1.7,0.80]], dry:0.50, hp:160, lp:[7400,2700],
       noise:0.22, mech:0.06, cv:0.055, lope:0.03, rasp:0.68, raspHz:2600, steep:0.13, chest:0.72, punch:0.50 },
+    mv4: { redline:13000, idle:1300, air:1.8, /* 72-degree V4 with plain crank pins, order 1-3-2-4: gaps of 252, 288, 72 and 108 degrees */
+      fire:[[0,0],[252,1],[540,0],[612,1]], cyl:[1,0.90,1.07,0.94],
+      bank:[1,0.90], hdr:[1.55,2.05], pipe:4.1, blow:42, rise:0.45, r1:0.56, r2:0.44, drive:2.4,
+      form:[[330,1.3,1.0],[980,1.7,1.3],[2450,1.7,0.80]], dry:0.50, hp:140, lp:[7000,2500],
+      noise:0.24, mech:0.07, cv:0.06, lope:0.05, rasp:0.70, raspHz:2300, steep:0.16, chest:0.80, punch:0.56 },
+    hf4: { redline:11000, idle:1100, air:1.7, fire:[[0,0],[180,1],[360,1],[540,0]], cyl:[1,0.90,1.07,0.93],
+      bank:[1,0.92], hdr:[1.75,1.85], pipe:4.6, blow:43, rise:0.50, r1:0.56, r2:0.44, drive:2.4,
+      form:[[330,1.3,1.0],[930,1.7,1.35],[2250,1.6,0.75]], dry:0.50, hp:135, lp:[6500,2400],
+      noise:0.23, mech:0.05, cv:0.055, lope:0.03, rasp:0.66, raspHz:2150, steep:0.15, chest:0.80, punch:0.54 },
+    mt3: { redline:8500, idle:900, air:1.7, /* three pots of three quarters of a liter each, one beat every 240 degrees */
+      fire:[[0,0],[240,0],[480,0]], cyl:[1,0.88,1.08],
+      bank:[1,0], hdr:[2.5,2.5], pipe:5.6, blow:54, rise:0.75, r1:0.58, r2:0.50, drive:2.6,
+      form:[[190,1.3,1.1],[520,1.6,1.3],[1450,1.5,0.80]], dry:0.50, hp:100, lp:[5400,2000],
+      noise:0.30, mech:0.05, cv:0.075, lope:0.08, rasp:0.66, raspHz:1650, steep:0.20, chest:0.78, punch:0.66 },
     rot4: { redline:9500, idle:1250, air:1.6, /* four rotors: a port snaps open every 90 degrees */
       fire:[[0,0],[90,1],[180,0],[270,1],[360,0],[450,1],[540,0],[630,1]], cyl:[1,0.88,1.05,0.92,0.98,0.90,1.07,0.94],
       bank:[1,0.88], hdr:[1.5,1.7], pipe:4.9, blow:30, rise:0.32, r1:0.60, r2:0.40, drive:3.2,

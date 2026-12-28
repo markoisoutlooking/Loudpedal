@@ -136,7 +136,7 @@ var worn = function(id){ if (id === eng().id) return S.engBlown || S.engDmg > 30
 /* why it can't go in the car, or "" */
 function noFit(e){
   if (!bodyOwned(S.bodyIdx)) return "This is a test drive, so nothing can be fitted.";
-  if (!engineFits(e.id)) return "This is a car engine. It doesn't fit a motorcycle, so keep it for a car or sell it.";
+  if (!engineFits(e.id)) return onBike() ? "This is a car engine. It doesn't fit a motorcycle, so keep it for a car or sell it." : "This is a motorcycle engine. It doesn't fit a car, so keep it for a bike or sell it.";
   if (T.waiting().new_engine === e.id || engineOk(e.id) && !worn(e.id)) return "You already have a good one of these, so this one is for selling."; return ""; }
 function toCar(e, self){
   var no = noFit(e); if (no) return tell(no); var labour = W.labour("engine"); if (!self && S.money < labour){ snd("no"); return tell("You need " + fmtMoney(labour - S.money) + " more."); }

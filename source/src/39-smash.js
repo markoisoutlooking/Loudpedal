@@ -143,12 +143,16 @@ var SMASH = (() => {
     const what = FALLS.what(car) || barrier(), rel = car && isFinite(car.speed) ? Math.abs(v - (car.speed || 0)) : v, dir = Math.sign(S.lat - (car ? car.lat || 0 : 0)) || 1;
     if (window.smFx) smFx.hit(impact, side, false); if (Math.random() > clamp((impact - (v < 5 ? 1.2 : 3)) / (v < 5 ? 3 : 6), 0, 1) * care()) return;
     if (v < 5){ FALLS.start({ kind:"tip", v:Math.max(.4, Math.abs(S.speed)), dir }); return down(v, 1); }
-    const front = !side && lost > 3 && (rel > 7 || lost > v * .3); FALLS.start({ kind:front ? "over" : FALLS.kind({ v, caught:side && v > 16 && Math.random() < .4 }), v, after:Math.abs(S.speed), what:front ? what : "", rel:front ? rel : undefined, dir }); down(v, 1); }
+    const front = !side && lost > 3 && (rel > 7 || lost > v * .3); FALLS.start({ kind:front ? "over" : FALLS.kind({ v, caught:side && v > 16 && Math.random() < .4 }), v, after:Math.abs(S.speed), what:front ? what : "", rel:front ? rel : undefined, dir }); down(front ? Math.max(rel, lost) : v, 1, impact * .86 * (window.SOLID ? SOLID.crush(impact) : 1), car); }
   /* a crash in a car, worked out for whoever sits in it (39a). Bad ones wait until the car stands still */
   function hurt(c){ SEATED.hit(c); if (c.dv < 3 && c.kind !== "roll") return; const r = HARM.take(c); if (!r) return; SEATED.harm(r); if (r.care) S.hurtNow = r; else if (r.inj.length && window.HOSPITAL) HOSPITAL.note(r); }
   /* what every fall does to the bike and the drive */
-  function down(v, counted){
-    const w = S.wreck, tip = w.fall === "tip"; if (!DBG.god){ CARS.hit(w.fall === "over" ? "front" : "side"); S.damage = Math.min(100, S.damage + (tip ? 2 : 6 + clamp(v / 4, 0, 14))); }
+  const bent = v => clamp((v - 3) * 2.3, 6, 90);      /* a bike that runs into something: at 35 mph the fork bends, at 60 it folds back */
+  const struck = car => car && isFinite(car.dist) ? car : S.traffic.concat(S.things).filter(o => !o.gone && isFinite(o.dist) && (o.speed !== undefined || o.kind === "broken") && o.dist > S.distance && o.dist - S.distance < 9 && Math.abs((o.lat || 0) - S.lat) < .45).sort((a, b) => a.dist - b.dist)[0];
+  /* had: what the knock itself already did to the bike, car: what it ran into */
+  function down(v, counted, had, car){
+    const w = S.wreck, tip = w.fall === "tip"; if (!DBG.god){ CARS.hit(w.fall === "over" ? "front" : "side"); S.damage = Math.min(100, S.damage + (tip ? 2 : w.fall === "over" && w.what ? Math.max(6, bent(v - (w.what === "rail" ? v * .35 : 0)) - (had || 0)) : 6 + clamp(v / 4, 0, 14))); }
+    if (w.fall === "over" && /^(car|truck)$/.test(w.what) && window.DENT){ const o = struck(car); if (o) DENT.by(o, (o._was || 0) + clamp((v - 4) * 1.55, 2, 60) * (w.what === "truck" ? .5 : 1)); }
     S.crashes += counted ? 0 : 1; S.burnout = S.launchHold = false; S.hazard = true; S.signal = 0; S.driftChain = 0; if (!tip) S.shake = 1;
     say({ low:"The tire let go!", high:"High side!", over:"Over the bars!", land:"Bad landing!", tip:"It's going over!" }[w.fall], true); if (!tip) play("tyre_chirp", { gain:1.2 }); return true; }
   function wreck(kind, v, dir, counted){
@@ -176,10 +180,10 @@ var SMASH = (() => {
     if (w.kind === "roll"){
       /* it lands on its side, roof, side and wheels: every quarter turn is a blow */
       const q = Math.abs(p.roll) / (Math.PI / 2), n = Math.floor(q + 0.5); w.hop = Math.abs(Math.sin(q * Math.PI / 2)) * 0.30 * (1 - u) * clamp(w.v0 / 30, 0.4, 1.2);
-      if (n > w.beat){ w.beat = n; const f = 1 - u * 0.7; S.shake = Math.max(S.shake, f); audioClunk(0.9 + f * 0.7, "crash"); play("crunch", { gain:f });
+      if (n > w.beat){ w.beat = n; const f = 1 - u * 0.7, hard = clamp(w.v0 / 20, .7, 1.9); S.shake = Math.max(S.shake, f); audioClunk(0.9 + f * 0.7, "crash"); play("crunch", { gain:f });
         if (!DBG.god){ if (!S.headlightOut && Math.random() < 1 - Math.pow(0.4, 1 / (w.turns * 4))) S.headlightOut = true;      /* 6 in 10 rollovers cost a lamp, at the blow that does it */
           if (n % 4 === 2 && S.engineOn && !E.electric){ S.engineOn = false; S.stalled = true; refreshStartUI(); }      /* on its roof the engine dies */
-          CARS.hit(n % 2 ? "side" : "front"); S.damage = Math.min(100, S.damage + 4.4 * f * (S.rollCage ? 0.55 : 1)); if (n % 4 === 2) S.hurtRoof = Math.min(100, (S.hurtRoof || 0) + 34 * f * (S.rollCage ? 0.4 : 1)); } if (window.smFx) smFx.slam(n % 4, f);
+          CARS.hit(n % 2 ? "side" : "front"); S.damage = Math.min(100, S.damage + 4.4 * f * hard * (S.rollCage ? 0.55 : 1)); if (n % 4 === 2) S.hurtRoof = Math.min(100, (S.hurtRoof || 0) + 34 * f * hard * (S.rollCage ? 0.4 : 1)); } if (window.smFx) smFx.slam(n % 4, f);
         if (n % 4 === 0 && !S.flatTire && Math.random() < 0.3){ blow(Math.random() < 0.5 ? "f" : "r", "crash", true); S.latVel = 0; S.yawVel = 0; } }
     } else if (typeof addSkidMark === "function") addSkidMark();
     if (w.t >= w.dur + w.up) settle(w);

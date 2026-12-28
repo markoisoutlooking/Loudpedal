@@ -20,6 +20,14 @@ var leaning = function(c, a){ var s = Math.sin(a), q = Math.cos(a); return funct
 var round = function(g, c, r, n, f, col, at){ for (var i = 0; i < n; i++){ var a = i / n * TAU + (at || 0); g.disc([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r], f, col); } };
 
 /* ---------- the engines, seen from the right ---------- */
+/* the bigger ones share these: a water-cooled row seen from its end (deck, head and cover heights in h, half as deep as w), and a case with the clutch at c and the crank cover at k */
+var BARE = ["#eef2f6","#c0cad3","#8e9aa6","#59636e"], ORANGE = ["#ff9a4d","#e8701c","#9c420c"], BRONZE = ["#e8b765","#b27a2a","#80531a","#4e320f"], cover = function(g, c, r, col, n){ g.disc(c, r, ["#9aa4af","#6d7783","#454d58"]); g.disc(c, r * .94, col); g.ring(c, r * .50, r * .57, ["#8d97a2"]); g.disc(c, r * .16, STEEL); round(g, c, r * .84, n, .007, ["#c9d2da"], .25); };
+var row = function(g, at, h, w, o){ var i, d = o.back || 1, b = h[0];
+  g.poly([at(-.05,-w * .95), at(b,-w * .95), at(b, w * .95), at(-.05, w * .95)], CAST); for (i = 0; i < 4; i++) g.tube(at(b - .02 - i * .024,-w * .86), at(b - .02 - i * .024, w * .86), .006, ["#6a7480"], { plain:1 });
+  g.poly([at(b,-w), at(h[1],-w * .95), at(h[1], w * .95), at(b, w)], STEEL); g.tube(at(b + .002,-w), at(b + .002, w), .007, ["#2b313b"], { plain:1 }); g.tube(at((b + h[1]) / 2,-w * .7), at((b + h[1]) / 2, w * .7), .005, ["#7d8894"], { plain:1 });
+  g.poly([at(h[1],-w * .97), at(h[2] - .014,-w * .86), at(h[2],-w * .55), at(h[2], w * .55), at(h[2] - .014, w * .86), at(h[1], w * .97)], o.cover); g.tube(at(h[1] + .009,-w * .93), at(h[1] + .009, w * .93), .006, ["#14171c"], { plain:1 }); [-.62, 0, .62].forEach(function(v){ g.disc(at(h[1] + .027, w * v), .0085, CHROME); }); g.poly([at(h[2],-.017), at(h[2] + .028,-.015), at(h[2] + .028, .015), at(h[2], .017)], BLACK);
+  g.poly([at(b + .024, d * w), at(b + .066, d * w), at(b + .066, d * (w + .026)), at(b + .024, d * (w + .026))], CAST); g.ring(at(b + .045, d * (w + .028)), .012, .027, HOT);
+  g.poly([at(b + .02,-d * w), at(b + .075,-d * w), at(b + .095,-d * (w + .045)), at(b + .048,-d * (w + .055))], RUB); g.tube(at(b + .05,-d * (w + .052)), at(b + .092,-d * (w + .043)), .009, STEEL); };
 var ENG = {
   /* four in a row across the bike: you look at the end of it. Clutch behind, the row leans forward, cooled by water */
   sb4:function(g){ var at = leaning([.085, .115], .36), i;
@@ -46,10 +54,31 @@ var ENG = {
     g.poly([[-.06,.215],[.06,.215],[.045,.30],[-.045,.30]], CAST); g.disc([0,.255], .034, STEEL); g.disc([0,.255], .018, DARK);      /* carburettor in the V */
     g.poly([[-.18,-.11],[-.185,.055],[-.10,.135],[.0,.155],[.10,.14],[.185,.06],[.185,-.08],[.12,-.15],[-.10,-.15]], CAST, { curve:1 }); g.poly([[-.135,-.055],[-.115,.065],[-.03,.12],[.07,.112],[.145,.045],[.14,-.06],[.06,-.112],[-.07,-.11]], CHROME, { curve:1 });
     g.ring([.065,-.012], .062, .070, ["#6b7683"]); g.disc([.065,-.012], .05, STEEL); round(g, [.065,-.012], .058, 5, .0065, ["#39414c"], .4); g.disc([-.072,.0], .032, STEEL); g.disc([-.072,0], .013, DARK); [[-.12,.05],[-.02,.108],[.08,.10],[.13,.03],[.05,-.10],[-.08,-.095]].forEach(function(p){ g.disc(p, .0075, ["#39414c"]); });
-    g.disc([.155,-.11], .034, BLACK); g.disc([.168,-.112], .026, CHROME); g.tube([-.09,-.148], [.11,-.15], .016, DARK); }
+    g.disc([.155,-.11], .034, BLACK); g.disc([.168,-.112], .026, CHROME); g.tube([-.09,-.148], [.11,-.15], .016, DARK); },
+  /* four in a 72 degree V, two a side: short, narrow, bronze covers. The rear pair breathes out to the back */
+  mv4:function(g){ var F = leaning([.045, .06], .84), R = leaning([.005, .07], -.42), i;
+    g.poly([[-.095,-.15],[.15,-.15],[.13,-.205],[-.07,-.205]], DARK); for (i = 0; i < 5; i++) g.tube([-.06 + i * .042,-.166], [-.052 + i * .04,-.196], .008, ["#11141a"], { plain:1 }); g.disc([.03,-.203], .011, GOLD);
+    g.poly([[-.10,.09],[.0,.24],[.05,.26],[.14,.14],[.10,.05]], CAST); row(g, R, [.155, .235, .28], .088, { cover:BRONZE, back:-1 }); row(g, F, [.155, .235, .28], .088, { cover:BRONZE });
+    g.poly([[-.235,-.05],[-.225,.09],[-.14,.155],[.02,.16],[.14,.12],[.215,.03],[.205,-.09],[.13,-.16],[-.12,-.16]], CAST, { curve:1 }); g.tube([-.23,.03], [.215,-.008], .009, ["#39414c"], { plain:1 }); g.tube([-.225,.038], [.21,0], .005, ["#d8dfe6"], { plain:1 }); for (i = 0; i < 6; i++) g.disc([-.20 + i * .076, .016 - i * .0062], .008, STEEL);
+    g.disc([-.178,.085], .040, STEEL); g.disc([-.178,.085], .026, DARK); cover(g, [-.075,-.03], .112, DARK, 9); cover(g, [.115,-.045], .072, DARK, 6);
+    g.disc([.225,-.095], .034, ORANGE); g.poly([[.165,-.135],[.225,-.125],[.215,-.06],[.17,-.06]], CAST); g.path(g.bez([.05,-.13], [.16,-.20], [.25,-.10], F(.12,.09)), .020, RUB); },
+  /* the biggest four: the 1.0 L grown by half, black cover, a balance shaft in front of the crank */
+  hf4:function(g){ var at = leaning([.085, .12], .40), i;
+    g.poly([[-.125,-.165],[.165,-.165],[.145,-.215],[-.09,-.215]], DARK); for (i = 0; i < 6; i++) g.tube([-.085 + i * .042,-.18], [-.074 + i * .040,-.207], .008, ["#11141a"], { plain:1 }); g.disc([.03,-.213], .012, GOLD);
+    row(g, at, [.125, .222, .285], .108, { cover:BLACK });
+    g.poly([[-.25,-.055],[-.24,.105],[-.145,.178],[.02,.182],[.165,.14],[.25,.035],[.24,-.095],[.155,-.175],[-.13,-.175]], CAST, { curve:1 }); g.tube([-.245,.037], [.25,-.007], .010, ["#39414c"], { plain:1 }); g.tube([-.24,.046], [.245,.002], .005, ["#d8dfe6"], { plain:1 }); for (i = 0; i < 7; i++) g.disc([-.21 + i * .072, .022 - i * .0063], .008, STEEL);
+    g.disc([-.185,.09], .045, STEEL); g.disc([-.185,.09], .03, DARK); cover(g, [-.065,-.038], .126, DARK, 10); cover(g, [.145,-.05], .080, DARK, 6);
+    g.disc([.275,-.085], .036, ORANGE); g.poly([[.205,-.125],[.265,-.115],[.262,-.05],[.21,-.055]], CAST); g.path(g.bez([.06,-.145], [.18,-.21], [.29,-.02], at(.10,.12)), .024, RUB); },
+  /* three big pots, stood up nearly straight, bare metal and chrome. Its oil is in a tank of its own, so the pan is flat */
+  mt3:function(g){ var at = leaning([.06, .13], .14), i;
+    g.poly([[-.15,-.17],[.18,-.17],[.16,-.212],[-.11,-.212]], CAST); for (i = 0; i < 6; i++) g.tube([-.10 + i * .046,-.188], [-.092 + i * .044,-.205], .009, ["#59626e"], { plain:1 }); g.disc([.03,-.21], .012, GOLD);
+    row(g, at, [.175, .285, .355], .118, { cover:CHROME });
+    g.poly([[-.30,-.06],[-.29,.11],[-.18,.19],[.02,.198],[.185,.15],[.265,.04],[.255,-.10],[.17,-.18],[-.16,-.18]], CAST, { curve:1 }); g.tube([-.295,.038], [.265,-.006], .011, ["#4a5460"], { plain:1 }); g.tube([-.29,.048], [.26,.004], .005, ["#f2f6fa"], { plain:1 }); for (i = 0; i < 7; i++) g.disc([-.255 + i * .081, .022 - i * .0064], .009, CHROME);
+    g.disc([-.225,.095], .050, CHROME); g.disc([-.225,.095], .032, DARK); cover(g, [-.085,-.04], .138, BARE, 9); cover(g, [.155,-.052], .086, BARE, 6);
+    g.disc([.292,-.09], .038, ORANGE); g.poly([[.22,-.135],[.282,-.125],[.278,-.055],[.225,-.06]], CAST); g.path(g.bez([.06,-.155], [.19,-.22], [.30,-.02], at(.13,.13)), .025, RUB); }
 };
 /* how far the bottom of each hangs below its crank */
-var DEEP = { sb4:-.262, vtwin:-.158 };
+var DEEP = { sb4:-.262, vtwin:-.158, mv4:-.205, hf4:-.215, mt3:-.212 };
 /* how the engine hangs in it, how high it has to go, and which way it leaves. The bike itself is the one in 61j, painted layer by layer by the names its shapes carry. off: what comes off, and which way it is carried */
 var layer = function(){ var n = arguments; return function(g, P, K){ g.only([].slice.call(n)); if (n[0] === "far") K.far(g, 0); K.body(g, P, 0); g.only(null); }; };
 var BIKE = {
@@ -62,6 +91,13 @@ BIKE.cruiser.other = { sb4:{
   pipes:function(g){ [0, .035].forEach(function(d){ g.path(g.bez([1.045 + d * .4,.565 + d * .3], [1.17 + d,.50], [1.14 + d,.26 - d * .4], [.98,.245 - d * .4]), .040, HOT); }); g.path(g.bez([.99,.24], [.86,.225], [.62,.245], [.44,.225]), .055, CHROME); g.poly([[.48,.28],[.48,.17],[-.26,.13],[-.30,.185],[-.24,.235]], CHROME); g.poly([[-.26,.133],[-.30,.185],[-.24,.222],[-.27,.18]], BLACK, { plain:1 }); g.disc([1.045,.565], .020, STEEL); } } };
 BIKE.sport.other = { vtwin:{
   pipes:function(g){ g.path(g.bez([.965,.655], [1.13,.62], [1.12,.19], [.90,.165]), .046, HOT); g.path(g.bez([.545,.655], [.44,.60], [.42,.27], [.56,.215]), .046, HOT); g.path(g.bez([.95,.162], [.80,.15], [.66,.18], [.49,.23]), .052, ["#d7c6ae","#a58f7b","#776a68","#4a4a58"]); g.poly([[.48,.27],[.52,.19],[.20,.30],[.05,.42],[.08,.52],[.16,.51],[.30,.40]], ["#7a838f","#525b67","#343b46","#1b1f26"]); g.poly([[.05,.42],[.08,.52],[.045,.515],[.02,.43]], STEEL); [[.965,.655],[.545,.655]].forEach(function(p){ g.disc(p, .022, STEEL); }); } } };
+/* the bigger ones have their ports in other places again. p: where the front pipe starts, r: the pipe from the back of a V, a: how far the air cleaners move */
+[["hf4", [1.076,.584], null, [.02,.02]], ["mt3", [1.035,.688], null, [-.06,.05]], ["mv4", [1.071,.467], [.618,.565], null]].forEach(function(o){ var id = o[0], p = o[1], r = o[2], a = o[3], C = BIKE.cruiser.other, four = C.sb4;
+  var back = function(g, to){ g.path(g.bez(r, [r[0] - .12, r[1] - .05], [r[0] - .13, to[1] + .08], to), .042, HOT); g.disc(r, .020, STEEL); };
+  C[id] = { pipes:function(g){ [0, .035].forEach(function(d){ g.path(g.bez([p[0] + d * .4, p[1] + d * .3], [p[0] + .125 + d, p[1] - .055], [1.15 + d,.26 - d * .4], [.98,.245 - d * .4]), id === "mt3" ? .046 : .040, HOT); }); if (r) back(g, [.62,.24]); g.path(g.bez([.99,.24], [.86,.225], [.62,.245], [.44,.225]), .058, CHROME); g.poly([[.48,.28],[.48,.17],[-.26,.13],[-.30,.185],[-.24,.235]], CHROME); g.poly([[-.26,.133],[-.30,.185],[-.24,.222],[-.27,.18]], BLACK, { plain:1 }); g.disc(p, .022, STEEL); },
+    cleaner:a ? function(g){ var m = function(q){ return [q[0] + a[0], q[1] + a[1]]; }; four.cleaner({ poly:function(l, c, x){ g.poly(l.map(m), c, x); }, tube:function(u, v, w, c, x){ g.tube(m(u), m(v), w, c, x); } }); } : function(g){ g.disc([.86,.60], .070, CHROME); g.disc([.86,.60], .052, BLACK); g.disc([.86,.60], .014, STEEL); } };
+  /* a superbike keeps its own silencer; only the way to it is another one */
+  if (id !== "hf4") BIKE.sport.other[id] = { pipes:function(g, P, K){ var q = [p[0] - .045, p[1] + .05]; layer("pipes")(g, P, K); g.path(g.bez(q, [q[0] + .09, q[1] - .02], [1.115, q[1] - .07], [1.085, Math.min(q[1] - .06, .55)]), id === "mt3" ? .046 : .040, HOT); g.disc(q, .022, STEEL); if (r) g.path(g.bez([r[0] - .045, r[1] + .05], [.46,.57], [.42,.30], [.56,.215]), .042, HOT); } }; });
 /* the drive on the far side: tight round both sprockets, or off the front one and hanging from the wheel */
 function drive(g, sb, on, B){ var A = [0, sb ? .325 : .335], R = sb ? .112 : .150, F = [B.eng[0] - (sb ? .165 : .265), B.eng[1] + (sb ? .085 : .005)], r = sb ? .040 : .055, w = sb ? .020 : .026, col = sb ? ["#c9a65a","#7d6a40","#4a4030"] : ["#3a3f49","#1c1f25","#0d0e11"], i, n = 26, P = [];
   g.ring(A, R - .022, R + .004, sb ? STEEL : DARK); for (i = 0; i < 6; i++) g.tube(A, [A[0] + Math.cos(i * 1.047) * R, A[1] + Math.sin(i * 1.047) * R], .012, STEEL);
@@ -93,7 +129,7 @@ function job(from, to){
     var put = function(p, x, y, s, rot, al){ if (!p) return; var z = u / k * (s || 1); c.save(); if (al !== undefined) c.globalAlpha *= al; c.translate(V.x(x), V.y(y)); if (rot) c.rotate(rot); c.scale(z, z); c.imageSmoothingEnabled = true; c.drawImage(p.ink, -p.ox, -p.oy); c.drawImage(p.cv, -p.ox, -p.oy); c.restore(); };
     var bike = function(id){ put(pic(id, k, function(g){ layer(id)(g, P0, KD); }), sh, B.up + sh); }, E = function(id, x, y, s){ if (ENG[id]) return put(pic("eng" + id, k, ENG[id]), x, y, s); c.save(); c.translate(V.x(x), V.y(y + .05)); var z = u * .0052 * (s || 1); c.scale(z, z); PART_ART.item(K, "engine", id, 0); c.restore(); };
     /* on or off: k 0 sits on the bike, 1 is carried out of the picture */
-    var loose = function(id, k1){ if (k1 >= 1) return; var o = B.off[id], z = ease(k1), was = q("in") > 0 ? to : from, x1 = B.other[was], own = x1 && x1[id], p = pic(own ? id + was : id, k, function(g){ if (own) own(g, P0); else layer.apply(null, o.tags)(g, P0, KD); }), lift = Math.sin(Math.min(1, k1 * 2) * Math.PI / 2) * .05; put(p, o.go[0] * z * z + sh, B.up + o.go[1] * z + lift + sh, 1 + z * .12, k1 > 0 ? (o.go[0] > 0 ? 1 : -1) * z * .10 : 0); };
+    var loose = function(id, k1){ if (k1 >= 1) return; var o = B.off[id], z = ease(k1), was = q("in") > 0 ? to : from, x1 = B.other[was], own = x1 && x1[id], p = pic(own ? id + was : id, k, function(g){ if (own) own(g, P0, KD); else layer.apply(null, o.tags)(g, P0, KD); }), lift = Math.sin(Math.min(1, k1 * 2) * Math.PI / 2) * .05; put(p, o.go[0] * z * z + sh, B.up + o.go[1] * z + lift + sh, 1 + z * .12, k1 > 0 ? (o.go[0] > 0 ? 1 : -1) * z * .10 : 0); };
     var state = function(out, inn){ return inn > 0 ? 1 - inn : out; }, back0 = n("back", 0), back1 = n("back", 1), O = q("out"), I = q("in"), low = DEEP[I > 0 ? to : from] || -.21, y0 = B.eng[1] + B.up, x0 = B.eng[0];
     var shade = function(x, w, al){ c.fillStyle = "rgba(4,6,10," + al + ")"; c.beginPath(); c.ellipse(V.x(x), gy + 2, w * u, .035 * u, 0, 0, 7); c.fill(); }; shade(B.mid, .95, .34); [0, KD.B[0]].forEach(function(x){ shade(x, .16, .30); });
     /* the old engine goes down on the jack (or out over the frame tube onto the cart), then rolls away to the left; the new one comes from the right */

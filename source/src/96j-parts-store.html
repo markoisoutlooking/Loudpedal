@@ -72,7 +72,7 @@ function engPrice(id){ return (ENGINE_SHOP[id] || { price:900 }).price; }
 function state(k, n){ return waitsNew(k, n) ? "On your shelf, new" : n === W.inCar(k) ? tired(k, n) ? "In the car, worn" : "In the car" : has(k, n) ? "On your shelf" : fmtMoney(price(k, n)); }
 function buy(k, n){
   if (!bodyOwned(S.bodyIdx)){ tell("This is a test drive. Buy the car first."); return false; }
-  if (k === "engine" && !engineFits(n)){ tell("That is a car engine. It doesn't fit a motorcycle."); return false; }
+  if (k === "engine" && !engineFits(n)){ tell(whyNoFit()); return false; }
   var c = price(k, n); if (!c) return true; if (S.money < c){ snd("no"); tell("You need " + fmtMoney(c - S.money) + " more."); return false; }
   if (k === "engine"){ if (!spendMoney(c, W.choiceName(k, n))) return false; if (has(k, n)) T.waiting().new_engine = n; S.ownedEngines[n] = true; T.waiting().engine = n; buildEnginePicker(); renderShop(); }
   else if (k === "gearbox"){ if (has(k, n)){ if (!spendMoney(c, "a new gearbox")) return false; T.waiting().new_gearbox = n; T.waiting().gearbox = n; } else if (!BOX.stockUp(n)) return false; }
