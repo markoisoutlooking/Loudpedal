@@ -20,6 +20,8 @@ window.SOLID = (function(){
 var U = 4.17, WT = { kei:780, hatch:1150, roadster:1100, rally:1250, jdm:1350, coupe:1400, sedan:1450, taxi:1550, wagon:1550, perfwagon:1700, classic:1650, vintage:1400, supercar:1450, muscle:1700, crossover:1650, minivan:1900, suv:2150, pickup:2100, driftpickup:1600, van:2350, police:1900, luxury:2100, evhatch:1750, lowrider:1800, buggy:800, limo:2700, armored:4200, foodtruck:3900, truck:6800, bus:11500, superbike:275, endurance:288, fighter:272, cruiser:410, bagger:462, chopper:368 };
 var ADD = [], LIS = [], mem = new WeakMap(), API = { U:U, WT:WT, hits:0, deep:0, log:null, off:false }, now = function(){ return S.time || 0; };
 var me = { me:1, k:"you", o:S, quiet:0 }, IN = Math.max, AB = Math.abs;
+/* sheet metal gives way more than in step with the speed: what a hard hit does on top of a knock */
+API.crush = function(imp){ return Math.max(1, Math.min(2.2, imp / 11)); };
 API.add = function(f){ ADD.push(f); }; API.on = function(f){ LIS.push(f); };
 function box(o, k, len, w, m, x){ var b = o._sb || (o._sb = {}); b.o = o; b.k = k; b.hl = len / 2; b.hw = w; b.m = m; b.fixed = 0; b.quiet = 0; b.dead = 0; b.give = 0; if (x) for (var q in x) b[q] = x[q]; return b; }
 Object.defineProperty && ["traffic"].forEach(function(){});
@@ -68,7 +70,7 @@ function ends(a, b, u, s, da, db, r){
   var mine = a.me ? da : db, front = a.me ? s > 0 : s < 0, imp = clamp(mine * 1.6, 0, 38); if (o.quiet){ if (mine > 2.4) S.shake = IN(S.shake, .3); return; }
   if (u < .7) return; var t = now(); if (t - r.at < .3 && u < r.u * .6) return; r.at = t; r.u = u; API.hits++; wake(o, u, 0);
   var walk = u < 2.2; S.shake = IN(S.shake, clamp(imp / 24 + .08, .1, 1)); audioClunk(clamp(.55 + imp / 20, .55, 1.7), walk ? "scrape" : "crash");
-  if (!walk && !DBG.god){ S.crashes++; o.o.hit = o.k === "car" ? true : o.o.hit; CARS.hit(front ? "front" : "rear"); S.damage = Math.min(100, S.damage + imp * (front ? .86 : .6) * tough()); S.hitCar = o.o; if (typeof onCrash === "function") onCrash(imp, false); if (o.k === "car" && u > 6) o.o.hurt = true; }
+  if (!walk && !DBG.god){ S.crashes++; o.o.hit = o.k === "car" ? true : o.o.hit; CARS.hit(front ? "front" : "rear"); S.damage = Math.min(100, S.damage + imp * (front ? .86 : .6) * API.crush(imp) * tough()); S.hitCar = o.o; if (typeof onCrash === "function") onCrash(imp, false); if (o.k === "car" && u > 6) o.o.hurt = true; }
   tell("end", o, u, { front:front, imp:imp }); }
 function sides(a, b, s, r, dt, ka, kb){
   var o = other(a, b), t = now(), du = spd(a) - spd(b), k;

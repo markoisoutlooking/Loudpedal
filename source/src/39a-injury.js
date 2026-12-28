@@ -149,6 +149,12 @@ var HARM = (() => {
       if (had){ had.left = had.all = Math.max(had.left + d * .4, d); had.lv = Math.max(had.lv, i.lv); had.sure = .5; had.seen = 0; } else me.inj.push({ a:i.a, lv:i.lv, left:d, all:d, sure:.45 + .1 * hash(r.seed + i.x), seen:0 }); });
     if (r.inj.length) t.clean = 0; r.care = r.died || r.sev >= 3 ? 1 : 0; save(); return r; }
 
+  /* once the body lies still: which arm or leg it was, and what it hit, follow from the fall that was seen (by: area -> [speed squared, what]).
+     Only the side changes. How bad it is, the chance to live and the bill stay as they were judged */
+  function place(r, by){ if (!r || r.placed || !by) return; r.placed = 1; for (const k of ["arm", "hand", "leg", "foot"]){ const L = k + "L", R = k + "R", l = r.inj.find(i => i.a === L), q = r.inj.find(i => i.a === R), el = (by[L] || [0])[0], er = (by[R] || [0])[0], one = l && q ? (l.x > q.x) !== (el > er) && Math.max(el, er) > Math.min(el, er) * 1.3 && [l, q] : l && er > el * 1.3 ? [l] : q && el > er * 1.3 ? [q] : 0; if (!one) continue;
+      const mine = i => me.inj.find(j => j.a === i.a && !j.seen), M = one.map(mine), free = one.length > 1 || !me.inj.some(j => j.a === (one[0] === l ? R : L)); if (!free || M.some(m => !m)) continue; one.forEach((i, n) => { i.a = M[n].a = i.a === L ? R : L; }); }
+    for (const i of r.inj){ const b = by[i.a]; if (b && SAY[b[1]] && b[0] > 9) i.at = SAY[b[1]]; } save(); }
+
   /* driving heals: a day for every minute and a half on the road */
   let acc = 0;
   function step(dt){
@@ -216,7 +222,7 @@ var HARM = (() => {
     me.gone.push(g); const keep = me.gone.slice(-40), no = me.n + 1; me = fresh(); me.gone = keep; me.n = no; save(); return g; }
 
   unopened();
-  const api = { AREA, HURT, DO, LOSS, FLOOR, DAY, KEEP, SAY, judge, take, odds, chance, blows, gear, ride, harm, help, bill, pay, owe, payDebt, down, can, share, week, hold, WEEK, PARTS, treat, visit, bury, eff, feel, step, pass, save, fix, off, soft, nameOf, sided, kindOf,
+  const api = { AREA, HURT, DO, LOSS, FLOOR, DAY, KEEP, SAY, judge, take, place, odds, chance, blows, gear, ride, harm, help, bill, pay, owe, payDebt, down, can, share, week, hold, WEEK, PARTS, treat, visit, bury, eff, feel, step, pass, save, fix, off, soft, nameOf, sided, kindOf,
     get me(){ return me; }, set me(v){ me = v; }, heal(){ me.inj = []; me.blur = 0; save(); }, wipe(){ wiped = 1; try{ localStorage.removeItem(KEY); }catch(e){} }, fresh };
   return api;
 })();

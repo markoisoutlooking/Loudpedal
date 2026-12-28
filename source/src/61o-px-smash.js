@@ -83,7 +83,7 @@ const smFx = window.smFx = (() => {
     let g = 0; [[0, .46], [1, 0], [2, -.46], [3, 0]].forEach(([e, x]) => { if (!(h[e] > was[e])) return; const X = at + x * len, m = e === 3 ? 22 : h[e] > 2 ? 8 + 5 * h[e] : e === 0 && h[0] === 2 ? 6 : 0; g = Math.max(g, m / 28);
       for (let i = 0; i < m; i++) bit(X + (e === 1 || e === 3 ? rnd(-.9, .9) : rnd(-.2, .2)), e === 3 ? rnd(.8, 1.3) : rnd(.5, 1.0), lat, v * rnd(.5, 1.1) + rnd(-3, 3), rnd(.5, 5), .035, .035, R() < .5 ? "#dcecf4" : "#8fb2c4", { life:7, glass:1 });
       if (h[e] > 1 && e < 3) for (let i = 0; i < 2 * h[e]; i++) bit(X + rnd(-.35, .35), rnd(.15, .95), lat, v * rnd(.5, 1.0) + rnd(-3, 3), rnd(1.5, 5), rnd(.05, .11), rnd(.08, .26), i % 3 ? col : "#23272f", { edge:"#0d0f14", life:16 });
-      if (h[e] > 3 && e !== 1 && e < 3) bit(X, .35, lat, v * .8, rnd(2, 4), .13, rnd(1.0, 1.4), R() < .5 ? "#23272f" : col, { edge:"#0d0f14", life:20 }); });
+      if (h[e] > 3 && e !== 1 && e < 3) bit(X, len < 3 ? .6 : .35, lat, v * .8, rnd(2, 4), len < 3 ? .16 : .13, len < 3 ? rnd(.3, .45) : rnd(1.0, 1.4), R() < .5 ? "#23272f" : col, { edge:"#0d0f14", life:20 }); });
     if (h[4] & 1 && !(was[4] & 1) && !(h[0] > was[0])){ g = Math.max(g, .4); for (let i = 0; i < 8; i++) bit(at + len * .46, rnd(.5, .8), lat, v * rnd(.5, 1.1) + rnd(-2, 2), rnd(.5, 4), .035, .035, "#dcecf4", { life:7, glass:1 }); }
     if (g && window.sfx) sfx("glass", { gain:clamp(g, .3, 1) * clamp(1.15 - Math.abs(at - S.distance) / 70, 0, 1), delay:.03 }); }
   let seen = null, steam = 0, cost = 14, paid = 0;      /* cost: milliseconds a quick picture of the car takes on this phone */
