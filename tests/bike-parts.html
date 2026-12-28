@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Only motorcycle engines and parts on a motorcycle</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const tune = (eng, more) => Object.assign({ own:{ ecu:2, kit:2, turbo:2, cage:1 }, fit:{ ecu:2, kit:2, turbo:2, cage:1 }, tires:{ street:1 }, tire:"street", set:{}, eng, hp:336 }, more);
+const save = JSON.stringify({ v:1, eng:0, body:64, auto:false, units:"mph", sound:true, mode:"drive", cond:"day", records:{}, snd:{}, s:{ money:68427, engFactory:true, engSecond:true, ownedEngines:{ i4t:true, dsl:true, v8:true }, ownedBodies:{ 0:true, 64:true, 65:true },
+  carTune:{ 0:{ own:{}, fit:{}, tires:{ street:1 }, tire:"street", set:{}, eng:"i4t" }, 64:tune("i4t", { wait:{ engine:"v8", new_engine:"v8", turbo:2 } }), 65:tune("v8") }, carCond:{ 64:{ eng:"i4t", engDmg:4, wPiston:4 } },
+  engYard:{ sale:[], mine:[], next:0, n:0, put:{ id:"i4t", car:64, c:{ wPiston:7, engDmg:7 } } }, engUsed:{} } });
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.BOXES && !!window.FOLK"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    /* the shops bring their pictures the first time they open */
+    for (const [open, id] of [["PARTS_STORE.open('engine')", "uiStore"], ["USED_ENGINES.open()", "uiYard"], ["WORKSHOP.open('fit','engine')", "uiWorkshop"]]){ run(open); for (let i = 0; i < 200 && !run("document.getElementById('" + id + "').classList.contains('open')"); i++) await new Promise(done => setTimeout(done, 50)); }
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }, carPart = /^(kit|turbo|meth|diff|mounts|drv|brace|aero|cage|cool)$/; say = () => {};
+      const RR = 64, CRUISER = 65, bikes = [RR, CRUISER], fit = ["sb4", "vtwin"], own = i => BODIES[i].sig, all = ENGINES.map(e => e.id), at = id => ENGINES.findIndex(e => e.id === id);
+      /* the save below: a car engine and car parts in both bikes, loaded with the superbike parked in front */
+      ok(S.bodyIdx === RR && eng().id === "sb4", "An old save keeps the " + eng().name + " in the " + BODIES[S.bodyIdx].name);
+      const same = __tune.power().pp; ok(same > 160 && same < 225 && !eng().turbo, "The superbike from an old save makes " + same + " hp");
+      ok(["i4t", "v8", "dsl"].every(id => S.ownedEngines[id]), "An engine taken out of a bike is no longer yours");
+      ok(!WORKSHOP.waits().some(j => j.kind === "engine" || /kit|turbo|cage/.test(j.kind)), "A car engine from an old save still waits to go in the bike");
+      const clean = i => { const t = __tune.rec(i); return !Object.keys(t.fit).concat(Object.keys(t.own)).some(p => carPart.test(p)); };
+      ok(clean(RR) && clean(CRUISER) && S.turboSize === 1 && !S.rollCage, "Car parts from an old save are still on a bike");
+      ok(__tune.rec(RR).fit.ecu === 2, "A part that does fit is gone from the bike");
+      equipBody(CRUISER, true); ok(eng().id === "vtwin", "An old save keeps the " + eng().name + " in the cruiser");
+      USED_ENGINES.truck(); ok(!S.engYard.put && S.engUsed.i4t && S.engUsed.i4t.c.wPiston === 7, "A used engine that waited for a bike is lost");
+
+      ENGINES.forEach(e => { S.ownedEngines[e.id] = true; }); S.money = 1e7; S.license = { B:false, A:false, S:false }; S.engUsed = {};
+      for (const i of bikes){ const n = BODIES[i].name, put = id => ok(fit.includes(eng().id), id + " got into the " + n + " " + route); let route = "";
+        for (const id of all){ const good = fit.includes(id); equipBody(i, true); selectEngine(at(own(i)));
+          route = "directly"; selectEngine(at(id)); put(id); ok(!good || eng().id === id, id + " no longer goes in the " + n); selectEngine(at(own(i)));
+          route = "from the shelf"; WORKSHOP.open("fit", "engine", id); ok(WORKSHOP.yours("engine").every(q => fit.includes(q)), "Fit parts offers a car engine for the " + n); WORKSHOP.fitNow("engine", id); document.getElementById("wClose").click(); put(id); selectEngine(at(own(i))); document.getElementById("wClose").click(); WORKSHOP.refresh();
+          route = "from a job that waited"; __tune.waiting().engine = id; __tune.waiting().new_engine = id; ok(good || !WORKSHOP.waits().length, id + " waits to go in the " + n); __tune.now().wait = {};
+          route = "from the store"; PARTS_STORE.open("engine", id); ok(good || PARTS_STORE.at[2] !== id, "The store shows " + id + " for the " + n); const cash = S.money; delete S.ownedEngines[id]; ok(good || PARTS_STORE.buy("engine", id) === false && S.money === cash, "The store sells " + id + " for the " + n); S.ownedEngines[id] = true; __tune.now().wait = {}; PARTS_STORE.close(true);
+          if (!ENGINES[at(id)].electric && !good){ route = "from the used engine yard"; const Y = S.engYard, e = Object.assign({}, Y.sale[0], { id:id, n:9000 }); Y.mine = [e]; ok(USED_ENGINES.noFit(e), "The yard fits " + id + " in the " + n); USED_ENGINES.toCar(e, false); USED_ENGINES.toCar(e, true); put(id); ok(Y.mine[0] === e, "The yard lost the " + id); Y.mine = []; }
+          route = "from the saved record"; __tune.now().eng = id; equipBody(0, true); __tune.rec(i).eng = id; equipBody(i, true); put(id);
+          route = "with a change of car"; equipBody(0, true); selectEngine(at(id)); ok(eng().id === id, id + " no longer goes in a car"); equipBody(i, true); ok(good || eng().id === own(i), "The " + n + " doesn't get its own engine back after a car with " + id); equipBody(0, true); ok(eng().id === id, "The car lost its " + id + " while you rode the " + n); }
+        equipBody(i, true); const list = [...document.querySelectorAll("#enginePicker [data-eng]")].map(b => ENGINES[+b.dataset.eng].id); ok(list.length === 2 && list.every(id => fit.includes(id)), "The engine list on Home offers " + list.join(", ") + " for the " + n);
+        /* parts of a car, by every hand that gives them out */
+        for (const p of Object.keys(__tune.PARTS).filter(p => carPart.test(p))){ ok(!__tune.useful(p), "The store has a " + p + " for the " + n); __tune.buy(p, 1); __tune.fit(p, 1); }
+        ok(clean(i), "A car part was bought for the " + n); S.turboSize = 2; S.rollCage = S.methKit = S.intercooler = true; __tune.sync(); ok(clean(i) && S.turboSize === 1 && !S.rollCage && !S.methKit, "A prize put a car part on the " + n);
+        const flat = __tune.stats().lat; ["wing", "camber", "toe", "bal", "lock"].forEach(k => { ok(!__tune.usefulSet(k, __tune.now()), "Tune shows " + k + " for the " + n); __tune.set(k, 99); }); ok(Math.abs(__tune.stats().lat - flat) < 1e-9, "A car setting changes how the " + n + " corners"); __tune.now().set = {};
+        ok(trunkN("spare") === 0, "The " + n + " carries a spare tire"); }
+      document.getElementById("dbgUnlockAll").click(); document.getElementById("dbgMaxTune").click(); ok(clean(CRUISER) && fit.includes(eng().id) && S.turboSize === 1, "The debug menu puts car parts on a bike");
+      equipBody(0, true); document.getElementById("dbgMaxTune").click(); ok(__tune.now().fit.cage === 1 && trunkN("spare") >= 1, "A car can no longer take car parts"); ok(document.querySelectorAll("#enginePicker [data-eng]").length === ENGINES.length, "A car no longer sees every engine");
+      return bad;
+    })()`);
+    show(bad.length ? "FAIL: " + bad.length + " faults. " + bad.slice(0, 12).join("; ") : "PASS: neither bike takes a car engine or a car part by any way in, an old save gets the bike's own engine back and keeps the other one, and cars take what they took");
+  } catch (error) { show("FAIL: " + error.message); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:k=>k==="carsim.save.v1"?' + JSON.stringify(save).replace(/</g, "\\u003c") + ':null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>
