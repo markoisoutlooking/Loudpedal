@@ -54,6 +54,7 @@ function of(i, id, kind){
   b.lo = E.ratios[1] * E.finalDrive * (few ? OLD4.lo : K.lo); b.hi = E.ratios[6] * E.finalDrive * (few ? OLD4.hi : t === "manual" && n === 5 ? 1.08 : K.hi); if (HEAVY.test(st)){ b.s *= 1.7; b.snd = "shift_air"; b.heavy = 1; } if (few) b.snd = "shift_iron";
   /* a motorcycle engine in a car: little pull low down, so a shorter final drive, as real swaps have. The heavier the car, the shorter */
   if (id === "sb4" && id !== factoryEngine(i)){ var hv = clamp((BODIES[i].massKg || E.mass * BODIES[i].massF) / 800, 1, 2); b.lo *= hv; b.hi *= Math.pow(hv, .57); }
+  var own = onBike(i) && BIKE_BOX[id]; if (own){ b.n = own.gears.length; b.hi = E.redline * Math.PI / 30 * WHEEL_R / (own.mph * .44704); b.lo = b.hi * own.gears[0] / own.gears[b.n - 1]; b.over = [0].concat(own.gears.map(function(q){ return b.hi * q / own.gears[b.n - 1]; })); return memo[key] = b; }
   b.over = [0]; if (set) for (var g = 0; g < n; g++) b.over.push(b.lo * Math.pow(b.hi / b.lo, n > 1 ? Math.log(set[0] / set[g]) / Math.log(set[0] / set[n - 1]) : 0)); return memo[key] = b;
 }
 function cur(){ return of(S.bodyIdx, eng().id, S.auto ? "auto" : "manual"); }

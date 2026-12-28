@@ -699,9 +699,9 @@ function physics(dt){
       }
   }
 
-  /* parking: reverse into the box behind-right of start */
+  /* parking: a car reverses into the box behind it on the right, a bike rides into one ahead */
   if (S.mode === "parking" && !S.parkDone){
-    const inBox = S.distance < -9 && S.distance > -19 && S.lat > 0.45 && S.lat < 1.25;
+    const inBox = Math.abs(S.distance - PARK_AT()) < 5 && S.lat > 0.45 && S.lat < 1.25;
     if (inBox && speedAbs < 0.25){
       S.parkHold += dt;
       if (S.parkHold > 1.6){
@@ -791,7 +791,7 @@ function updateObjective(force){
     ? "Delivery · " + roadFar(S.deliveryLeft) + " to go · " + S.deliveryTime.toFixed(0) + " s · package " + Math.max(0, Math.round(100 - (S.damage - S.deliveryDamage0)*2)) + "%"
     : "Delivered! Restart for another package";
   else if (S.mode === "parking") text = S.parkDone ? "Parked! Restart to go again"
-    : (S.parkHold > 0 ? "Hold still" : "Reverse into the green box") + (S.parkHold > 0 ? " · " + S.parkHold.toFixed(1) + " s" : "");
+    : (S.parkHold > 0 ? "Hold still" : (PARK_AT() < 0 ? "Reverse" : "Ride") + " into the green box") + (S.parkHold > 0 ? " · " + S.parkHold.toFixed(1) + " s" : "");
   else if (S.mode === "freeroam") text = "Free roam · jumps " + S.jumps + "";
   else if (S.mode === "dyno") text = "Dyno";
   else if (S.mode === "city") text = "City · near misses " + S.nearMiss;
