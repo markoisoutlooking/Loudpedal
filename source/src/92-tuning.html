@@ -170,8 +170,8 @@ function fitTune(t){
   var bk = onBike() ? BIKE_ROOM[eng().id] || 1 : 0, add = function(p, car, bike){ return bk ? L(p, bike) * bk : L(p, car); }, times = function(p, car, bike){ return bk ? 1 + L(p, bike) * bk : L(p, car); };
   var e = { air:add("air", [0, .022, .045], [0, .010, .018]), exh:add("exh", [0, .025, .05], [0, .024, .046]), cam:add("cams", [0, .07, .14], [0, .030, .055]), camMid:.55 + V("cam") * .012, red:L("forged", [1, 1.04, 1.08]) * V("rev") / 100, kit:f.kit || 0 };
   e.key = [e.air, e.exh, e.cam, e.cam ? e.camMid.toFixed(3) : 0, e.red.toFixed(3), e.kit].join("|"); S.engFit = e.key === "0|0|0|0|1.000|0" ? null : e;
-  M.power = times("ecu", [1, 1.07, 1.15, 1.26], [0, .020, .040, .060]) * (bk && S.e85 ? (1 + .020 * bk) / 1.055 : 1);      /* 1.055 is what this fuel gives a car, in 30 */ M.vmax = Math.max(L("ecu", [92, 98, 106, 116]), (BODIES[S.bodyIdx] || {}).tier === "Exotic" ? 118 : 0);      /* the factory limiter; the fastest cars leave without one */
-  M.inertia = L("clutch", [1, 0.84, 0.68]); M.clutch = L("clutch", [1, 0.55, 0.25]);
+  M.power = times("ecu", [1, 1.07, 1.15, 1.26], [0, .020, .040, .060]) * (bk && S.e85 ? (1 + .020 * bk) / 1.055 : 1);      /* 1.055 is what this fuel gives a car, in 30 */ M.vmax = Math.max(L("ecu", [92, 98, 106, 116]), (BODIES[S.bodyIdx] || {}).tier === "Exotic" ? 118 : bk ? 116 : 0);      /* the factory limiter; the fastest cars leave without one */
+  M.inertia = L("clutch", [1, 0.84, 0.68]) * (bk ? (BIKE_BOX[eng().id] || {}).spin || 1 : 1); M.clutch = L("clutch", [1, 0.55, 0.25]);
   M.shift = L("box", [1, 0.78, 0.58, 0.38]);
   M.brake = L("cal", [1, 1.07, 1.14, 1.21]) * L("pads", [1, 1.06, 1.13]) * L("disc", [1, 1.02, 1.05, 1.07]); M.fade = L("pads", [0, 90, 210]) + L("disc", [0, 25, 60, 190]) + L("cal", [0, 10, 25, 40]);
   M.discMass = L("disc", [1, 1.18, 1.5, 1.12]); M.brakeAir = L("disc", [1, 1.2, 1.3, 1.45]) * (f.duct ? 1.9 : 1); M.feel = L("cal", [0, .03, .055, .08]) + L("pads", [0, .01, .02]); M.racePads = f.pads === 2; M.bias = b * .13;
@@ -319,7 +319,7 @@ function stats(t){
       if (wait > 0) wait -= dt;
       else {
         if (g < top && since > 0.75 && (wr > E.redline - 250 || spent)){ g++; wait = 0.30 * S.mod.shift * slow; since = 0; }
-        else F = Math.max(0, pullAt(E, rpm, boost) - 10 - rpm * 0.0055 * (E.rub || 1)) * R / WHEEL_R;
+        else F = Math.max(0, pullAt(E, rpm, boost) - engLoss(E, rpm)) * R / WHEEL_R;
       }
       if (E.turbo){                                       /* same lag and heat soak as physicsCore */
         var T = E.turbo, sz = S.turboSize, flow = clamp(rpm / E.redline, 0, 1.1) * (0.45 + load * 0.75);
