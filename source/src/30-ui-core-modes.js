@@ -680,6 +680,7 @@ function loop(now){
   lastT = now;
   frame++;
   if (typeof pollGamepad === "function") pollGamepad();
+  if (S.uiPaused || S.photoMode) S.shake = 0;      /* the physics fades a shake out, and it stands still here: the start screen kept shaking after a crash */
   if (S.uiPaused){ simAcc = 0; simPrev = simCurr = null;
     drawRoad(); if ((frame % 4) === 0) refreshHUD(); return; }
   if (S.photoMode){ simAcc = 0; simPrev = simCurr = null;
