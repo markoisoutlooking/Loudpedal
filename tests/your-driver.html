@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Your driver checks</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const result = document.getElementById("result");
+const assert = (v, t) => { if (!v) throw new Error(t); };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), wait = ms => new Promise(done => setTimeout(done, ms));
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){ await wait(50); try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.FOLK && !!window.DRIVER_ROOM"); } catch (error) {} }
+    assert(ready, "The game did not finish loading");
+    run("window.LPK && LPK.fetch('people')"); let painted = false; for (let i = 0; i < 100 && !painted; i++){ await wait(50); painted = run("!!DRIVER.id('foot')"); }
+    assert(painted, "The person's pictures did not load");
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v) bad.push(t); }, KEY = "carsim.driver.v1", others = () => Object.keys(__store).filter(k => k !== KEY).sort().map(k => k + "=" + __store[k]).join();
+      /* a save from before has no person in it: it gets the usual one, and what it held stays as it was */
+      ok(!(KEY in __store), "Opening the game writes a driver nobody chose"); ok(DRIVER.me.hair === "crop" && DRIVER.me.top === "bomber" && DRIVER.me.lid.c, "An old save has no usual driver");
+      ok(__store["carsim.money.test"] === "41", "The driver touched something else in the save");
+      const before = others(), was = DRIVER.rev; DRIVER.set({ f:1, skin:"deep", hair:"long", hc:"red", top:"hoodie", c1:"#2f6db3", lid:{ car:"race", c:"#e8b62c" } });
+      ok(others() === before, "Changing the driver changes something else in the save"); ok(DRIVER.rev > was, "A change is not seen");
+      const kept = JSON.parse(__store[KEY]); ok(JSON.stringify(DRIVER.fill(kept)) === JSON.stringify(DRIVER.me) && kept.top === "hoodie" && kept.lid.c === "#e8b62c" && kept.lid.cruiser === DRIVER.me.lid.cruiser, "The driver doesn't come back from the save as they were");
+      ok(JSON.stringify(DRIVER.fill({ hair:7, lid:"x", nobody:1 })) === JSON.stringify(DRIVER.fill(null)), "A broken save gives a broken driver");
+
+      /* the same person at the wheel of every car, seen from the side and turned */
+      const cv = document.createElement("canvas"); cv.width = 340; cv.height = 260; const g = cv.getContext("2d", { willReadFrequently:true });
+      const seen = []; const piece = FOLK.piece; let who = null; FOLK.piece = function(c, id){ if (who) who.add(id); return piece.apply(this, arguments); };
+      const pic = (b, o) => { const a = pxSolidAsk(b.style, "#c8502a", 200, Object.assign({ px:1 }, o)), q = P3.render(a.s, a.color, a.L, a.o); return [a, q]; };
+      S.mode = "drive"; const cars = BODIES.filter((b, i) => !onBike(i)); let n = 0;
+      for (const b of cars){ const [a, q] = pic(b, { driver:true }); if (!q.cabin){ bad.push((b.name || b.style) + " has no seat you can see into"); continue; }
+        g.clearRect(0, 0, 340, 260); const px = 40, py = 20; who = new Set(); DRV.draw(g, q, a.s, px, py, true); const d = g.getImageData(0, 0, 340, 260).data; let m = 0; for (let j = 3; j < d.length; j += 4) if (d[j] > 30) m++;
+        ok(m > 14, (b.name || b.style) + " has nobody at the wheel (" + m + ")"); ok(who.size === 1 && who.has(DRIVER.id("car")), (b.name || b.style) + " has somebody else at the wheel"); who = null; n++;
+        /* the hair is under the roof and the chin above the door, also in the lowest car */
+        { const p = DRV.seat(a.s), c = a.s.cab; if (!p.open && c) ok(p.top <= P3.lerpT(c.roof, Math.min(p.x + 40, c.ws)) + 6 && p.top - .23 * p.U > c.belt - 6, (b.name || b.style) + " hides the driver's face behind the door"); } }
+      ok(n === cars.length, "Not every car was looked at");
+      { const [a, q] = pic(cars[0], {}); ok(!q.cabin, "A car nobody asked a driver for gets one"); }
+
+      /* on both bikes: the helmet and the leathers are the person's own */
+      for (const i of [BODIES.findIndex(b => b.style === "superbike"), BODIES.findIndex(b => b.style === "cruiser")]){ const b = BODIES[i], ink = () => { g.clearRect(0, 0, 340, 260); pxCar(g, 60, 250, 200, b.style, "#c8502a", { time:1, lenM:2, rider:true, speed:0 }); return g.getImageData(0, 0, 340, 260).data; };
+        const one = ink(); DRIVER.set({ lid:{ c:"#2f6db3" }, c1:"#3f8a5a", ride:{ c1:"#eceef1" } }); const two = ink(); let m = 0; for (let j = 0; j < one.length; j += 4) if (Math.abs(one[j] - two[j]) + Math.abs(one[j+1] - two[j+1]) > 40) m++; ok(m > 400, b.name + " has a rider of its own (" + m + ")"); DRIVER.set({ lid:{ c:"#e8b62c" }, c1:"#2f6db3", ride:{ c1:DRIVER.fill(null).ride.c1 } }); }
+
+      /* on foot too, and the helmet goes on where it should */
+      who = new Set(); const q = SHOP_ROOM.rig([-.2, 50], 0, 0); q.who = "driver"; q.fN = [-2.8, 4, 0]; q.fF = [5.4, 4, 0]; q.near = [-1, 47.6]; q.far = [7, 47.8]; SHOP_ROOM.body(g, 100, 200, 1.5, 1, q); ok(who.has(DRIVER.id("foot")) || !who.size, "Somebody else walks for you"); who = null; FOLK.piece = piece;
+      const mode = S.mode; S.mode = "drive"; ok(DRIVER.now() === "car", "A helmet on an ordinary drive"); S.mode = "drag"; ok(DRIVER.now() === "race", "No helmet in a race"); DRIVER.set({ lid:{ car:"always" } }); ok(DRIVER.lid("car"), "The helmet doesn't stay on"); DRIVER.set({ lid:{ car:"never" } }); ok(!DRIVER.lid("race"), "The helmet can't stay off"); ok(DRIVER.lid("superbike"), "A superbike without a helmet"); ok(DRIVER.lid("cruiser"), "A cruiser without a helmet"); S.mode = mode;
+
+      /* nobody else on the road is you */
+      let calls = 0; const draw = DRV.draw; DRV.draw = function(){ calls++; }; const i = BODIES.findIndex(b => b.style === "sedan"); S.ownedBodies[i] = true; equipBody(i, true); S.mode = "drive"; resetMode(false); document.body.classList.remove("ui-home"); Object.assign(S, { engineOn:true, speed:12, uiPaused:false, wreck:null }); requestGear(2);
+      let most = 0, others2 = 0; window.requestAnimationFrame = () => 0; for (let k = 0; k < 240; k++){ for (let z = 0; z < 4; z++) physics(1 / 60); calls = 0; if (k % 8 === 0){ drawPixelRoad(); most = Math.max(most, calls); others2 = Math.max(others2, S.traffic.length); } }
+      DRV.draw = draw; ok(others2 > 0, "No traffic came"); ok(most === 1, most ? "Other cars have you at the wheel (" + most + ")" : "Nobody drives your car on the road");
+      return bad; })()`);
+    assert(!bad.length, bad.slice(0, 8).join("; "));
+    /* the screen: every page opens and every card gets its picture */
+    run("window.LPK && LPK.need('uiDriver').then(() => { window.__room = 1; })"); for (let i = 0; i < 200 && !run("window.__room"); i++) await wait(50); run("DRIVER_ROOM.open()"); for (let i = 0; i < 100 && !run("document.getElementById('uiDriver').classList.contains('open')"); i++) await wait(50);
+    assert(run("document.getElementById('uiDriver').classList.contains('open')"), "The driver screen doesn't open");
+    for (const name of run("DRIVER_ROOM.pages.map(p => p[0]).join()").split(",")){ run("DRIVER_ROOM.go('" + name + "')"); assert(run("document.querySelectorAll('#dvPanel button').length") > 10, "The page " + name + " is empty"); assert(run("document.querySelectorAll('#dvPanel button[aria-pressed=true]').length") >= 2, "The page " + name + " doesn't show what is on"); }
+    const card = "[...document.querySelectorAll('#dvPanel .g-card')].find(b => /^Cap/.test(b.textContent))"; run("DRIVER_ROOM.go('hair')"); run(card + ".click()"); assert(run("DRIVER.me.hat") === "cap", "A tap on a card changes nothing"); run("DRIVER_ROOM.close()"); assert(!run("document.getElementById('uiDriver').classList.contains('open')"), "The driver screen doesn't close");
+    result.textContent = "PASS: one driver of your own sits in all " + run("BODIES.filter((b, i) => !onBike(i)).length") + " cars, rides both motorcycles and walks, is saved, and nobody else is them";
+  } catch (error) { result.textContent = "FAIL: " + error.message; }
+});
+fetch(gameSrc, { cache:"no-store" }).then(r => { if (!r.ok) throw new Error("Could not load the game"); return r.text(); }).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>window.__store={"carsim.money.test":"41"};Object.defineProperty(window,"localStorage",{value:{getItem:k=>k in __store?__store[k]:null,setItem:(k,v)=>{__store[k]=String(v)},removeItem:k=>{delete __store[k]}}});window.requestAnimationFrame = () => 0;<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => { result.textContent = "FAIL: " + error.message; });
+</script>

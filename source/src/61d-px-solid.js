@@ -100,8 +100,9 @@ function* slices(s, color, L, o){
       const gx = clampN((uz*vy-uy*vz)/de, -9, 9), gy = clampN((ux*vz-uz*vx)/de, -9, 9), st = SS/k; let m = 0; for (const [ax, ay] of [[1,0],[-1,0],[0,1],[0,-1]]){ if (!D[j + (ay*w+ax)*4 + 3]){ m = Math.max(m, .78); continue; } const z = Z[i + (ay*W+ax)*SS]; if (z < Z0) continue; if (Z[i] + (gx*ax - gy*ay)*st - z > lim) m = Math.max(m, .62); }
       if (m){ D[j] += (9-D[j])*m; D[j+1] += (10-D[j+1])*m; D[j+2] += (15-D[j+2])*m; } } } }
   c.putImageData(im, 0, 0); const px = L / 1000, at = (x, y, z) => { const q = V.p(x, y, z); return [ox/SS + q[0]*px, oy/SS - q[1]*px]; };
+  const cabin = o.cabin && s.id && typeof DRV !== "undefined" ? yield* DRV.mask(s, V, o, { ID, Z, W, H, SS, w, h, at, shade }) : null;      /* where you can see who drives (61t) */
   const open = o.open && wheelsOpen(s, V, o, st, { M, ID, Z, B1, B2, D, w, h, W, H, SS, k, px, at });
-  return { cv, at, open, k:px, sq:V.ca, slope:V.res, wheels:s.ax.map(a => at(a, p3R(s, a), T(s,"hw",a) - 8 + (s.wz || 0) + p3Poke(s, o.kit)).concat(V.size(a, T(s,"hw",a)) * p3R(s, a) / s.r)) };
+  return { cv, at, open, cabin, sa:V.sa, k:px, sq:V.ca, slope:V.res, wheels:s.ax.map(a => at(a, p3R(s, a), T(s,"hw",a) - 8 + (s.wz || 0) + p3Poke(s, o.kit)).concat(V.size(a, T(s,"hw",a)) * p3R(s, a) / s.r)) };
 }
 /* a car that turns while you watch: its wheels are drawn live. For each of the four:
      face     where its outer side is in the picture and how it lies, if we can see it

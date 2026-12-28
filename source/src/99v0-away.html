@@ -14,7 +14,7 @@ window.AWAY = (function(){
 "use strict";
 var U = window.__ui, body = document.body, A = { on:false, where:"", n:0 }, wait = null;
 /* which building the car comes out of again: the last place that was open, else where you said you were going */
-var PLACE_OF = { garage:"garage", home:"garage", check:"garage", shop:"shop", store:"store", dealer:"dealer", auction:"auction", crews:"crews", mine:"mine" }, SEEN = { uiMyGarage:"garage", uiGarage:"garage", uiCheck:"garage", uiWorkshop:"shop", uiStore:"store", uiDealer:"dealer", uiAuction:"auction", uiCrews:"crews", uiBiz:"mine", uiYard:"shop" };
+var PLACE_OF = { garage:"garage", home:"garage", check:"garage", shop:"shop", store:"store", dealer:"dealer", auction:"auction", crews:"crews", mine:"mine" }, SEEN = { uiMyGarage:"garage", uiGarage:"garage", uiDriver:"garage", uiCheck:"garage", uiWorkshop:"shop", uiStore:"store", uiDealer:"dealer", uiAuction:"auction", uiCrews:"crews", uiBiz:"mine", uiYard:"shop" };
 var home = function(){ return body.classList.contains("ui-home"); };
 var free = function(){ return GAS.MODES.indexOf(S.mode) >= 0 && !S.career_run && !S.chase && !S.workCar && !(window.LP_ROADS && LP_ROADS.on && LP_ROADS.first) && !(window.CREWS && CREWS.run) && !(window.MY_SHOP && MY_SHOP.on); };
 function off(){ S.engineOn = false; S.cranking = 0; S.rpm = 0; S.boost = 0; S.load = 0; S.throttle = 0; S.brake = 0; S.stalled = false; S.hazard = false; S.signal = 0; if (S.auto) S.autoSel = 0; S.gear = 0; S.pendingGear = null; refreshGearUI(); refreshStartUI(); }

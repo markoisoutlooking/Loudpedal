@@ -39,7 +39,7 @@ function sfxBankCore(h){
       thud(at, f, a, dec){ this.tn(at, dec*6, f*1.7, f*0.8, [1,0.45,0.22], a, 0.001, dec); }
     };
   }
-  const SAW = [1,0.5,0.34,0.25,0.2,0.16,0.14,0.12], LOOP = /^(nos_loop|skid|gravel|rim_loop|knock|valve_tick|rattle|scrape_metal|steam|starter_(new|old|dsl)|turntable|pump|charge|horn_(sport|old|air|small))$/;
+  const SAW = [1,0.5,0.34,0.25,0.2,0.16,0.14,0.12], LOOP = /^(skid|gravel|rim_loop|knock|valve_tick|rattle|scrape_metal|steam|starter_(new|old|dsl)|turntable|pump|charge|horn_(sport|old|air|small))$/;
   const LIST = {
     /* ---- menus and money ---- */
     tap:[0.07, k => { k.hit(0, 1500, 0.5, 0.007, ROD); k.nz(0, 0.02, 3200, 0, 1, 0.5, 0.0004, 0.003); k.thud(0, 260, 0.25, 0.008); }],
@@ -169,8 +169,9 @@ function sfxBankCore(h){
     crank_flap:[0.12, k => { k.nz(0, 0.05, 1300, 700, 0.9, 1.2, 0.0006, 0.010); k.thud(0, 260, 0.6, 0.009); }],      /* loose end of a torn belt */
     crank_fire:[0.34, k => { k.nz(0, 0.03, 2200, 900, 0.7, 1.0, 0.0006, 0.007); k.thud(0, 142, 1.4, 0.036); k.nz(0, 0.24, 720, 280, 0.8, 1.2, 0.0015, 0.045); k.nz(0.05, 0.22, 430, 230, 1.1, 0.45, 0.01, 0.05); }],      /* one cylinder lights */
     crank_fire_dsl:[0.32, k => { k.hit(0, 760, 0.45, 0.018, PLATE); k.hit(0, 1830, 0.20, 0.010, PLATE); k.nz(0, 0.03, 2600, 1300, 0.8, 1.1, 0.0004, 0.006); k.thud(0, 134, 1.4, 0.038); k.nz(0, 0.22, 620, 260, 0.8, 1.0, 0.0015, 0.045); }],
-    blink_strip:[0.10, k => { k.hit(0, 1020, 0.50, 0.012, PLATE); k.nz(0, 0.015, 1900, 0, 1, 1.0, 0.0004, 0.004); k.thud(0, 310, 0.50, 0.010); k.hit(0.014, 760, 0.25, 0.010, PLATE); }],
-    blink_chip:[0.10, k => { k.tn(0, 0.08, 1080, 1020, [1,0.35,0.12], 0.60, 0.0008, 0.016); k.nz(0, 0.006, 3400, 0, 1, 0.6, 0.0002, 0.002); }],
+    blink_old:[0.13, k => { k.tn(0, 0.11, 470, 390, [1,0.4,0.15], 0.8, 0.0022, 0.020); k.nz(0, 0.05, 620, 420, 0.9, 1.0, 0.0018, 0.012, "lp"); k.tn(0.020, 0.09, 330, 300, [1,0.3], 0.35, 0.003, 0.018); }],
+    blink_mid:[0.09, k => { k.tn(0, 0.08, 600, 500, [1,0.35,0.1], 0.8, 0.0016, 0.012); k.nz(0, 0.04, 800, 560, 0.9, 1.0, 0.0014, 0.008, "lp"); }],
+    blink_new:[0.07, k => { k.tn(0, 0.06, 780, 680, [1,0.2], 0.8, 0.0014, 0.008); k.nz(0, 0.03, 1000, 700, 0.9, 0.7, 0.0012, 0.005, "lp"); }],
     relay_click:[0.07, k => { k.hit(0, 1950, 0.50, 0.006, PLATE); k.nz(0, 0.012, 2700, 0, 1, 1.0, 0.0003, 0.003); k.thud(0, 330, 0.45, 0.007); k.hit(0.022, 1500, 0.22, 0.005, PLATE); }],
     glow_relay:[0.16, k => { k.thud(0, 240, 0.8, 0.012); k.hit(0, 1050, 0.40, 0.010, PLATE); k.nz(0, 0.02, 1900, 0, 0.9, 0.8, 0.0004, 0.004); }],
     /* ---- things that break ---- */
@@ -253,7 +254,6 @@ function sfxBankCore(h){
     }
     for (let i=0;i<L;i++) n[i] = rnd()*2-1;
     yield;
-    if (name === "nos_loop"){ yield* biquad(n, "bp", 3600, 0.7, sr, o, 1.0); yield* biquad(n, "bp", 1250, 1.2, sr, o, 0.6); return norm(o, 0.14); }
     if (name === "rim_loop"){                       /* bare wheel on asphalt: a hard metal scrape that rings and shudders once a turn */
       const N = 14, w = [710, 1190, 1870, 2960]; for (let i=0;i<L;i++){ const u = i/L*N % 1; n[i] *= 0.45 + 0.75*Math.pow(1-u, 3) + (rnd() < 0.004 ? 2.5 : 0); }
       for (let j=0;j<w.length;j++) yield* biquad(n, "bp", w[j], j === 0 ? 5 : 8, sr, o, [1.0, 1.2, 0.9, 0.5][j]); yield* biquad(n, "bp", 3300, 0.7, sr, o, 0.35); return norm(o, 0.16); }
@@ -292,11 +292,11 @@ const SFX = {
   logo_in:[0.60], neon_on:[0.34], paint_sweep:[0.29,1], car_sold:[0.70,1],
   car_in:[0.42,1], lights:[0.40,1], paint:[0.30,1], key_turn:[0.55], start_button:[0.42], ev_on:[0.42],
   starter_in:[0.60], starter_off:[0.26], crank_beat:[0.62], crank_beat_dsl:[0.74], crank_beat_rot:[0.60], crank_leak:[0.34], crank_gurgle:[0.52], crank_knock:[0.62], crank_clank:[0.70], crank_scrape:[0.34],
-  crank_jam:[0.95], crank_flap:[0.50], crank_fire:[0.88], crank_fire_dsl:[0.88], relay_click:[0.62], blink_strip:[0.88], blink_chip:[0.48], glow_relay:[0.40], wiper1:[0.13], wiper2:[0.13], wiper_dry:[0.15],
+  crank_jam:[0.95], crank_flap:[0.50], crank_fire:[0.88], crank_fire_dsl:[0.88], relay_click:[0.62], blink_old:[0.23], blink_mid:[0.25], blink_new:[0.24], glow_relay:[0.40], wiper1:[0.13], wiper2:[0.13], wiper_dry:[0.15],
   belt_chirp:[0.30], cough1:[0.80], cough2:[0.80], misfire1:[0.95], misfire2:[0.95], title_start:[0.80,1], shift_slush:[0.62], shift_dct:[0.50], shift_race:[0.72], shift_air:[0.60], shift_iron:[0.66],
   pothole:[0.85], engine_blow:[1.00], belt_snap:[0.75], box_break:[0.90], nozzle:[0.55,1], pump_click:[0.60,1], beeper:[0.26], winch:[0.50]
 };
-const SFX_FIRST = ["tap","ok","no","buy","coin","shift_auto","shift_1","shift_2","shift_3","shift_seq","grind","bov1","bov2","flutter","tyre_chirp","pothole","handbrake","hb_drop","cash","tick","skid","star_up","tire_pop","relay_click","blink_strip","blink_chip"];
+const SFX_FIRST = ["tap","ok","no","buy","coin","shift_auto","shift_1","shift_2","shift_3","shift_seq","grind","bov1","bov2","flutter","tyre_chirp","pothole","handbrake","hb_drop","cash","tick","skid","star_up","tire_pop","relay_click","blink_old","blink_mid","blink_new"];
 const SFXQ = { at:{}, ui:-9, on:{} };
 /* true if it plays, or will in a moment; false if the caller should use something else */
 function sfx(name, o){
@@ -337,7 +337,6 @@ function sfxDrive(E, sm, dtA, now, amb, r){
   sfxLoop("skid", "skid", hard ? amb*0.50*Math.min(1, lock + r.slide*0.35)*clamp(r.spd/5, 0, 1)*(r.wet ? 0.45 : 1) : 0, 0.78 + clamp(r.spd/45, 0, 0.5), 0.045);
   { const m = S.flatTire && S.blownWheel && !S.airborne ? clamp(S.rimWear / SMASH.RIM, 0, 1) : 0, over = S.wreck && S.wreck.kind === "roll" ? 0.8 : 0; sfxLoop("rimL", "rim_loop", amb*Math.max(over, m*m*0.62)*clamp(r.spd/7, 0, 1)*(r.dirt ? 0.3 : 1), 0.72 + clamp(r.spd/38, 0, 0.75), 0.05); }
   sfxLoop("gravel", "gravel", r.dirt ? amb*0.55*clamp(r.spd/20, 0, 1)*(0.55 + r.slide*0.7) : 0, 0.85 + clamp(r.spd/50, 0, 0.5), 0.08);
-  sfxLoop("nosL", "nos_loop", S.nosOn ? amb*0.30 : 0, 0.95 + sm.throttle*0.12, S.nosOn ? 0.02 : 0.07);
   startStep(amb, now);
   sfxCar(amb, now);
   /* handbrake lever */

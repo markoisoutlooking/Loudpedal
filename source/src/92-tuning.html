@@ -152,6 +152,10 @@ function usefulSet(k, t){
   return !SET[k].need || !!t.fit[SET[k].need];
 }
 
+/* A motorcycle's engine leaves the factory far closer to its limit than a car's, and a bike has no room for a turbo, so the same parts add less.
+   With every part on it ends where real ones do: a 1000 cc superbike goes from about 215 hp to 237 with a race exhaust and its map (Ducati V4 R),
+   a big V-twin from 94 at the wheel to 126 as the largest engine its maker sells (Harley 117 and 135). What each part adds is in fitTune(), after the car's. */
+var BIKE_ROOM = { sb4:1, vtwin:1.4 };
 /* ---------- parts + settings -> the numbers the physics uses ---------- */
 function fitTune(t){
   var f = t.fit, V = function(k){ return val(t, k); }, L = function(p, a){ return a[Math.min(f[p] || 0, a.length - 1)]; };
@@ -163,10 +167,11 @@ function fitTune(t){
   S.tuneTiming = tim; S.tuneMix = mix; S.launchRpmFrac = V("launch") / 100; S.dynoBoostF = 1;
   TUNE.final = V("final") / 100; TUNE.spacing = V("spacing") / 100; TUNE.boost = V("boost") / 100; TUNE.grip = 1;
   for (var g = 1; g <= 8; g++) TUNE.gears[g] = V("g" + g) / 100;
-  var e = { air:L("air", [0, .022, .045]), exh:L("exh", [0, .025, .05]), cam:L("cams", [0, .07, .14]), camMid:.55 + V("cam") * .012, red:L("forged", [1, 1.04, 1.08]) * V("rev") / 100, kit:f.kit || 0 };
+  var bk = onBike() ? BIKE_ROOM[eng().id] || 1 : 0, add = function(p, car, bike){ return bk ? L(p, bike) * bk : L(p, car); }, times = function(p, car, bike){ return bk ? 1 + L(p, bike) * bk : L(p, car); };
+  var e = { air:add("air", [0, .022, .045], [0, .010, .018]), exh:add("exh", [0, .025, .05], [0, .024, .046]), cam:add("cams", [0, .07, .14], [0, .030, .055]), camMid:.55 + V("cam") * .012, red:L("forged", [1, 1.04, 1.08]) * V("rev") / 100, kit:f.kit || 0 };
   e.key = [e.air, e.exh, e.cam, e.cam ? e.camMid.toFixed(3) : 0, e.red.toFixed(3), e.kit].join("|"); S.engFit = e.key === "0|0|0|0|1.000|0" ? null : e;
-  M.power = L("ecu", [1, 1.07, 1.15, 1.26]); M.vmax = Math.max(L("ecu", [92, 98, 106, 116]), (BODIES[S.bodyIdx] || {}).tier === "Exotic" ? 118 : 0);      /* the factory limiter; the fastest cars leave without one */
-  M.inertia = L("clutch", [1, 0.84, 0.68]); M.clutch = L("clutch", [1, 0.55, 0.25]);
+  M.power = times("ecu", [1, 1.07, 1.15, 1.26], [0, .020, .040, .060]) * (bk && S.e85 ? (1 + .020 * bk) / 1.055 : 1);      /* 1.055 is what this fuel gives a car, in 30 */ M.vmax = Math.max(L("ecu", [92, 98, 106, 116]), (BODIES[S.bodyIdx] || {}).tier === "Exotic" ? 118 : bk ? 116 : 0);      /* the factory limiter; the fastest cars leave without one */
+  M.inertia = L("clutch", [1, 0.84, 0.68]) * (bk ? (BIKE_BOX[eng().id] || {}).spin || 1 : 1); M.clutch = L("clutch", [1, 0.55, 0.25]);
   M.shift = L("box", [1, 0.78, 0.58, 0.38]);
   M.brake = L("cal", [1, 1.07, 1.14, 1.21]) * L("pads", [1, 1.06, 1.13]) * L("disc", [1, 1.02, 1.05, 1.07]); M.fade = L("pads", [0, 90, 210]) + L("disc", [0, 25, 60, 190]) + L("cal", [0, 10, 25, 40]);
   M.discMass = L("disc", [1, 1.18, 1.5, 1.12]); M.brakeAir = L("disc", [1, 1.2, 1.3, 1.45]) * (f.duct ? 1.9 : 1); M.feel = L("cal", [0, .03, .055, .08]) + L("pads", [0, .01, .02]); M.racePads = f.pads === 2; M.bias = b * .13;
@@ -180,7 +185,7 @@ function fitTune(t){
   M.aero = L("aero", [1, 1.5, 2.1, 2.8]); M.aeroDrag = L("aero", [1, 1.8, 2.8, 4]); M.drag = 1 + h * 0.04 + psi * -0.002;
   M.road = 1 - h * 0.03; M.rough = 1 + h * 0.09 - st * 0.08 - psi * 0.006;
   /* Dec 26: plugs, fuel, mounts, bracing, light wheels, driveshaft; camber, toe, throttle map, traction slip */
-  if (!ev){ M.power *= L("ign", [1, 1.012, 1.025]) * L("fuel", [1, 1.008, 1.018]); M.heat = Math.max(0, M.heat - L("fuel", [0, 1.5, 3])); }
+  if (!ev){ M.power *= times("ign", [1, 1.012, 1.025], [0, .006, .010]) * times("fuel", [1, 1.008, 1.018], [0, .005, .010]); M.heat = Math.max(0, M.heat - L("fuel", [0, 1.5, 3])); }
   M.shift *= L("mounts", [1, 0.9, 0.8]); M.trac *= L("mounts", [1, 1.02, 1.04]); M.rough *= L("mounts", [1, 1.04, 1.10]) * L("rims", [1, 1.01, 1.02]);
   M.turn *= L("brace", [1, 1.03, 1.06]); M.resp *= L("brace", [1, 1.05, 1.10]) * L("rims", [1, 1.03, 1.06]); M.roll *= L("brace", [1, 0.95, 0.88]);
   M.inertia *= L("rims", [1, 0.95, 0.90]) * L("drv", [1, 0.96, 0.92]); M.brake *= L("rims", [1, 1.01, 1.02]);
@@ -307,14 +312,14 @@ function gearSpeeds(t){ return sandbox(t || now(), function(){ var o = [0]; S.sp
 function stats(t){
   return sandbox(t || now(), function(){
     var E = eng(), m = effMass(), cd = 0.5 * 1.225 * effCdA(), roll = 0.011 * m * 9.81, lift = CHASSIS.spec(S.bodyIdx).lift, shift = 0;
-    var top = count(), slow = window.carShift ? carShift() : 1, v = 0, x = 0, g = 1, dt = 1 / 60, wait = 0, boost = 0, t60 = 0, q = 0, since = 9, load = 0, ct = 32, hp = 0, k = 9.5493 / WHEEL_R;
+    var top = count(), slow = window.carShift ? carShift() : 1, v = 0, x = 0, g = 1, dt = 1 / 60, wait = 0, boost = 0, t60 = 0, q = 0, since = 9, load = 0, ct = 32, hp = 0, k = 9.5493 / WHEEL_R, spent = false;
     for (var n = 0; n < 60 * 60; n++){
       S.speed = v; var R = effRatio(g), wr = v * k * R, rpm = Math.max(wr, Math.min(E.electric ? 2500 : E.idle + (E.redline - E.idle) * 0.30, E.redline * 0.5)), F = 0;
       since += dt;
       if (wait > 0) wait -= dt;
       else {
-        if (wr > E.redline - 250 && g < top && since > 0.75){ g++; wait = 0.30 * S.mod.shift * slow; since = 0; }
-        else F = Math.max(0, pullAt(E, rpm, boost) - 10 - rpm * 0.0055 * (E.rub || 1)) * R / WHEEL_R;
+        if (g < top && since > 0.75 && (wr > E.redline - 250 || spent)){ g++; wait = 0.30 * S.mod.shift * slow; since = 0; }
+        else F = Math.max(0, pullAt(E, rpm, boost) - engLoss(E, rpm)) * R / WHEEL_R;
       }
       if (E.turbo){                                       /* same lag and heat soak as physicsCore */
         var T = E.turbo, sz = S.turboSize, flow = clamp(rpm / E.redline, 0, 1.1) * (0.45 + load * 0.75);
@@ -325,7 +330,7 @@ function stats(t){
       }
       { var cap = CHASSIS.driveCap(shift) * m * 9.81 * gripFactor() * S.mod.trac * CHASSIS.rolling(v), held = F > cap && onBike(); F = Math.min(F, cap * (tcNow() ? .96 : CHASSIS.spinPush(F / cap - 1, v))); } shift += (clamp(F / m / 9.81 * lift, 0, .3) - shift) * (1 - Math.exp(-dt / .20));
       if (wr > E.redline - (g === top ? 420 : -160)) F = 0;      /* the limiter bounces a little under the line in top gear */
-      v = Math.max(0, Math.min(S.mod.vmax, v + (F - cd * v * v - (v > 0.05 ? roll : 0)) / (m + (held ? 0 : E.inertia) * S.mod.inertia * R * R / WHEEL_R / WHEEL_R) * dt)); x += v * dt;
+      v = Math.max(0, Math.min(S.mod.vmax, v + (F - cd * v * v - (v > 0.05 ? roll : 0)) / (m + (held ? 0 : E.inertia) * S.mod.inertia * R * R / WHEEL_R / WHEEL_R) * dt)); x += v * dt; spent = onBike() && since > 2 && v - S.speed < .0012;      /* a bike that gains nothing more in this gear takes the next one, however far away the red line is */
       if (!t60 && v >= 26.82) t60 = n * dt + .32;                /* the clutch and the first turn of the wheels take a moment too */
       if (!q && x >= 402.3) q = n * dt + .32;
     }

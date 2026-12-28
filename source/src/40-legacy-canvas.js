@@ -2372,7 +2372,7 @@ function drawRoad(){
       ctx.fill();
     }
     /* parking box (behind start, drawn when reversing toward it) */
-    if (S.mode === "parking" && segDist < -6 && segDist > -24){
+    if (S.mode === "parking" && Math.abs(segDist - PARK_AT() + 1) < 9){
       ctx.fillStyle = S.parkDone ? "rgba(53,208,127,.55)" : "rgba(53,208,127,.30)";
       quad(a,b,0.42,1.28);
     }
@@ -2718,12 +2718,12 @@ function drawRoad(){
     ctx.beginPath(); ctx.roundRect(mx,my,mw,mh,10); ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.lineWidth = 1; ctx.stroke();
     const mapX = lat => mx + mw/2 + lat*mw*0.30;
-    const mapY = dist => my + mh*0.30 - dist*mh*0.020;
+    const mapY = dist => my + mh*(PARK_AT() < 0 ? 0.30 : 0.78) - dist*mh*0.020;
     ctx.fillStyle = "#2e333b"; ctx.fillRect(mx+mw*0.16, my+6, mw*0.68, mh-12);
     ctx.fillStyle = S.parkDone ? "rgba(53,208,127,.85)" : "rgba(53,208,127,.45)";
-    ctx.fillRect(mapX(0.42), mapY(-9), mw*0.26, mh*0.20);
+    ctx.fillRect(mapX(0.42), mapY(PARK_AT() + 5), mw*0.26, mh*0.20);
     ctx.fillStyle = "#fff"; ctx.font = "700 9px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("PARK HERE", mapX(0.85), mapY(-14)+3);
+    ctx.fillText("PARK HERE", mapX(0.85), mapY(PARK_AT())+3);
     ctx.save();
     ctx.translate(mapX(S.lat), mapY(S.distance));
     ctx.rotate(-S.yaw*0.6);
