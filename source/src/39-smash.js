@@ -145,7 +145,7 @@ var SMASH = (() => {
     if (v < 5){ FALLS.start({ kind:"tip", v:Math.max(.4, Math.abs(S.speed)), dir }); return down(v, 1); }
     const front = !side && lost > 3 && (rel > 7 || lost > v * .3); FALLS.start({ kind:front ? "over" : FALLS.kind({ v, caught:side && v > 16 && Math.random() < .4 }), v, after:Math.abs(S.speed), what:front ? what : "", rel:front ? rel : undefined, dir }); down(v, 1); }
   /* a crash in a car, worked out for whoever sits in it (39a). Bad ones wait until the car stands still */
-  function hurt(c){ if (c.dv < 3 && c.kind !== "roll") return; const r = HARM.take(c); if (!r) return; if (r.care) S.hurtNow = r; else if (r.inj.length && window.HOSPITAL) HOSPITAL.note(r); }
+  function hurt(c){ SEATED.hit(c); if (c.dv < 3 && c.kind !== "roll") return; const r = HARM.take(c); if (!r) return; SEATED.harm(r); if (r.care) S.hurtNow = r; else if (r.inj.length && window.HOSPITAL) HOSPITAL.note(r); }
   /* what every fall does to the bike and the drive */
   function down(v, counted){
     const w = S.wreck, tip = w.fall === "tip"; if (!DBG.god){ CARS.hit(w.fall === "over" ? "front" : "side"); S.damage = Math.min(100, S.damage + (tip ? 2 : 6 + clamp(v / 4, 0, 14))); }
@@ -192,7 +192,7 @@ var SMASH = (() => {
     if (w.fall){ if (w.r && w.r.care) return; S.hazard = false; if (w.r && w.r.inj.length && window.HOSPITAL) return HOSPITAL.note(w.r); }
     say(w.fall ? "Back on the bike. Damage " + Math.round(S.damage) + "%." : S.damage >= 60 ? "You're OK. The car isn't. Damage " + Math.round(S.damage) + "%." : w.kind === "roll" ? "Back on its wheels. Damage " + Math.round(S.damage) + "%." : "It came to a stop. Damage " + Math.round(S.damage) + "%.");
   }
-  function reset(){ S.wreck = null; S.burnHeat = 0; S.burnT = 0; S.burnSwing = 0; S.peelUntil = -9; S.pastT = 0; S.hurtNow = null; if (window.smFx) smFx.clear(); }
+  function reset(){ S.wreck = null; S.burnHeat = 0; S.burnT = 0; S.burnSwing = 0; S.peelUntil = -9; S.pastT = 0; S.hurtNow = null; SEATED.clear(); if (window.smFx) smFx.clear(); }
   /* the first moment of a blowout or rollover plays slower, so it can be seen */
   const slow = () => S.wreck && S.wreck.kind === "roll" && S.wreck.t < 0.22 ? 0.40 : S.wreck && /high|over/.test(S.wreck.fall) && S.wreck.t > .15 && S.wreck.t < .55 ? 0.55 : S.time - S.blowAtTime < 0.13 && S.blowV > 6 ? 0.40 : 1;
   window.tireHit = tireHit;
