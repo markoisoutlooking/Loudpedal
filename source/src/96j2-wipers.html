@@ -57,7 +57,7 @@ function frame(now){
   /* the motor: slow waits between strokes, and a switched-off wiper finishes its stroke and parks */
   if (u > 0 || go && (wait -= dt) <= 0){ var u0 = u; u += dt / (S.wipe === 2 ? .85 : 1.35); if (Math.floor(u0 * 2) !== Math.floor(u * 2) || !u0) dispatchEvent(new CustomEvent("wiper", { detail:{ back:u >= .5, dry:!fall && !drops.length, fast:S.wipe === 2 } })); if (u >= 1){ u = go && S.wipe === 2 ? u - 1 : 0; wait = S.wipe === 2 ? 0 : fall > 1 ? .35 : 1.1; } }
   var show = fall > 0 || drops.length > 0 || glass && (u > 0 || S.wipe > 0); if (show !== bc.contains("glass-on")) bc.toggle("glass-on", show);
-  if (fall && glass && !S.wipe && !told && Math.abs(S.speed) > 3){ told = true; say(snow ? "Snow on the glass. The wipers are on the dash." : "Rain on the glass. The wipers are on the dash."); }
+  if (fall && glass && !S.wipe && !told && !onBike() && Math.abs(S.speed) > 3){ told = true; say(snow ? "Snow on the glass. The wipers are on the dash." : "Rain on the glass. The wipers are on the dash."); }
   if (!show){ if (S.mode === "dyno") drops = []; if (W && cv.offsetWidth) return; }
   var w = cv.offsetWidth, h = cv.offsetHeight; if (!w) return; if (w !== W || h !== H){ W = w; H = h; cv.width = w; cv.height = h; drops = []; }
   var i, j, p, k = window.DASH && DASH.scale() || 1, v = Math.abs(S.speed || 0), dark = PX.dark && S.cond !== "rain" || S.cond === "storm"; py = glass ? H - (bc.contains("rl-cock") ? 112 : 84 * k) : H;

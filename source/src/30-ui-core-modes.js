@@ -96,6 +96,7 @@ function applyHudSize(v){
 function enginePower(E, mine){ return window.__tune ? __tune.power(mine || E.id === eng().id ? null : E) : peakStats(E); }
 function buildEnginePicker(){
   $("enginePicker").innerHTML = ENGINES.map((e,i)=>{
+    if (!engineFits(e.id)) return "";
     const p = enginePower(e);
     return `<button class="engine-btn" data-eng="${i}" aria-pressed="${i===S.engIdx}">
       <b>${e.name}</b><span>${e.short} · ${p.pp} hp · ${p.pt} Nm</span></button>`;
@@ -877,7 +878,8 @@ ENGINES.push(
 /* cars that got a new engine of their own later on; an older save keeps the one it had */
 const OLD_ENGINE = { "Luxury Sedan":"v8", Vintage:"v8", "Dune Buggy":"flat6", "Drift Special":"rotary", Hyperion:"scv8", "Courier Box":"dsl", "City Bus":"dsl", "Armored SUV":"dsl", "Trail SUV":"dsl", "Metro Sedan":"i4t" };
 const factoryEngine = i => (BODIES[i] || BODIES[0]).sig;
-const engineOk = id => !!S.ownedEngines[id] || factoryEngine(S.bodyIdx) === id;
+const engineMine = id => !!S.ownedEngines[id] || factoryEngine(S.bodyIdx) === id;
+const engineOk = id => engineFits(id) && engineMine(id);      /* yours, and it goes in what you drive (31b) */
 
 /* Lineup: every model is buyable in the showroom (Garage), with its
    own silhouette, price tier, handling (mass / drivetrain / grip /

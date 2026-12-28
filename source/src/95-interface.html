@@ -265,7 +265,7 @@ function load(){
     LOOKS.restore(d.s, d.body);
     var drv = S.drivetrain, b = BODIES[d.body] && S.ownedBodies[d.body] ? d.body : +Object.keys(S.ownedBodies)[0];
     S.bodyIdx = b; if (window.equipBody) equipBody(b, true); var own = (S.carTune || {})[b] || {}; if (drv && !own.drv) S.drivetrain = drv;
-    if (!own.eng && ENGINES[d.eng] && S.ownedEngines[ENGINES[d.eng].id] && d.eng !== S.engIdx) selectEngine(d.eng);
+    if (!own.eng && ENGINES[d.eng] && engineOk(ENGINES[d.eng].id) && d.eng !== S.engIdx) selectEngine(d.eng);
     if (typeof buildEnginePicker === "function") buildEnginePicker();
     if (d.units) setUnits(d.units); __box.fit(); if (d.sound === false && S.sound !== false) $("soundBtn").click();
     [["condSelect", d.cond], ["modeSelect", d.mode]].forEach(function(p){ var el = $(p[0]); if (el && p[1] && [].some.call(el.options, function(o){ return o.value === p[1]; }) && el.value !== p[1]){ el.value = p[1]; el.dispatchEvent(new Event("change", { bubbles:true })); } });

@@ -345,6 +345,7 @@ function onCrash(impact, sideSwipe, mechanical){
 const _selectEngine = selectEngine;
 selectEngine = function(i){
   const e = ENGINES[i];
+  if (!engineFits(e.id)){ say(e.name + " is a car engine. It doesn't fit a motorcycle.", true); return; }
   if (!engineOk(e.id)){
     const info = ENGINE_SHOP[e.id];
     say(e.name + " is locked — " + fmtMoney(info.price) + ", or pass License " + info.lic + ".", true);
@@ -1540,7 +1541,7 @@ function megaPhysics(dt){
       S.barnFound = true; $("barnText").textContent = "You found it. The barn is empty now.";
       const prize = [()=>{earnMoney(900,"barn");return fmtMoney(payOf(900)) + " in a toolbox";},
         ()=>{S.ownedLooks["finish:shift"]=true;return "a colour-shift paint finish, yours in the garage";},
-        ()=>{S.turboSize=2;return "a big turbo, fitted free";}][Math.floor(Math.random()*3)]();
+        ()=>{S.turboSize=2;return "a big turbo, fitted free";}][Math.floor(Math.random()*(onBike() ? 2 : 3))]();
       say("Barn find: " + prize + "!", true); chirp(3);
     };
   }

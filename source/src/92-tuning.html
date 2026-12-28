@@ -75,10 +75,10 @@ for (var gi = 1; gi <= 8; gi++) SET["g" + gi] = { name:"Gear " + gi, part:"box",
 
 var PRESETS = [
   { id:"std", name:"Standard", note:"Every setting back to normal.", set:{} },
-  { id:"grip", name:"Corners", note:"Stiff, low, lots of downforce, leaned-in wheels.", set:{ stiff:78, height:22, wing:85, psi:33, bal:8, lock:55, bias:57, final:104, boost:108, camber:-26, toe:-2, thr:70 } },
-  { id:"drag", name:"Drag strip", note:"Hard launch, short gears, soft tires, upright wheels.", set:{ boost:140, timing:6, final:110, psi:27, stiff:35, wing:10, lock:90, launch:60, camber:-6, toe:1, thr:90, tcs:30 } },
+  { id:"grip", name:"Corners", note:"Stiff, low, lots of downforce, leaned-in wheels.", bike:"Stiff and low.", set:{ stiff:78, height:22, wing:85, psi:33, bal:8, lock:55, bias:57, final:104, boost:108, camber:-26, toe:-2, thr:70 } },
+  { id:"drag", name:"Drag strip", note:"Hard launch, short gears, soft tires, upright wheels.", bike:"Hard launch, short gears, soft tires.", set:{ boost:140, timing:6, final:110, psi:27, stiff:35, wing:10, lock:90, launch:60, camber:-6, toe:1, thr:90, tcs:30 } },
   { id:"top", name:"Top speed", note:"Long gears, low and slippery.", set:{ boost:140, timing:5, final:88, wing:0, height:15, psi:35, camber:-8, toe:0 } },
-  { id:"drift", name:"Drift", note:"Loose tail, locked diff, lots of front camber.", set:{ bal:45, lock:100, bias:48, psi:36, stiff:70, wing:20, final:108, boost:115, camber:-34, toe:-4, thr:85, tcs:30 } },
+  { id:"drift", name:"Drift", note:"Loose tail, locked diff, lots of front camber.", car:true, set:{ bal:45, lock:100, bias:48, psi:36, stiff:70, wing:20, final:108, boost:115, camber:-34, toe:-4, thr:85, tcs:30 } },
   { id:"rally", name:"Dirt and snow", note:"Soft, tall, low tire pressure, gentle throttle.", set:{ stiff:20, height:85, psi:26, bal:15, lock:65, wing:45, final:106, camber:-14, toe:1, thr:35, tcs:20 } }
 ];
 
@@ -95,6 +95,7 @@ function rec(i){
   if (t.own.brake || t.fit.brake) splitBrakes(t);
   if ("nos" in t.own || "nos" in t.fit) dropNitrous(t, i);
   if (!TIRES[t.tire] || !t.tires[t.tire]) t.tire = "street";
+  if (onBike(i)) bikeOnly(t, i);
   return t;
 }
 /* brakes used to be one part with three stages. Now they are four parts: what was paid for becomes at least as good */
@@ -104,6 +105,12 @@ function splitBrakes(t){
   if ((t.fit.disc || 0) > (t.own.disc || 0)) t.fit.disc = t.own.disc || 0;
   if (t.set && typeof t.set.bias === "number" && !t.own.cal) delete t.set.bias;
 }
+/* whatever hands out parts, or an older save, a bike keeps only what fits it. A car engine stays the player's, for a car */
+function bikeOnly(t, i){
+  [t.own, t.fit, t.wait || {}].forEach(function(o){ for (var p in o) if (CAR_PARTS.test(p)) delete o[p]; });
+  ["engine","new_engine"].forEach(function(k){ if (t.wait && t.wait[k] && !engineFits(t.wait[k], i)) delete t.wait[k]; });
+  if (t.eng && !engineFits(t.eng, i)){ t.eng = factoryEngine(i); delete t.hp; }
+}
 /* nitrous is gone from the game. A save that had it gets back what it cost */
 function dropNitrous(t, i){
   var k = { Exotic:3, Special:1.5, Sport:1.5 }[BODIES[i].tier] || 1, back = [0,1200,3800,8600][clamp(t.own.nos | 0, 0, 3)] * k;
@@ -112,7 +119,7 @@ function dropNitrous(t, i){
 }
 function now(){ return rec(S.bodyIdx); }
 function range(t, k){ return SET[k].lim(t.fit, SET[k].part); }
-function val(t, k){ var r = range(t, k), v = t.set[k]; return clamp(typeof v === "number" && isFinite(v) ? v : SET[k].def, r[0], r[1]); }
+function val(t, k){ var r = range(t, k), v = onBike() && CAR_SETTINGS.test(k) ? undefined : t.set[k]; return clamp(typeof v === "number" && isFinite(v) ? v : SET[k].def, r[0], r[1]); }
 
 /* prices follow the kind of car */
 function price(part, stage, i){
@@ -131,14 +138,14 @@ function partsBack(i){
 /* turbo is a choice of two (bit 1 small, bit 2 big); the rest are stages that build on each other */
 function owns(t, p, n){ return n === 0 || (PARTS[p].pick ? !!((t.own[p] || 0) & n) : (t.own[p] || 0) >= n); }
 function useful(p){
-  var E = eng(); if (onBike() && /^(kit|turbo|nos|meth|diff|mounts|drv|brace|aero|cage|cool)$/.test(p)) return false;      /* car parts: no room for them on a bike */
+  var E = eng(); if (onBike() && CAR_PARTS.test(p)) return false;
   if (p === "turbo") return !!E.turbo && E.id !== "scv8";
   if (p === "kit") return !E.electric && !ENGINES[S.engIdx].turbo;
   if (["e85","meth","air","exh","cams","forged","ign","fuel"].indexOf(p) >= 0) return !E.electric;
   return true;
 }
 function usefulSet(k, t){
-  var E = eng();
+  var E = eng(); if (onBike() && CAR_SETTINGS.test(k)) return false;
   if (k === "boost") return !!E.turbo;
   if (k === "timing" || k === "mix" || k === "rev") return !E.electric;
   if (k === "cam" && E.electric) return false;
@@ -233,7 +240,7 @@ window.equipBody = function(i, quiet){
   if (t.drv && t.drv !== S.drivetrain){ S.drivetrain = t.drv; document.querySelectorAll("[data-drivetrain]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.drivetrain === t.drv)); }); }
   apply();
   if (e >= 0 && e !== S.engIdx){ selectEngine(e); if (!quiet) say(BODIES[i].name + " with its " + eng().name + "."); }
-  try{ refreshSpecs(); }catch(x){}
+  try{ refreshSpecs(); buildEnginePicker(); }catch(x){}      /* which engines can go in depends on what you drive */
 };
 try{ if (!localStorage.getItem("carsim.save.v1")) S.engFactory = S.engSecond = true; }catch(x){ S.engFactory = S.engSecond = true; }
 var baseEngine = onEngineChanged;

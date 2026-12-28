@@ -55,7 +55,7 @@ var CATS = [
   { id:"tire", name:"Tires", pic:["tire", "sport"] }, { id:"body", name:"Body and springs", pic:["susp", 3], list:["susp","brace","rims","weight","aero","cage"] }, { id:"used", name:"Used and extras", pic:["nav", 5] } ];
 var cat = null, part = null, sel = null, note = "", sold = 0, boxed = "", tv = null, see = false, clerk = { x:0, to:0 }, zoom = null, came = 0, swap = null, base = {};
 function catOf(k){ return CATS.find(function(c){ return c.id === k || c.list && c.list.indexOf(k) >= 0; }); }
-function sells(c){ return c.id === "engine" ? ENGINE_LIST.order().filter(function(id){ return /^(sb4|vtwin)$/.test(id) || !onBike(); }) : c.id === "gearbox" ? eng().electric ? [] : ["manual","auto"] : c.id === "tire" ? Object.keys(T.TIRES) : (c.list || []).filter(T.useful); }
+function sells(c){ return c.id === "engine" ? ENGINE_LIST.order().filter(function(id){ return engineFits(id); }) : c.id === "gearbox" ? eng().electric ? [] : ["manual","auto"] : c.id === "tire" ? Object.keys(T.TIRES) : (c.list || []).filter(T.useful); }
 /* engines, gearboxes and tires are things of one kind; the other pages hold parts that come in stages */
 function flat(c){ return c && !c.list; }
 function has(k, n){ if (k === "pipe") return TUNE_MORE.ownsN(n); return W.yours(k).indexOf(n) >= 0; }
@@ -72,6 +72,7 @@ function engPrice(id){ return (ENGINE_SHOP[id] || { price:900 }).price; }
 function state(k, n){ return waitsNew(k, n) ? "On your shelf, new" : n === W.inCar(k) ? tired(k, n) ? "In the car, worn" : "In the car" : has(k, n) ? "On your shelf" : fmtMoney(price(k, n)); }
 function buy(k, n){
   if (!bodyOwned(S.bodyIdx)){ tell("This is a test drive. Buy the car first."); return false; }
+  if (k === "engine" && !engineFits(n)){ tell("That is a car engine. It doesn't fit a motorcycle."); return false; }
   var c = price(k, n); if (!c) return true; if (S.money < c){ snd("no"); tell("You need " + fmtMoney(c - S.money) + " more."); return false; }
   if (k === "engine"){ if (!spendMoney(c, W.choiceName(k, n))) return false; if (has(k, n)) T.waiting().new_engine = n; S.ownedEngines[n] = true; T.waiting().engine = n; buildEnginePicker(); renderShop(); }
   else if (k === "gearbox"){ if (has(k, n)){ if (!spendMoney(c, "a new gearbox")) return false; T.waiting().new_gearbox = n; T.waiting().gearbox = n; } else if (!BOX.stockUp(n)) return false; }

@@ -14,7 +14,7 @@ var build0 = buildEnginePicker;
 buildEnginePicker = function(){
   build0(); var box = document.getElementById("enginePicker"), first = box.firstElementChild, on = box.querySelector('[aria-pressed="true"]');
   if (on && on !== first) box.insertBefore(on, first);
-  var t = mk("button", "engine-btn", "<b>All " + ENGINES.length + " engines</b><span>In the parts store</span>"); t.id = "uiEnginesBtn";
+  var t = mk("button", "engine-btn", "<b>" + (onBike() ? "Motorcycle engines" : "All " + ENGINES.length + " engines") + "</b><span>In the parts store</span>"); t.id = "uiEnginesBtn";
   t.addEventListener("click", function(){ PARTS_STORE.open("engine"); }); (on || first).insertAdjacentElement("afterend", t);
 };
 buildEnginePicker();

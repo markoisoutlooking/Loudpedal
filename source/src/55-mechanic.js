@@ -116,16 +116,16 @@ $("carWashBtn").addEventListener("click", () => {
 });
 $("spareBtn").addEventListener("click", () => {
   if (Math.abs(S.speed) > 1.5){ say("Stop first to fit the spare."); return; }
-  if (!trunkN("spare")){ say("No spare in the trunk. Gas stations sell them."); return; }
+  if (!trunkN("spare")){ say(onBike() ? "A bike has no room for a spare. Call the tire van." : "No spare in the trunk. Gas stations sell them."); return; }
   trunkAdd("spare", -1); S.flatTire = false; S.spikeDamage = 0; S.tireWear = Math.min(1, S.tireWear + 0.25);
   say("Spare fitted. It is worn, so get real tires soon."); renderParts();
 });
 
 /* ---------- shop deals ---------- */
-const auctionSold = () => S.ownedLooks["finish:candy"] && S.turboSize >= 2;
+const auctionSold = () => S.ownedLooks["finish:candy"] && (onBike() || S.turboSize >= 2);      /* no turbo goes on a bike */
 function auctionUI(){
   const a = S.auction, b = $("auctionBtn");
-  if (!a.active){ b.disabled = !!auctionSold(); b.textContent = b.disabled ? "Sold" : "Start auction · bid $300"; if (b.disabled) $("auctionText").textContent = "Candy paint and a big turbo. You already have both."; return; }
+  if (!a.active){ b.disabled = !!auctionSold(); b.textContent = b.disabled ? "Sold" : "Start auction · bid $300"; if (b.disabled) $("auctionText").textContent = onBike() ? "Candy paint. You already have it." : "Candy paint and a big turbo. You already have both."; return; }
   const t = Math.ceil(a.timer) + " s left"; b.disabled = !!a.winning; b.textContent = a.winning ? "You are winning" : "Bid " + fmtMoney(a.bid + 150);
   $("auctionText").textContent = (a.winning ? "Your bid: " : "Another buyer bid ") + fmtMoney(a.bid) + " · " + t;
 }
@@ -141,7 +141,7 @@ function auctionTick(dt){
   if (a.winning && a.timer <= a.next && a.bid + 50 <= a.max){ a.bid += 50 + Math.floor(Math.random() * 3) * 50; a.winning = false; a.timer = Math.max(a.timer, 6); beep(440, 0.08, 0.05); }
   if (a.timer <= 0){
     a.active = false; const won = a.winning && spendMoney(a.bid, "auction");
-    if (won){ S.ownedLooks["finish:candy"] = true; S.turboSize = 2; chirp(3); say("You won the auction for " + fmtMoney(a.bid) + ". Candy paint and a big turbo are yours.", true); }
+    if (won){ S.ownedLooks["finish:candy"] = true; if (!onBike()) S.turboSize = 2; chirp(3); say("You won the auction for " + fmtMoney(a.bid) + ". Candy paint " + (onBike() ? "is" : "and a big turbo are") + " yours.", true); }
     else say("Auction over. It sold for " + fmtMoney(a.bid) + ". You paid nothing.", true);
     if (!won) $("auctionText").textContent = "It sold for " + fmtMoney(a.bid) + ". You paid nothing. Another one is up now.";
   }
