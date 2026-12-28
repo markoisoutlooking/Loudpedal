@@ -8,7 +8,7 @@ var JOB = {
   taxi:{ like:"taxi" }, delivery:{ like:"van" }, monster:{ like:"monster" },
   ambulance:{ like:"van", paint:"#f4f6f8" }, fire:{ like:"truck", paint:"#c9211b" }
 };
-var AWAY = ["uiMyGarage","uiGarage","uiDealer","uiStore","uiWorkshop","uiYard"];
+var AWAY = ["uiMyGarage","uiGarage","uiDriver","uiDealer","uiStore","uiWorkshop","uiYard"];
 var body = document.body, kind = function(i){ return BODIES[i].like || BODIES[i].style; };
 S.workCar = "";
 function wanted(m){

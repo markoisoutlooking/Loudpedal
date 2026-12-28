@@ -165,7 +165,7 @@ const smFx = window.smFx = (() => {
   var set, job;
   /* the car as it is right now: its mud, dents and burst tire too. A picture painted before the last hit is out of date and never stands in: a quick one (draft) is painted on the spot,
      and the good ones follow, the last angles first, because the car is slow there and you look longest */
-  function own(i){ return Object.assign({ px:PX.fine }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:S.flatTire && S.blownWheel ? { at:S.blownWheel, wear:1 } : null }); }
+  function own(i){ return Object.assign({ px:PX.fine, driver:!onBike(i) }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:S.flatTire && S.blownWheel ? { at:S.blownWheel, wear:1 } : null }); }
   function want(){ const i = S.bodyIdx, a = pxSolidAsk(BODIES[i].style, S.look.paint, set && set.L || 200, own(i)); return { a, i }; }
   function ver(s, key){ return s.a.o.dirt + "|" + s.a.o.damage; }
   function old(s, key){ return !s.pic[key] || s.pic[key].draft || s.pic[key].ver !== ver(s, key); }
@@ -203,7 +203,7 @@ const smTurn = (() => {
   let set = null, job = null;
   /* the front wheels, in radians: straight in the door, over as it starts to turn, and back again as it comes round */
   const steer = yaw => { const a = clamp(yaw >= 0 ? 1 - yaw / OUT : yaw / IN, 0, 1); return -.50 * ez(a / .20) * ez((1 - a) / .40); };
-  function sized(L){ const i = S.bodyIdx, a = pxSolidAsk(BODIES[i].style, S.look.paint, L, Object.assign({ px:PX.fine }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:S.flatTire && S.blownWheel ? { at:S.blownWheel, wear:1 } : null })), id = [a.id, a.o.dirt, a.o.damage].join("|"); if (!set || set.id !== id || Math.abs(set.L / L - 1) > .02){ set = { id, L, a, pic:{} }; job = null; } return set; }
+  function sized(L){ const i = S.bodyIdx, a = pxSolidAsk(BODIES[i].style, S.look.paint, L, Object.assign({ px:PX.fine, driver:!onBike(i) }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:S.flatTire && S.blownWheel ? { at:S.blownWheel, wear:1 } : null })), id = [a.id, a.o.dirt, a.o.damage].join("|"); if (!set || set.id !== id || Math.abs(set.L / L - 1) > .02){ set = { id, L, a, pic:{} }; job = null; } return set; }
   /* on the road the picture is the one pxCarSolid uses; from there it changes little by little into the one with the car in the open */
   function opt(a, yaw){ const u = ez(Math.abs(yaw) / .5), o = a.o; return Object.assign({}, o, { turn:o.turn + yaw, tilt:lerp(o.tilt, .13, u), level:1 - u, pers:(o.pers || 0) * (1 - u), open:{ steer:steer(yaw) } }); }
   const paint = (s, n) => { const r = P3.render(s.a.s, s.a.color, s.L, opt(s.a, n * STEP)); r.n = n; r.L = s.L; return s.pic[n] = r; };
@@ -229,7 +229,7 @@ const smTurn = (() => {
     const X = Math.round(cx * D), Y = Math.round(gy * D), M = [k * clamp(wide(turn) / wide(was), .88, 1.12), -b.pit * ca * k, b.lean * sa * k, k * (1 + b.hop / 1.2)], calm = Math.abs(M[0] - 1) + Math.abs(M[1]) + Math.abs(M[2]) + Math.abs(M[3] - 1) < .004;
     c.save(); c.scale(1 / D, 1 / D); c.translate(X, Y); if (!calm) c.transform(M[0], 0, 0, k, 0, 0); pxPlant(c, C, (x, y, z) => { const p = r.at(x, y, z); return [p[0] - ox, p[1] - oy]; }, D, 1); c.restore();
     c.save(); c.scale(1 / D, 1 / D); c.translate(X, Y); if (!calm){ c.transform(M[0], M[1], M[2], M[3], 0, 0); c.imageSmoothingEnabled = true; } c.translate(calm ? -Math.round(ox) : -ox, calm ? -Math.round(oy) : -oy);
-    c.drawImage(r.cv, 0, 0); smWheels(c, r, C, w, art, s.a.o.dirt); c.restore();
+    c.drawImage(r.cv, 0, 0); if (DRV.inside()) DRV.draw(c, r, C, 0, 0, true); smWheels(c, r, C, w, art, s.a.o.dirt); c.restore();
     const f = p => { const x = p[0] - ox, y = p[1] - oy; return [cx + (M[0] * x + M[2] * y) / D, gy + (M[1] * x + M[3] * y) / D]; }, at = (x, y, z) => f(r.at(x, y, z)), nose = at(1000, C.beam[1], 0), tail = at(0, C.sill, 0), wF = at(C.ax[1], 0, hw), wR = at(C.ax[0], 0, hw);
     return { noseX:nose[0], tailX:tail[0], roofY:gy - L * .28, beltY:gy - L * .17, exY:tail[1], wxF:wF[0], wxR:wR[0], wy:gy - 4, lamps:[], ex:[], ind:{ right:[], left:[] }, rev:tail, tail, bar:[], front:sa * Math.cos(o.tilt), heads:[.70, -.70].map(q => at(990, C.beam[1], hw * q)), tails:[.74, -.74].map(q => at(8, C.beam[1], hw * q)) };
   }
@@ -258,7 +258,7 @@ function smWreckRaw(c, cx, gy, L, w, e){
   const at = (x, y, z) => { const p = r.at(x, y, z); return [px + p[0], py + p[1]]; }, hw = P3.T(s, "hw", 500) + (s.wz || 0), ca = Math.cos(o.turn), sa = Math.sin(o.turn), ct = Math.cos(o.tilt), st = Math.sin(o.tilt), cr = Math.cos(o.roll || 0), sr = Math.sin(o.roll || 0);
   if (roll){ const W = Math.round(P.s.L * .47), h = Math.max(3, Math.round(P.s.L * .055)); for (let y = -h; y <= h; y++){ const q = Math.round(W * Math.sqrt(1 - y * y / (h * h + 1))); c.fillStyle = "rgba(6,8,12," + (.42 - Math.min(.2, hop / (P.s.L * 2))).toFixed(2) + ")"; c.fillRect(Math.round(X) - q, Math.round(Yg) - Math.round(h * .5) + y, q * 2, 1); } }
   else pxPlant(c, s, at, D, clamp(1 - hop / (P.s.L * .25), .15, 1));
-  c.drawImage(r.cv, px, py);
+  c.drawImage(r.cv, px, py); if (DRV.inside()) DRV.draw(c, r, s, px, py, true);
   const side = cr * ca * ct - sr * st;                                            /* how squarely a side of the car faces us */
   /* underneath: sills, floor, exhaust, drive shaft, tank and engine sump */
   if (-(cr * st + sr * ca * ct) > .16){ const y = Math.min(s.sill || 60, 90) - 26, h = hw * .70, F = (x0, x1, z0, z1, col) => pxPoly(c, [at(x0, y, z0), at(x1, y, z0), at(x1, y, z1), at(x0, y, z1)], () => col), a0 = s.ax[0], a1 = s.ax[1];

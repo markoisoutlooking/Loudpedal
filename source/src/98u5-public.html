@@ -70,7 +70,7 @@ L.ped = function(c, x, y, p, ppm, v, run){
   return L.draw(c, k, L.at(k, t * (run ? 1.9 : 1) + p.phase), x, y, ppm, { night:v.night, dy:dy, flip:!!v.side && go && up, who:wh }); };
 function puppet(c, x, y, p, ppm, t, go, up){
   if (typeof rsPuppet !== "function" || !window.SHOP_ROOM || !SHOP_ROOM.atlas()) return false; c.fillStyle = "rgba(6,8,12,.30)"; c.beginPath(); c.ellipse(x, y, .24 * ppm, .06 * ppm, 0, 0, 7); c.fill();
-  return rsPuppet(c, x, y, 1.72 * ppm / 100, { dir:up ? -1 : 1, walk:go ? t * 1.1 + p.phase : undefined }, p.man || (p.man = { who:["street", "old", "driver"][Math.floor(p.phase * 7919) % 3] }), t); }
+  return rsPuppet(c, x, y, 1.72 * ppm / 100, { dir:up ? -1 : 1, walk:go ? t * 1.1 + p.phase : undefined }, p.man || (p.man = { who:["street", "old", "walker"][Math.floor(p.phase * 7919) % 3] }), t); }
 /* unpack the pictures of the people ahead before they come into view */
 L.on(function(layer, c, v){ if (layer === "back") (S.peds || []).forEach(function(p){ if (Math.abs(p.dist - S.distance) < 140){ var b = id(p), q = b + (p.state === "cross" ? (p.to || 0) < p.lat ? "away" : "to" : "two"); L.want(b + "two", b + "to", b + "away"); if (L.ready(q)) L.paint(q, who(p).look, v.night, true); } }); });
 /* ---- the car meet ---- */
