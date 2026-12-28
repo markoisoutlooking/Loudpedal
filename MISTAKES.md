@@ -13,6 +13,7 @@ Read it before you start and once more before you hand over. When the owner poin
 - The car floated above the road up close. Check the tires touch the ground, on every car.
 - Strong parts made the car slower. Time the car stock and modified after any engine, clutch or gear change.
 - Things stood in the lane and covered the car. Near the road only low things, and nothing you can drive through.
+- "The wheels don't move at all", "it looks glued on": the bikes became a still picture at the smallest touch of the steering, and it was only looked at going straight. Look at a row of pictures in sequence, while it steers, brakes and pulls away, at every speed.
 - The rear camera showed a truck where a car was. Draw what is really there, never a stand-in.
 - Traffic drove on in the speed test after the car ran dry. Test the modes when things go wrong too: no gas, dead engine, 100% damage.
 
