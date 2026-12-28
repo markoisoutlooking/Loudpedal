@@ -90,6 +90,7 @@ const smFx = window.smFx = (() => {
 
   /* what the car gives off right now. Called once per drawn frame with where its wheels are on screen */
   function car(hero, e, heroGY, dt){
+    if (S.pull && S.pull.next && !onBike()) smTurn.ahead(heroLenNow() * e.ppm * (1 + (S.lat || 0) * .10));      /* on its way to a door: get the turn ready */
     if (S.uiPaused || S.replayActive) { kick.length = 0; return; }
     for (const k of kick) fire(k, hero, e, heroGY); kick.length = 0;
     { const c = CARS.now(), h = P3D.car(c), d = S.damage; if (seen && seen.c === c && d >= seen.d && !DBG.god) scrap(S.distance, S.lat + .04, Math.abs(S.speed), paint(), seen.h, h, heroLenNow()); seen = { c, h, d };
@@ -170,7 +171,7 @@ const smFx = window.smFx = (() => {
   function old(s, key){ return !s.pic[key] || s.pic[key].draft || s.pic[key].ver !== ver(s, key); }
   function fresh(s, key){ return s.pic[key] && s.pic[key].dmg === s.a.o.damage; }
   function sized(L){ const LF = pxFineL(L), w = want(), id = w.a.id + "|" + LF; if (!set || set.id !== id){ set = { id, car:w.a.id, L:LF, a:pxSolidAsk(BODIES[w.i].style, S.look.paint, LF, own(w.i)), pic:{}, need:"" }; job = null; } else if (set.a.o.dirt !== w.a.o.dirt || set.a.o.damage !== w.a.o.damage){ set.a.o = Object.assign({}, set.a.o, { dirt:w.a.o.dirt, damage:w.a.o.damage, hurt:w.a.o.hurt }); job = null; set.full = 0; } return set; }
-  function opt(s, key){ const [k, n] = [key[0], +key.slice(1)], t = s.a.s.turn || P3_VIEW.turn, o = Object.assign({}, s.a.o, { level:0, near:0, pers:0, tilt:.13 }); return k === "r" ? Object.assign(o, { turn:t, roll:n * Math.PI / 8 || 1e-4 }) : Object.assign(o, { turn:t + n * Math.PI / (k === "o" ? 24 : 12) }); }
+  function opt(s, key){ const [k, n] = [key[0], +key.slice(1)], t = s.a.s.turn || P3_VIEW.turn, o = Object.assign({}, s.a.o, { level:0, near:0, pers:0, tilt:.13 }); return k === "r" ? Object.assign(o, { turn:t, roll:n * Math.PI / 8 || 1e-4 }) : Object.assign(o, { turn:t + n * Math.PI / 12 }); }
   var ORDER = null;
   function order(){ if (ORDER) return ORDER; const o = [0, 12, 6, 18, 3, 9, 15, 21].map(n => "s" + n).concat([4, 8, 12, 2, 6, 10, 14, 0].map(n => "r" + n)); for (let n = 0; n < 24; n++) if (!o.includes("s" + n)) o.push("s" + n); for (let n = 0; n < 16; n++) if (!o.includes("r" + n)) o.push("r" + n); return ORDER = o; }
   function work(L, ms){
@@ -184,19 +185,75 @@ const smFx = window.smFx = (() => {
     for (let i = 0; i < N; i++) if (old(s, m(-i * dir))) return [m(-i * dir), 0]; return null; }
   /* the picture nearest to an angle, with the damage the car has now; paints it if there is none. A slow phone may be an angle or two off */
   function pic(L, kind, ang){
-    const s = sized(L), N = kind === "r" ? 16 : kind === "o" ? 48 : 24, n = ((Math.round(ang / (Math.PI * 2) * N) % N) + N) % N;
+    const s = sized(L), N = kind === "r" ? 16 : 24, n = ((Math.round(ang / (Math.PI * 2) * N) % N) + N) % N;
     s.need = kind + n;
-    const o = kind === "o", most = o || cost < 9 ? 0 : cost < 18 ? 1 : 2; paid = 0;
-    for (let d = 0; d <= most; d++) for (const q of [n - d, n + d]){ const m = (q + N) % N, r = s.pic[kind + m]; if (r && (o ? !old(s, kind + m) : fresh(s, kind + m))) return { r, n:m, s, o:opt(s, kind + m) }; }
-    const key = kind + n, t = performance.now(), r = keep(s, key, P3.render(s.a.s, s.a.color, s.L, Object.assign(opt(s, key), o ? null : { draft:1 })), ver(s, key), s.a.o.damage, o ? 0 : 1); if (!o){ paid = performance.now() - t; cost += (paid - cost) * .35; job = null; } return { r, n, s, o:opt(s, key) };
+    const most = cost < 9 ? 0 : cost < 18 ? 1 : 2; paid = 0;
+    for (let d = 0; d <= most; d++) for (const q of [n - d, n + d]){ const m = (q + N) % N, r = s.pic[kind + m]; if (r && fresh(s, kind + m)) return { r, n:m, s, o:opt(s, kind + m) }; }
+    const key = kind + n, t = performance.now(), r = keep(s, key, P3.render(s.a.s, s.a.color, s.L, Object.assign(opt(s, key), { draft:1 })), ver(s, key), s.a.o.damage, 1); paid = performance.now() - t; cost += (paid - cost) * .35; job = null; return { r, n, s, o:opt(s, key) };
   }
 })();
 const smMarks = smFx.marks;
 
+/* ---- a car on its way out of a place, or into one (S.pull.big, 99v1): it turns while you watch ----
+   A picture for every .05 of turn, painted a few milliseconds a frame, the ones that help most first. The nearest one is shown, stretched to the exact turn.
+   The wheels are not in it: they are drawn live, roll as far as the car really goes and steer into the turn. The body leans out of it, squats and hops over the curb.
+   w: yaw what the picture turns by, dir the true heading (1.5 nose to you, 0 along the road, -1.5 tail to you), rot how far the wheels have rolled, v metres a second, kerb 1 once it is over the curb */
+const smTurn = (() => {
+  const STEP = .05, OUT = .98, IN = -2.04, ez = q => { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); }, B = { t:0 };
+  let set = null, job = null;
+  /* the front wheels, in radians: straight in the door, over as it starts to turn, and back again as it comes round */
+  const steer = yaw => { const a = clamp(yaw >= 0 ? 1 - yaw / OUT : yaw / IN, 0, 1); return -.50 * ez(a / .20) * ez((1 - a) / .40); };
+  function sized(L){ const i = S.bodyIdx, a = pxSolidAsk(BODIES[i].style, S.look.paint, L, Object.assign({ px:PX.fine }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:S.flatTire && S.blownWheel ? { at:S.blownWheel, wear:1 } : null })), id = [a.id, a.o.dirt, a.o.damage].join("|"); if (!set || set.id !== id || Math.abs(set.L / L - 1) > .02){ set = { id, L, a, pic:{} }; job = null; } return set; }
+  /* on the road the picture is the one pxCarSolid uses; from there it changes little by little into the one with the car in the open */
+  function opt(a, yaw){ const u = ez(Math.abs(yaw) / .5), o = a.o; return Object.assign({}, o, { turn:o.turn + yaw, tilt:lerp(o.tilt, .13, u), level:1 - u, pers:(o.pers || 0) * (1 - u), open:{ steer:steer(yaw) } }); }
+  const paint = (s, n) => { const r = P3.render(s.a.s, s.a.color, s.L, opt(s.a, n * STEP)); r.n = n; r.L = s.L; return s.pic[n] = r; };
+  const near = (s, n) => { let b = null; for (const k in s.pic) if (!b || Math.abs(k - n) < Math.abs(b.n - n)) b = s.pic[k]; return b; };
+  /* paint what is missing between here and the end of the turn: the largest hole first, sooner rather than later */
+  function work(s, n, end, ms){ const till = performance.now() + ms; do { if (!job){ let best = null, top = 0; for (let k = n; ; k += Math.sign(end - n) || 1){ if (!s.pic[k]){ const b = near(s, k), v = Math.min(12, b ? Math.abs(b.n - k) : 12) - Math.abs(k - n) * .12 + 6; if (v > top){ top = v; best = k; } } if (k === end || end === n) break; } if (best === null) return; job = { s, n:best, g:P3.slices(s.a.s, s.a.color, s.L, opt(s.a, best * STEP)) }; }
+    const r = job.g.next(); if (r.done){ r.value.n = job.n; r.value.L = job.s.L; job.s.pic[job.n] = r.value; job = null; } } while (performance.now() < till); }
+  const full = (L, D) => pxFineL(L * (1 + farLane() * .10) / (1 + (S.lat || 0) * .10));
+  /* on the way to a door: the first pictures of the turn */
+  function ahead(L){ const s = sized(full(L)); if (!s.pic[0]) { if (!job) job = { s, n:0, g:P3.slices(s.a.s, s.a.color, s.L, opt(s.a, 0)) }; } work(s, 0, Math.round(IN / STEP), 3); }
+  /* the body on its springs, in radians and metres. lean: towards the player, pit: nose up */
+  function body(w){ const now = performance.now() / 1000, v = w.v || 0, dir = w.dir || 0; if (now - B.t > .4 || !(B.v >= 0)) Object.assign(B, { t:now - .016, dir, v, lean:0, leanV:0, pit:0, pitV:0, hop:0, hopV:0, kerb:w.kerb }); const dt = Math.min(.05, now - B.t); if (dt < .001 || S.uiPaused) return B; B.t = now;
+    const rate = clamp((dir - B.dir) / dt, -3, 3), acc = clamp((v - B.v) / dt, -8, 8); B.dir = dir; B.v = v; if (w.kerb && !B.kerb) B.hopV += .42; B.kerb = w.kerb; const n = Math.ceil(dt * 120), h = dt / n, go = (k, to, f, z) => { B[k + "V"] += ((to - B[k]) * f * f - 2 * z * f * B[k + "V"]) * h; B[k] += B[k + "V"] * h; };
+    for (let i = 0; i < n; i++){ go("lean", clamp(-rate * v * .018, -.075, .075), 8, .35); go("pit", clamp(acc * .006, -.035, .03), 8, .35); go("hop", 0, 13, .22); } return B; }
+  function draw(c, cx, gy, L, w, e){
+    const D = PX.fine || 1, yaw = w.yaw || 0, n = Math.round(yaw / STEP), idx = S.bodyIdx, art = CAR_ART[BODIES[idx].style] || {}, s = sized(full(L)), still = !(w.v > .02); let P = null;
+    /* standing in the door: one sharp picture at just this size, while the others are made */
+    if (still && yaw > .9){ const l = pxFineL(L); if (l !== s.L){ if (!(s.door && s.door.L === l)){ s.door = P3.render(s.a.s, s.a.color, l, opt(s.a, n * STEP)); s.door.n = n; s.door.L = l; } P = s.door; } }
+    if (!P) P = near(s, n) || paint(s, n); if (Math.abs(P.n - n) > 6) P = paint(s, n); work(s, n, yaw < -.001 ? Math.round(IN / STEP) : 0, still ? 5 : 4);
+    const r = P, C = s.a.s, o = opt(s.a, yaw), turn = o.turn, was = s.a.o.turn + r.n * STEP, hw = P3.T(C, "hw", 500) + (C.wz || 0), wide = t => Math.abs(Math.cos(t)) * 1000 + Math.abs(Math.sin(t)) * hw * 2, u = ez(Math.abs(yaw) / .5), b = body(w), k = L * D / r.L, sa = Math.sin(turn), ca = Math.cos(turn);
+    /* it stands on the same spot as on the road when it is along it, and turns about its middle */
+    const m = r.at(500, 0, 0), W0 = r.wheels, mid = (W0[0][0] + W0[1][0]) / 2 - r.L * ((C.ax[0] + C.ax[1]) / 2000 - .5), foot = (W0[0][1] + W0[1][1] + C.r * r.k * ((W0[0][2] || 1) + (W0[1][2] || 1))) / 2, ox = lerp(mid, m[0], u), oy = lerp(foot, m[1], u);
+    const X = Math.round(cx * D), Y = Math.round(gy * D), M = [k * clamp(wide(turn) / wide(was), .88, 1.12), -b.pit * ca * k, b.lean * sa * k, k * (1 + b.hop / 1.2)], calm = Math.abs(M[0] - 1) + Math.abs(M[1]) + Math.abs(M[2]) + Math.abs(M[3] - 1) < .004;
+    c.save(); c.scale(1 / D, 1 / D); c.translate(X, Y); if (!calm) c.transform(M[0], 0, 0, k, 0, 0); pxPlant(c, C, (x, y, z) => { const p = r.at(x, y, z); return [p[0] - ox, p[1] - oy]; }, D, 1); c.restore();
+    c.save(); c.scale(1 / D, 1 / D); c.translate(X, Y); if (!calm){ c.transform(M[0], M[1], M[2], M[3], 0, 0); c.imageSmoothingEnabled = true; } c.translate(calm ? -Math.round(ox) : -ox, calm ? -Math.round(oy) : -oy);
+    c.drawImage(r.cv, 0, 0); smWheels(c, r, C, w, art, s.a.o.dirt); c.restore();
+    const f = p => { const x = p[0] - ox, y = p[1] - oy; return [cx + (M[0] * x + M[2] * y) / D, gy + (M[1] * x + M[3] * y) / D]; }, at = (x, y, z) => f(r.at(x, y, z)), nose = at(1000, C.beam[1], 0), tail = at(0, C.sill, 0), wF = at(C.ax[1], 0, hw), wR = at(C.ax[0], 0, hw);
+    return { noseX:nose[0], tailX:tail[0], roofY:gy - L * .28, beltY:gy - L * .17, exY:tail[1], wxF:wF[0], wxR:wR[0], wy:gy - 4, lamps:[], ex:[], ind:{ right:[], left:[] }, rev:tail, tail, bar:[], front:sa * Math.cos(o.tilt), heads:[.70, -.70].map(q => at(990, C.beam[1], hw * q)), tails:[.74, -.74].map(q => at(8, C.beam[1], hw * q)) };
+  }
+  return { draw, ahead, steer, STEP, now:() => ({ body:B, pics:set ? Object.keys(set.pic).length : 0 }) };
+})();
+/* the four live wheels of a picture made with "open" (61d): the tread that rolls by, the side with its rim, then what stands in front of it */
+function smWheels(c, r, s, w, art, dirt){
+  const O = LOOKS.opts(S.look, S.bodyIdx), own = O.wheelKind && !art.lifted && !art.cage && !art.box, wk = own ? O.wheelKind : s.wheel, K = PX_RIMS[wk] || PX_RIMS.five, rim = O.rim || !own && s.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), roll = .33 / Math.max(.2, s.r * (BODIES[S.bodyIdx].len || s.len) / 1000), q = { spin:S, speed:w.v || 0, drive:S.drivetrain };
+  const sp = [pxSpin(q, K, w.rot || 0, roll * s.r / p3R(s, 0), "r"), pxSpin(q, K, w.rot || 0, roll, "f")], gone = S.flatTire && S.blownWheel ? S.blownWheel === "f" ? 1 : 0 : -1;
+  for (const o of r.open || []){ const p = sp[o.i]; smTread(c, o.tread, p.rot); if (!o.face) continue; const R = Math.max(2, o.R), bare = o.flat || o.sd > 0 && gone === o.i;
+    c.save(); c.translate(o.x, o.y); c.transform(o.b[0], o.b[1], o.b[2], o.b[3], 0, 0); if (bare) PX_BARE = 1; pxDrawWheel(c, 0, 0, R, p.rot, wk, rim, O.caliper || s.caliper || "#b3231b", p.smear, 0, 1, o.i, O.rimSize, O.brk); if (s.pro && R > 7) pxWheelDepth(c, Math.round(R), K.rr * (O.rimSize || 1)); PX_BARE = 0;
+    if (dirt > .1){ const g = c.globalAlpha; c.globalAlpha = g * dirt * .55; pxDisc(c, 0, 0, Math.round(R * (bare ? K.rr : .96)), "#5f4a31"); c.globalAlpha = g; } c.restore(); if (o.front) c.drawImage(o.front.cv, o.front.x, o.front.y); }
+}
+/* twelve blocks round the tire. list: for 48 places round it, the dots that show */
+function smTread(c, list, rot, dot = 1){ c.fillStyle = "#6b7482"; for (let g = 0; g < 12; g++){ const l = list[(((Math.round((g / 12 - rot / 6.2832) * 48)) % 48) + 48) % 48]; if (l) for (let i = 0; i < l.length; i += 2) c.fillRect(l[i], l[i+1], 1, dot); } }
+/* how far the wheels have rolled since a car went out of control: only what it moves along its own length turns them */
+const SM_ROLL = { w:null, a:0, t:0 };
+function smRolled(w){ const t = performance.now() / 1000; if (SM_ROLL.w !== w) Object.assign(SM_ROLL, { w, a:0, t }); const dt = clamp(t - SM_ROLL.t, 0, .05); SM_ROLL.t = t; if (!S.uiPaused) SM_ROLL.a += Math.tanh(S.speed * Math.cos(w.yaw || 0) / .33 * dt / .4) * .4 * SMASH.slow(); return SM_ROLL.a; }
+
 /* the car while S.wreck runs. Gives back the same places as pxCarFine */
 function smWreck(c, cx, gy, L, w, e){ return pxlWreck(smWreckRaw, c, cx, gy, L, w, e); }      /* in the dark: 61j */
 function smWreckRaw(c, cx, gy, L, w, e){
-  const roll = w.kind === "roll", D = PX.fine || 1, P = smFx.pic(L, roll ? "r" : w.kind === "out" ? "o" : "s", roll ? w.ang : w.yaw || 0); if (w.kind !== "out" && !smFx.paid()) smFx.ahead(L, 9); const r = P.r, s = P.s.a.s, o = P.o, k = r.k, mid = r.at(500, 0, 0);
+  if (w.kind === "out") return smTurn.draw(c, cx, gy, L, w, e);
+  const roll = w.kind === "roll", D = PX.fine || 1, P = smFx.pic(L, roll ? "r" : "s", roll ? w.ang : w.yaw || 0), rolled = roll ? 0 : smRolled(w); if (!smFx.paid()) smFx.ahead(L, 9); const r = P.r, s = P.s.a.s, o = P.o, k = r.k, mid = r.at(500, 0, 0);
   c.save(); c.scale(1 / D, 1 / D); const X = cx * D, Yg = gy * D, hop = (w.hop || 0) * e.ppm * D, px = Math.round(X - mid[0]), py = roll ? Math.round(Yg - r.cv.height + 4 * D - hop) : Math.round(Yg - mid[1]);
   const at = (x, y, z) => { const p = r.at(x, y, z); return [px + p[0], py + p[1]]; }, hw = P3.T(s, "hw", 500) + (s.wz || 0), ca = Math.cos(o.turn), sa = Math.sin(o.turn), ct = Math.cos(o.tilt), st = Math.sin(o.tilt), cr = Math.cos(o.roll || 0), sr = Math.sin(o.roll || 0);
   if (roll){ const W = Math.round(P.s.L * .47), h = Math.max(3, Math.round(P.s.L * .055)); for (let y = -h; y <= h; y++){ const q = Math.round(W * Math.sqrt(1 - y * y / (h * h + 1))); c.fillStyle = "rgba(6,8,12," + (.42 - Math.min(.2, hop / (P.s.L * 2))).toFixed(2) + ")"; c.fillRect(Math.round(X) - q, Math.round(Yg) - Math.round(h * .5) + y, q * 2, 1); } }
@@ -210,7 +267,7 @@ function smWreckRaw(c, cx, gy, L, w, e){
   /* wheels on the side we see */
   if (Math.abs(side) > .10) s.ax.forEach((ax, i) => { const R = p3R(s, ax), d0 = side > 0 ? 1 : -1, z = d0 * (P3.T(s, "hw", ax) - 8 + (s.wz || 0) + p3Poke(s, P.s.a.o.kit)), m = at(ax, R, z), a = at(ax - R, R, z), b = at(ax + R, R, z), d = at(ax, 0, z), u = at(ax, R * 2, z), q = 2 * R * k, wr = Math.max(2, Math.round(R * k)), art = CAR_ART[BODIES[S.bodyIdx].style] || {}, O = LOOKS.opts(S.look, S.bodyIdx), own = O.wheelKind && !art.lifted && !art.cage && !art.box, wk = own ? O.wheelKind : s.wheel, gone = S.flatTire && S.blownWheel && (S.blownWheel === "f") === (i === 1) && side > 0;
     c.save(); c.translate(m[0], m[1]); c.transform((b[0] - a[0]) / q, (b[1] - a[1]) / q, (d[0] - u[0]) / q, (d[1] - u[1]) / q, 0, 0); if (gone) PX_BARE = 1;
-    pxDrawWheel(c, 0, 0, wr, roll ? S.time * 9 : w.rot || 0, wk, O.rim || !own && s.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), O.caliper || s.caliper || "#b3231b", 0, 0, 1, i, O.rimSize, O.brk); if (s.pro && wr > 7) pxWheelDepth(c, wr, (PX_RIMS[wk] || PX_RIMS.five).rr * (O.rimSize || 1)); PX_BARE = 0; if (P.s.a.o.dirt > .1){ c.globalAlpha = P.s.a.o.dirt * .55; pxDisc(c, 0, 0, Math.round(wr * (gone ? (PX_RIMS[wk] || PX_RIMS.five).rr : .96)), "#5f4a31"); c.globalAlpha = 1; } c.restore(); });
+    pxDrawWheel(c, 0, 0, wr, roll ? S.time * 9 : rolled, wk, O.rim || !own && s.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), O.caliper || s.caliper || "#b3231b", 0, 0, 1, i, O.rimSize, O.brk); if (s.pro && wr > 7) pxWheelDepth(c, wr, (PX_RIMS[wk] || PX_RIMS.five).rr * (O.rimSize || 1)); PX_BARE = 0; if (P.s.a.o.dirt > .1){ c.globalAlpha = P.s.a.o.dirt * .55; pxDisc(c, 0, 0, Math.round(wr * (gone ? (PX_RIMS[wk] || PX_RIMS.five).rr : .96)), "#5f4a31"); c.globalAlpha = 1; } c.restore(); });
   c.restore(); const f = p => [p[0] / D, p[1] / D], nose = f(at(1000, s.beam[1], 0)), tail = f(at(0, s.sill, 0)), wF = f(at(s.ax[1], 0, hw)), wR = f(at(s.ax[0], 0, hw));
   return { noseX:nose[0], tailX:tail[0], roofY:gy - L * .28, beltY:gy - L * .17, exY:tail[1], wxF:wF[0], wxR:wR[0], wy:gy - 4, lamps:[], ex:[], ind:{ right:[], left:[] }, rev:tail, tail, bar:[], front:sa * ct, heads:[.70, -.70].map(q => f(at(990, s.beam[1], hw * q))), tails:[.74, -.74].map(q => f(at(8, s.beam[1], hw * q))) };
 }

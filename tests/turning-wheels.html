@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Turning wheels checks</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.OUT && !!window.RING && !!window.FOLK"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v) bad.push(t); };
+      window.say = () => {};
+      PX.fine = 2;      /* set by the first drawn frame */
+      const at = s => BODIES.findIndex(b => b.style === s), was = performance.now; let ms = was.call(performance); Object.defineProperty(performance, "now", { configurable:true, value:() => ms });
+      const c = document.createElement("canvas"); c.width = 420; c.height = 300; const g = c.getContext("2d", { willReadFrequently:true }), read = () => g.getImageData(0, 0, 420, 300).data, diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i+1] - b[i+1]) + Math.abs(a[i+2] - b[i+2]) + Math.abs(a[i+3] - b[i+3]) > 24) n++; return n; };
+      const use = i => { S.ownedBodies[i] = true; equipBody(i, true); Object.assign(S, { auto:true, engineOn:true, cranking:0, engBlown:false, damage:0, flatTire:false, wreck:null, uiPaused:false, fuel:100, eventsOn:false, traffic:[] }); };
+      /* 1. the pictures: held at one angle while it rolls, only the wheels can change. Standing, nothing does */
+      for (const i of [at("jdm"), at("suv"), at("pickup2"), at("superbike"), at("cruiser")]){ if (i < 0) continue; use(i); const name = BODIES[i].name, bike = onBike(), L = BODIES[i].len * 19;
+        const roll = (dir, v) => { let run = 0, last = null, least = 1e9, most = 0; for (let n = 0; n < 100; n++){ ms += 1000 / 60; run += v / 60; g.clearRect(0, 0, 420, 300); g.save(); g.scale(2, 2); smWreckRaw(g, 105, 125, L, { kind:"out", yaw:dir > 0 ? dir * .645 : dir * 1.36, dir, rot:run / .33, v }, { ppm:24 }); g.restore(); if (n < 92) continue; const d = read(); if (last){ const q = diff(d, last); least = Math.min(least, q); most = Math.max(most, q); } last = d; } return Math.abs(dir) > 1.3 || !v ? most : least; };      /* nose or tail to you only the tread shows, and it is small: some of the pictures must change */
+        for (const dir of [1.52, 1.2, .8, .4, .1, -.4, -.9, -1.5]){ const n = roll(dir, 3), need = Math.abs(dir) > 1.3 ? 4 : 12; ok(n >= need, name + " has wheels that stand still at " + dir + " of turn while it rolls (" + n + ")"); }
+        S.engineOn = false; const n = roll(.8, 0); S.engineOn = true; ok(n < 8, name + " turns its wheels while it stands (" + n + ")");
+        /* out of control: the same */
+        if (!bike){ let last = null, least = 1e9; S.speed = 12; const w = { kind:"spin", yaw:.3, t:.2, dur:2 }; for (let n = 0; n < 8; n++){ ms += 1000 / 60; g.clearRect(0, 0, 420, 300); g.save(); g.scale(2, 2); smWreckRaw(g, 105, 125, L, w, { ppm:24 }); g.restore(); const d = read(); if (last) least = Math.min(least, diff(d, last)); last = d; } ok(least > 8, name + " has wheels that stand still in a spin (" + least + ")"); }
+        /* another car that is turned, like traffic and the police */
+        for (const yaw of [.5, -.4]){ const it = { speed:9 }; let last = null, least = 1e9; for (let n = 0; n < 40; n++){ ms += 1000 / 60; g.clearRect(0, 0, 420, 300); pxCar(g, 100, 280, 108, BODIES[i].style, "#2f6db5", { spin:it, live:1, speed:9, wheelRot:n * .15 / .33, time:1, yaw, lenM:4.4 }); if (n < 34) continue; const d = read(); if (last) least = Math.min(least, diff(d, last)); last = d; } ok(least > 8, name + " as another car has wheels that stand still when it is turned (" + least + ")"); }
+      }
+      Object.defineProperty(performance, "now", { configurable:true, value:was.bind(performance) });
+      /* 2. the steering: straight in the door, over in the middle of the turn, straight again on the road */
+      ok(typeof smTurn === "object" && Math.abs(smTurn.steer(.98)) < .01 && Math.abs(smTurn.steer(0)) < .01 && smTurn.steer(.6) < -.25 && smTurn.steer(-1) < -.25, "The front wheels do not steer into the turn");
+      /* 3. the real way out and in: the wheels roll as far as the car goes, from the first moment */
+      const drive = (i, name) => { use(i); const T = 1 / 120; OUT.play("garage"); let far = 0, early = 0, last = null; for (let t = 0; t < 14 && OUT.busy; t += T){ S.engineOn = true; S.cranking = 0; S.traffic = []; physics(T); const b = S.pull && S.pull.big; if (b){ if (last !== null){ const d = (b.rot - last) * .33; far += d; if (b.dir > 1.2) early += d; } last = b.rot; } } ok(!OUT.busy, name + " never gets out of the garage"); ok(early > .5, name + " leaves the garage with still wheels (" + early.toFixed(2) + " m)"); ok(far > 5 && far < 16, name + " rolls " + far.toFixed(1) + " m on its way out");
+        if (!RING.on()) return; S.pull = null; S.speed = 8; S.distance = RING.at(RING.by.garage, S.distance + 40) - 20; const go = OUT.GO.garage; let in1 = false; OUT.GO.garage = () => { in1 = true; }; OUT.enter("garage"); far = 0; last = null; let nose = 0; for (let t = 0; t < 20 && !in1; t += T){ S.traffic = []; physics(T); const b = S.pull && S.pull.big; if (b){ if (last !== null) far += (b.rot - last) * .33; last = b.rot; } else nose = Math.max(nose, Math.abs(S.yaw)); } OUT.GO.garage = go; ok(in1, name + " never gets into the garage"); ok(far > 1.5, name + " goes into the garage with still wheels (" + far.toFixed(2) + " m)"); if (window.LEAVE && LEAVE.free) S.pull = null; };
+      drive(at("jdm"), "A car"); drive(at("superbike"), "A motorcycle");
+      /* 4. the gas station and the side of the road: it points where it goes */
+      { use(at("jdm")); S.pull = { ph:"in", d0:S.distance, l0:S.lat, to:S.distance + 25, lat:S.lat - .8, v:7 }; let most = 0; for (let t = 0; t < 3 && S.pull; t += 1 / 120){ S.traffic = []; physics(1 / 120); if (S.pull) most = Math.min(most, S.yaw); } ok(most < -.05, "A car slides sideways to the pumps (" + most.toFixed(2) + ")"); S.pull = null; }
+      return bad;
+    })()`);
+    show(bad.length ? "FAIL: " + bad.join("; ") : "PASS: cars and motorcycles roll and steer their wheels on the way out, on the way in, turned and in a spin");
+  } catch (error) { show("FAIL: " + error.message); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>

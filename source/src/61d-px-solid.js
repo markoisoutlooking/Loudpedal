@@ -71,7 +71,7 @@ function bumper(M, s, b){ const d = b.front ? 1 : -1, X0 = b.front ? 1000 : 0, w
 /* roll: the car turned about its own length by that angle, for a rollover (39-smash.js) */
 function view(o){
   if (o.roll){ const V = view(Object.assign({}, o, { roll:0, pers:0, level:0 })), cr = Math.cos(o.roll), sr = Math.sin(o.roll), my = o.rollAt || 150, p = V.p; return Object.assign(V, { p:(x, y, z) => p(x, my + (y - my)*cr - z*sr, z*cr + (y - my)*sr) }); }
-  const ca = Math.cos(o.turn), sa = Math.sin(o.turn), ct = Math.cos(o.tilt), st = Math.sin(o.tilt), k = o.level ? sa*st / Math.max(ca, o.pers ? .6 : .8) : 0;
+  const ca = Math.cos(o.turn), sa = Math.sin(o.turn), ct = Math.cos(o.tilt), st = Math.sin(o.tilt), k = (+o.level || 0) * sa*st / Math.max(ca, o.pers ? .6 : .8);      /* level: 1 on the road, 0 out of control, in between while it turns onto the road */
   if (o.pers){ const e = o.pers / 1000, near = o.near, D0 = 500*sa, X0 = 500*ca, size = (x, z) => 1 + e*(x*sa + z*ca - D0);
     return { ca, sa, res:sa*st/Math.max(.2, ca) - k, size, p:(x, y, z) => { const X = x*ca - z*sa, D = x*sa + z*ca, f = size(x, z), g = -(x*sa + near*ca)*st + (x*ca - near*sa)*k; return [X0 + (X-X0)*f, g + (y*ct - D*st + X*k - g)*f, D*ct + y*st]; } }; }
   return { size:() => 1, ca, sa, res:sa*st/Math.max(.2, ca) - k, p:(x, y, z) => { const X = x*ca - z*sa, D = x*sa + z*ca; return [X, y*ct - D*st + X*k, D*ct + y*st]; } }; }
@@ -81,8 +81,9 @@ function render(...a){ const g = slices(...a); let r; do r = g.next(); while (!r
 function* slices(s, color, L, o){
   const mk = s.id + "|" + (o.kitKey || ""); let M = MESH.get(mk); if (!M){ M = build(s, o.kit); if (MESH.size > 70) MESH.delete(MESH.keys().next().value); MESH.set(mk, M); yield; }
   const HU = o.hurt, WP = HU && P3D.warp(M, s, HU, mk, o.kit); if (WP) yield;      /* a damaged car: the same shape, bent (61d2) */
+  const st = o.open ? o.open.steer || 0 : 0, cS = Math.cos(st), sS = Math.sin(st), axF = s.ax[1], steered = t => t[6] === "tyre" && Math.abs(t[0][0] - axF) < s.r + 2, zMid = z => Math.sign(z) * (T(s,"hw",axF) - 9 + (s.wz || 0) + p3Poke(s, o.kit) - (s.tw || 52) / 2);
   const V = view(o), SS = o.draft ? 1 : 2, e1 = SS - 1, k = L / 1000 * SS, n = M.length, Q = new Float32Array(n * 9); let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
-  for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++){ const v = M[i][j], q = i*9 + j*3, p = WP ? V.p(WP.P[q], WP.P[q+1], WP.P[q+2]) : V.p(v[0], v[1], v[2]); if (WP && WP.P[q+1] === 0){ Q[q] = Q[q+1] = Q[q+2] = 0; continue; } Q[q] = p[0]; Q[q+1] = p[1]; Q[q+2] = p[2]; if (p[0] < a0) a0 = p[0]; if (p[0] > a1) a1 = p[0]; if (p[1] < b0) b0 = p[1]; if (p[1] > b1) b1 = p[1]; }
+  for (let i = 0; i < n; i++) for (let j = 0, tn = st && steered(M[i]); j < 3; j++){ let v = M[i][j]; const q = i*9 + j*3; if (tn){ const zm = zMid(v[2]), a = v[0] - axF, b = v[2] - zm; v = [axF + a*cS - b*sS, v[1], zm + a*sS + b*cS]; } const p = WP && !tn ? V.p(WP.P[q], WP.P[q+1], WP.P[q+2]) : V.p(v[0], v[1], v[2]); if (WP && WP.P[q+1] === 0){ Q[q] = Q[q+1] = Q[q+2] = 0; continue; } Q[q] = p[0]; Q[q+1] = p[1]; Q[q+2] = p[2]; if (p[0] < a0) a0 = p[0]; if (p[0] > a1) a1 = p[0]; if (p[1] < b0) b0 = p[1]; if (p[1] > b1) b1 = p[1]; }
   const w = Math.ceil((a1-a0)*k/SS) + 6, h = Math.ceil((b1-b0)*k/SS) + 6, W = w*SS, H = h*SS, ox = 3*SS - a0*k, oy = H - 3*SS + b0*k, Z = new Float32Array(W*H).fill(-1e9), ID = new Int32Array(W*H).fill(-1), B1 = new Float32Array(W*H), B2 = new Float32Array(W*H);
   for (let i = 0, q = 0; i < n; i++, q += 9){ if (i % 400 === 399) yield; const x0 = ox+Q[q]*k, y0 = oy-Q[q+1]*k, z0 = Q[q+2], x1 = ox+Q[q+3]*k, y1 = oy-Q[q+4]*k, x2 = ox+Q[q+6]*k, y2 = oy-Q[q+7]*k, ar = (x1-x0)*(y2-y0) - (x2-x0)*(y1-y0); if (ar < 1e-6 && ar > -1e-6) continue;
     const dz1 = Q[q+5]-z0, dz2 = Q[q+8]-z0, X0 = Math.max(0, Math.floor(Math.min(x0,x1,x2))), X1 = Math.min(W-1, Math.ceil(Math.max(x0,x1,x2))), Y0 = Math.max(0, Math.floor(Math.min(y0,y1,y2))), Y1 = Math.min(H-1, Math.ceil(Math.max(y0,y1,y2)));
@@ -99,8 +100,25 @@ function* slices(s, color, L, o){
       const gx = clampN((uz*vy-uy*vz)/de, -9, 9), gy = clampN((ux*vz-uz*vx)/de, -9, 9), st = SS/k; let m = 0; for (const [ax, ay] of [[1,0],[-1,0],[0,1],[0,-1]]){ if (!D[j + (ay*w+ax)*4 + 3]){ m = Math.max(m, .78); continue; } const z = Z[i + (ay*W+ax)*SS]; if (z < Z0) continue; if (Z[i] + (gx*ax - gy*ay)*st - z > lim) m = Math.max(m, .62); }
       if (m){ D[j] += (9-D[j])*m; D[j+1] += (10-D[j+1])*m; D[j+2] += (15-D[j+2])*m; } } } }
   c.putImageData(im, 0, 0); const px = L / 1000, at = (x, y, z) => { const q = V.p(x, y, z); return [ox/SS + q[0]*px, oy/SS - q[1]*px]; };
-  return { cv, at, k:px, sq:V.ca, slope:V.res, wheels:s.ax.map(a => at(a, p3R(s, a), T(s,"hw",a) - 8 + (s.wz || 0) + p3Poke(s, o.kit)).concat(V.size(a, T(s,"hw",a)) * p3R(s, a) / s.r)) };
+  const open = o.open && wheelsOpen(s, V, o, st, { M, ID, Z, B1, B2, D, w, h, W, H, SS, k, px, at });
+  return { cv, at, open, k:px, sq:V.ca, slope:V.res, wheels:s.ax.map(a => at(a, p3R(s, a), T(s,"hw",a) - 8 + (s.wz || 0) + p3Poke(s, o.kit)).concat(V.size(a, T(s,"hw",a)) * p3R(s, a) / s.r)) };
 }
+/* a car that turns while you watch: its wheels are drawn live. For each of the four:
+     face     where its outer side is in the picture and how it lies, if we can see it
+     front    what stands before that side (bumper, arch, the other wheel), to go over the live wheel
+     tread    the dots of its tread we can see, for 48 places round the tire: move them and the tire rolls */
+function wheelsOpen(s, V, o, st, q){ const out = [], { M, ID, Z, D, w, h, W, H, SS, px, at } = q, eps = 9;
+  s.ax.forEach((ax, i) => { for (const sd of [1, -1]){
+    const R = p3R(s, ax), tw = s.tw || 52, oz = T(s,"hw",ax) - 9 + (s.wz || 0) + p3Poke(s, o.kit), zm = sd * (oz - tw/2), a = i ? st : 0, c = Math.cos(a), n = Math.sin(a), P = (dx, dy, dz) => [ax + dx*c - dz*n, R + dy, zm + dx*n + dz*c], dep = p => V.p(...p)[2], E = i ? s.archF : s.archR, flat = sd > 0 && (o.kit.flat || "").indexOf(i ? "f" : "r") >= 0;
+    const m0 = P(0, 0, sd * tw/2), m = at(...m0), A = at(...P(R, 0, sd * tw/2)), U = at(...P(0, R, sd * tw/2)), z0 = dep(m0), za = dep(P(R, 0, sd * tw/2)) - z0, zu = dep(P(0, R, sd * tw/2)) - z0, ax1 = A[0]-m[0], ay1 = A[1]-m[1], ux = U[0]-m[0], uy = U[1]-m[1], de = ax1*uy - ay1*ux, look = (dep(P(0, 0, sd * tw)) - dep(P(0, 0, 0))) / tw, one = { i, sd, R:R * px, x:m[0], y:m[1], b:[ax1/(R*px), ay1/(R*px), -ux/(R*px), -uy/(R*px)], face:look > .07 && Math.abs(de) > 2, flat, front:null, tread:[] };
+    if (one.face){ const rx = Math.hypot(ax1, ux) * 1.08 + 2, ry = Math.hypot(ay1, uy) * 1.08 + 2, x0 = Math.max(0, Math.floor(m[0] - rx)), y0 = Math.max(0, Math.floor(m[1] - ry)), X = Math.min(w, Math.ceil(m[0] + rx)) - x0, Y = Math.min(h, Math.ceil(m[1] + ry)) - y0; if (X < 1 || Y < 1) one.face = false; else {
+      const F = new Uint8ClampedArray(X * Y * 4); let hid = 0, all = 0; for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++){ const dx = x + x0 + .5 - m[0], dy = y + y0 + .5 - m[1], u = (dx*uy - dy*ux) / de, v = (ax1*dy - ay1*dx) / de, r = Math.hypot(u, v); if (r > 1.12) continue; if (r < 1) all++; const j = ((y+y0)*w + x+x0) * 4; if (!D[j+3]) continue; let t = (y+y0)*SS*W + (x+x0)*SS; if (ID[t] < 0) t++; if (ID[t] < 0) t += W; if (ID[t] < 0) continue; const tri = M[ID[t]], z = z0 + u*za + v*zu; if (Z[t] < z + (tri[6] === "tyre" ? tw * .9 : eps)) continue;
+        if (!s.noArch && tri[6] !== "tyre" && E){ const b1 = q.B1[t], b2 = q.B2[t], e = 1-b1-b2, p = [0,1,2].map(g => tri[0][g]*e + tri[1][g]*b1 + tri[2][g]*b2); if (Math.abs(p[2]) > 60 && p[2] * sd > 0 && Math.hypot((p[0]-ax)/E[0], (p[1]-R)/E[1]) < 1) continue; }      /* the dark inside of the arch is behind the wheel */
+        const g = (y*X + x) * 4; F[g] = D[j]; F[g+1] = D[j+1]; F[g+2] = D[j+2]; F[g+3] = 255; if (r < 1) hid++; }
+      if (hid > all * .94) one.face = false; else if (hid){ const g = document.createElement("canvas"); g.width = X; g.height = Y; g.getContext("2d").putImageData(new ImageData(F, X, Y), 0, 0); one.front = { cv:g, x:x0, y:y0 }; } } }
+    const N = Math.max(2, Math.ceil(tw * px * 1.5)); if (!flat) for (let f = 0; f < 48; f++){ const g = f / 48 * 6.2832, l = [], seen = {}; for (let j = 0; j < N; j++){ const p = P(Math.cos(g) * R, Math.sin(g) * R, ((j + .5) / N - .5) * tw * .92), v = at(...p), x = Math.floor(v[0]), y = Math.floor(v[1]); if (x < 0 || y < 0 || x >= w || y >= h || seen[y*w+x] || !D[(y*w+x)*4+3]) continue; const t = y*SS*W + x*SS; if (ID[t] < 0 || M[ID[t]][6] !== "tyre" || Math.abs(Z[t] - dep(p)) > 40) continue; seen[y*w+x] = 1; l.push(x, y); } one.tread.push(l); }
+    out.push(one); } });
+  return out; }
 const HEX = new Map(), hex = c => { let v = HEX.get(c); if (!v){ const n = parseInt(c.slice(1), 16); v = c[0] === "#" ? [n>>16, n>>8&255, n&255] : pxRGB(c).slice(0, 3); HEX.set(c, v); } return v; };
 const mix = (a, b, t) => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
 /* 0 = brightest glint ... 7 = deepest shadow */
