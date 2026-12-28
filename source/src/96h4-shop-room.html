@@ -226,7 +226,7 @@ return { parts:{ P:P, JOINT:JOINT, PER:PER, img:img }, outfits:OUTFIT, polish:po
    ===================================================================== */
 (function(){
 "use strict";
-var old = PART_ART.item, made = {}, SHADE = { cal:["grayscale(1) brightness(.8)", "", "hue-rotate(48deg) brightness(1.25)", "hue-rotate(212deg) brightness(1.15)"], susp:["grayscale(1) brightness(.62)", "hue-rotate(-45deg)", "hue-rotate(165deg)", ""], nos:["", "", "hue-rotate(50deg)", "hue-rotate(140deg)"] };
+var old = PART_ART.item, made = {}, SHADE = { cal:["grayscale(1) brightness(.8)", "", "hue-rotate(48deg) brightness(1.25)", "hue-rotate(212deg) brightness(1.15)"], susp:["grayscale(1) brightness(.62)", "hue-rotate(-45deg)", "hue-rotate(165deg)", ""] };
 var STAGE = ["grayscale(1) brightness(.72)", "", "sepia(.55) hue-rotate(175deg) saturate(1.7) brightness(1.08)", "sepia(.75) saturate(2.1) hue-rotate(-8deg) brightness(1.1)"];
 var HUE = [0, 215, 45, 140, 270, null, 22];
 function engine(id){ var E = ENGINES.find(function(e){ return e.id === id; }) || eng(), l = bayLayout(E), h = HUE[ENGINES.indexOf(E) % 7]; return [l === "electric" ? "e_ev" : l === "rotary" ? "e_rotary" : l === "flat" ? "e_flat" : l === "v" ? /super|blown|blower/i.test(E.name + " " + (E.short || "")) ? "e_blown" : E.cyl >= 10 ? "e_v12" : E.cyl === 8 ? "e_v8" : "e_v6" : E.cyl >= 5 ? "e_i6" : "e_i4", h === null ? "saturate(.12)" : h ? "hue-rotate(" + h + "deg)" + (h === 45 ? " brightness(1.35)" : "") : ""]; }
