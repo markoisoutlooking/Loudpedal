@@ -198,7 +198,7 @@ function rig(hip, lean, breath){
   return { hip:hip, lean:lean, breath:breath, T:T, shN:T([-3.6, 25.6 + breath]), shF:T([3, 25.2 + breath]), tip:0, rag:null, swing:function(q, a){ var o = [q[0] + Math.sin(a) * 15.2, q[1] - Math.cos(a) * 15.2]; return [o[0] + Math.sin(a + .42) * 13, o[1] - Math.cos(a + .42) * 13]; } };
 }
 function body(c, x, y, k, face, q, held){
-  var mine = (q.who || WEAR) === "driver" && window.DRIVER && DRIVER.id("foot"), folk = mine || (window.FOLK && FOLK.has(q.who) ? q.who : ""), light = q.bright, size = folk ? FOLK.size(folk) : [1, 1], at0 = people(folk ? "red" : q.who || WEAR, q.bright), hip = q.hip, T = q.T, aN = bend(q.shN, q.near, 15.2, 13, -1), aF = bend(q.shF, q.far, 15.2, 13, -1); if (!at0) return false;
+  var mine = (q.who || WEAR) === "driver" && window.DRIVER && DRIVER.id(DRIVER.show || "foot"), folk = mine || (window.FOLK && FOLK.has(q.who) ? q.who : ""), light = q.bright, size = folk ? FOLK.size(folk) : [1, 1], at0 = people(folk ? "red" : q.who || WEAR, q.bright), hip = q.hip, T = q.T, aN = bend(q.shN, q.near, 15.2, 13, -1), aF = bend(q.shF, q.far, 15.2, 13, -1); if (!at0) return false;
   c.save(); c.translate(x, y); c.scale(face * k * size[0], k * size[1]); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
   var piece = function(n, p, a, dark, from){ if (folk && FOLK.piece(c, folk, n, p, a, dark, light)) return; var q = P.at["p_" + n + (dark ? "2" : "")], j = JOINT[n]; if (!q) return; from = Math.round((from || 0) * q[3]); c.save(); c.translate(p[0], -p[1]); c.rotate(a); c.drawImage(at0, q[0], q[1] - SHEET + from, q[2], q[3] - from, -j[0], -j[1] + from / PER, q[2] / PER, (q[3] - from) / PER); c.restore(); };
   var down = function(p, q){ return Math.atan2(-(q[0] - p[0]), -(q[1] - p[1])); };

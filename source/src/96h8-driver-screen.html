@@ -1,0 +1,119 @@
+<style>
+/* =====================================================================
+   YOUR DRIVER. Reached from the strip of the garage. The person of 96h7b
+   stands live in the garage, sits in your car or on your bike; what can be
+   changed is on the right, a picture on every choice. All of it is free and
+   on at once. The cards, dots and headings are those of Looks (96-garage).
+   ===================================================================== */
+#uiDriver{ z-index:60; background:#0e1116; color:var(--ink); overflow:hidden; --gt:calc(56px + var(--st)); --gr:calc(76px + var(--sl)); --gp:clamp(296px, calc(var(--lw)*.38), 400px); }
+#dvStage{ position:absolute; inset:0; overflow:hidden; } #dvCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+#dvHead{ position:absolute; z-index:4; left:0; right:0; top:0; height:var(--gt); box-sizing:border-box; padding:calc(4px + var(--st)) calc(8px + var(--sr)) 2px calc(8px + var(--sl)); display:flex; gap:8px; align-items:center; background:linear-gradient(180deg,rgba(8,9,13,.94),rgba(8,9,13,.80)); }
+#dvHead .gstrip{ flex:0 1 430px; } #dvName{ flex:1 1 0; min-width:0; text-align:center; font-family:var(--head); font-size:21px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#dvClose{ position:relative; isolation:isolate; flex:none; height:50px; padding:0 15px; border:0; background:none; color:#fff; font-family:var(--head); font-size:20px; font-weight:800; } #dvClose::before{ content:""; position:absolute; inset:0; z-index:-1; transform:skewX(-8deg); background:var(--hot, #e8342b); border-bottom:3px solid #8c1812; border-radius:var(--r, 3px); }
+#dvRail{ position:absolute; z-index:3; left:0; top:var(--gt); bottom:0; width:var(--gr); box-sizing:border-box; padding:4px 5px calc(6px + var(--bo)) calc(5px + var(--sl)); display:flex; flex-direction:column; gap:4px; background:linear-gradient(90deg,rgba(8,9,13,.86),rgba(8,9,13,.55)); }
+#dvRail button{ flex:1 1 0; min-height:44px; min-width:0; border:0; border-left:3px solid transparent; border-radius:var(--r, 3px); background:rgba(28,31,40,.72); color:var(--dim); font-family:var(--head); font-size:15px; font-weight:800; line-height:1; padding:1px 0 3px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:1px; overflow:hidden; } #dvRail canvas{ width:44px; height:32px; flex:0 1 auto; min-height:0; object-fit:contain; }
+#dvPanel{ position:absolute; z-index:3; right:0; top:var(--gt); bottom:0; width:calc(var(--gp) + var(--sr)); box-sizing:border-box; background:rgba(17,19,25,.93); border-left:2px solid #0a0c10; padding:0 calc(8px + var(--sr)) calc(6px + var(--bo)) 8px; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; }
+#dvPanel .g-grid{ grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); } #dvPanel .g-card{ min-height:0; padding:0 5px 5px; font-size:14px; text-align:center; } #dvPanel .g-card canvas{ width:calc(100% + 10px); margin:0 -5px 3px; aspect-ratio:1; background:#39434f; border-radius:0; } #dvPanel .g-tall canvas{ aspect-ratio:4/5; }
+#dvPanel .g-h:first-child{ margin-top:8px; }
+#dvView{ position:absolute; z-index:3; left:calc(var(--gr) + 8px); right:calc(var(--gp) + var(--sr) + 8px); bottom:calc(8px + var(--bo)); display:flex; justify-content:center; gap:5px; pointer-events:none; } #dvView button{ pointer-events:auto; flex:0 1 104px; min-width:44px; height:46px; border:0; border-bottom:3px solid rgba(255,255,255,.18); border-radius:var(--r, 3px); background:rgba(14,16,22,.84); color:var(--ink); padding:0 6px; font-family:var(--head); font-weight:800; font-size:17px; line-height:1; white-space:nowrap; }
+@media (max-width:820px) and (orientation:landscape){ #dvHead .gstrip{ flex-basis:374px; } #dvView button{ font-size:15px; padding:0 3px; } #dvName{ font-size:18px; } }
+@media (orientation:portrait){
+  body:not(.rot) #uiDriver{ --gsh:calc(42% + 20px); --gr:0px; --gp:0px; } body:not(.rot) #dvStage{ bottom:auto; height:var(--gsh); } body:not(.rot) #dvName{ display:none; } body:not(.rot) #dvHead .gstrip{ flex:1 1 auto; }
+  body:not(.rot) #dvRail{ top:var(--gsh); bottom:auto; right:0; width:auto; height:62px; flex-direction:row; padding:4px 6px; background:#0c0e13; } body:not(.rot) #dvRail button{ border-left:0; border-bottom:3px solid transparent; }
+  body:not(.rot) #dvPanel{ width:auto; left:0; top:calc(var(--gsh) + 62px); border-left:0; padding:0 10px calc(8px + var(--bo)); } body:not(.rot) #dvView{ left:6px; right:6px; bottom:auto; top:calc(var(--gsh) - 54px); }
+}
+</style>
+<div class="ui-overlay" id="uiDriver" role="dialog" aria-label="Your driver">
+  <div id="dvStage"><canvas id="dvCanvas" aria-label="Your driver"></canvas></div>
+  <div id="dvHead"><div id="dvGroups"></div><div id="dvName">Your driver</div><button id="dvClose">Done</button></div>
+  <div id="dvRail" role="group" aria-label="What to change"></div>
+  <div id="dvView" role="group" aria-label="Where to see them"></div>
+  <div id="dvPanel"></div>
+</div>
+<script>
+window.DRIVER_ROOM = (function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); }, U = window.__ui, D = DRIVER, RM = SHOP_ROOM, TAU = Math.PI * 2;
+var mk = function(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }, isOpen = function(){ return $("uiDriver").classList.contains("open"); };
+var group = "person", view = "foot", raf = 0, last = 0, cam = null, thumbs = [], job = null, set = null, turn = { lat:0, speed:0 };
+
+/* ---------- what there is to choose. A page is a list of blocks: [heading, field, choices, how it is shown, when]
+   field: a name in DRIVER.me, "lid.c" for one inside. shown: a crop for a picture on each card, or "dots" for colors ---------- */
+var CLOTH = [["#17181c","Black"],["#3a4049","Slate"],["#8a9199","Grey"],["#eceef1","White"],["#d8c8a4","Sand"],["#8a5a34","Tan leather"],["#4a3424","Brown"],["#c9342a","Red"],["#8f1f2a","Wine"],["#e06a1f","Orange"],["#e8b62c","Yellow"],["#3f8a5a","Green"],["#2f5136","Dark green"],["#1f7a78","Teal"],["#5b86b4","Light blue"],["#2f6db3","Blue"],["#27314f","Navy"],["#6a3f8c","Purple"],["#c05a7a","Pink"],["#24272e","Charcoal"]];
+var HAIRS = [["crop","Short"],["buzz","Buzz cut"],["bald","Bald"],["slick","Slicked back"],["quiff","Quiff"],["curls","Curls"],["afro","Afro"],["locs","Locs"],["mohawk","Mohawk"],["fringe","Thin on top"],["bob","Bob"],["long","Long"],["wavy","Wavy"],["pony","Ponytail"],["bun","Bun"],["braid","Braid"],["scarf","Headscarf"]];
+var hasHair = function(m){ return m.hair !== "bald"; }, PAGES = [
+  ["person", "Person", "all", [
+    ["Body", "f", [[0,"Man"],[1,"Woman"]], "all"], ["Skin", "skin", Object.keys(FOLK.skins).map(function(k){ return [k, k, FOLK.skins[k]]; }), "dots"],
+    ["Build", "build", [["slim","Slim"],["fit","Fit"],["broad","Broad"],["heavy","Heavy"],["short","Short"],["tall","Tall"]], "all"],
+    ["Face", "face", [["even","Even"],["long","Long"],["round","Round"],["sharp","Sharp"],["strong","Strong"],["soft","Soft"]], "head"], ["Age", "old", [[0,"Younger"],[1,"Older"]], "head"]]],
+  ["hair", "Hair", "head", [
+    ["Hair", "hair", HAIRS, "head"], ["Hair color", "hc", Object.keys(FOLK.hairs).map(function(k){ return [k, k, FOLK.hairs[k]]; }), "dots", hasHair],
+    ["Facial hair", "beard", [["","None"],["stub","Stubble"],["short","Short beard"],["full","Full beard"],["tache","Mustache"],["horse","Horseshoe"]], "head", function(m){ return !m.f; }],
+    ["Glasses", "eyes", [["","None"],["round","Round"],["square","Square"],["shade","Sunglasses"]], "head"],
+    ["Hat", "hat", [["","None"],["cap","Cap"],["beanie","Beanie"],["flat","Flat cap"],["cowboy","Cowboy"]], "head", function(m){ return m.hair !== "scarf"; }], ["Hat color", "hatc", CLOTH, "dots", function(m){ return !!m.hat && m.hair !== "scarf"; }]]],
+  ["clothes", "Clothes", "body", [
+    ["Top", "top", [["tee","T-shirt"],["polo","Polo"],["shirt","Shirt"],["plaid","Plaid shirt"],["hoodie","Hoodie"],["bomber","Bomber"],["leather","Leather"],["denim","Denim"],["puffer","Puffer vest"],["vest","Vest"],["cardigan","Cardigan"],["suit","Suit"],["coat","Coat"],["floral","Holiday"],["tank","Tank top"],["hivis","Hi-vis"],["race","Race suit"]], "torso"],
+    ["Main color", "c1", CLOTH, "dots"], ["Second color", "c2", CLOTH, "dots", function(m){ return !/^(tee|shirt|hoodie|coat|tank)$/.test(m.top); }],
+    ["Bottoms", "legs", [["jeans","Jeans"],["pants","Work pants"],["shorts","Shorts"],["skirt","Skirt"]], "legs"], ["Bottoms color", "c3", CLOTH, "dots"],
+    ["Shoes", "shoe", CLOTH, "dots"], ["Soles", "sole", [[1,"White"],[0,"Dark"]], "shoe"], ["Gloves", "gloves", [["", "None"]].concat(CLOTH), "dots"]]],
+  ["helmet", "Helmet", "lid", [
+    ["In a car", "lid.car", [["never","Never"],["race","In races"],["always","Always"]], "wear"], ["On the cruiser", "lid.cruiser", [["open","Open"],["full","Closed"]], "lid2"],
+    ["Helmet color", "lid.c", CLOTH, "dots"], ["Stripe", "lid.c2", CLOTH, "dots"], ["Visor", "lid.visor", [["dark","Dark"],["clear","Clear"],["gold","Gold"],["blue","Blue"]], "lid"]]],
+  ["ride", "Bike gear", "gear", [
+    ["Leathers", "ride.c1", CLOTH, "dots"], ["Stripe", "ride.c2", CLOTH, "dots"], ["Boots", "ride.shoe", CLOTH, "dots"], ["Gloves", "gloves", [["", "Black"]].concat(CLOTH), "dots"]]]
+];
+var page = function(){ return PAGES.find(function(p){ return p[0] === group; }); }, read = function(f){ return f.split(".").reduce(function(o, k){ return o[k]; }, D.me); };
+function patch(f, v){ var k = f.split("."), o = {}; if (k.length === 1) o[f] = v; else { o[k[0]] = {}; o[k[0]][k[1]] = v; } return o; }
+
+/* ---------- pictures on the cards: the person as they would be with that choice. One a frame, so the screen never waits ---------- */
+/* crop: how they are dressed, the middle and the height of the piece you see, in hundredths of their height */
+var CROP = { all:["foot", 2, 49, 106], head:["foot", 3, 87, 32], torso:["foot", 2, 64, 46], legs:["foot", 1, 26, 56], shoe:["foot", 3, 5, 20], lid:["race", 4, 87, 32], lid2:["cruiser", 4, 87, 32], wear:["car", 3, 87, 32], gear:["superbike", 2, 49, 106], body:["foot", 2, 49, 106] }, tmp = 0;
+function pose(id, t){ var q = RM.rig([-.2, 50], 0, t ? Math.sin(t * 1.9) * .3 : 0); q.who = id; q.fN = [-2.8, 4, 0]; q.fF = [5.4, 4, 0]; q.near = [-1, 47.6]; q.far = [7, 47.8]; q.bright = true; return q; }
+function picture(cv, p, crop){
+  var q = CROP[crop], as = q[0], who = D.fill(Object.assign({}, D.me, p, p.lid ? { lid:Object.assign({}, D.me.lid, p.lid) } : {}, p.ride ? { ride:Object.assign({}, D.me.ride, p.ride) } : {})), id = "folk" + (96000 + (tmp = (tmp + 1) % 6)), c = cv.getContext("2d"), k = cv.height / q[3]; if (crop === "wear") as = who.lid.car === "never" ? "foot" : "race"; if (!FOLK.has(id)) FOLK.add(id, {}); FOLK.drop(id); FOLK.add(id, D.dress(as, who)); var z = FOLK.size(id);
+  c.clearRect(0, 0, cv.width, cv.height); return RM.body(c, cv.width / 2 - q[1] * k, cv.height / 2 + q[2] * k * (crop === "all" ? 1 : z[1]), k, 1, pose(id)); }
+function work(){ var end = performance.now() + 7; do { var q = thumbs.shift(); if (!q) return; if (!q.cv.isConnected) continue; if (picture(q.cv, q.p, q.crop) === false){ thumbs.unshift(q); return; } q.cv.classList.remove("wait"); } while (performance.now() < end); }
+
+/* ---------- the panel ---------- */
+function put(f, v){ if (read(f) === v) return; try{ chirp(1); }catch(e){} D.set(patch(f, v)); var y = $("dvPanel").scrollTop; render(true); $("dvPanel").scrollTop = y; }
+function render(keep){
+  if (!isOpen()) return; var el = $("dvPanel"), p = page(); thumbs = []; if (!keep) el.scrollTop = 0; el.innerHTML = "";
+  p[3].forEach(function(b){ if (b[4] && !b[4](D.me)) return; var now = read(b[1]), dots = b[3] === "dots", box = mk("div", dots ? "g-dots" : "g-grid" + (b[3] === "all" ? " g-tall" : "")); el.appendChild(mk("div", "g-h", b[0]));
+    b[2].forEach(function(o){ var v = dots && !o[2] && o[0] ? o[0] : o[0], e = mk("button", dots ? o[0] === "" ? "none" : "" : "g-card"); e.setAttribute("aria-pressed", String(v === now));
+      if (dots){ if (o[0] === "") e.textContent = o[1]; else { e.style.background = o[2] || o[0]; e.setAttribute("aria-label", o[1]); } }
+      else { var cv = mk("canvas", "wait"); cv.width = 120; cv.height = b[3] === "all" ? 150 : 120; e.appendChild(cv); e.appendChild(mk("span", "", o[1])); thumbs.push({ cv:cv, p:patch(b[1], v), crop:b[3] }); }
+      e.addEventListener("click", function(){ put(b[1], v); }); box.appendChild(e); }); el.appendChild(box); });
+  var rail = $("dvRail"); rail.innerHTML = ""; PAGES.forEach(function(q){ var b = mk("button"), cv = mk("canvas"); cv.width = 88; cv.height = 64; b.appendChild(cv); b.appendChild(mk("span", "", q[1])); b.setAttribute("aria-pressed", String(q[0] === group)); b.addEventListener("click", function(){ go(q[0]); }); rail.appendChild(b); thumbs.push({ cv:cv, p:{}, crop:{ person:"head", hair:"head", clothes:"torso", helmet:"lid", ride:"gear" }[q[0]] }); });
+  if (window.INJURY && INJURY.open){ var inj = mk("button", "", "Injuries"); inj.addEventListener("click", function(){ INJURY.open(); }); rail.appendChild(inj); }      /* its page comes with the falls */
+  var vw = $("dvView"); vw.innerHTML = ""; [["foot","On foot"],["car","In the car"],["bike","On a bike"]].forEach(function(q){ var b = mk("button", "", q[1]); b.setAttribute("aria-pressed", String(q[0] === view)); b.addEventListener("click", function(){ view = q[0]; set = null; render(true); }); vw.appendChild(b); }); }
+function go(g){ group = g; render(); }
+
+/* ---------- the stage ---------- */
+var car = function(){ return onBike() ? Math.max(0, BODIES.findIndex(function(b, i){ return bodyOwned(i) && !onBike(i); })) : S.bodyIdx; }, bike = function(){ if (onBike()) return S.bodyIdx; var b = BODIES.findIndex(function(b, i){ return onBike(i) && bodyOwned(i); }); return b < 0 ? BODIES.findIndex(function(b){ return b.style === "superbike"; }) : b; }, lookOf = function(i){ return bodyOwned(i) ? LOOKS.lookOf(i) : LOOKS.stock(i); };
+/* the car with them in it: painted a few milliseconds a frame, then kept */
+function carPic(c, i, cx, cy, L){
+  var st = BODIES[i].style, look = lookOf(i), o = Object.assign(LOOKS.opts(look, i), P3D.real(i), { driver:true }), key = [i, L, JSON.stringify(look)].join("|"); if (!set || set.key !== key){ set = { key:key, a:pxSolidAsk(st, look.paint, L, o), dx:0, dy:0 }; set.g = P3_PIC.has(set.a.key) ? null : P3.slices(set.a.s, set.a.color, set.a.L, set.a.o); }
+  if (set.g){ var end = performance.now() + 9, r; do r = set.g.next(); while (!r.done && performance.now() < end); if (!r.done) return false; pxSolidKeep(set.a, r.value); set.g = null; }
+  var q = pxCarSolid(c, Math.round(cx - L / 2 + set.dx), Math.round(cy + set.dy), L, st, look.paint, o); if (!set.at){ set.dx += cx - q.cab[0]; set.dy += cy - q.cab[1]; set.at = 1; c.clearRect(0, 0, c.canvas.width, c.canvas.height); pxCarSolid(c, Math.round(cx - L / 2 + set.dx), Math.round(cy + set.dy), L, st, look.paint, o); } return true; }
+var buf = null;
+function frame(t, dt){
+  var cv = $("dvCanvas"), w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, window.devicePixelRatio || 1); if (!w) return; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  var up = h > w || !$("dvPanel").offsetLeft, x0 = up ? 0 : $("dvRail").offsetWidth, x1 = up ? w : $("dvPanel").offsetLeft, top = $("dvHead").offsetHeight, bot = h - 58, cx = (x0 + x1) / 2, H = bot - top, c = cv.getContext("2d"), aim = page()[2], near = view === "foot" && (aim === "head" || aim === "lid");
+  var want = { man:near ? H * 2.7 : H * .97, up:near ? .885 : .50 }; if (!cam) cam = want; var e = 1 - Math.exp(-dt * 7); cam = { man:cam.man + (want.man - cam.man) * e, up:cam.up + (want.up - cam.up) * e };
+  var man = view === "foot" ? cam.man : H * .9, foot = view === "foot" ? top + H / 2 + cam.up * man : bot - 4, s = Math.max(man / 188 * (near ? .62 : 1), w / 1500), o = { s:s, x:cx - 760 * s, y:Math.max(foot - 512 * s, h - 640 * s), w:w }; o.x = Math.min(0, Math.max(w - 1920 * s, o.x)); o.y = Math.min(0, o.y);
+  c.setTransform(d, 0, 0, d, 0, 0); c.globalAlpha = 1; c.fillStyle = "#14171d"; c.fillRect(0, 0, w, h); HOME_ROOM.back(c, w, h, o, t); c.fillStyle = "rgba(8,10,15," + (near ? .42 : .20) + ")"; c.fillRect(0, 0, w, h);
+  c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = .34; c.drawImage(HOME_ROOM.spot("255,226,170"), cx - H * .9, top - H * .2, H * 1.8, H * 1.5); c.restore();
+  try{ if (view === "foot"){
+      D.show = aim === "lid" ? D.me.lid.car === "never" ? "superbike" : "race" : aim === "gear" ? "superbike" : "foot"; if (!near){ c.fillStyle = "rgba(3,4,7,.5)"; c.beginPath(); c.ellipse(cx, foot, man * .20, man * .028, 0, 0, TAU); c.fill(); } var q = pose("driver", t), k = man / 100, sway = Math.sin(t * .8) * .5; q.near = [-1 + sway, 47.6]; q.far = [7 + sway, 47.8]; q.tip = Math.sin(t * .7) * .05; q.bright = false; RM.body(c, cx - k * 2, foot, k, 1, q); }
+    else { var bk = view === "bike", i = bk ? bike() : car(), z = Math.min(2, d), W = Math.round((x1 - x0) * z), Hh = Math.round((h - top) * z); if (!buf || buf.width !== W || buf.height !== Hh){ buf = pxCanvas(W, Hh); set = null; } var b = buf.getContext("2d"); b.clearRect(0, 0, W, Hh); var ok = true;
+      if (bk){ var B = BODIES[i], lk = lookOf(i), L = Math.round(Math.min(W * .74, (Hh - 62 * z) * .96 * (B.style === "cruiser" ? 1.42 : 1.36)) / 2) * 2; D.show = B.style; pxCarSolid(b, Math.round((W - L) / 2), Math.round((bot - top + 2) * z), L, B.style, lk.paint, Object.assign(LOOKS.opts(lk, i), { spin:turn, speed:0, rider:true, time:t, wheelRot:0 })); }
+      else { D.show = aim === "lid" && D.me.lid.car !== "never" ? "race" : "car"; ok = carPic(b, i, W * .5, Hh * .42, Math.round(Math.min(1000, W * (BODIES[i].len > 5.6 ? 2.3 : 1.55)) / 2) * 2); }
+      if (ok) c.drawImage(buf, x0, top, x1 - x0, h - top); else { c.fillStyle = "rgba(8,10,15,.5)"; c.fillRect(x0, top, x1 - x0, h - top); } } } finally { D.show = ""; }
+  HOME_ROOM.front(c, w, h, o, t); }
+function loop(){ if (!isOpen()){ raf = 0; return; } raf = requestAnimationFrame(loop); var now = performance.now(), dt = Math.min(.06, (now - last) / 1000); if (now - last < 15) return; last = now; if (document.hidden) return; frame(now / 1000, dt); work(); }
+function open(g){ if (g) group = g; cam = set = null; view = onBike() && group === "ride" ? "bike" : "foot"; U.open("uiDriver"); render(); if (!raf) loop(); }
+function close(){ if (buf){ buf = null; } set = null; thumbs = []; U.close("uiDriver"); if (window.renderShowroom) renderShowroom(); U.sync(); }
+$("dvClose").addEventListener("click", close);
+return { open:open, close:close, go:go, see:function(v){ view = v; set = null; render(true); }, pages:PAGES, picture:picture, get waiting(){ return thumbs.length + (set && set.g ? 1 : 0); } };
+})();
+</script>

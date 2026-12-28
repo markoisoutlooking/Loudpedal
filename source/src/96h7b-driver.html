@@ -34,9 +34,10 @@ function set(p){ var n = copy(me); Object.keys(p || {}).forEach(function(k){ if 
 /* hair that has room under a helmet; what is long still hangs out below it */
 var UNDER = { afro:"crop", curls:"crop", mohawk:"buzz", quiff:"crop", locs:"slick", bun:"slick", pony:"braid", fringe:"fringe", bald:"bald", buzz:"buzz" };
 var TAIL = /^(long|wavy|pony|braid|bob|locs|bun)$/;      /* what goes through the back of a cap as a ponytail */
-function lid(as){ return as === "superbike" ? "full" : as === "cruiser" ? me.lid.cruiser : as === "race" ? me.lid.car === "never" ? "" : "full" : as === "car" && me.lid.car === "always" ? "full" : ""; }
-function dress(as){
-  var B = BUILDS[me.build] || BUILDS.fit, F = FACES[me.face] || {}, L = lid(as), bike = as === "superbike" || as === "cruiser", o = { n:"You", f:me.f, old:me.old, skin:me.skin, h:B.h * (me.f ? .96 : 1), w:B.w * (me.f ? .95 : 1), belly:B.belly || 0, waist:me.f && !B.belly ? 4 : 0, nose:(F.nose || 0) - (me.f ? 1 : 0), chin:F.chin || 0,
+function lid(as, who){ var L = (who || me).lid; return as === "superbike" ? "full" : as === "cruiser" ? L.cruiser : as === "race" ? L.car === "never" ? "" : "full" : as === "car" && L.car === "always" ? "full" : ""; }
+function dress(as, who){
+  var me = who || api.me;
+  var B = BUILDS[me.build] || BUILDS.fit, F = FACES[me.face] || {}, L = lid(as, me), bike = as === "superbike" || as === "cruiser", o = { n:"You", f:me.f, old:me.old, skin:me.skin, h:B.h * (me.f ? .96 : 1), w:B.w * (me.f ? .95 : 1), belly:B.belly || 0, waist:me.f && !B.belly ? 4 : 0, nose:(F.nose || 0) - (me.f ? 1 : 0), chin:F.chin || 0,
     hair:me.hair, hc:me.hc, beard:me.f ? "" : me.beard, eyes:me.eyes, lips:me.f ? 1 : 0, top:me.top, c1:me.c1, c2:me.c2, legs:me.legs, c3:me.c3, shoe:me.shoe, sole:me.sole };
   var tail = "";
   if (me.hat && !L && me.hair !== "scarf"){ o.hatc = me.hatc; if (me.hat === "cap"){ if (TAIL.test(me.hair)) tail = o.hc; o.hair = "cap"; } else o.hat = me.hat; }
@@ -50,7 +51,8 @@ function dress(as){
 var KIND = ["foot", "car", "race", "superbike", "cruiser"], first = 95000;
 function id(as){ var n = KIND.indexOf(as); if (n < 0) n = 0; if (made[n]) return made[n]; if (!window.FOLK || !window.SHOP_ROOM || !SHOP_ROOM.atlas || !SHOP_ROOM.atlas()) return null; var k = "folk" + (first + rev * KIND.length + n); FOLK.add(k, dress(KIND[n])); FOLK.tidy(k); return made[n] = k; }
 var RACES = /^(airace|autocross|championship|drag|drift|hill|pinkslip|rally|runway|stunt|tandem|topspeed|touge|weave)$/;
-function now(){ var b = BODIES[S.bodyIdx]; return onBike(S.bodyIdx) ? b.style : RACES.test(S.mode) ? "race" : "car"; }
+/* show: the screen of 96h8 says for a moment how to dress */
+function now(){ if (api.show) return api.show; var b = BODIES[S.bodyIdx]; return onBike(S.bodyIdx) ? b.style : RACES.test(S.mode) ? "race" : "car"; }
 
 /* ---------- painted on top of the finished parts, in the dots of the sheet: the head is about 64 wide and 78 high ---------- */
 var rgb = function(h){ return [1, 3, 5].map(function(i){ return parseInt(h.substr(i, 2), 16); }); }, sh = function(h, k){ return "rgb(" + rgb(h).map(function(v){ return Math.max(0, Math.min(255, Math.round(v * k + (k > 1 ? (k - 1) * 26 : 0)))); }).join() + ")"; };
@@ -129,7 +131,7 @@ function bust(as, back){
     shape(c, back || L === "full" ? out : out.concat([[25, -22], [27, -60, 19, -66], [0, -72, -19, -66], [-27, -60, -25, -22]]), K.c, paint);
     if (L === "full" && !back){ c.save(); path(c, face); c.clip(); c.globalAlpha = 1; var g2 = c.createLinearGradient(-26, -72, 18, -32); g2.addColorStop(0, V[0]); g2.addColorStop(.55, V[1]); g2.addColorStop(1, V[1]); c.fillStyle = K.visor === "clear" ? "#7f949f" : g2; c.fillRect(-60, -100, 120, 90); c.fillStyle = "rgba(255,255,255,.4)"; c.beginPath(); c.moveTo(-18, -70); c.lineTo(-9, -72); c.lineTo(-16, -34); c.lineTo(-23, -36); c.fill(); c.restore(); path(c, face); c.strokeStyle = "#0e1014"; c.lineWidth = 2.6; c.stroke(); } }
   return busts[key] = { cv:cv, ox:ox * Z, oy:oy * Z, Z:Z, head:L ? 102 : hat === "cowboy" || st === "afro" || st === "mohawk" ? 106 : 92 }; }
-var api = { me:me, BASE:BASE, FACES:FACES, BUILDS:BUILDS, KIND:KIND, set:set, id:id, dress:dress, lid:lid, now:now, bust:bust, ON:ON, get rev(){ return rev; } };
+var api = { me:me, show:"", fill:fill, BASE:BASE, FACES:FACES, BUILDS:BUILDS, KIND:KIND, set:set, id:id, dress:dress, lid:lid, now:now, bust:bust, ON:ON, get rev(){ return rev; } };
 return api;
 })();
 </script>

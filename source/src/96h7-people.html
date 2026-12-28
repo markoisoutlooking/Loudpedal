@@ -241,6 +241,6 @@ function mini(R, o, k, back, e){
   if (e.wet && o.bag !== "case"){ var uc = o.bagc || o.c2; R(B + .2, up(33), .7, up(17), "#aab2ba"); for (var q = 0; q < 5; q++) R(-1.4 - q * 1.35 + 1.2, up(36.6) - q * 1.1, 2.8 + q * 2.7, 1.4, uc); R(-6.8 + 1.2, up(36.6) - 5.2, 13.6, .8, "rgba(0,0,0,.35)"); R(1, up(36.6), .7, 5.4, "rgba(255,255,255,.22)"); }
 }
 var seen = {}; function of(seed){ var k = seed | 0; if (!seen[k]){ if (Object.keys(seen).length > 80) seen = {}; seen[k] = random(k); } return seen[k]; }
-return { cast:CAST, skins:SKIN, hairs:HAIR, hair:function(n){ return HAIR[n] || n; }, has:has, piece:piece, part:part, random:random, of:of, mini:mini, tidy:tidy, size:function(id){ var o = who[id]; return [o.w, o.h]; }, add:function(id, o){ who[id] = o; }, get painted(){ return Object.keys(store).length; } };
+return { cast:CAST, skins:SKIN, hairs:HAIR, hair:function(n){ return HAIR[n] || n; }, has:has, piece:piece, part:part, random:random, of:of, mini:mini, tidy:tidy, size:function(id){ var o = who[id]; return [o.w, o.h]; }, add:function(id, o){ who[id] = o; }, drop:function(id){ [store, lit].forEach(function(S1){ Object.keys(S1).forEach(function(k){ if (k.indexOf(id) === 0) delete S1[k]; }); }); }, get painted(){ return Object.keys(store).length; } };
 })();
 </script>
