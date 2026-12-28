@@ -104,17 +104,17 @@
     pxCarFine(c, xo, gyo, Lo, o.style || o.body || "jdm", o.color || "#e5e7eb", { fade:A.fade, grow:A.grow,
       spin: o.ref || o, wheelRot: o.dist / 0.33, time: blinkT, night, lights: night, speed: o.speed, seed: 3, lenM: lenO, hurt:(o.ref || o)._hurt,
       yaw: S.mode === "tandem" ? Math.sin(o.dist * 0.03) * 0.55 : (o.yaw || 0) });
-    const tag = o.name || ""; if (tag){ c.font = "bold 9px sans-serif"; c.textBaseline = "alphabetic"; const tw = c.measureText(tag).width;
-      c.fillStyle = "rgba(16,19,25,.8)"; c.fillRect(Math.round(xo + Lo / 2 - tw / 2) - 4, gyo - Math.round(Lo * 0.42) - 11, Math.round(tw) + 8, 12);
-      c.fillStyle = "#ffc82e"; c.fillText(tag, Math.round(xo + Lo / 2 - tw / 2), gyo - Math.round(Lo * 0.42) - 2); }
+    const tag = o.name || "", up = Math.round(Lo * (/^(superbike|endurance|fighter|cruiser|bagger|chopper)$/.test(o.style) ? .72 : .42)); if (tag){ c.font = "bold 9px sans-serif"; c.textBaseline = "alphabetic"; const tw = c.measureText(tag).width;
+      c.fillStyle = "rgba(16,19,25,.8)"; c.fillRect(Math.round(xo + Lo / 2 - tw / 2) - 4, gyo - up - 11, Math.round(tw) + 8, 12);
+      c.fillStyle = "#ffc82e"; c.fillText(tag, Math.round(xo + Lo / 2 - tw / 2), gyo - up - 2); }
   }
   };
   drawRivals(false); drawCops(false); rlMovers(c, false, rlEnv); if (window.BURN && !isHome && !onDyno) BURN.near(c, rlEnv, false); rsDraw(c, false, rlEnv);
   /* ghost opponent (drag) */
   if (S.ghostDist && Math.abs(S.ghostDist - dist) < 160 && S.mode === "drag" && !(window.STRIP && STRIP.state.foe)){
     c.globalAlpha = 0.4;
-    pxCarFine(c, Math.round(playerX + (S.ghostDist - dist) * ppm - 2.3 * ppm), Math.round(roadY0 - 0.66 * lanePx),
-      Math.round(4.6 * ppm * 0.94), BODIES[S.bodyIdx].style, "#9fd3e8", { wheelRot: S.ghostDist / 0.33, time: blinkT, night });
+    const gb = BODIES[S.bodyIdx], gL = Math.round(gb.len * ppm * 0.94);
+    pxCarFine(c, Math.round(playerX + (S.ghostDist - dist) * ppm - gL / 2), Math.round(roadY0 - 0.66 * lanePx), gL, gb.style, "#9fd3e8", { spin: ghostSpin, lenM: gb.len, wheelRot: S.ghostDist / 0.33, time: blinkT, night });
     c.globalAlpha = 1;
   }
   /* ---------- hero car ---------- */

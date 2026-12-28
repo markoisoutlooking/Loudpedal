@@ -214,11 +214,16 @@ $("modeManual").addEventListener("click", ()=>{ initAudio(); setAuto(false); });
 $("modeAuto").addEventListener("click", ()=>{ initAudio(); setAuto(true); });
 $("unitMph").addEventListener("click", ()=>setUnits("mph"));
 $("unitKmh").addEventListener("click", ()=>setUnits("kmh"));
+/* one system everywhere: °F, psi and lb go with mph, °C, bar and kg with km/h. The temperature button in Settings can still pick its own */
+Object.defineProperty(S, "tempUnit", { configurable:true, enumerable:true, get:() => S.tempPick || (S.units === "kmh" ? "C" : "F"), set:v => { S.tempPick = v; } });
+const tempText = c => S.tempUnit === "F" ? Math.round(c * 1.8 + 32) + "°F" : Math.round(c) + "°C";
+const barText = b => S.units === "kmh" ? b.toFixed(1) + " bar" : Math.round(b * 14.5) + " psi";
+const kgText = (kg, n) => (S.units === "kmh" ? kg : Math.round(kg * 2.20462)).toLocaleString("en-US") + (n ? "" : S.units === "kmh" ? " kg" : " lb");
 function setUnits(u){
   S.units = u; S.accelBest = null; S.lastAccel = null;
   $("unitMph").setAttribute("aria-pressed", String(u==="mph"));
   $("unitKmh").setAttribute("aria-pressed", String(u==="kmh"));
-  buildSpeedo();
+  buildSpeedo(); if (window.__ui && __ui.syncOptions) __ui.syncOptions();
 }
 $("soundBtn").addEventListener("click", ()=>{
   initAudio();
@@ -521,7 +526,7 @@ function refreshHUDCore(){
     if (pill){
       const cls = "temp-pill" + (S.temp > 115 ? " over" : S.temp > 105 ? " hot" : S.temp >= 70 ? " warm" : "");
       if (pill.className !== cls) pill.className = cls;
-      const tv = S.tempUnit === "F" ? Math.round(S.temp*9/5+32) + "°F" : Math.round(S.temp) + "°C";
+      const tv = tempText(S.temp);
       const el = $("tempPillVal"); if (el) putText(el, tv);
       const fill = $("tempPillFill"); if (fill) fill.style.width = clamp((S.temp-40)/90,0,1)*100 + "%";
     }
@@ -580,7 +585,7 @@ function refreshHUDCore(){
     putText($("boostVal"), vac.toFixed(2) + " <small>bar</small>", true);
     $("boostMeter").style.width = (S.engineOn ? clamp((vac+0.7)/0.7*100,0,100) : 0) + "%";
   }
-  putText($("tempVal"), Math.round(S.temp) + " <small>°C</small>", true);
+  putText($("tempVal"), tempText(S.temp).replace("°", " <small>°") + "</small>", true);
   $("tempMeter").style.width = clamp((S.temp-20)/110*100,0,100) + "%";
   putText($("loadVal"), Math.round(clamp(S.load,0,1)*100) + " <small>%</small>", true);
   $("loadMeter").style.width = clamp(S.load*100,0,100) + "%";
@@ -619,7 +624,7 @@ function refreshHUDCore(){
   putText($("chipBoost"), "BOOST " + S.boost.toFixed(2) + " BAR");
   $("chipMatch").hidden = S.time > S.matchMsgUntil;
   $("chipHot").hidden = S.temp < 105;
-  putText($("chipHot"), S.temp > 115 ? "OVERHEATING " + Math.round(S.temp) + "°C" : "ENGINE HOT " + Math.round(S.temp) + "°C");
+  putText($("chipHot"), S.temp > 115 ? "OVERHEATING " + tempText(S.temp) : "ENGINE HOT " + tempText(S.temp));
   if (S.pendingGear !== null) refreshGearUI();
 }
 
@@ -969,6 +974,7 @@ const TUNE = { final:1, spacing:1, boost:1, grip:1, gears:[1,1,1,1,1,1,1] };
 const SND  = { exhaust:1, turbo:1, intake:1, crackle:1, straight:false, antilag:false };
 const RECORDS = {};   // per engine id: {zero60, quarter, top, drift}
 const GHOST = {};     // per engine id: {samples:[[t,dist]], et}
+const ghostSpin = {};  // its turning wheels, for the drawing
 
 Object.assign(S, {
   mode:"drive", cond:"day", camera:"chase", viewDist:"wide", warnBeep:true,
@@ -987,7 +993,7 @@ Object.assign(S, {
   pitch:0, pitchVel:0, _accelSm:0, prevSpeedExt:0, clutchKickAt:-9, prevClutchPedal:0, clutchPressAt:-9,
   objective:"", lastObjectiveAt:0, redLightAt:-9, hillBest:0, dynoTq:0, dynoDrag:0, dynoDist:0, dynoV:0,
   flameUntil:0, offroad:false, headlights:"auto",
-  assist:"sport", signalClick:true, signalAutoCancel:true, tempUnit:"C",
+  assist:"sport", signalClick:true, signalAutoCancel:true,
   oilTemp:70, celReason:"", celFlash:false, limp:false, sigTurnAcc:0, sigLat0:0, sigSince:0
 });
 
@@ -1200,7 +1206,7 @@ const MODE_INFO = {
   meet:     "Rev battle. Hold the revs in the glowing band.",
   mechanic: "Tap a part to look at it or fix it.",
   offroad:  "Mud slows you down. Soft suspension helps.",
-  rally:    "Your co-driver calls the bends. Listen.",
+  rally:    "The pace notes call the bends.",
   autocross:"Drive around the cones without touching them.",
   airace:   "Three rivals. First over the line wins.",
   championship:"Three races. A better place earns more points.",
