@@ -956,7 +956,7 @@ function physicsCore(dt){
   const airflow = clamp(Math.abs(S.speed)/26, 0, 1);
   const engHeat = E.electric ? -16 : E.rotors ? 4 : E.diesel ? 2 : 0;
   const tempTarget = S.engineOn
-    ? 84 + engHeat - S.mod.cool + S.mod.heat*S.load + (S.nosOn ? 14 : 0) + (S.load*19 + Math.max(0, rpmNorm-0.80)*62)*(1 - 0.5*airflow) - airflow*7
+    ? 84 + engHeat - S.mod.cool + S.mod.heat*S.load + (S.load*19 + Math.max(0, rpmNorm-0.80)*62)*(1 - 0.5*airflow) - airflow*7
       + (S.mode === "desert" ? 6 : 0)
       + (S.coolantLow ? 17 : 0) + wGask*(3 + 20*S.load) + S.engDmg*0.10 + (window.ENGINE_BUILD && !E.electric ? ENGINE_BUILD.fx().heat * (.4 + S.load) : 0) + (S.beltBroken ? 30 : 0) + (S.revHeat || 0)*46
     : typeof engineAmbient === "function" ? engineAmbient() : 24;
