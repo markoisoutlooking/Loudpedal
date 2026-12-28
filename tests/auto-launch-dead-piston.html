@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Automatic launch, shift point and dead piston checks</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.BOXES && !!window.engineBreak"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = run(`(() => {
+      const bad = [];
+      window.say = () => {};
+      inputTargets = () => ({ throttle:1, brake:0, clutch:0 });
+      const go = (style, id, secs, broken) => {
+        S.bodyIdx = BODIES.findIndex(b => b.style === style); S.engIdx = ENGINES.findIndex(e => e.id === id);
+        S.auto = true; S.mode = "topspeed"; resetMode(false);
+        Object.assign(S, { engineOn:true, cranking:0, temp:90, oilTemp:95, engDmg:0, engBlown:false, pistonBroken:false, clutchWear:0, speed:0, rpm:eng().idle, eventsOn:false });
+        requestGear(1); if (broken) engineBreak.piston();
+        const o = { low:1e9, gear:1, t60:99 };
+        for (let t = 0; t < secs; t += 1 / 120){
+          S.traffic = []; S.fuel = 100; S.temp = Math.min(S.temp, 92); physics(1 / 120);
+          if (t < 4) o.low = Math.min(o.low, S.rpm);
+          o.gear = Math.max(o.gear, S.gear); if (o.t60 === 99 && S.speed > 26.82) o.t60 = t;
+        }
+        return o;
+      };
+      for (const E of ENGINES) if (!E.electric){
+        const o = go("classic", E.id, 4); if (o.low < E.idle * .9) bad.push(E.id + " is dragged down to " + Math.round(o.low) + " rpm when it pulls away");
+      }
+      if (go("classic", "sb4", 25).gear < 3) bad.push("The superbike engine never shifts up");
+      const t = go("muscle", "v8", 20, true).t60; if (t > 12) bad.push("A V8 with one dead piston takes " + t.toFixed(1) + " s to 60 mph");
+      return bad;
+    })()`);
+    show(bad.length ? "FAIL: " + bad.join("; ") : "PASS: automatics pull away cleanly, shift up, and a V8 drives on seven cylinders");
+  } catch (error) { show("FAIL: " + error.message); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>
