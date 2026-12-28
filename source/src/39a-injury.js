@@ -60,8 +60,8 @@ var HARM = (() => {
   const level = q => 3 * Math.pow(q, .24);
 
   /* what the person wears and what the car has. o overrides, for tests */
-  function gear(o){ const b = BODIES[S.bodyIdx] || {}, bike = onBike(), y = b.year || 2005;
-    return Object.assign({ bike, year:y, style:b.style, helmet:bike ? (b.style === "superbike" || window.DRIVER && DRIVER.lid && DRIVER.lid("cruiser") === "full" ? "full" : "open") : "", suit:bike ? (b.style === "superbike" ? "leathers" : "jacket") : "", belt:!bike && y >= 1964, airbag:!bike && y >= 1994, cage:!bike && !!S.rollCage, harness:!bike && !!S.harness, kg:effMass() }, o); }
+  function gear(o){ const b = BODIES[S.bodyIdx] || {}, bike = onBike(), y = b.year || 2005, wear = bike && (BIKES.of(b.style) || {}).dress;
+    return Object.assign({ bike, year:y, style:b.style, helmet:bike ? (wear === "superbike" || window.DRIVER && DRIVER.lid && DRIVER.lid("cruiser") === "full" ? "full" : "open") : "", suit:bike ? (wear === "superbike" ? "leathers" : "jacket") : "", belt:!bike && y >= 1964, airbag:!bike && y >= 1994, cage:!bike && !!S.rollCage, harness:!bike && !!S.harness, kg:effMass() }, o); }
   /* how much of the harm still gets through to each area */
   function shield(g, front){
     const p = { head:1, neck:1, chest:1, belly:1, back:1, hips:1, arm:1, hand:1, leg:1, foot:1 };
