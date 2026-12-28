@@ -17,6 +17,8 @@ frame.addEventListener("load", async function(){
       try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.BOXES && !!window.FOLK"); } catch (error) {}
     }
     if (!ready) throw new Error("The game did not finish loading");
+    run("window.LPK && LPK.fetch('people')"); let painted = false; for (let i = 0; i < 100 && !painted; i++){ await new Promise(done => setTimeout(done, 50)); painted = run("!!(SHOP_ROOM.atlas && SHOP_ROOM.atlas())"); }
+    if (!painted) throw new Error("The rider's pictures did not load");
     const bad = run(`(() => {
       const bad = [], ok = (v, t) => { if (!v) bad.push(t); };
       window.say = () => {};
@@ -39,6 +41,9 @@ frame.addEventListener("load", async function(){
         const moved = (p, x0, x1, y0, y1) => { let least = 1e9; for (let n = 1; n < p.length; n++){ let q = 0; for (let y = Math.round(y0); y < y1; y++) for (let x = Math.round(x0); x < x1; x++){ const t = (y * 400 + x) * 4; if (Math.abs(p[n][1][t] - p[n-1][1][t]) + Math.abs(p[n][1][t+1] - p[n-1][1][t+1]) > 24) q++; } least = Math.min(least, q); } return least; };
         for (const yaw of [0, .02, .28]) for (const v of [1.5, 13.4, 27, 53]){ const p = ride(v, yaw), x = p[0][0].wxF, n = moved(p, x - 11, x + 11, 258, 276); ok(n > 12, name + " has a wheel that stands still at " + Math.round(v * 2.237) + " mph" + (yaw ? " while it steers" : "") + " (" + n + ")"); }
         { const p = ride(0, 0), x = p[0][0].wxF; ok(moved(p, x - 11, x + 11, 258, 276) < 12, name + " turns its wheels while it stands"); const q = [ride(30, 0)[4], ride(30, 0, .16)[4]]; ok(moved(q, 100, 210, 195, 240) > 150, name + " has a rider who sits like a statue when it brakes (" + moved(q, 100, 210, 195, 240) + ")"); }
+        /* both legs whole: nothing of the rider hangs down behind the thigh like a leg cut off, and the shin is there from knee to boot */
+        { const B = BIKES.of(BODIES[i].style), k = 108 / B.len, big = i === bikes[0], dot = (d, p) => { const x = Math.round(100 + (p[0] - B.x0) * k), y = Math.round(280 - p[1] * k); let q = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++){ const t = ((y + b) * 400 + x + a) * 4; q += Math.abs(d[0][t] - d[1][t]) + Math.abs(d[0][t+1] - d[1][t+1]) + Math.abs(d[0][t+2] - d[1][t+2]); } return q / 9; }, view = o => { g.clearRect(0, 0, 400, 300); pxCar(g, 100, 280, 108, BODIES[i].style, "#e5281f", Object.assign({ time:1, lenM:2, speed:20 }, o)); return g.getImageData(0, 0, 400, 300).data; }, two = [view({ rider:true }), view({ rider:false })], J = B.pose({ tuck:big ? .5 : .1, down:0 });
+          { ok(dot(two, big ? [.27, .70] : [.33, .60]) < 12, name + " has a rider with a leg cut off at the hip"); const n = J.near, l = [.417, .402], dx = n[0] - J.hip[0], dy = n[1] - J.hip[1], d = Math.hypot(dx, dy), u = Math.atan2(dy, dx), w = Math.acos(Math.min(1, (l[0] * l[0] + d * d - l[1] * l[1]) / (2 * l[0] * d))), kn = [J.hip[0] + Math.cos(u + w) * l[0], J.hip[1] + Math.sin(u + w) * l[0]]; ok(d < l[0] + l[1], name + " has a rider whose foot doesn't reach the peg"); for (const f of [.3, .5]) ok(dot(two, [kn[0] + (n[0] - kn[0]) * f, kn[1] + (n[1] - kn[1]) * f]) > 12, name + " has a rider without a shin"); } }
         Object.defineProperty(performance, "now", { configurable:true, value:was.bind(performance) });
         const a = ink({ rider:false }), b = ink({ rider:true }); ok(a[0] > 3000 && b[0] > a[0] * 1.15, name + " has no picture or no rider"); ok([b[1].noseX, b[1].wxF, b[1].wxR, b[1].roofY].every(isFinite), name + " gives back a place that is not a number");
       }
