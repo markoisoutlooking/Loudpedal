@@ -47,6 +47,7 @@ function warn(k, every, msg, loud){ if (S.time >= (saidAt[k] || -99) && S.time -
 
 /* ---------- breaking ---------- */
 function snapBelt(){
+  if (onBike()) return BIKE_TROUBLE.drive("snap");      /* no belt on its engine: chain or rear belt, 58a */
   if (S.beltBroken || eng().electric) return; S.beltBroken = true; S.engDmg = Math.max(S.engDmg, 4);
   S.shake = Math.max(S.shake, .5); audioClunk(.6); if (window.sfx) sfx("belt_snap"); say("The belt snapped! No charging and no cooling. Pull over before it overheats.", true);
 }
@@ -130,18 +131,18 @@ function step(dt){
     if (S.oilPressure < .8 && n > .45){ S.engDmg = Math.min(100, S.engDmg + dt * .9); warn("dry", 25, "Almost no oil pressure! Take the revs down now."); }
     /* high revs on cold oil scrape the metal */
     if (S.oilTemp < 45 && n > .68){ S.engDmg = Math.min(100, S.engDmg + dt * .35); warn("cold", 9, "The oil is still cold. High revs wear the engine now."); }
-    if (S.temp > 117 && !S.beltBroken && n > .5 && hit(.022 * (1 + S.engDmg / 40), dt)) snapBelt();
+    if (S.temp > 117 && !S.beltBroken && !onBike() && n > .5 && hit(.022 * (1 + S.engDmg / 40), dt)) snapBelt();
     if (S.engDmg > 48 && n > .7 && S.temp > 110 && hit(.08, dt)) breakPiston();
     if (S.pistonBroken){
       S.oilLevel = clamp(S.oilLevel - dt * .0025, .1, 1); if (n > .6 || S.throttle > .7) S.engDmg = Math.min(100, S.engDmg + dt * 1.8 * Math.max(n, .7));
       if (hit(9 - 4 * n, dt)){ S.rpm = Math.max(E.idle * .6, S.rpm - 30 - 50 * Math.random()); S.shake = Math.max(S.shake, .12); }
     }
-    if (S.beltBroken){ S.battery = Math.max(10.2, S.battery - dt * .034); if (S.battery < 10.7){ S.engineOn = false; S.stalled = true; audioStall(); say("The battery ran out, so the engine died. It needs a new belt.", true); refreshStartUI(); } }
+    if (S.beltBroken && !onBike()){ S.battery = Math.max(10.2, S.battery - dt * .034); if (S.battery < 10.7){ S.engineOn = false; S.stalled = true; audioStall(); say("The battery ran out, so the engine died. It needs a new belt.", true); refreshStartUI(); } }
   }
   if (S.engDmg >= 100 && !S.engBlown) blow();
   if (S.gearboxDmg >= 1 && !S.boxBroken) breakBox();
   if (S.engBlown && (S.engineOn || S.cranking > 0 && !(window.CRANK && !CRANK.fires))){ S.engineOn = false; S.cranking = 0; S.stalled = true; refreshStartUI(); }
-  if (S.boxBroken) neutral();
+  if (S.boxBroken || BIKE_TROUBLE.belt()) neutral();
   /* pressing Drive starts the car and puts it back in D */
   if (goD && S.engineOn){ goD = false; if (S.auto && S.autoSel === 0 && !S.boxBroken) requestGear(1); }
   /* you pressed Drive: a car that had to be swapped or started first goes in D as well */
@@ -153,9 +154,9 @@ var core = physicsCore; physicsCore = function(dt){
   core(dt); if (!DBG.god) step(dt); else if (S.engBlown || S.boxBroken || S.pistonBroken || S.beltBroken){ S.engDmg = 0; S.gearboxDmg = 0; step(dt); } };
 
 /* nothing goes into a broken gearbox */
-var no = function(){ audioGrind(); warn("box", 2, "The gearbox is broken. No gear goes in."); };
-var req = requestGear; requestGear = function(g){ if (S.boxBroken){ if (g) no(); return; } req(g); };
-var by = shiftBy; shiftBy = function(d){ if (S.boxBroken) return no(); by(d); };
+var no = function(){ audioGrind(); if (!S.boxBroken) return warn("box", 2, BIKE_TROUBLE.sport() ? "The engine runs, but the chain is off the wheel." : "The engine runs, but the rear belt is torn."); warn("box", 2, "The gearbox is broken. No gear goes in."); };
+var req = requestGear; requestGear = function(g){ if (S.boxBroken || BIKE_TROUBLE.belt()){ if (g) no(); return; } req(g); };
+var by = shiftBy; shiftBy = function(d){ if (S.boxBroken || BIKE_TROUBLE.belt()) return no(); by(d); };
 
 /* ---------- starting ---------- */
 var tog = toggleEngine; toggleEngine = function(){
