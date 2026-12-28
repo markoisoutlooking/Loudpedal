@@ -16,14 +16,14 @@ const ramps = new Map();
 function ramp(col, finish){ const id = col + finish; let r = ramps.get(id); if (!r){ const c = hex(col), hi = finish === "matte" || finish === "satin" ? .16 : finish === "chrome" ? .62 : .34; ramps.set(id, r = [mix(c, [255,255,255], hi), c, mix(c, [8,8,20], .22), mix(c, [8,8,20], .44), mix(c, [8,8,20], .66)].map(str)); } return r; }
 /* k = dots per metre; w, h, ox, gy = the sheet; only = paint just the shapes of this part; vox = keep the thickness instead; os = dots to a screen pixel */
 function Sheet(w, h, k, ox, gy, only, vox, os = 1){
-  const D = vox ? null : new Uint8ClampedArray(w * h * 4), V = vox ? { p:[], c:[], t:{ p:[], c:[] } } : null, top = vox ? new Float32Array(w * h) : null; const thin = 1.5 * os / k; let zc = 0, zh = .1, both = 0, skin = 0, sp = "main", nth = 0;
-  const put = (x, y, c) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; D[i] = c[0]; D[i+1] = c[1]; D[i+2] = c[2]; D[i+3] = 255; };
+  const D = vox ? null : new Uint8ClampedArray(w * h * 4), V = vox ? { p:[], c:[], t:{ p:[], c:[] } } : null, top = vox ? new Float32Array(w * h) : null; const thin = 1.5 * os / k; let soft = 0, zc = 0, zh = .1, both = 0, skin = 0, sp = "main", nth = 0;
+  const put = (x, y, c) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; if (soft && skin && !D[i+3]) return; D[i] = c[0]; D[i+1] = c[1]; D[i+2] = c[2]; D[i+3] = 255; };
   const P0 = p => [ox + p[0] * k, gy - p[1] * k], off = () => only && sp !== only;
   /* thickness: every dot of a shape gets its front, its back and the edge between it and its neighbours */
   function thick(list, x0, y0, W, Hh, edge){
     const at = (x, y) => { const i = (y - y0) * W + x - x0; return x < x0 || y < y0 || x >= x0 + W ? 0 : Hh[i] || 0; }, st = 1 / k, T = sp === "turn" ? V.t : V, one = (X, Y, z, c, f) => { T.p.push(X, Y, z); T.c.push(c[0] * f, c[1] * f, c[2] * f); }; nth++;
     for (const [x, y, c] of list){ if (x < 0 || y < 0 || x >= w || y >= h) continue; const X = (x + .5 - ox) / k, Y = (gy - y - .5) / k, i = y * w + x, e = nth * 2e-5;
-      if (skin){ const z = top[i] + .003; one(X, Y, z, c, 1); if (both || !zc) one(X, Y, -z, c, 1); continue; }
+      if (skin){ const z = top[i] + .003 + (soft ? e : 0); one(X, Y, z, c, 1); if (soft){ const lo = Math.max(z - .07, Math.min(top[i-1] || 0, top[i+1] || 0, top[i-w] || 0, top[i+w] || 0)); for (let q = z - st; q > lo; q -= st){ one(X, Y, q, c, 1); if (both || !zc) one(X, Y, -q, c, 1); } } if (both || !zc) one(X, Y, -z, c, 1); continue; }
       const H = at(x, y), n = [at(x, y - 1), at(x, y + 1), at(x - 1, y), at(x + 1, y)], lo = Math.min(...n), f = n[0] === lo ? 1.06 : .84;
       for (const m of both ? [1, -1] : [1]) for (const s of [1, -1]){ one(X, Y, m * zc + s * (H + e), c, 1); for (let z = H - st; z > lo; z -= st) one(X, Y, m * zc + s * z, edge || c, f); }
       top[i] = Math.max(top[i], zc + H + e); }
@@ -36,19 +36,19 @@ function Sheet(w, h, k, ox, gy, only, vox, os = 1){
       for (let i = 0; i + 1 < X.length; i += 2) for (let x = Math.max(x0, Math.ceil(X[i] - .5)); x + .5 < X[i+1]; x++) M[(y - y0 + 1) * W + x - x0 + 1] = 1; }
     const list = vox && [], Hh = vox && new Float32Array(W * (y1 - y0 + 3));
     for (let x = x0; x <= x1; x++){ let a = -1e9, b = 0; for (let y = y0; y <= y1; y++) if (at(x, y)){ if (a < -1e8) a = y; b = y; } if (a < -1e8) continue;
-      for (let y = a; y <= b; y++) if (at(x, y)){ const u = (y - a + .5) / (b - a + 1); let t = u; if (o.tilt) t += (x - (x0 + x1) / 2) / (x1 - x0 + 1) * o.tilt; let i = clamp(Math.floor(t * R.length), 0, R.length - 1);
-        if (!o.plain){ if (!at(x, y - 1)) i = Math.max(0, i - 1); if (!at(x, y + 1)) i = R.length - 1; }
-        if (vox){ list.push([x, y, R[i]]); Hh[(y - y0 + 1) * W + x - x0 + 1] = zh * (zh > .05 ? Math.sqrt(1 - Math.pow(2 * u - 1, 2) * .7) : 1); } else put(x, y, R[i]); } }
+      for (let y = a; y <= b; y++) if (at(x, y)){ const u = (y - a + .5) / (b - a + 1); let t = u; if (o.tilt) t += (x - (x0 + x1) / 2) / (x1 - x0 + 1) * o.tilt; let i = clamp(Math.floor(t * R.length), 0, R.length - 1), f = 0; if (soft){ const q = clamp(t * R.length - .5, 0, R.length - 1); i = Math.min(R.length - 2, Math.floor(q)); f = q - i; if (R.length < 2) i = f = 0; }
+        if (!o.plain){ if (!at(x, y - 1)){ i = Math.max(0, i - 1); f = 0; } if (!at(x, y + 1)){ i = R.length - 1; f = 0; } }
+        const C = f ? mix(R[i], R[i + 1], f) : R[i]; if (vox){ list.push([x, y, C]); Hh[(y - y0 + 1) * W + x - x0 + 1] = zh * (zh > .05 ? Math.sqrt(1 - Math.pow(2 * u - 1, 2) * .7) : 1); } else put(x, y, C); } }
     if (vox) thick(list, x0 - 1, y0 - 1, W, Hh);
   }
   const tube = (a, b, t, r, o) => { const dx = b[0]-a[0], dy = b[1]-a[1], l = Math.hypot(dx, dy) || 1, q = Math.max(t, thin) / 2, nx = -dy/l*q, ny = dx/l*q; poly([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]], r, o); };
   /* a bent pipe: shaded across the pipe, not down the screen */
   function path(p, t, r){ const q = Math.max(t, thin) / 2, a = [], b = []; p.forEach((c, i) => { const u = p[Math.max(0, i-1)], v = p[Math.min(p.length-1, i+1)], l = Math.hypot(v[0]-u[0], v[1]-u[1]), nx = -(v[1]-u[1])/l*q, ny = (v[0]-u[0])/l*q; a.push([c[0]+nx, c[1]+ny]); b.unshift([c[0]-nx, c[1]-ny]); });
     poly(a.concat(b), [r[Math.floor(r.length / 2)]], { plain:1 }); const was = skin, edge = (f, w, col) => { const e = a.map((c, i) => { const d = b[b.length-1-i]; return [[c[0]+(d[0]-c[0])*f, c[1]+(d[1]-c[1])*f], [c[0]+(d[0]-c[0])*(f+w), c[1]+(d[1]-c[1])*(f+w)]]; }); poly(e.map(x => x[0]).concat(e.map(x => x[1]).reverse()), [col], { plain:1 }); };
-    if (t * k > 3.5 * os){ skin = 1; edge(0, .3, r[0]); edge(.72, .28, r[r.length-1]); skin = was; } }
+    if (t * k > 3.5 * os && soft){ skin = 1; const n = Math.min(14, Math.ceil(t * k / os)), R = r.map(hex); for (let i = 0; i < n; i++){ const u = (i + .5) / n * r.length - .5, j = clamp(Math.floor(u), 0, r.length - 1); edge(i / n, 1 / n + .02, str(mix(R[j], R[Math.min(r.length - 1, j + 1)], clamp(u - j, 0, 1)))); } skin = was; } else if (t * k > 3.5 * os){ skin = 1; edge(0, .3, r[0]); edge(.72, .28, r[r.length-1]); skin = was; } }
   const bez = (a, b, c, d, n = 14) => { const o = []; for (let i = 0; i <= n; i++){ const t = i/n, u = 1-t; o.push([0,1].map(q => u*u*u*a[q]+3*u*u*t*b[q]+3*u*t*t*c[q]+t*t*t*d[q])); } return o; };
   function disc(c, r, cols, o = {}){ if (off()) return; const R = cols.map(hex), [cx, cy] = P0(c), q = Math.max(r * k, .7 * os), x0 = Math.floor(cx - q), y0 = Math.floor(cy - q), W = Math.ceil(q * 2) + 4, list = vox && [], Hh = vox && new Float32Array(W * W);
-    for (let y = y0; y <= cy + q; y++) for (let x = x0; x <= cx + q; x++){ const dx = x + .5 - cx, dy = y + .5 - cy, d = Math.hypot(dx, dy); if (d > q || o.hole && d < o.hole * k) continue; const t = (dx * .45 + dy * .85) / q * .5 + .5, col = R[clamp(Math.floor(t * R.length), 0, R.length - 1)];
+    for (let y = y0; y <= cy + q; y++) for (let x = x0; x <= cx + q; x++){ const dx = x + .5 - cx, dy = y + .5 - cy, d = Math.hypot(dx, dy); if (d > q || o.hole && d < o.hole * k) continue; const t = (dx * .45 + dy * .85) / q * .5 + .5, sq = clamp(t * R.length - .5, 0, R.length - 1), si = Math.floor(sq), col = soft && R[si + 1] ? mix(R[si], R[si + 1], sq - si) : R[clamp(Math.floor(t * R.length), 0, R.length - 1)];
       if (vox){ list.push([x, y, col]); Hh[(y - y0 + 1) * W + x - x0 + 1] = o.round ? zh * Math.sqrt(Math.max(.04, 1 - Math.pow((d - o.hole * k) / (q - o.hole * k), 2.4))) : zh; } else put(x, y, col); }
     if (vox) thick(list, x0 - 1, y0 - 1, W, Hh); }
   /* a finished picture the size of the sheet, one part of the rider */
@@ -60,7 +60,7 @@ function Sheet(w, h, k, ox, gy, only, vox, os = 1){
     return cut(D, w, h, k, ox, gy, os); }
   return { poly, tube, path, bez, disc, stamp, w, h, P0, ring:(c, r0, r1, r, o) => disc(c, r1, r, Object.assign({ hole:r0 }, o)), finish, V, k, vox,
     /* where the next shapes sit: middle, half the thickness, and on both sides of the bike */
-    z(c, half, b){ zc = c; zh = half; both = b || 0; skin = 0; return this; }, skin(){ skin = 1; return this; }, part(v){ sp = v; return this; } };
+    z(c, half, b){ zc = c; zh = half; both = b || 0; skin = 0; return this; }, soft(v){ soft = v === undefined ? 1 : v; return this; }, skin(){ skin = 1; return this; }, part(v){ sp = v; return this; } };
 }
 /* a painted part, cut to size. The dark line all round is a picture of its own, so parts drawn together share one line. ox, oy: where [0, 0] of the part is in the picture */
 function cut(D, w, h, K, ox, oy, os){
@@ -418,7 +418,7 @@ function wreck(c, cx, gy, L, w, e){
 }
 /* from straight above, nose up, for the parking view */
 function top(c, x, y, L, yaw){ L = Math.round(L); const b = BODIES[S.bodyIdx], a = pxSolidAsk(b.style, S.look.paint, L, { rider:true }), r = hold(["top", b.style, L, S.look.paint, people() ? 1 : 0].join("|"), () => P3.render(a.s, a.color, L, Object.assign({}, a.o, { turn:0, tilt:1.5, level:0, pers:0 }))), m = r.at(500, 0, 0); c.save(); c.translate(x, y); c.rotate(yaw - Math.PI / 2); c.drawImage(r.cv, -m[0], -r.cv.height / 2); c.restore(); }
-return { of, live:w => LIVE.get(w), wreck, top, road, ride:live, out, slices, Sheet, KIND, ramp };
+return { of, live:w => LIVE.get(w), wreck, top, road, ride:live, out, slices, Sheet, KIND, ramp, dots, flat, tools:{ mans, helmet, bowl, rotor, hub, tread, joint, limb, turnBy, lp, ramp, scrape } };
 })();
 /* the hooks: a bike takes its own road, a car goes on as before */
 P3.slices = (f => function(s, color, L, o){ return s.bike ? BIKES.slices(s, color, L, o) : f(s, color, L, o); })(P3.slices);
