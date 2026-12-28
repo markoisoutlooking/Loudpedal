@@ -144,7 +144,7 @@
   const heroBig = !S.wreck && !isHome && !onDyno && S.pull && S.pull.big;                 /* nose or tail towards you: driving out of a place, or in */
   const hero = S.wreck || heroBig ? smWreck(c, heroX, heroGY, heroBig ? heroL : body.len * ppm, S.wreck || heroBig, rlEnv) : pxCarFine(c, Math.round(heroX - heroL * (isHome ? (homeBox.l + homeBox.r) / 2 : 0.5)), heroGY, heroL,
     body.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), { ground:(S.airY || 0) > .05 && !isHome ? 0 : undefined,
-      spin: S, wheelRot: (onDyno ? S.dynoDist : dist) / 0.33, flat:S.flatTire ? { at:S.blownWheel || "f", wear:S.rimWear || 0 } : null, wheelspin: onDyno || S.uiPaused || (S.throttle || 0) < 0.3 || (S.slip || 0) < 0.3 ? 0 : S.slip, drive: S.drivetrain,
+      spin: S, driver: !onBike() && DRV.inside(), wheelRot: (onDyno ? S.dynoDist : dist) / 0.33, flat:S.flatTire ? { at:S.blownWheel || "f", wear:S.rimWear || 0 } : null, wheelspin: onDyno || S.uiPaused || (S.throttle || 0) < 0.3 || (S.slip || 0) < 0.3 ? 0 : S.slip, drive: S.drivetrain,
       locked: onDyno ? (S.drivetrain === "awd" ? "" : S.drivetrain === "fwd" ? "r" : "f") : Math.abs(S.speed) < 2 ? "" : S.handbrake ? "r" : !absNow() && (S.brake || 0) > 0.85 && (S.slip || 0) > 0.6 ? "f" : "", brake: (S.brake || 0) > 0.08,
       signal: S.signal || 0, hazard: !!S.hazard, blink: BLINK.me(),
       reverse: effGear() < 0, time: blinkT, night,

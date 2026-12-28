@@ -316,5 +316,6 @@ var draw0 = drawRoad, wind = {}; drawRoad = function(){
     return draw0.apply(this, arguments);
   } finally { if (F) wind.windy = F.windy; for (k in live) c[k] = live[k]; S.time = T; S.blowAt = bl; S.temp = tp; F = s[0]; AFTER = s[1]; SPRAY = s[2]; API.fires = s[3]; API.bits = s[4]; API.blasts = s[5]; API.marks = s[6]; API.on = s[7]; } };
 API.im = im; API.start = start; API.boom = boom; API.state = function(){ return { F:F, AFTER:AFTER, SPRAY:SPRAY }; }; API.ready = ready; API.leave = leave; API.put = put; API.loops = LOOP; API.want = want; API.snd = snd;
+Object.defineProperty(API, "outside", { get:function(){ return !!(SPRAY && SPRAY.slow); } });      /* the driver stands beside the car, so nobody sits in it (61t) */
 return API; })();
 </script>

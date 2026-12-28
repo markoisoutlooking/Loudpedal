@@ -29,7 +29,7 @@ var me = null, rev = 0, made = {}, ON = [];
 var copy = function(o){ return JSON.parse(JSON.stringify(o)); };
 function fill(o){ var r = copy(BASE); Object.keys(r).forEach(function(k){ var v = o && o[k]; if (v === undefined || v === null) return; if (typeof r[k] === "object"){ if (typeof v === "object") Object.keys(r[k]).forEach(function(q){ if (typeof v[q] === "string") r[k][q] = v[q]; }); } else if (typeof v === typeof r[k]) r[k] = v; }); return r; }
 try{ me = fill(JSON.parse(localStorage.getItem(KEY) || "null")); }catch(e){ me = fill(null); }
-function set(p){ var n = copy(me); Object.keys(p || {}).forEach(function(k){ if (p[k] && typeof p[k] === "object") n[k] = Object.assign({}, n[k], p[k]); else n[k] = p[k]; }); me = api.me = fill(n); rev++; made = {}; try{ localStorage.setItem(KEY, JSON.stringify(me)); }catch(e){} ON.forEach(function(f){ try{ f(me); }catch(e){} }); return me; }
+function set(p){ var n = copy(me); Object.keys(p || {}).forEach(function(k){ if (p[k] && typeof p[k] === "object") n[k] = Object.assign({}, n[k], p[k]); else n[k] = p[k]; }); me = api.me = fill(n); rev++; made = {}; busts = {}; try{ localStorage.setItem(KEY, JSON.stringify(me)); }catch(e){} ON.forEach(function(f){ try{ f(me); }catch(e){} }); return me; }
 
 /* hair that has room under a helmet; what is long still hangs out below it */
 var UNDER = { afro:"crop", curls:"crop", mohawk:"buzz", quiff:"crop", locs:"slick", bun:"slick", pony:"braid", fringe:"fringe", bald:"bald", buzz:"buzz" };
@@ -92,7 +92,44 @@ function race(v, n, o, far){
   if (n === "thigh" || n === "shin") L([[w * .5, -4], [w * .48, h]], o.c2, n === "thigh" ? 8 : 7);
   c.restore(); }
 
-var api = { me:me, BASE:BASE, FACES:FACES, BUILDS:BUILDS, KIND:KIND, set:set, id:id, dress:dress, lid:lid, now:now, ON:ON, get rev(){ return rev; } };
+
+/* ---------- head and shoulders from the front or the back, for a car that points at us or away. In dots of the sheet, the neck joint at 0, 0 ---------- */
+var busts = {};
+function bust(as, back){
+  var key = as + (back ? 1 : 0), b = busts[key]; if (b) return b; if (!id(as)) return null; var o = dress(as), L = lid(as), cv = document.createElement("canvas"), c = cv.getContext("2d"), ox = 80, oy = 116, hc = FOLK.hair(o.hc), i, st = o.hair, cap = st === "cap", hat = o.hat; cv.width = 160 * Z; cv.height = 210 * Z; c.scale(Z, Z); c.translate(ox, oy);
+  var shade = function(x0, x1, a){ return function(c){ var g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, "rgba(255,244,220," + a * .8 + ")"); g.addColorStop(.45, "rgba(255,244,220,0)"); g.addColorStop(1, "rgba(0,0,0," + a * 1.3 + ")"); c.fillStyle = g; c.fillRect(-100, -140, 200, 300); }; }, lines = function(n, w, a){ return function(c){ shade(-30, 34, .24)(c); c.strokeStyle = "rgba(0,0,0,.22)"; c.lineWidth = 1; for (var i = 0; i < n; i++){ var x = -w + i / (n - 1) * w * 2; c.beginPath(); c.moveTo(x * .5, -90); c.quadraticCurveTo(x * 1.05, -70, x * (a || 1), 30); c.stroke(); } }; };
+  var long = /^(long|wavy|locs|braid|pony|bob)$/.test(st), H = st === "bob" ? -8 : 34;
+  if (!back && long && st !== "pony" && st !== "braid") shape(c, [[-24, -70], [-36, -40, -31, H], [0, H + 8, 31, H], [36, -40, 24, -70]], hc, lines(12, 30));
+  if (st === "afro") shape(c, [[-30, -28], [-52, -46, -40, -76], [-24, -106, 0, -106], [24, -106, 40, -76], [52, -46, 30, -28]], hc, shade(-40, 44, .3));
+  /* shoulders, chest and the arms that reach for the wheel */
+  var W = 50 * (o.f ? .9 : 1), wide = function(c){ shade(-52, 56, .22)(c); if (o.top === "plaid"){ c.globalAlpha = .5; c.fillStyle = o.c2; for (var i = -5; i < 6; i++){ c.fillRect(i * 14, -10, 5, 130); c.fillRect(-80, 14 + i * 15, 160, 5); } } if (o.top === "race"){ c.fillStyle = o.c2; c.fillRect(-80, 34, 160, 11); } };
+  shape(c, [[-14, -6], [-30, 2, -W + 4, 8], [-W - 8, 14, -W - 7, 40], [-W, 92], [W, 92], [W + 7, 40], [W + 8, 14, W - 4, 8], [30, 2, 14, -6]], o.c1, wide);
+  if (!back && /^(bomber|leather|denim|suit|cardigan)$/.test(o.top)) shape(c, [[-9, -2], [-13, 92], [13, 92], [9, -2]], o.c2, shade(-14, 18, .2), 1.6);
+  if (o.top === "hivis" || o.top === "vest") [-26, 18].forEach(function(x){ c.fillStyle = o.top === "vest" ? o.c2 : "#eef0f2"; c.fillRect(x, 4, 8, 88); });
+  shape(c, [[-11, -18], [-12, 0], [0, 8, 12, 0], [11, -18]], FOLK.skins[o.skin] || o.skin, function(c){ c.fillStyle = "rgba(40,16,6,.42)"; c.fillRect(-20, -20, 40, 16); }, 1.6);
+  if (!back) [-1, 1].forEach(function(d){ shape(c, [[d * (W + 6), 26], [d * (W + 12), 56, d * (W - 2), 74], [d * 30, 66], [d * 26, 54], [d * (W - 14), 50], [d * (W - 8), 26]], o.c1, shade(-60, 60, .3), 2); c.fillStyle = me.gloves || FOLK.skins[o.skin]; c.strokeStyle = "#0e0b0a"; c.lineWidth = 2; c.beginPath(); c.arc(d * 26, 58, 8, 0, TAU); c.fill(); c.stroke(); });
+  /* the head */
+  if (L !== "full"){
+    [-1, 1].forEach(function(d){ shape(c, [[d * 23, -52], [d * 31, -56, d * 30, -44], [d * 28, -34, d * 22, -36]], FOLK.skins[o.skin] || o.skin, null, 1.6); });
+    shape(c, [[-25, -58], [-26, -84, 0, -86], [26, -84, 25, -58], [25, -30, 15, -16], [0, -5, -15, -16], [-25, -30, -25, -58]], FOLK.skins[o.skin] || o.skin, shade(-26, 30, .26));
+    if (!back){ [-10, 10].forEach(function(x){ c.fillStyle = "#eeece6"; c.fillRect(x - 5, -49, 10, 5); c.fillStyle = "#16110e"; c.fillRect(x - 2.4, -49.4, 5, 5.6); c.fillStyle = o.f ? "#16110e" : hc; c.fillRect(x - 6.5, -56, 13, o.f ? 1.8 : 3); }); c.fillStyle = "rgba(70,28,10,.38)"; c.fillRect(1.5, -46, 3.4, 13); c.fillRect(-5, -33, 10, 2.4); c.fillStyle = o.f ? "#a83a3a" : "rgba(110,40,24,.75)"; c.fillRect(-7, -24, 14, o.f ? 4 : 2.6);
+      if (o.beard && o.beard !== "tache" && o.beard !== "horse"){ c.globalAlpha = o.beard === "stub" ? .45 : 1; shape(c, [[-25, -46], [-22, -31, -9, -30], [0, -33, 9, -30], [22, -31, 25, -46], [25, -20, 13, o.beard === "full" || o.beard === "white" ? 0 : -9], [0, 6, -13, o.beard === "full" || o.beard === "white" ? 0 : -9], [-25, -20, -25, -46]], o.beard === "white" ? "#e6e2da" : hc, lines(12, 24, .8), 1.2); c.globalAlpha = 1; c.fillStyle = "rgba(120,44,30,.9)"; c.fillRect(-6, -24, 12, 2.6); }
+      if (o.beard === "tache" || o.beard === "horse"){ shape(c, [[-12, -23], [0, -34, 12, -23], [0, -28, -12, -23]], hc, null, 1.2); if (o.beard === "horse"){ c.fillStyle = hc; c.fillRect(-14, -25, 5, 16); c.fillRect(9, -25, 5, 16); } }
+      if (o.eyes){ c.strokeStyle = "#101114"; c.lineWidth = 2; [-11, 11].forEach(function(x){ c.beginPath(); if (o.eyes === "round") c.arc(x, -46.5, 8, 0, TAU); else c.rect(x - 9, -53, 18, 12); c.fillStyle = o.eyes === "shade" ? "#141b24" : "rgba(190,225,245,.25)"; c.fill(); c.stroke(); }); c.beginPath(); c.moveTo(-3, -48); c.lineTo(3, -48); c.stroke(); } }
+    if (st === "scarf") shape(c, [[-25, -40], [-34, -90, 0, -93], [34, -90, 25, -40], [30, 0, 0, 10], [-30, 0, -25, -40]].concat(back ? [] : [[-17, -44], [-18, -68, 0, -70], [18, -68, 17, -44], [16, -22, 0, -12], [-16, -22, -17, -44]]), hc, shade(-30, 34, .3));
+    else if (back && !L && st !== "bald"){ shape(c, [[-27, -40], [-32, -88, 0, -91], [32, -88, 27, -40], long && st !== "pony" && st !== "braid" ? [33, H - 20, 26, H] : [24, -22, 15, -18], long && st !== "pony" && st !== "braid" ? [0, H + 8, -26, H] : [0, -13, -15, -18], [-33, H - 30, -27, -40]], hc, lines(14, 28)); if (st === "pony" || st === "braid") shape(c, [[-5, -66], [-12, -20, -7, 34], [7, 34], [12, -20, 5, -66]], hc, lines(5, 8), 1.8); }
+    else if (!L && st !== "bald" && st !== "fringe" && !cap && !hat) shape(c, st === "mohawk" ? [[-7, -74], [-11, -108], [0, -114, 11, -108], [7, -74]] : [[-27, -46], [-33, -90, 0, st === "quiff" ? -104 : -93], [33, -90, 27, -46], [24, -66, 16, -70], [0, o.f ? -76 : -72, -16, -70], [-24, -66, -27, -46]], hc, lines(14, 27, .9));
+    else if (st === "fringe" || !back && (cap || hat)) [-1, 1].forEach(function(d){ shape(c, [[d * 25, -60], [d * 31, -52, d * 26, -40], [d * 23, -44], [d * 23, -60]], hc, null, 1.2); });
+    if (cap || hat === "beanie" || hat === "flat"){ shape(c, [[-28, -60], [-31, -94, 0, -96], [31, -94, 28, -60], [0, hat === "beanie" ? -56 : -66, -28, -60]], o.hatc, shade(-28, 32, .3)); if (!back && hat !== "beanie") shape(c, [[-27, -64], [0, -74, 27, -64], [29, -56, 0, -58], [-29, -56, -27, -64]], o.hatc, function(c){ c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(-40, -80, 80, 40); }, 1.6); }
+    if (hat === "cowboy"){ shape(c, [[-26, -66], [-26, -112, 0, -104], [26, -112, 26, -66]], o.hatc, shade(-28, 32, .3)); shape(c, [[-58, -72], [0, -60, 58, -72], [40, -54, 0, -56], [-40, -54, -58, -72]], o.hatc, shade(-50, 56, .3)); } }
+  if (L){ var K = me.lid, V = VISOR[K.visor] || VISOR.dark, face = L === "full" ? [[-26, -36], [-30, -64, -22, -68], [0, -74, 22, -68], [30, -64, 26, -36], [0, -30, -26, -36]] : [[-25, -8], [-27, -60, -19, -66], [0, -72, 19, -66], [27, -60, 25, -8]];
+    if (L === "full" && !back){ c.globalAlpha = 1; shape(c, face, K.visor === "clear" ? "#6d7f8c" : V[1], function(c){ var g = c.createLinearGradient(-24, -70, 16, -34); g.addColorStop(0, V[0]); g.addColorStop(.6, V[1]); c.fillStyle = g; c.fillRect(-50, -90, 100, 80); }, 1.6); }
+    var out = L === "full" ? [[-36, -40], [-42, -100, 0, -102], [42, -100, 36, -40], [36, -8, 16, -2], [0, 2, -16, -2], [-36, -8, -36, -40]] : [[-34, -26], [-42, -100, 0, -102], [42, -100, 34, -26], [28, -20, 25, -22]].concat(back ? [[0, -14, -25, -22]] : []); 
+    var paint = function(c){ var g = c.createRadialGradient(-12, -84, 3, -4, -60, 62); g.addColorStop(0, sh(K.c, 1.5)); g.addColorStop(.3, K.c); g.addColorStop(1, sh(K.c, .42)); c.fillStyle = g; c.fillRect(-60, -120, 120, 140); c.fillStyle = K.c2; c.fillRect(-5, -110, 10, back ? 100 : 36); if (L === "full") c.fillRect(-60, -20, 120, 5); };
+    shape(c, back || L === "full" ? out : out.concat([[25, -22], [27, -60, 19, -66], [0, -72, -19, -66], [-27, -60, -25, -22]]), K.c, paint);
+    if (L === "full" && !back){ c.save(); path(c, face); c.clip(); c.globalAlpha = 1; var g2 = c.createLinearGradient(-26, -72, 18, -32); g2.addColorStop(0, V[0]); g2.addColorStop(.55, V[1]); g2.addColorStop(1, V[1]); c.fillStyle = K.visor === "clear" ? "#7f949f" : g2; c.fillRect(-60, -100, 120, 90); c.fillStyle = "rgba(255,255,255,.4)"; c.beginPath(); c.moveTo(-18, -70); c.lineTo(-9, -72); c.lineTo(-16, -34); c.lineTo(-23, -36); c.fill(); c.restore(); path(c, face); c.strokeStyle = "#0e1014"; c.lineWidth = 2.6; c.stroke(); } }
+  return busts[key] = { cv:cv, ox:ox * Z, oy:oy * Z, Z:Z, head:L ? 102 : hat === "cowboy" || st === "afro" || st === "mohawk" ? 106 : 92 }; }
+var api = { me:me, BASE:BASE, FACES:FACES, BUILDS:BUILDS, KIND:KIND, set:set, id:id, dress:dress, lid:lid, now:now, bust:bust, ON:ON, get rev(){ return rev; } };
 return api;
 })();
 </script>
