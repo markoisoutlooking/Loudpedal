@@ -609,6 +609,7 @@ function physicsCore(dt){
   S.brake    = rate(S.brake,    tgt.brake,    sliderLive("brake") ? 12 : 7,   sliderLive("brake") ? 12 : 9);
   if (!S.auto) S.clutchPedal = rate(S.clutchPedal, tgt.clutch,
     sliderLive("clutch") ? 16 : 4.2, sliderLive("clutch") ? 14 : 1.2);
+  PAIN.step(dt);      /* an injury makes the wheel and the pedals slower or weaker: 39d */
   refreshHandbrake();
 
   /* cranking */

@@ -183,7 +183,7 @@ var SMASH = (() => {
       if (n > w.beat){ w.beat = n; const f = 1 - u * 0.7, hard = clamp(w.v0 / 20, .7, 1.9); S.shake = Math.max(S.shake, f); audioClunk(0.9 + f * 0.7, "crash"); play("crunch", { gain:f });
         if (!DBG.god){ if (!S.headlightOut && Math.random() < 1 - Math.pow(0.4, 1 / (w.turns * 4))) S.headlightOut = true;      /* 6 in 10 rollovers cost a lamp, at the blow that does it */
           if (n % 4 === 2 && S.engineOn && !E.electric){ S.engineOn = false; S.stalled = true; refreshStartUI(); }      /* on its roof the engine dies */
-          CARS.hit(n % 2 ? "side" : "front"); S.damage = Math.min(100, S.damage + 4.4 * f * hard * (S.rollCage ? 0.55 : 1)); if (n % 4 === 2) S.hurtRoof = Math.min(100, (S.hurtRoof || 0) + 34 * f * hard * (S.rollCage ? 0.4 : 1)); } if (window.smFx) smFx.slam(n % 4, f);
+          CARS.hit(n % 2 ? "side" : "front"); S.damage = Math.min(100, S.damage + 4.4 * f * hard * (S.rollCage ? 0.55 : 1)); if (n % 4 === 2) S.hurtRoof = Math.min(100, (S.hurtRoof || 0) + 34 * (/roadster|cabrio/.test((BODIES[S.bodyIdx] || {}).style || "") ? 1.8 : 1) * f * hard * (S.rollCage ? 0.4 : 1)); } if (window.smFx) smFx.slam(n % 4, f);
         if (n % 4 === 0 && !S.flatTire && Math.random() < 0.3){ blow(Math.random() < 0.5 ? "f" : "r", "crash", true); S.latVel = 0; S.yawVel = 0; } }
     } else if (typeof addSkidMark === "function") addSkidMark();
     if (w.t >= w.dur + w.up) settle(w);

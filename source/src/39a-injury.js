@@ -34,6 +34,20 @@ var HARM = (() => {
     foot: [["Sprained ankle", 9, 0, ["exam","splint"]], ["Broken ankle", 45, 0, ["xray","cast"]], ["Broken shin, both bones", 100, .3, ["xray","shinOp"]], ["Lower leg crushed", 150, .8, ["xray","shinOp"]]],
     skin: [["Road rash", 6, 0, ["dress"]], ["Deep road rash", 18, .03, ["dress","clean"]], ["Skin worn through", 40, .12, ["clean","graft"]], ["Skin gone over a large area", 70, .3, ["clean","graft"]]]
   };
+  /* what they feel before a doctor has looked, level by level. @ is left or right */
+  const FEEL = {
+    head: ["Your head aches", "Your head spins, light hurts", "Your head pounds, you feel sick", "You can't think straight", "Everything is far away"],
+    neck: ["Your neck is stiff", "Your neck burns when you turn", "Your neck hurts badly", "Your arms tingle", "You can't feel your arms"],
+    chest:["Your ribs are sore", "It stabs when you breathe", "It's hard to breathe", "You can't get enough air", "You can't get enough air"],
+    belly:["Your belly is sore", "Your side aches", "Your belly is hard and hurts", "You feel cold, your belly hurts", "You feel cold and faint"],
+    back: ["Your back is sore", "Your back hurts when you bend", "Your back hurts badly", "Your legs tingle", "You can't feel your legs"],
+    hips: ["Your hip is sore", "Your hips hurt when you stand", "Your hip won't hold you", "You feel cold, your hips hurt", "You feel cold and faint"],
+    arm:  ["Your @ shoulder is sore", "You can't lift your @ arm", "Your @ arm won't move", "You can't feel your @ arm"],
+    hand: ["Your @ wrist is sore", "Your @ wrist won't bend", "Your @ hand won't close", "You can't feel your @ hand"],
+    leg:  ["Your @ knee is sore", "Your @ knee gives way", "Your @ leg won't hold you", "You can't feel your @ leg"],
+    foot: ["Your @ ankle is sore", "You can't stand on your @ foot", "Your @ shin won't hold you", "You can't feel your @ foot"],
+    skin: ["Your skin burns", "Your skin burns badly", "Your skin burns badly", "Your skin burns badly"] };
+  const feelOf = i => { const l = FEEL[kindOf(i.a)]; return l[Math.min(i.lv, l.length) - 1].replace("@", i.a.slice(-1) === "L" ? "left" : "right"); };
   /* what the hospital does: [words on the bill, price, how sure it makes the doctors, minutes in the operating room] */
   const DO = { exam:["Doctor's exam", 310, .62], xray:["X-ray", 290, .93], echo:["Ultrasound of the belly", 640, .80], ctHead:["CT scan, head", 1650, .97], ctBody:["CT scan, body", 2850, .98], collar:["Neck collar", 420], sling:["Arm sling", 95], splint:["Splint", 160], cast:["Cast", 480], brace:["Brace", 890], dress:["Wounds cleaned and dressed", 260], watch:["Watched through the night", 1900],
     drain:["Chest tube", 3900], clean:["Wound cleaned under anesthesia", 2700, 0, 40], graft:["Skin graft", 13800, 0, 110], brain:["Operation on the skull", 52000, 0, 210], spine:["Operation on the spine", 61000, 0, 240], chestOp:["Operation on the chest", 44000, 0, 200], bellyOp:["Operation on the belly", 31500, 0, 150], hipOp:["Hip and pelvis plated", 36500, 0, 170], armOp:["Arm plated", 17200, 0, 100], handOp:["Hand pinned", 14600, 0, 95], legOp:["Rod in the thigh bone", 29800, 0, 130], shinOp:["Rod in the shin bone", 24300, 0, 120] };
@@ -68,7 +82,7 @@ var HARM = (() => {
 
   /* what the person wears and what the car has. o overrides, for tests */
   function gear(o){ const b = BODIES[S.bodyIdx] || {}, bike = onBike(), y = b.year || 2005, wear = bike && (BIKES.of(b.style) || {}).dress;
-    return Object.assign({ bike, year:y, style:b.style, helmet:bike ? (wear === "superbike" || window.DRIVER && DRIVER.lid && DRIVER.lid("cruiser") === "full" ? "full" : "open") : "", suit:bike ? (wear === "superbike" ? "leathers" : "jacket") : "", belt:!bike && y >= 1964, airbag:!bike && y >= 1994, cage:!bike && !!S.rollCage, harness:!bike && !!S.harness, kg:effMass() }, o); }
+    return Object.assign({ bike, year:y, style:b.style, helmet:bike ? (wear === "superbike" || window.DRIVER && DRIVER.lid && DRIVER.lid("cruiser") === "full" ? "full" : "open") : "", suit:bike ? (wear === "superbike" ? "leathers" : "jacket") : "", belt:!bike && y >= 1964, airbag:!bike && y >= 1994, open:!bike && /roadster|cabrio/.test(b.style || ""), cage:!bike && !!S.rollCage, harness:!bike && !!S.harness, kg:effMass() }, o); }
   /* how much of the harm still gets through to each area */
   function shield(g, front){
     const p = { head:1, neck:1, chest:1, belly:1, back:1, hips:1, arm:1, hand:1, leg:1, foot:1 };
@@ -103,7 +117,7 @@ var HARM = (() => {
       const wear = slide * slide / 2 / G / 60 * (c.wet ? .55 : c.dirt ? .8 : 1) * (g.suit === "leathers" ? .16 : g.suit === "jacket" ? .55 : 1.4);      /* metres slid, against what the clothes stand */
       return { L, wear, end }; }
     const D = ride(g), dv = Math.max(0, c.dv === undefined ? v : c.dv), unb = !g.belt && !g.harness;
-    if (c.kind === "roll"){ const n = clamp(c.turns || 1, 1, 4); add("wheel", v * .20, D * .6, { chest:.5, neck:.7, head:.5, armL:.5 }); for (let i = 0; i < n; i++) add("roof", (1.8 + v * .105 + v * v * .0006) * (g.cage ? .7 : 1), g.cage ? .07 : .055, { head:unb ? 1.5 : .8, neck:1, back:.4, armL:.8, handL:.7, chest:unb ? 1 : .3, hips:unb ? .8 : .2 }, { roof:1 }); if (dv > 1) add("wheel", dv, D, { chest:1, head:.8, neck:.8, belly:.6, legL:.6, legR:.6, footR:.5 }, { front:1 }); }
+    if (c.kind === "roll"){ const n = clamp(c.turns || 1, 1, 4); add("wheel", v * .20, D * .6, { chest:.5, neck:.7, head:.5, armL:.5 }); for (let i = 0; i < n; i++) add("roof", (1.8 + v * .105 + v * v * .0006) * (g.cage ? .7 : 1), g.cage ? .07 : .055, { head:unb ? 1.5 : g.open && !g.cage ? 1.35 : .8, neck:g.open && !g.cage ? 1.4 : 1, back:g.open && !g.cage ? .7 : .4, armL:g.open ? 1.1 : .8, handL:g.open ? 1 : .7, chest:unb ? 1 : .3, hips:unb ? .8 : .2 }, { roof:1 }); if (dv > 1) add("wheel", dv, D, { chest:1, head:.8, neck:.8, belly:.6, legL:.6, legR:.6, footR:.5 }, { front:1 }); }
     else if (c.kind === "side"){ const w = dv * (c.seat ? 1 : .75); add("wheel", w, D * .42, { chest:.9, hips:1, armL:1, head:.8, neck:.7, belly:.7, legL:.7 }); }
     else if (c.kind === "rear") add("wheel", dv, D * .9, { neck:1.5, back:.8, head:.4 });
     else if (c.kind === "spin") add("wheel", Math.min(dv, v * .12), D * .5, { neck:.8, armL:.6, chest:.3 });
@@ -151,7 +165,7 @@ var HARM = (() => {
     r.lot = c.lot === undefined ? Math.random() : c.lot; r.died = r.sev >= 3 && !soft() && !DBG.god && r.lot >= r.live;
     r.inj.forEach(i => { const k = kindOf(i.a), d = HURT[k][i.lv - 1][1], had = me.inj.find(j => j.a === i.a), n = nameOf(i); t.hurt[n] = (t.hurt[n] || 0) + 1; if (k === "head" && i.lv === 2) me.blur = 1;
       if (had){ had.left = had.all = Math.max(had.left + d * .4, d); had.lv = Math.max(had.lv, i.lv); had.sure = .5; had.seen = 0; } else me.inj.push({ a:i.a, lv:i.lv, left:d, all:d, sure:.45 + .1 * hash(r.seed + i.x), seen:0 }); });
-    if (r.inj.length) t.clean = 0; r.care = r.died || r.sev >= 3 ? 1 : 0; save(); return r; }
+    if (r.inj.length) t.clean = 0; r.care = r.died || r.sev >= 3 ? 1 : 0; if (me.faint){ me.faint = 0; r.awake = false; r.care = 1; } save(); return r; }
 
   /* once the body lies still: which arm or leg it was, and what it hit, follow from the fall that was seen (by: area -> [speed squared, what]).
      Only the side changes. How bad it is, the chance to live and the bill stay as they were judged */
@@ -188,9 +202,9 @@ var HARM = (() => {
   function later(how, mins){ const q = me.raw; if (!q) return null; q.min += mins || 0; if (skull(q) && q.min >= 60) q.inj.forEach(i => { if (i.a === "head" && i.lv === 3) i.lv = 4; });
     const r = Object.assign({ late:1, blows:[], end:null, when:Date.now() }, JSON.parse(JSON.stringify(q)), { mode:S.mode }), self = how === "self"; delete r.min; delete r.told; r.min = q.min; r.gear = q.gear || gear(); me.inj.forEach(i => { const j = r.inj.find(z => z.a === i.a); if (j && j.lv > i.lv) i.lv = j.lv; });
     Object.assign(r, chance(r.inj, S.mode, self, spilt(q))); if (self) r.self = 1; if (how === "out") r.awake = false; r.care = 1; r.died = r.sev >= 3 && !soft() && !DBG.god && r.lot >= r.live; return r; }
-  function bleed(dt){ const q = me.raw; if (!q) return 0; if (!threat(q)){ me.raw = null; save(); return 0; } if (off()) return 0; q.min += dt * PER; dirty += dt * .02; return stage(); }
+  function bleed(dt){ const q = me.raw; if (!q) return 0; if (!threat(q)){ me.raw = null; save(); return 0; } if (off()) return 0; q.min += dt * PER * (soft() ? .5 : 1); dirty += dt * .02; return stage(); }
   /* can they get up and drive off: awake, nothing worse than serious, and what they stand and hold on with still works */
-  function able(r){ const bike = r.gear && r.gear.bike, no = re => r.inj.some(i => re.test(i.a) && i.lv >= 3); if (r.died || r.awake === false || r.sev > 3) return false; return !no(/^(back|neck)/) && !(bike && no(/^(leg|foot|hips|handR|armR)/)); }
+  function able(r){ const bike = r.gear && r.gear.bike, no = re => r.inj.some(i => re.test(i.a) && i.lv >= 3); if (r.died || r.awake === false || r.sev > 3) return false; return !no(/^(back|neck)/) && !(bike ? no(/^(leg|foot|hips|handR|armR)/) : no(/^(leg|foot)L/) && no(/^(leg|foot)R/) || no(/^(arm|hand)L/) && no(/^(arm|hand)R/)); }
   const slim = r => { const o = {}; for (const k of ["inj", "sev", "iss", "rts", "lost", "help", "awake", "live", "gear", "kind", "v", "dv", "what", "seed", "when", "car", "mode", "died", "care", "lot", "self", "late", "end"]) if (r[k] !== undefined) o[k] = r[k]; return JSON.parse(JSON.stringify(o)); };
   function pend(r){ me.wait = r ? slim(r) : null; save(); }
 
@@ -245,7 +259,7 @@ var HARM = (() => {
     me.gone.push(g); const keep = me.gone.slice(-40), no = me.n + 1; me = fresh(); me.gone = keep; me.n = no; save(); return g; }
 
   unopened();
-  const api = { AREA, HURT, DO, LOSS, FLOOR, DAY, KEEP, SAY, judge, take, place, odds, chance, blows, gear, ride, harm, help, bill, pay, owe, payDebt, down, can, share, week, hold, WEEK, PARTS, treat, visit, bury, eff, sore, RE, step, bleed, stage, threat, refuse, later, able, pend, pass, save, fix, off, soft, nameOf, sided, kindOf,
+  const api = { AREA, HURT, DO, LOSS, FLOOR, DAY, KEEP, SAY, judge, take, place, odds, chance, blows, gear, ride, harm, help, bill, pay, owe, payDebt, down, can, share, week, hold, WEEK, PARTS, treat, visit, bury, eff, sore, RE, step, bleed, stage, threat, refuse, later, able, pend, feelOf, pass, save, fix, off, soft, nameOf, sided, kindOf,
     get me(){ return me; }, set me(v){ me = v; }, heal(){ me.inj = []; me.blur = 0; me.bent = {}; me.raw = null; me.wait = null; save(); }, wipe(){ wiped = 1; try{ localStorage.removeItem(KEY); }catch(e){} }, fresh };
   return api;
 })();

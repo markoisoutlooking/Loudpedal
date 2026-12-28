@@ -2,7 +2,7 @@
    Physics wrapper
    ================================================================ */
 function physics(dt){
-  const E = eng();
+  const E = eng(); PAIN.free();
 
   /* --- steering input --- */
   let steerTarget = 0;
@@ -153,7 +153,7 @@ function physics(dt){
     } else S.ghostDist = 0;
   }
 
-  PAIN.step(dt); HARM.step(dt);  /* what still hurts: 39a, 39d */
+  HARM.step(dt);  /* healing: 39a */
   if (S.wreck) SMASH.core(dt); else physicsCore(dt);
   /* staged: an automatic is held on the line until you press the gas */
   if (S.auto && S.throttle < 0.10 && Math.abs(S.distance - (S.d0 || 0)) < 3 &&
