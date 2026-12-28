@@ -2,7 +2,7 @@
  "files": [
   {
    "as": "index.html",
-   "bytes": 6811484
+   "bytes": 6914803
   },
   {
    "as": "packs/engine-1b5b6756.json",
@@ -1037,5 +1037,5 @@
    "bytes": 53472
   }
  ],
- "total": 64439356
+ "total": 64542675
 }
