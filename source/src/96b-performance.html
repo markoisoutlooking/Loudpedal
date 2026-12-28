@@ -63,7 +63,7 @@ function show(k, v){ if (k === "camber" || k === "toe") return (v > 0 ? "+" : ""
 function sliders(el, g, keys, live){
   var t = K.now(), locked = [];
   keys.forEach(function(k){
-    if (!K.usefulSet(k, t)){ if (K.SET[k].need) locked.push(K.SET[k].name); return; }
+    if (!K.usefulSet(k, t)){ if (K.SET[k].need && !(onBike() && CAR_SETTINGS.test(k))) locked.push(K.SET[k].name); return; }
     var r = K.range(t, k); if (r[0] === r[1]){ locked.push(K.SET[k].name); return; }
     var E = ENDS[k] || ["Longer","Shorter"], row = mk("div", "pf-set", '<div class="l"><span>' + K.SET[k].name + "</span><output>" + show(k, K.val(t, k)) + '</output></div><input type="range" step="1" min="' + r[0] + '" max="' + r[1] + '" value="' + K.val(t, k) + '" aria-label="' + K.SET[k].name + '" data-set="' + k + '"><div class="e"><span>' + E[0] + "</span><span>" + E[1] + "</span></div>");
     var due = 0; row.querySelector("input").addEventListener("input", function(){ K.set(k, +this.value); row.querySelector("output").textContent = show(k, +this.value); if (!due) due = setTimeout(function(){ due = 0; if (!el.isConnected) return; top(el); if (live) live(); }, 90); });
@@ -105,7 +105,7 @@ GARAGE.addTab({ id:"pf-grip", group:"tune", name:"Handling", render:function(el,
 GARAGE.addTab({ id:"pf-setups", group:"tune", name:"Setups", render:function(el, g){
   el.innerHTML = ""; top(el); view(el, "pf-setups"); var t = K.now(), same = function(p){ var a = p.set, b = t.set; return Object.keys(K.SET).every(function(k){ return (a[k] === undefined ? K.SET[k].def : a[k]) === (b[k] === undefined ? K.SET[k].def : b[k]); }); };
   el.appendChild(mk("p", "pf-lock", "One tap sets every slider for the job, as far as your parts allow.")); var grid = mk("div", "pf-pre"); grid.style.marginTop = "8px"; el.appendChild(grid);
-  K.PRESETS.forEach(function(p){ var b = mk("button", same(p) ? "on" : "", "<b>" + p.name + "</b><span>" + p.note + "</span>"); b.dataset.preset = p.id; b.setAttribute("aria-pressed", String(same(p))); b.addEventListener("click", function(){ var a = K.stats(); K.preset(p.id); g.refresh(); var d = K.stats(); g.say(p.name + " set. Rating " + a.cls + a.pts + " to " + d.cls + d.pts + "."); }); grid.appendChild(b); });
+  K.PRESETS.filter(function(p){ return !(p.car && onBike()); }).forEach(function(p){ var b = mk("button", same(p) ? "on" : "", "<b>" + p.name + "</b><span>" + (onBike() && p.bike || p.note) + "</span>"); b.dataset.preset = p.id; b.setAttribute("aria-pressed", String(same(p))); b.addEventListener("click", function(){ var a = K.stats(); K.preset(p.id); g.refresh(); var d = K.stats(); g.say(p.name + " set. Rating " + a.cls + a.pts + " to " + d.cls + d.pts + "."); }); grid.appendChild(b); });
 } });
 })();
 </script>

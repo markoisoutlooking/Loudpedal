@@ -22,7 +22,8 @@ const TRUNK = {
   coolant: { name:"Coolant",     price:16, max:2, gas:1, does:"Tops up a leaking radiator for a few miles." },
   oil:     { name:"Motor oil",   price:28, max:2, gas:1, does:"One jug brings low oil back up by half." }
 };
-const trunkN = k => { if (!S.trunk || typeof S.trunk !== "object") S.trunk = {}; const n = S.trunk[k]; return typeof n === "number" && isFinite(n) ? n : k === "spare" ? 1 : 0; };
+const trunkN = k => { if (k === "spare" && onBike()) return 0;      /* a bike carries none */
+  if (!S.trunk || typeof S.trunk !== "object") S.trunk = {}; const n = S.trunk[k]; return typeof n === "number" && isFinite(n) ? n : k === "spare" ? 1 : 0; };
 const trunkAdd = (k, n) => { const v = clamp(trunkN(k) + n, 0, TRUNK[k].max); S.trunk[k] = v; if (window.__saveGame) __saveGame(); };
 const carLen = () => (BODIES[S.bodyIdx] || {}).len || 4.6;
 const farLane = () => Math.min(...lanesForMode()), nearLane = () => Math.max(...lanesForMode());
@@ -65,7 +66,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
     { id:"engine", dead:1, test:() => S.engDmg >= 100, title:"Engine is finished", text:"Nothing here can fix that. It needs the workshop.", job:"engine" },
     { id:"parts", test:() => hurtParts().length > 0, title:() => { const p = hurtParts()[0]; return p.id === "belt" ? "Belt snapped" : p.broken ? "Broken: " + p.name.toLowerCase() : p.name + " worn"; }, text:() => { const l = hurtParts(); return l[0].id === "belt" ? "No charging and no cooling. It will overheat if you drive on." : l[0].sign + "." + (l.length > 1 ? " " + (l.length - 1) + " more to fix." : ""); },
       many:hurtParts, own:{ name:"" }, call:{ name:"" }, done:() => { const l = hurtParts(); return l.length ? "Fixed. Still wrong: " + l.map(p => p.name.toLowerCase()).join(", ") + "." : "Fixed. The engine is healthy again."; }, at:0.40, prop:"box", tool:"ratchet", job:"engine" },
-    { id:"flat", test:() => S.flatTire || S.spikeDamage > 0, title:"Flat tire", text:"The car pulls and slides until it's changed.",
+    { id:"flat", test:() => S.flatTire || S.spikeDamage > 0, title:"Flat tire", text:() => onBike() ? "It wobbles and slides until it's changed." : "The car pulls and slides until it's changed.",
       own:{ item:"spare", name:"Fit your spare", does:"From the trunk" }, call:{ name:"Call the tire van", does:"Brings a tire and fits it", cost:140 },
       fix:() => { S.flatTire = false; S.spikeDamage = 0; S.flatFix = 0; }, done:"The new wheel is on.", at:-0.28, prop:"tire", job:"tires", tool:"impact_gun" },
     { id:"brakes", test:() => S.brakesOut, title:"The brakes failed", text:"The pedal does nothing. Only the handbrake still works.",
