@@ -153,6 +153,7 @@ function physics(dt){
     } else S.ghostDist = 0;
   }
 
+  HARM.feel(dt); HARM.step(dt);                                  /* what still hurts: 39a */
   if (S.wreck) SMASH.core(dt); else physicsCore(dt);
   /* staged: an automatic is held on the line until you press the gas */
   if (S.auto && S.throttle < 0.10 && Math.abs(S.distance - (S.d0 || 0)) < 3 &&
@@ -735,6 +736,7 @@ function physics(dt){
         if (typeof earnMoney === "function") earnMoney(Math.round(pts/4), "stunt"); }
       if (S.bridgeJump){ S.bridgeJump = false; earnMoney(450, "drawbridge");
         say("Drawbridge cleared! +" + fmtMoney(payOf(450) + (clean || flips <= 0.18 ? payOf(Math.round(pts / 4)) : 0)), true); }
+      { const f = onBike() && !S.wreck && !DBG.god && FALLS.landed(speedAbs, flips, clean); if (f){ FALLS.start(f); SMASH.down(f.v); } }      /* two wheels forgive less: 39b */
       S.flip = 0; S.flipVel = 0; S.airTime = 0;
     }
   }

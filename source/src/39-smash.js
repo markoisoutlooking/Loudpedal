@@ -86,6 +86,8 @@ var SMASH = (() => {
     if (S.blownWheel && !S.flatTire){ S.blownWheel = ""; S.rimWear = 0; }                       /* somebody fitted a tire */
     if (S.flatTire && !S.blownWheel && !(S.flatFix > 0) && !(S.spikeDamage > 0)){ S.blownWheel = "f"; S.rimWear = 0.05; }   /* a flat from an older save */
     if (S.wreck) return;
+    const f = FALLS.watch(dt, busy()); if (f){ FALLS.start(f); down(f.v); return; }
+    if (S.hurtNow){ S.throttle = 0; S.speed *= Math.exp(-dt * 1.6); if (v < .7 && window.HOSPITAL){ const r = S.hurtNow; S.hurtNow = null; HOSPITAL.scene(null, r); } }
     if (S.flatTire && S.blownWheel) rim(dt, v);
     else if (!busy() && v > 21){
       /* a tire worn to the cords or run too hot can go at speed. A good one never does */
@@ -126,33 +128,46 @@ var SMASH = (() => {
   /* what a knock does beyond the dent. impact is the speed lost, in m/s, as onCrash gets it */
   function hit(impact, side){
     const car = S.hitCar; S.hitCar = null; if (busy()) return;
-    const v = Math.max(Math.abs(S.speed), Math.abs(S.prevSpeedExt || 0)), odds = onBike() ? clamp((impact - 3) / 6, 0, 1) : side ? clamp((impact - 5) / 14, 0, 1) * clamp((v - 14) / 26, 0, 1) * 0.42 : clamp((impact - 9) / 20, 0, 0.85);
+    const v = Math.max(Math.abs(S.speed), Math.abs(S.prevSpeedExt || 0)), lost = Math.max(v - Math.abs(S.speed), impact / 1.6); if (onBike()) return knocked(impact, side, car, v, lost); const odds = side ? clamp((impact - 5) / 14, 0, 1) * clamp((v - 14) / 26, 0, 1) * 0.42 : clamp((impact - 9) / 20, 0, 0.85);
     const rear = !side && CARS.last() === "rear";
     if (window.smFx) smFx.hit(impact, side, rear);
     if (impact > 7) play("crunch", { gain:clamp(impact / 22, 0.35, 1) });      /* glass is heard when glass breaks: smFx.scrap in 61o */
     if (impact > 20 && !side && !S.flatTire && Math.random() < 0.3) blow(rear ? "r" : "f", "crash");
-    if (v < 9 || Math.random() > odds * care()) return;
-    const lean = S.latVel || (car ? S.lat - car.lat : 0) || (Math.random() - 0.5);
-    wreck(Math.random() < (side ? 0.6 : 1) * rollOdds(v) * clamp(impact / 16, 0.4, 1.5) ? "roll" : "spin", side ? v * 0.92 : lerp(Math.abs(S.speed), v, 0.62), Math.sign(lean) || 1, true);
+    const goes = v >= 9 && Math.random() <= odds * care(), lean = S.latVel || (car ? S.lat - car.lat : 0) || (Math.random() - 0.5);
+    if (goes) wreck(Math.random() < (side ? 0.6 : 1) * rollOdds(v) * clamp(impact / 16, 0.4, 1.5) ? "roll" : "spin", side ? v * 0.92 : lerp(Math.abs(S.speed), v, 0.62), Math.sign(lean) || 1, true);
+    hurt({ kind:S.wreck && S.wreck.kind === "roll" ? "roll" : side ? "side" : rear ? "rear" : "front", v, dv:lost, turns:S.wreck ? S.wreck.turns : 0, side:lean, what:FALLS.what(car) || "thing" });
   }
+  /* a bike is knocked over by much less than a car */
+  function knocked(impact, side, car, v, lost){
+    const what = FALLS.what(car) || "thing", rel = car && isFinite(car.speed) ? Math.abs(v - (car.speed || 0)) : v, dir = Math.sign(S.lat - (car ? car.lat || 0 : 0)) || 1;
+    if (window.smFx) smFx.hit(impact, side, false); if (Math.random() > clamp((impact - (v < 5 ? 1.2 : 3)) / (v < 5 ? 3 : 6), 0, 1) * care()) return;
+    if (v < 5){ FALLS.start({ kind:"tip", v:Math.max(.4, Math.abs(S.speed)), dir }); return down(v, 1); }
+    const front = !side && lost > 3 && (rel > 7 || lost > v * .3); FALLS.start({ kind:front ? "over" : FALLS.kind({ v, caught:side && v > 16 && Math.random() < .4 }), v, after:Math.abs(S.speed), what:front ? what : "", rel:front ? rel : undefined, dir }); down(v, 1); }
+  /* a crash in a car, worked out for whoever sits in it (39a). Bad ones wait until the car stands still */
+  function hurt(c){ if (c.dv < 3 && c.kind !== "roll") return; const r = HARM.take(c); if (!r) return; if (r.care) S.hurtNow = r; else if (r.inj.length && window.HOSPITAL) HOSPITAL.note(r); }
+  /* what every fall does to the bike and the drive */
+  function down(v, counted){
+    const w = S.wreck, tip = w.fall === "tip"; if (!DBG.god){ CARS.hit(w.fall === "over" ? "front" : "side"); S.damage = Math.min(100, S.damage + (tip ? 2 : 6 + clamp(v / 4, 0, 14))); }
+    S.crashes += counted ? 0 : 1; S.burnout = S.launchHold = false; S.hazard = true; S.signal = 0; S.driftChain = 0; if (!tip) S.shake = 1;
+    say({ low:"The tire let go!", high:"High side!", over:"Over the bars!", land:"Bad landing!", tip:"It's going over!" }[w.fall], true); if (!tip) play("tyre_chirp", { gain:1.2 }); return true; }
   function wreck(kind, v, dir, counted){
     if (S.wreck || v < 5) return false;
-    const bike = onBike(); if (bike) kind = "spin";                                                 /* it falls over and slides: 61i */
+    if (onBike()){ FALLS.start({ kind:"low", v, dir }); return down(v); }      /* it falls over and slides: 39b */
     /* tires dragged sideways or bodywork on asphalt: about half a g, less in the wet, so the speed decides how long it lasts */
     const mu = kind === "roll" ? 0.62 : clamp(0.72 * gripFactor(), 0.22, 0.85), dur = clamp(v / (mu * G * 1.45), 1.1, kind === "roll" ? 3.6 : 4.2);
     const turns = kind === "roll" ? clamp(Math.round(v / 14), 1, 3) : clamp(Math.round(v / 24 + 0.2), 1, 2);
-    S.wreck = { kind, t:0, dur, v0:v, dir:dir < 0 ? -1 : 1, turns, side:clamp(S.latVel || 0, -3, 3) + (dir < 0 ? -1 : 1) * 0.7, yaw0:clamp(S.yaw || 0, -1.2, 1.2), from:S.damage, beat:0, ang:0, hop:0, up:bike ? 2.6 : 0 };
-    if (bike){ if (!DBG.god){ CARS.hit("side"); S.damage = Math.min(100, S.damage + 6 + clamp(v / 4, 0, 10)); } if (S.engineOn && !eng().electric){ S.engineOn = false; S.stalled = true; refreshStartUI(); } audioClunk(1.2, "crash"); play("crunch", { gain:.8 }); }
+    S.wreck = { kind, t:0, dur, v0:v, dir:dir < 0 ? -1 : 1, turns, side:clamp(S.latVel || 0, -3, 3) + (dir < 0 ? -1 : 1) * 0.7, yaw0:clamp(S.yaw || 0, -1.2, 1.2), from:S.damage, beat:0, ang:0, hop:0, up:0 };
     S.crashes += counted ? 0 : 1; S.burnout = S.launchHold = false; S.nosHeld = false; S.hazard = true; S.signal = 0;
     S.driftChain = 0; S.shake = 1;
-    say(bike ? "You're down!" : kind === "roll" ? "ROLLOVER! Hang on." : "Spinning out!", true); if (kind === "spin") play("tyre_chirp", { gain:1.2 });
+    say(kind === "roll" ? "ROLLOVER! Hang on." : "Spinning out!", true); if (kind === "spin") play("tyre_chirp", { gain:1.2 });
+    if (kind === "roll" && !counted) hurt({ kind, v, dv:0, turns, what:"road" });
     return true;
   }
   /* how far round it is: it starts with the angle the car had and slows with the car */
   function pose(w){ const u = clamp(w.t / w.dur, 0, 1), k = 1 - Math.pow(1 - u, 1.9), full = w.dir * w.turns * Math.PI * 2;
     return w.kind === "roll" ? { roll:full * k, yaw:w.yaw0 * (1 - k) } : { roll:0, yaw:w.yaw0 + (full - w.yaw0) * k }; }
   function core(dt){
-    const w = S.wreck; S.time += dt; w.t += dt; const u = clamp(w.t / w.dur, 0, 1), E = eng();
+    const w = S.wreck; if (w.fall){ FALLS.core(dt, w); if (w.done) settle(w); return; } S.time += dt; w.t += dt; const u = clamp(w.t / w.dur, 0, 1), E = eng();
     S.throttle = 0; S.brake = 0; S.steer *= Math.exp(-dt * 6); S.slip = w.kind === "spin" ? 0.9 * (1 - u) : 0.3; S.spinW = 0; S.pushUse = 0; S.nosOn = false; S.fuelCut = false; S.latVel = 0; S.yawVel = 0; S.slideA = 0; S._attitude = 0;
     S.speed = w.v0 * Math.pow(1 - u, 1.05); S.distance += S.speed * dt; S.lat += w.side * (1 - u) * dt * 0.24;
     if (S.engineOn) S.rpm += (E.idle - S.rpm) * (1 - Math.exp(-dt / 0.4)); S.lockF = S.lockR = 0; S.load *= Math.exp(-dt * 4);
@@ -173,11 +188,12 @@ var SMASH = (() => {
     if (w.kind === "roll" && !DBG.god){ if (S.engineOn && !eng().electric){ S.engineOn = false; S.stalled = true; } refreshStartUI(); }
     if (!S.auto){ S.gear = 0; S.pendingGear = null; } else if (S.autoSel === 1) S.gear = 1;
     refreshGearUI(); if (window.__saveGame) __saveGame();
-    say(w.up ? "Back on the bike. Damage " + Math.round(S.damage) + "%." : S.damage >= 60 ? "You're OK. The car isn't. Damage " + Math.round(S.damage) + "%." : w.kind === "roll" ? "Back on its wheels. Damage " + Math.round(S.damage) + "%." : "It came to a stop. Damage " + Math.round(S.damage) + "%.");
+    if (w.fall){ if (w.r && w.r.care) return; S.hazard = false; if (w.r && w.r.inj.length && window.HOSPITAL) return HOSPITAL.note(w.r); }
+    say(w.fall ? "Back on the bike. Damage " + Math.round(S.damage) + "%." : S.damage >= 60 ? "You're OK. The car isn't. Damage " + Math.round(S.damage) + "%." : w.kind === "roll" ? "Back on its wheels. Damage " + Math.round(S.damage) + "%." : "It came to a stop. Damage " + Math.round(S.damage) + "%.");
   }
-  function reset(){ S.wreck = null; S.burnHeat = 0; S.burnT = 0; S.burnSwing = 0; S.peelUntil = -9; S.pastT = 0; if (window.smFx) smFx.clear(); }
+  function reset(){ S.wreck = null; S.burnHeat = 0; S.burnT = 0; S.burnSwing = 0; S.peelUntil = -9; S.pastT = 0; S.hurtNow = null; if (window.smFx) smFx.clear(); }
   /* the first moment of a blowout or rollover plays slower, so it can be seen */
-  const slow = () => S.wreck && S.wreck.kind === "roll" && S.wreck.t < 0.22 ? 0.40 : S.time - S.blowAtTime < 0.13 && S.blowV > 6 ? 0.40 : 1;
+  const slow = () => S.wreck && S.wreck.kind === "roll" && S.wreck.t < 0.22 ? 0.40 : S.wreck && /high|over/.test(S.wreck.fall) && S.wreck.t > .15 && S.wreck.t < .55 ? 0.55 : S.time - S.blowAtTime < 0.13 && S.blowV > 6 ? 0.40 : 1;
   window.tireHit = tireHit;
-  return { RIM, axle, pull, blow, tireHit, step, hit, wreck, pose, core, reset, slow, bare };
+  return { RIM, axle, pull, blow, tireHit, step, hit, wreck, pose, core, reset, slow, bare, down, hurt };
 })();

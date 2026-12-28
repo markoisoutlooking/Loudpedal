@@ -311,7 +311,7 @@ const payOf = n => Math.round(n * 4);
 function earnMoney(n, why){
   if (!n) return;
   n = payOf(n);
-  S.money += n; S.earned += n;
+  S.money += n; S.earned += n; HARM.owe(n);
   if (S.loan > 0){ const pay = Math.min(S.loan, Math.round(n*0.25)); S.loan -= pay; S.money -= pay; }
   refreshMoneyUI();
 }
