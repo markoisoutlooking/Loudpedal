@@ -229,5 +229,5 @@ var FALLS = (() => {
   /* off a ramp and down again: crooked, or with the brake or the bars held over */
   function landed(v, flips, clean){ const risk = S.assist === "casual" ? .3 : 1, bad = (!clean && flips > .18 ? 1 : 0) + (S.brake > .4 ? .55 : 0) + clamp((Math.abs(S.steer) - .25) * 1.3, 0, .6); return Math.random() < bad * risk ? { kind:"land", v, dir:Math.sign(S.steer) || 1 } : null; }
 
-  return { B, H:B.PL, COUNT, U, P, POSE, riding, kind, what, start, put, core, watch, landed, floor:B.floor, mid, stir, loose, slick, snow, out, where, rho, sport };
+  return { up:plan, B, H:B.PL, COUNT, U, P, POSE, riding, kind, what, start, put, core, watch, landed, floor:B.floor, mid, stir, loose, slick, snow, out, where, rho, sport };
 })();
