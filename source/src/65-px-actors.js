@@ -2,7 +2,12 @@
   { const T = c.getTransform(), W = VW * fine, H = VH * fine, ox = straight ? Math.round((RW - W) / 2) : 0, oy = straight ? Math.round((RH - H) / 2) : 0; c.restore();
     c = (straight ? road : PX.hi).getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false;
     if (straight){ c.fillStyle = indoor ? "#14161c" : pal.sky[0]; c.fillRect(0, 0, RW, RH); }
-    if (!onDyno) c.drawImage(PX.cv, ox, oy, W, H); c.setTransform(fine, 0, 0, fine, ox, oy); c.save(); c.translate(T.e, T.f);
+    if (!onDyno) c.drawImage(PX.cv, ox, oy, W, H);
+    /* at speed what is near the camera and off the road smears: the strip in front of the road and the verge behind it, drawn again a little further along. The lanes stay sharp */
+    const fast = isHome || onDyno || PX.low || (PX.coarse || 0) > 1 ? 0 : clamp((Math.abs(S.speed || 0) - 31) / 34, 0, 1);
+    if (fast > 0){ const hill = () => Math.max(...[0, .5, 1].map(u => Math.abs(groundAt(dist + (u * VW - playerX) / ppm) - roadY0))), dy = hill(), smear = (y0, y1, far, a) => { y0 = Math.max(0, Math.round(y0 * wq)); y1 = Math.min(PX.cv.height, Math.round(y1 * wq)); if (y1 - y0 < 2) return; const s = H / PX.cv.height; for (const d of [-1, 1.6]){ c.globalAlpha = a / (1 + Math.abs(d) * .35); c.drawImage(PX.cv, 0, y0, PX.cv.width, y1 - y0, ox + Math.round(d * far * fast) * fine, oy + y0 * s, W, (y1 - y0) * s); } c.globalAlpha = 1; };
+      smear(roadY0 + roadBotOff + 5 + dy, VH, 13, .42 * fast); smear(roadY0 - roadTopOff - 13 - dy, roadY0 - roadTopOff - 2 - dy, 6, .30 * fast); }
+    c.setTransform(fine, 0, 0, fine, ox, oy); c.save(); c.translate(T.e, T.f);
     if (onDyno){ dynoAt.VW = VW; dynoAt.VH = VH; dynoAt.fine = fine; dynoAt.up = dynoUp; dynoAt.y = roadY0; dynoBack(c, dynoAt); }
     for (const [cv, x, y, ax, ay] of PX.late) c.drawImage(cv, x / wq - ax / fine, y / wq - ay / fine, cv.width / fine, cv.height / fine); }   /* parked cars */
   /* ---------- police, objects on the road ---------- */
@@ -138,7 +143,7 @@
   if (window.PLACE_ROAD && !isHome && !onDyno) PLACE_ROAD.draw(c, rlEnv, false);
   const heroBig = !S.wreck && !isHome && !onDyno && S.pull && S.pull.big;                 /* nose or tail towards you: driving out of a place, or in */
   const hero = S.wreck || heroBig ? smWreck(c, heroX, heroGY, heroBig ? heroL : body.len * ppm, S.wreck || heroBig, rlEnv) : pxCarFine(c, Math.round(heroX - heroL * (isHome ? (homeBox.l + homeBox.r) / 2 : 0.5)), heroGY, heroL,
-    body.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), {
+    body.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), { ground:(S.airY || 0) > .05 && !isHome ? 0 : undefined,
       spin: S, wheelRot: (onDyno ? S.dynoDist : dist) / 0.33, flat:S.flatTire ? { at:S.blownWheel || "f", wear:S.rimWear || 0 } : null, wheelspin: onDyno || S.uiPaused || (S.throttle || 0) < 0.3 || (S.slip || 0) < 0.3 ? 0 : S.slip, drive: S.drivetrain,
       locked: onDyno ? (S.drivetrain === "awd" ? "" : S.drivetrain === "fwd" ? "r" : "f") : Math.abs(S.speed) < 2 ? "" : S.handbrake ? "r" : !absNow() && (S.brake || 0) > 0.85 && (S.slip || 0) > 0.6 ? "f" : "", brake: (S.brake || 0) > 0.08,
       signal: S.signal || 0, hazard: !!S.hazard, blink: BLINK.me(),
@@ -229,11 +234,13 @@
     c.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), Math.round(s), Math.round(s * 0.75));
   }
   if (!onDyno && !window.__upOpen) PLUME.frame(c, hero, heroL, dt, { spd:S.speed || 0, ppm, dark:PXL.n || 0 });      /* fumes, smoke and fire from the pipe: one cloud, 61r */
-  /* speed lines */
+  /* brakes that have been worked too hard smoke, from the disc. The tires never do (the owner's rule) */
+  if (!onDyno && !isHome && !S.wreck) [[hero.wxF, S.brakeTemp], [hero.wxR, S.brakeTempR]].forEach(q => { const h = pxHeatOf(q[1] || 0); if (q[0] && h > .12 && rateHit(5 + 16 * Math.min(1, h))){ spawn(q[0] + Math.random() * 4 - 2, hero.wy || heroGY - 5, 2 + spd * ppm * .30, -9 - Math.random() * 9, .8 + Math.random() * .5, PXL.n > .6 ? "rgba(122,126,138," : "rgba(206,208,212,", 2); PX.parts[PX.parts.length - 1].thick = .16 + .16 * Math.min(1, h); } });
+  /* speed lines, beside the road only */
   if (spd > 34){
     c.fillStyle = "rgba(255,255,255,.30)";
     for (let i = 0; i < 7; i++){
-      const y = pxHash(i * 3 + Math.floor(now * 9)) * VH * 0.8 + 8;
+      const u = pxHash(i * 3 + Math.floor(now * 9)), y = i % 3 ? roadY0 + roadBotOff + 8 + u * Math.max(4, VH - roadY0 - roadBotOff - 12) : horizon + u * Math.max(4, roadY0 - roadTopOff - 14 - horizon);
       const x = VW - ((now * spd * 14 + i * 173) % (VW + 120));
       c.fillRect(Math.round(x), Math.round(y), Math.round(22 + spd), 1);
     }

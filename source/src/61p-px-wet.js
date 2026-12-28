@@ -58,6 +58,9 @@ const wetFx = window.wetFx = (() => {
       const cv = poolPic(p.id % 4, w, h, !!p.mud, q.sky, q.night); const hit = hits.get(p.id), age = hit ? q.now - hit.t : 9;
       c.globalAlpha = Math.min(1, level * 1.15) * (p.mud ? .92 : .86) * (1 - .5 * (hit ? hit.k : 0) * Math.exp(-age / .9)); c.drawImage(cv, x - 3, y - 2); c.globalAlpha = 1;      /* the tire empties it, then the water runs back */
       const cx = x + w / 2, cy = y + h / 2, wide = Y => w * .40 * Math.sqrt(Math.max(0, 1 - Math.pow((Y - cy) / (h * .42), 2)));
+      if (!busy() && road.width > 9){                             /* a mirror: what stood above the far edge in the last picture, upside down, squashed 3 to 1, each row pushed aside by the ripples */
+        const k = road.width / q.VW, base = E.top + q.dyAt(p.at), stir = 1 + (raining() ? 1 : 0) + 5 * (hit ? hit.k * Math.exp(-age / .7) : 0); c.save(); c.imageSmoothingEnabled = false;
+        for (let Y = Math.ceil(cy - h * .40); Y <= cy + h * .40; Y++){ const m = Math.floor(wide(Y)), i = Y - cy + h * .4, sy = (base - 6 - i * 3.2) * k; if (m < 3 || sy < 0) continue; const X = Math.round(cx) - m, sx = Math.round(X + Math.sin(q.now * 4 + Y * 1.7 + p.id) * stir) * k; if (sx < 0 || sx + 2 * m * k > road.width) continue; c.globalAlpha = Math.min(1, level * 1.15) * (p.mud ? .20 : .52) * (1 - .35 * i / h); c.drawImage(road, sx, sy, 2 * m * k, k, X, Y, 2 * m, 1); } c.restore(); }
       c.fillStyle = q.night ? "rgba(132,156,196,.34)" : "rgba(244,250,254,.42)";
       for (let i = 0; i < 3; i++){ const Y = Math.round(y + h * (.34 + i * .16)), m = wide(Y), l = m * (.25 + .15 * Math.sin(q.now * 1.3 + i * 2 + p.id)); if (m > 6) c.fillRect(Math.round(cx + Math.sin(q.now * .5 + i * 2.4 + p.id) * (m - l) - l / 2), Y, Math.round(l), 1); }      /* sky moving on the water */
       if (age > 3) hits.delete(p.id);
@@ -132,10 +135,11 @@ const wetFx = window.wetFx = (() => {
   }
   /* spray hanging in the air: a flat, torn veil of dots, thin at the rim, longer than it is high */
   const veils = new Map(), DARK_TINT = (t, lv, n) => (n ? DARK : TONE)[t][1 - lv];
-  function veil(k, step, D, night, tint){
-    const key = k + "|" + step + "|" + D + night + tint; let cv = veils.get(key); if (cv) return cv; const h = Math.round((4 + step * 3) * D), w = Math.round(h * 2.3), g = (cv = pxCanvas(w, h)).getContext("2d"), px = Math.max(1, D - 1);
+  function veil(k, step, D, night, tint, sun){      /* sun: the low sun shines through it from the left */
+    const key = k + "|" + step + "|" + D + night + tint + !!sun; let cv = veils.get(key); if (cv) return cv; const h = Math.round((4 + step * 3) * D), w = Math.round(h * 2.3), g = (cv = pxCanvas(w, h)).getContext("2d"), px = Math.max(1, D - 1);
     for (const lv of [0, 1]){ g.fillStyle = tint ? DARK_TINT(tint, lv, night) : night ? ["rgba(92,112,146,.5)", "rgba(128,148,182,.6)"][lv] : ["rgba(196,212,222,.5)", "rgba(234,242,247,.62)"][lv];
       for (let y = 0; y < h; y += px) for (let x = 0; x < w; x += px){ const X = x / w * 2 - 1, Y = y / h * 2 - 1, wav = Math.sin(X * 5 + k * 2 + Y * 3) * .16 + Math.sin(X * 11 - k + Y * 5) * .10, m = 1 - X * X * (X > 0 ? 1.25 : .95) - Math.pow(Math.abs(Y + wav), 1.7), n = pxHash(x * 1.7 + y * 31.3 + k * 7 + lv * 91); if (m > 0 && n < m * (lv ? .34 : .95)) g.fillRect(x, y, px, px); } }
+    if (sun){ const q = g.createLinearGradient(0, 0, w * .8, h); q.addColorStop(0, "rgba(255,196,120,.75)"); q.addColorStop(1, "rgba(214,120,84,.22)"); g.globalCompositeOperation = "source-atop"; g.fillStyle = q; g.fillRect(0, 0, w, h); }
     veils.set(key, cv); return cv;
   }
   const TONE = [["#f2f8fc", "#c8d9e4", "#9ab2c2"], ["#8c6a45", "#5f4327", "#34230f"], ["#d9b382", "#b98e5c", "#8f6a42"], ["#ffffff", "#dfe8f0", "#b3c2d0"]], DARK = TONE.map((t, i) => t.map(c => { const n = hex(c, i ? .42 : .52); return "rgb(" + n.map((v, j) => Math.round(v + j * 7)) + ")"; }));
@@ -144,7 +148,7 @@ const wetFx = window.wetFx = (() => {
     if (!air.length && !mist.length) return;
     const D = PX.fine || 1, tones = e.night ? DARK : TONE; c.save(); c.scale(1 / D, 1 / D);
     for (const p of mist){ if (p.near !== near) continue; const k = p.t / p.life, rad = lerp(p.r0, p.r1, 1 - (1 - k) * (1 - k)) * e.ppm, x = e.onX(p.at); if (x + rad < 0 || x - rad > e.VW) continue;
-      const st = clamp(Math.round((rad * 1.1 - 4) / 3), 0, 14), v = veil(p.k, st, D, e.night, p.tint), a = p.a * 1.5 * Math.min(1, k * 8) * (1 - k); if (a < .02) continue;
+      const st = clamp(Math.round((rad * 1.1 - 4) / 3), 0, 14), v = veil(p.k, st, D, e.night, p.tint, PXL.dusk && !e.night), a = p.a * 1.5 * Math.min(1, k * 8) * (1 - k); if (a < .02) continue;
       c.globalAlpha = Math.min(1, a); c.drawImage(v, Math.round(x * D - v.width / 2), Math.round((e.ground(p.at) + p.lat * e.lanePx - p.h * e.ppm) * D - v.height * .72)); }
     /* all drops of one color in one go */
     for (let q = 0; q < 12; q++){ const kind = q / 3 | 0, tone = q % 3; let any = false;
