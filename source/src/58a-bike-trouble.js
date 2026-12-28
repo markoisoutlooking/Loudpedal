@@ -82,7 +82,7 @@ const BIKE_TROUBLE = window.BIKE_TROUBLE = (() => {
     /* a fall in 39: judged once it has slid out. A bike that is badly hurt stays down, the scene picks it up */
     if (S.wreck){ const w = S.wreck; if (!down || down.w !== w) down = { w, v:w.v0 || v }; if (!down.l && w.t >= w.dur){ down.l = 1 + fell(down.v); if (down.l > 2 && w.up > 0) w.up = 0; } return; }
     if (down){ if (!down.l) down.l = 1 + fell(down.v); const bad = down.l > 2; down = null; if (bad && !S.uiPaused && ROADSIDE.needed()){ S.speed = 0; ROADSIDE.open(); } }
-    if (S.coolantLow && !sport()){ S.coolantLow = false; c.leakAt = 0; c.hot = 1; }      /* no water in it to leak */
+    if (S.coolantLow && !sport()){ S.coolantLow = false; c.leakAt = 0; c.hot = 1; S.temp = Math.max(S.temp, 118); }      /* no water in it to leak */
     if (!sport() && S.temp > 121 && !c.hot && !DBG.god){ c.hot = 1; say("The engine is too hot. Stop and let it cool down.", true); } if (c.hot && S.temp < 92) c.hot = 0;
     if (DBG.god || STILL.includes(S.mode) || S.help || S.pull || v < 1) return;
     /* the chain wears with the miles, and faster when you hammer it */

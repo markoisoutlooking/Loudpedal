@@ -1,0 +1,62 @@
+<script>
+/* =====================================================================
+   HANDS ON BY THE ROADSIDE. One finger does the work: turn, drag, pour,
+   press, hoist, pump, rub, tap, touch. All handling by the road is in this
+   one file, so another set of gestures can take its place by keeping:
+     ROAD_HANDS.begin(h)    h: { k: which of the words above, at() where the
+                            finger goes and to() where it drags it, both
+                            [x, y] in dots of the canvas, w: what to do in a
+                            few words, n: turns, strokes or seconds, dir: 1
+                            right, -1 left, 0 any way, sink: it slides back
+                            when you let go, pts(): places to touch }
+     ROAD_HANDS.step(dt)    0 at the start to 1 when it is done
+     ROAD_HANDS.down/move/up(x, y), draw(c, s, T), end()
+     ROAD_HANDS.on          the one that waits for a finger, or null
+     ROAD_HANDS.da          how far the finger turned in this frame
+     ROAD_HANDS.tilt        how far the can is tipped, 0 to 1
+     ROAD_HANDS.beat(t)     t while nobody holds it, else what the finger did:
+                            for pictures that used to swing by the clock
+   Nothing here runs against a clock, and letting go never spoils a step.
+   ===================================================================== */
+window.ROAD_HANDS = (function(){
+"use strict";
+var TAU = Math.PI * 2, INK = "#0e1117", h = null, g = 0, p = null, was = null, s1 = 1, turned = 0, moved = 0, hits = [], api;
+var wrap = function(a){ return a - TAU * Math.round(a / TAU); }, dist = function(a, b){ return Math.hypot(a[0] - b[0], a[1] - b[1]); }, mix = function(a, b, u){ return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; };
+var tick = function(o){ if (window.sfx) try{ sfx("relay_click", o); }catch(e){} };
+var LINE = /^(drag|press|hoist)$/;
+function begin(o){ h = api.on = o; g = 0; p = was = null; turned = moved = 0; hits = []; api.tilt = api.da = 0; }
+function end(){ h = api.on = null; p = null; api.tilt = api.da = 0; }
+/* the way a part goes, never shorter than a finger can feel */
+function line(){ var a = h.at(), b = h.to(), d = dist(a, b) || 1, l = Math.max(d, 58 * s1); return { a:a, b:b, d:l, x:(b[0] - a[0]) / d, y:(b[1] - a[1]) / d }; }
+function handle(){ return LINE.test(h.k) ? mix(h.at(), h.to(), g) : h.at(); }
+function down(x, y){
+  if (!h) return false; var q = [x, y]; if (h.k === "tap"){ if (dist(q, h.at()) > 74 * s1) return false; g = 1; tick(); return true; }
+  if (h.k === "touch"){ h.pts().forEach(function(z, i){ if (!hits[i] && dist(q, z) < 36 * s1 && !hits.now){ hits[i] = hits.now = 1; tick(); } }); hits.now = 0; g = hits.filter(Boolean).length / h.pts().length; return true; }
+  if (dist(q, handle()) > (h.k === "turn" ? 120 : 96) * s1) return false; p = was = q; return true; }
+function move(x, y){
+  if (!h || !p) return; var q = [x, y], a, k;
+  if (h.k === "turn"){ a = h.at(); if (dist(q, a) > 9 * s1 && dist(was, a) > 9 * s1){ k = wrap(Math.atan2(q[1] - a[1], q[0] - a[0]) - Math.atan2(was[1] - a[1], was[0] - a[0])); if (!h.dir || k * h.dir > 0){ api.da += k; var n = Math.floor(turned / .5); turned += Math.abs(k); g = Math.min(1, turned / ((h.n || 1) * TAU)); if (Math.floor(turned / .5) !== n && !h.still) tick({ gain:.22, rate:1.5 }); } } }
+  else if (LINE.test(h.k)){ var l = line(); g = clamp(g + ((q[0] - was[0]) * l.x + (q[1] - was[1]) * l.y) / l.d * (h.k === "press" ? .7 : h.k === "hoist" ? .8 : 1), 0, 1); if (g > .985) g = 1; }
+  else if (h.k === "pump"){ k = q[1] - was[1]; api.y = clamp(api.y - k / (38 * s1), 0, 1); if (k > 0){ moved += k; g = Math.min(1, moved / ((h.n || 5) * 38 * s1)); } }
+  else if (h.k === "rub"){ moved += dist(q, was); g = Math.min(1, moved / ((h.n || 5) * 52 * s1)); }
+  else if (h.k === "pour") api.tilt = clamp(api.tilt + ((h.side || 1) * (q[0] - was[0]) - (q[1] - was[1])) / (54 * s1), 0, 1);
+  was = q; }
+function up(){ p = was = null; }
+function step(dt){
+  if (!h) return 1; if (h.k === "pour"){ if (!p) api.tilt = Math.max(0, api.tilt - dt * 3.4); if (api.tilt > .8) g = Math.min(1, g + dt / (h.n || 3)); } else if (h.sink && !p && g < 1) g = Math.max(0, g - dt * h.sink);
+  api.g = g; return g; }
+/* the ring and the way to go. It only shows how while nobody touches it */
+function draw(c, s, T){
+  if (!h) return; s1 = s; var q = handle(), r = 30 * s, u = T * .62 % 1, fade = p ? .34 : 1, i, a, e; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.lineCap = c.lineJoin = "round"; var pen = function(w, col, fn){ c.beginPath(); fn(); c.lineWidth = w + 3.4 * s; c.strokeStyle = INK; c.stroke(); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
+  var finger = function(x, y){ if (p) return; c.beginPath(); c.arc(x, y, 9 * s, 0, TAU); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(x, y, 6.8 * s, 0, TAU); c.fillStyle = "#fff"; c.fill(); }, tip = function(x, y, a){ c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(9 * s, 0); c.lineTo(-5 * s, -8 * s); c.lineTo(-5 * s, 8 * s); c.closePath(); c.lineWidth = 3.4 * s; c.strokeStyle = INK; c.stroke(); c.fillStyle = "#ffc82e"; c.fill(); c.restore(); };
+  if (h.k === "touch"){ h.pts().forEach(function(z, i){ var rr = (22 + (hits[i] ? 0 : Math.sin(T * 4 + i) * 1.6)) * s; pen(2.8 * s, hits[i] ? "#35d07f" : "#ffc82e", function(){ c.arc(z[0], z[1], rr, 0, TAU); }); if (hits[i] && z[2]){ c.font = "800 " + 14 * s + "px 'Barlow Game',sans-serif"; var w = c.measureText(z[2]).width + 14 * s, x = clamp(z[0] - w / 2, 6 * s, c.canvas.width - w - 6 * s), y = z[1] - rr - 26 * s; c.fillStyle = "rgba(14,17,23,.92)"; c.beginPath(); c.roundRect(x, y, w, 21 * s, 4 * s); c.fill(); c.fillStyle = "#fff"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(z[2], x + 7 * s, y + 11 * s); } }); c.restore(); return; }
+  c.globalAlpha = fade;
+  if (h.k === "turn"){ var d = h.dir || 1, rr = 36 * s, a0 = -Math.PI / 2 - d * .4, a1 = a0 + d * 4.6; pen(5 * s, "rgba(238,243,248,.55)", function(){ c.arc(q[0], q[1], rr, a0, a1, d < 0); }); if (g > .01){ c.beginPath(); c.arc(q[0], q[1], rr, a0, a0 + d * 4.6 * g, d < 0); c.lineWidth = 5 * s; c.strokeStyle = "#ffc82e"; c.stroke(); } tip(q[0] + Math.cos(a1) * rr, q[1] + Math.sin(a1) * rr, a1 + d * Math.PI / 2 - d * .12); a = a0 + (a1 - a0) * u; finger(q[0] + Math.cos(a) * rr, q[1] + Math.sin(a) * rr); }
+  else if (LINE.test(h.k)){ var l = line(), z = [q[0] + l.x * l.d * (1 - g), q[1] + l.y * l.d * (1 - g)]; pen(4 * s, "rgba(238,243,248,.6)", function(){ c.moveTo(q[0], q[1]); c.lineTo(z[0], z[1]); }); tip(z[0], z[1], Math.atan2(l.y, l.x)); e = u * u * (3 - 2 * u); pen(3 * s, "#ffc82e", function(){ c.arc(q[0], q[1], 17 * s, 0, TAU); }); finger(q[0] + (z[0] - q[0]) * e, q[1] + (z[1] - q[1]) * e); }
+  else if (h.k === "pump" || h.k === "rub"){ i = h.k === "pump" ? [0, 1] : h.way || [1, 0]; var o = Math.sin(T * 4.6) * r; [-1, 1].forEach(function(w){ tip(q[0] + i[0] * w * r * 1.35, q[1] + i[1] * w * r * 1.35, Math.atan2(i[1] * w, i[0] * w)); }); finger(q[0] + i[0] * o, q[1] + i[1] * o); }
+  else if (h.k === "pour"){ d = h.side || 1; pen(4 * s, "rgba(238,243,248,.6)", function(){ c.arc(q[0], q[1], r * 1.3, -Math.PI / 2 - d * 1.2, -Math.PI / 2 + d * .5, d < 0); }); a = -Math.PI / 2 + d * .5; tip(q[0] + Math.cos(a) * r * 1.3, q[1] + Math.sin(a) * r * 1.3, a + d * Math.PI / 2); a = -Math.PI / 2 + d * (-1.2 + 1.7 * Math.min(1, u * 1.6)); finger(q[0] + Math.cos(a) * r * 1.3, q[1] + Math.sin(a) * r * 1.3); }
+  else { pen(3 * s, "#ffc82e", function(){ c.arc(q[0], q[1], (19 + (u < .5 ? u : 1 - u) * 9) * s, 0, TAU); }); finger(q[0], q[1]); }
+  c.restore(); }
+return api = { begin:begin, step:step, end:end, down:down, move:move, up:up, draw:draw, on:null, g:0, da:0, tilt:0, y:1, get held(){ return !!p; }, beat:function(t){ return h ? h.k === "turn" ? turned * 2.4 : moved / (16 * s1) + g * 9 : t; } };
+})();
+</script>
