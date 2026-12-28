@@ -540,7 +540,7 @@ function requestGear(g){
   S.pendingGear = g;
   S.lastShiftDir = Math.sign(g - S.gear) || (g<0?-1:1);
   S.lastShiftAt = S.time;
-  S.shiftTimer = (S.shiftGrind ? 0.42 : 0.20 * S.mod.shift) * (1 + S.gearboxDmg * 1.7);   // torque cut; worn gearbox shifts slower
+  S.shiftTimer = (S.shiftGrind ? 0.42 : 0.20 * S.mod.shift) * (1 + S.gearboxDmg * 1.7 + HARM.eff("shift") * 1.6);   // torque cut; worn gearbox shifts slower
   if (S.shiftGrind){ audioGrind(); S.shake = Math.max(S.shake, 0.5); S.gearboxDmg = Math.min(1, S.gearboxDmg + 0.10); say("Grind! Gearbox damage " + Math.round(S.gearboxDmg*100) + "% — shifts get slower. Clutch first!"); }
   refreshGearUI();
 }
@@ -555,7 +555,7 @@ function shiftBy(dir){
   requestGear(clamp(cur + dir, -1, 8));
 }
 function autoShiftTo(g, isDown){
-  S.pendingGear = g; S.shiftTimer = 0.30 * S.mod.shift * (1 + S.gearboxDmg * 1.2); S.shiftGrind = false;
+  S.pendingGear = g; S.shiftTimer = 0.30 * S.mod.shift * (1 + S.gearboxDmg * 1.2 + HARM.eff("shift") * 1.3); S.shiftGrind = false;
   S.lastShiftDir = isDown ? -1 : 1; S.lastShiftAt = S.time;
   if (isDown) S.blipUntil = S.time + 0.38;    // automatic rev-match blip
   refreshGearUI();
