@@ -137,6 +137,7 @@ From an inspection on December 26, 2026, made two builds ago. Overall score: 5 o
 - No keyboard keys in any text. Write new text for thumbs
 - Home gets only the packs it needs next. A map marker without its picture shows a drawn one (`lpk.js`, `99v3-nav.html`)
 
+- People on the street, in the stands and in the rear camera are the painted ones (`LIFE`, `98u5`). Whatever a place needs loads while you are there, however the drive began (`sweep` in `source/split/lpk.js`, `tests/street-people.html`). `FOLK.mini`, the block figure, is only the last resort: don't use it for anything new
 - Two motorcycles, a superbike and a cruiser, at the end of the cars list (`31b-bikes.js`). `onBike(i)` says whether a car is one. `61i-px-bikes.js` draws and moves them, with a rider from the painted people (`FOLK`). They fall over instead of rolling (`39`, `BIKES.wreck`), and `99z2-bikes.html` shuts what they don't have: car check, up close, sit in. New cars go below them, never between. Check with `tests/bikes.html`
 
 **Just joined, build on them:** the real cars in the rear camera and maps (`99v4-around.html`: one list, `AROUND.list()`), how a run starts (`99v4-starts.html`: lamps, flag or go when ready; no countdown), the metal emblems (`98x0`), the way from the garage into a career or crew race (`OUT.first()` in `99v1`), the flat tire (`97t1`).
