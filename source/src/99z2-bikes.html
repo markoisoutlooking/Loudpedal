@@ -1,6 +1,6 @@
 <style>
-/* a motorcycle has no cabin and no doors to walk up to. Its check-up (97r9b) turns the whole bike round */
-body.on-bike [data-gs="close"],body.on-bike #pClose,body.sees-bike #dSit,body.sees-bike #dClosely{ display:none !important; }
+/* a motorcycle has no cabin to sit in */
+body.sees-bike #dSit,body.sees-bike #dClosely{ display:none !important; }
 /* nor a windshield to wipe. The switch keeps its place, so nothing next to it moves */
 body.on-bike #hudWipe{ visibility:hidden !important; pointer-events:none !important; }
 body.on-bike [data-gear="-1"],body.on-bike .hgate-wrap{ display:none !important; }   /* no reverse, no H gate: 96k2-foot-shift.html */
@@ -15,7 +15,8 @@ body.on-bike [data-gear="-1"],body.on-bike .hgate-wrap{ display:none !important;
 (function(){
 "use strict";
 var asked = false;
-if (window.UPCLOSE){ var up = UPCLOSE.open; UPCLOSE.open = function(o){ if (!onBike(o && o.i !== undefined ? o.i : S.bodyIdx)) return up.apply(this, arguments); }; }
+/* looking at your own bike up close is walking round it in its check-up (97r8g) */
+if (window.UPCLOSE){ var up = UPCLOSE.open; UPCLOSE.open = function(o){ var i = o && o.i !== undefined ? o.i : S.bodyIdx; if (!onBike(i)) return up.apply(this, arguments); if (i !== S.bodyIdx || !window.BIKE_CHECK) return; CAR_CHECK.open("hood"); BIKE_BENCH.walk = true; CAR_CHECK.paint(); }; }
 function look(){
   var on = onBike(), d = document.getElementById("uiDealer"), id = d && d.classList.contains("open") && window.DEALER && DEALER.car !== undefined ? DEALER.car : S.bodyIdx;
   if (on && (S.gear < 0 || S.pendingGear < 0 || S.autoSel < 0)){ S.gear = Math.max(0, S.gear); S.pendingGear = null; S.autoSel = Math.max(0, S.autoSel); refreshGearUI(); }      /* you were in the car's reverse */
