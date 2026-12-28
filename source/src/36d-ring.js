@@ -15,16 +15,16 @@ const RING = window.RING = (() => {
   /* spots are whole blocks of 180 m, so no place ever stands on a junction */
   const B = 180, L = B * 54, P = [
     { id:"garage", name:"My garage", say:"your garage", at:0, art:0 },
-    { id:"gas1", name:"Gas", gas:1, at:B * 5 },
+    { id:"gas1", get name(){ return eng().electric ? "Charger" : "Gas"; }, gas:1, at:B * 5 },
     { id:"store", name:"Parts store", say:"the parts store", at:B * 9, art:2 },
     { id:"shop", name:"Workshop", say:"the workshop", at:B * 14, art:1 },
-    { id:"gas2", name:"Gas", gas:1, at:B * 19 },
+    { id:"gas2", get name(){ return eng().electric ? "Charger" : "Gas"; }, gas:1, at:B * 19 },
     { id:"toll", name:"Toll", toll:1, at:B * 23 },
     { id:"dealer", name:"Car dealer", say:"the car dealer", at:B * 27, art:3 },
-    { id:"gas3", name:"Gas", gas:1, at:B * 32 },
+    { id:"gas3", get name(){ return eng().electric ? "Charger" : "Gas"; }, gas:1, at:B * 32 },
     { id:"mine", name:"My repair shop", say:"your repair shop", at:B * 36, art:6, has:() => !!window.MY_SHOP },
     { id:"auction", name:"Car auction", say:"the car auction", at:B * 40, art:4 },
-    { id:"gas4", name:"Gas", gas:1, at:B * 45 },
+    { id:"gas4", get name(){ return eng().electric ? "Charger" : "Gas"; }, gas:1, at:B * 45 },
     { id:"crews", name:"Crews", say:"the crews", at:B * 49, art:5, has:() => !!window.CREWS } ];
   const mod = x => ((x % L) + L) % L, by = {}; for (const p of P) by[p.id] = p;
   const api = { L, B, P, by, start:0, go:false,
