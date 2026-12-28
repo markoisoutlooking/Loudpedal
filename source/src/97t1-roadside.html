@@ -401,7 +401,7 @@ function done(){ if (G.fin || !G.how) return; G.fin = 1; G.steam = G.grim = 0; G
 function finish(){ if (!G.fin) done(); shut(); }
 function towed(){ var j = G.h.c.job; if (G.fin) return; G.fin = 1; S.help = null; G = null; B = []; $("uiRoad").classList.remove("open"); sheets = {}; back = null; cv.width = cv.height = 1; W = 0; U.close("uiRoad"); R.towed(j); }
 function open(quiet){
-  if (isOpen()) return true; var c1 = R.cause(); if (!c1 || !SHOP_ROOM.rig) return false; sky = SHOP_ROOM.sky(); metres(); cv.width = 0; sheets = {}; back = grab(); bits = []; B = []; bi = bt = 0; T = 0; cam = { x:0, z:1.16 };
+  if (isOpen()) return true; var c1 = R.cause(); if (!c1 || !SHOP_ROOM.rig || onBike()) return false; sky = SHOP_ROOM.sky(); metres(); cv.width = 0; sheets = {}; back = grab(); bits = []; B = []; bi = bt = 0; T = 0; cam = { x:0, z:1.16 };
   var fr = S.blownWheel === "f" ? 1 : S.blownWheel === "r" ? 0 : c1.id === "brakes" || c1.id === "body" ? 1 : 0, all = R.LIST.filter(function(q){ return q.test(); }).map(function(q){ return q.id; }), is = function(k){ return all.indexOf(k) >= 0; };
   G = { c:c1, view:[0, 1.08], gust:0, low:1, passIn:.6, rot:[.6, .6], wheel:fr, flat:is("flat") ? 1 : 0, lift:0, hood:0, run:0, jolt:0, hazard:batteryFlat() ? 0 : 1, quiet:1, steam:is("leak") || S.temp > 108 ? .8 : 0, grim:is("engine") || is("parts") || is("piston") ? .8 : 0, fillFrom:0 };
   if (is("oil") || S.oilLevel < .3 && !eng().electric){ G.puddle = ["#120e0a", .42, (REAR.test(BODIES[S.bodyIdx].style) ? -1 : 1) * 1.1]; G.leakCol = "#1a120a"; } if (is("leak")){ G.puddle = ["rgba(70,190,110,.75)", .40, (REAR.test(BODIES[S.bodyIdx].style) ? -1 : 1) * 1.3]; G.leakCol = "#58d67e"; }

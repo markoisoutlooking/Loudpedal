@@ -869,6 +869,8 @@ function physicsCore(dt){
   let driveForce = gear===0 ? 0 : clutchTorque * ratio / WHEEL_R;
   /* on the brakes an automatic's rev-matching blip stays in the converter instead of pushing the car on */
   if (S.auto && S.brake > 0.15 && S.throttle < 0.05 && driveForce * S.speed > 0) driveForce *= 0.12;
+  /* a motorcycle has a slipper clutch: its engine slows it a little, it doesn't lock the wheel of something that light */
+  if (onBike() && driveForce * S.speed < 0) driveForce = Math.sign(driveForce) * Math.min(Math.abs(driveForce), effMass() * 9.81 * (S.brake > 0.15 ? 0.04 : 0.16));
   /* what the driven wheels can hold follows from the weight on them (34-chassis.js):
      rear drive gains as the car squats, front drive loses, all four share it */
   const holds = CHASSIS.driveCap(S.shiftW || 0) * effMass() * 9.81 * gripFactor() * S.mod.trac * CHASSIS.rolling(S.speed), tractionCap = holds * (S.slip > 0.55 ? CHASSIS.spinPush(Math.abs(driveForce) / Math.max(1, holds) - 1, S.speed) : 1);
