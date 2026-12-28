@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>You fuel, charge and close up your car by hand, the way that car is made</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.GASUI && !!window.FUEL_HANDS && !!window.REAL && !!window.FOLK && !!SHOP_ROOM.atlas()"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    /* the station's pictures come with its first visit */
+    run("S.mode = 'drive'; GASUI.open()");
+    for (let i = 0; i < 100 && !run("!!(GASUI.state() && GASUI.scene() && SHOP_ROOM.atlas())"); i++) await new Promise(done => setTimeout(done, 50));
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }, wrong = console.error; say = () => {}; let where = ""; console.error = function(){ ok(false, where + ": " + [].slice.call(arguments).map(e => e && e.message || e).join(" ")); };
+      const T = () => GASUI.state(), F = () => GASUI.scene().hand, HO = ROAD_HANDS, el = id => document.getElementById(id), press = id => { const b = el(id); if (b && !b.disabled) b.click(); return !!b; };
+      /* one finger that does what the ring shows. want: how full. pick: which nozzle */
+      let was = null, st = 0, g0 = 0; const finger = (want, pick) => { const h = HO.on; if (!h){ was = null; return; } if (was !== h){ was = h; st = 0; HO.up(); } const n = st++, s = el("gsCanvas").height / 300;
+        if (h.k === "pick"){ if (n > 1){ const p = h.pts()[pick]; HO.down(p[0], p[1]); HO.up(); } return; } const a = h.at();
+        if (h.k === "hold"){ if (S.fuel >= want) HO.up(); else if (!HO.held) HO.down(a[0], a[1]); return; }
+        if (h.k === "turn"){ const q = n * .5 * (h.dir || 1), x = a[0] + Math.cos(q) * 40 * s, y = a[1] + Math.sin(q) * 40 * s; if (!n) HO.down(x, y); else HO.move(x, y); return; }
+        if (h.k === "rub"){ if (!n) HO.down(a[0], a[1]); else HO.move(a[0] + (n % 2 ? 26 : -26) * s, a[1]); return; }
+        const b = h.to(), u = n % 14; if (!u){ HO.up(); g0 = HO.g || 0; } const x0 = a[0] + (b[0] - a[0]) * g0, y0 = a[1] + (b[1] - a[1]) * g0; if (!u) HO.down(x0, y0); else HO.move(x0 + (b[0] - a[0]) * u * .12, y0 + (b[1] - a[1]) * u * .12); };
+      const arrive = (style, o) => { if (GASUI.isOpen()) GASUI.close(); where = style; const i = BODIES.findIndex(b => b.style === style); S.ownedBodies[i] = true; S.bodyIdx = i; S.engIdx = ENGINES.findIndex(e => e.id === factoryEngine(i)); Object.assign(S, { pull:null, speed:0, fuel:60, money:9000, damage:0, dirtLevel:0 }, o); REAL.R.capLoose = 0; GASUI.open(); for (let n = 0; n < 30; n++) GASUI.frame(.12); };
+      /* until a step comes (or all is done). Gives back the steps it went through */
+      const till = (id, want, pick, max) => { const seen = []; for (let n = 0; n < (max || 900); n++){ const now = T().hand ? F().id() : T().soon ? "" : "over"; if (now && seen[seen.length - 1] !== now) seen.push(now); if (now === id || now === "over") return seen; if (now === "charge" && S.fuel >= want) press("gsUnplug"); if (now === "squeeze" && want && S.fuel >= want) press("gsDone"); if (want) finger(want, pick); GASUI.frame(.1); } ok(false, where + ": it stops at " + F().id()); return seen; };
+      const WAY = { sedan:"out door cap pick carry squeeze back capon shut in", truck:"out cap pick carry squeeze back capon in", evhatch:"out door carry charge back shut in",
+        superbike:"off key turn door pick carry squeeze back shut keyback on", bagger:"off door cap pick carry squeeze back capon shut on" };
+      for (const s in WAY){ arrive(s); ok(press("gsHand"), where + ": no way to do it yourself"); const steps = till("over", 80, eng().diesel ? 1 : 0).join(" "); ok(steps === WAY[s] + " over", where + " goes " + steps); ok(S.fuel > 79 && S.fuel < 89, where + ": the tank is at " + S.fuel.toFixed(1));
+        ok(Math.abs(T().units - (S.fuel - 60) / 100 * GAS.units()) < .02 && Math.abs(T().sum - T().units * GAS.price()) < .02, where + ": the pump counts wrong"); ok(Math.abs(9000 - S.money - T().sum) <= 1, where + ": paid " + (9000 - S.money) + " for " + T().sum.toFixed(2)); }
+      /* the wrong nozzle doesn't go in, either way round */
+      for (const [s, p] of [["sedan", 1], ["truck", 0]]){ arrive(s); press("gsHand"); till("pick", 80, p); let no = 0; for (let n = 0; n < 200 && !no; n++){ finger(80, p); GASUI.frame(.05); no = T().hand.wrong || 0; } ok(no && S.fuel === 60, where + " takes the wrong nozzle"); }
+      /* a car clicks off by itself. A bike doesn't: it runs over, and you wipe it off */
+      arrive("sedan", { fuel:97 }); press("gsHand"); till("squeeze", 80, 0); press("gsLatch"); till("back", 0, 0, 200); ok(S.fuel === 100 && T().full, "The nozzle doesn't click off");
+      arrive("cruiser", { fuel:97 }); press("gsHand"); till("squeeze", 80, 0); for (let n = 0; n < 60 && !(T().hand.over > .6); n++){ finger(101, 0); GASUI.frame(.05); } ok(T().hand.over > .6, "A bike never runs over"); HO.up(); ok(till("wipe", 80, 0).includes("wipe"), "Nobody wipes the spilled gas off");
+      /* leaving halfway: a word first, then what comes of it */
+      arrive("sedan"); press("gsHand"); till("pick", 80, 0); press("gsGo"); ok(GASUI.isOpen() && !T().go && T().hand.warn, "No warning about the cap"); press("gsGo"); for (let n = 0; n < 100 && GASUI.isOpen(); n++) GASUI.frame(.12); ok(!GASUI.isOpen() && REAL.R.capLoose, "The cap you left off is on again"); REAL.R.capLoose = 0;
+      arrive("sedan"); press("gsHand"); till("squeeze", 80, 0); press("gsGo"); press("gsGo"); for (let n = 0; n < 100 && GASUI.isOpen(); n++) GASUI.frame(.12); ok(S.money === 8750 && S.damage > 0, "A torn hose costs nothing"); REAL.R.capLoose = 0;
+      arrive("evhatch"); press("gsHand"); till("charge", 80, 0); press("gsGo"); press("gsGo"); ok(T().hand && !T().go, "It drives off while it's plugged in"); arrive("superbike"); press("gsHand"); till("pick", 80, 0); press("gsGo"); press("gsGo"); ok(T().hand && !T().go, "A bike starts with its key in the tank cap");
+      /* nobody has to: the man at the pump, or a button for the rest */
+      arrive("sedan"); press("gsFill"); for (let n = 0; n < 300 && S.fuel < 100; n++) GASUI.frame(.12); ok(S.fuel === 100, "Nobody fills it for you"); arrive("truck"); press("gsHand"); for (let n = 0; n < 60 && !T().hand; n++) GASUI.frame(.1); press("gsAuto"); till("over", 0, 0); ok(S.fuel === 100, "Do it for me stops at " + S.fuel.toFixed(1) + (T().hand ? " " + F().id() : ""));
+      GASUI.close(); console.error = wrong; return bad;
+    })()`);
+    show(bad.length ? "FAIL: " + bad.length + " faults. " + bad.slice(0, 12).join("; ") : "PASS: cars, a truck, an electric car and bikes are each opened, filled and closed in their own steps, the pump counts right, a wrong nozzle stays out, a bike can run over, leaving halfway warns first and then costs, and nobody has to do it by hand.");
+  } catch (error) {
+    show("FAIL: " + (error.stack || error));
+  }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>

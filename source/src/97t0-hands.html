@@ -8,7 +8,10 @@
                             [x, y] in dots of the canvas, w: what to do in a
                             few words, n: turns, strokes or seconds, dir: 1
                             right, -1 left, 0 any way, sink: it slides back
-                            when you let go, pts(): places to touch }
+                            when you let go, pts(): places to touch.
+                            hold: a trigger, ROAD_HANDS.held says if it is
+                            squeezed, got() how far the work is. pick: one of
+                            pts(), ROAD_HANDS.pick says which }
      ROAD_HANDS.step(dt)    0 at the start to 1 when it is done
      ROAD_HANDS.down/move/up(x, y), draw(c, s, T), end()
      ROAD_HANDS.on          the one that waits for a finger, or null
@@ -28,11 +31,12 @@ function begin(o){ h = api.on = o; g = 0; p = was = null; turned = moved = 0; hi
 function end(){ h = api.on = null; p = null; api.tilt = api.da = 0; }
 /* the way a part goes, never shorter than a finger can feel */
 function line(){ var a = h.at(), b = h.to(), d = dist(a, b) || 1, l = Math.max(d, 58 * s1); return { a:a, b:b, d:l, x:(b[0] - a[0]) / d, y:(b[1] - a[1]) / d }; }
-function handle(){ return LINE.test(h.k) ? mix(h.at(), h.to(), g) : h.at(); }
+function handle(){ return !h.at ? [0, 0] : LINE.test(h.k) ? mix(h.at(), h.to(), g) : h.at(); }
 function down(x, y){
   if (!h) return false; var q = [x, y]; if (h.k === "tap"){ if (dist(q, h.at()) > 74 * s1) return false; g = 1; tick(); return true; }
   if (h.k === "touch"){ h.pts().forEach(function(z, i){ if (!hits[i] && dist(q, z) < 36 * s1 && !hits.now){ hits[i] = hits.now = 1; tick(); } }); hits.now = 0; g = hits.filter(Boolean).length / h.pts().length; return true; }
-  if (dist(q, handle()) > (h.k === "turn" ? 120 : 96) * s1) return false; p = was = q; return true; }
+  if (h.k === "pick"){ h.pts().forEach(function(z, i){ var e = dist(q, z); if (e < 62 * s1 && (!hits.d || e < hits.d)){ hits.d = e; api.pick = i; g = 1; } }); hits.d = 0; if (g) tick(); return g > 0; }
+  if (dist(q, handle()) > (h.k === "hold" ? 130 : h.k === "turn" ? 120 : 96) * s1) return false; p = was = q; return true; }
 function move(x, y){
   if (!h || !p) return; var q = [x, y], a, k;
   if (h.k === "turn"){ a = h.at(); if (dist(q, a) > 9 * s1 && dist(was, a) > 9 * s1){ k = wrap(Math.atan2(q[1] - a[1], q[0] - a[0]) - Math.atan2(was[1] - a[1], was[0] - a[0])); if (!h.dir || k * h.dir > 0){ api.da += k; var n = Math.floor(turned / .5); turned += Math.abs(k); g = Math.min(1, turned / ((h.n || 1) * TAU)); if (Math.floor(turned / .5) !== n && !h.still) tick({ gain:.22, rate:1.5 }); } } }
@@ -43,20 +47,22 @@ function move(x, y){
   was = q; }
 function up(){ p = was = null; }
 function step(dt){
-  if (!h) return 1; if (h.k === "pour"){ if (!p) api.tilt = Math.max(0, api.tilt - dt * 3.4); if (api.tilt > .8) g = Math.min(1, g + dt / (h.n || 3)); } else if (h.sink && !p && g < 1) g = Math.max(0, g - dt * h.sink);
+  if (!h) return 1; if (h.k === "hold") g = h.got ? h.got() : 0; else if (h.k === "pour"){ if (!p) api.tilt = Math.max(0, api.tilt - dt * 3.4); if (api.tilt > .8) g = Math.min(1, g + dt / (h.n || 3)); } else if (h.sink && !p && g < 1) g = Math.max(0, g - dt * h.sink);
   api.g = g; return g; }
 /* the ring and the way to go. It only shows how while nobody touches it */
 function draw(c, s, T){
   if (!h) return; s1 = s; var q = handle(), r = 30 * s, u = T * .62 % 1, fade = p ? .34 : 1, i, a, e; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.lineCap = c.lineJoin = "round"; var pen = function(w, col, fn){ c.beginPath(); fn(); c.lineWidth = w + 3.4 * s; c.strokeStyle = INK; c.stroke(); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
   var finger = function(x, y){ if (p) return; c.beginPath(); c.arc(x, y, 9 * s, 0, TAU); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(x, y, 6.8 * s, 0, TAU); c.fillStyle = "#fff"; c.fill(); }, tip = function(x, y, a){ c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(9 * s, 0); c.lineTo(-5 * s, -8 * s); c.lineTo(-5 * s, 8 * s); c.closePath(); c.lineWidth = 3.4 * s; c.strokeStyle = INK; c.stroke(); c.fillStyle = "#ffc82e"; c.fill(); c.restore(); };
+  if (h.k === "pick"){ h.pts().forEach(function(z, i){ var rr = (27 + Math.sin(T * 4 + i * 3) * 1.6) * s; pen(3 * s, "#ffc82e", function(){ c.arc(z[0], z[1], rr, 0, TAU); }); c.font = "800 " + 15 * s + "px 'Barlow Game',sans-serif"; var w = c.measureText(z[2]).width + 14 * s, x = clamp(z[0] - w / 2, 6 * s, c.canvas.width - w - 6 * s), y = z[1] - rr - 28 * s; c.fillStyle = "rgba(14,17,23,.92)"; c.beginPath(); c.roundRect(x, y, w, 23 * s, 4 * s); c.fill(); c.fillStyle = "#fff"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(z[2], x + 7 * s, y + 12 * s); }); c.restore(); return; }
   if (h.k === "touch"){ h.pts().forEach(function(z, i){ var rr = (22 + (hits[i] ? 0 : Math.sin(T * 4 + i) * 1.6)) * s; pen(2.8 * s, hits[i] ? "#35d07f" : "#ffc82e", function(){ c.arc(z[0], z[1], rr, 0, TAU); }); if (hits[i] && z[2]){ c.font = "800 " + 14 * s + "px 'Barlow Game',sans-serif"; var w = c.measureText(z[2]).width + 14 * s, x = clamp(z[0] - w / 2, 6 * s, c.canvas.width - w - 6 * s), y = z[1] - rr - 26 * s; c.fillStyle = "rgba(14,17,23,.92)"; c.beginPath(); c.roundRect(x, y, w, 21 * s, 4 * s); c.fill(); c.fillStyle = "#fff"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(z[2], x + 7 * s, y + 11 * s); } }); c.restore(); return; }
   c.globalAlpha = fade;
   if (h.k === "turn"){ var d = h.dir || 1, rr = 36 * s, a0 = -Math.PI / 2 - d * .4, a1 = a0 + d * 4.6; pen(5 * s, "rgba(238,243,248,.55)", function(){ c.arc(q[0], q[1], rr, a0, a1, d < 0); }); if (g > .01){ c.beginPath(); c.arc(q[0], q[1], rr, a0, a0 + d * 4.6 * g, d < 0); c.lineWidth = 5 * s; c.strokeStyle = "#ffc82e"; c.stroke(); } tip(q[0] + Math.cos(a1) * rr, q[1] + Math.sin(a1) * rr, a1 + d * Math.PI / 2 - d * .12); a = a0 + (a1 - a0) * u; finger(q[0] + Math.cos(a) * rr, q[1] + Math.sin(a) * rr); }
   else if (LINE.test(h.k)){ var l = line(), z = [q[0] + l.x * l.d * (1 - g), q[1] + l.y * l.d * (1 - g)]; pen(4 * s, "rgba(238,243,248,.6)", function(){ c.moveTo(q[0], q[1]); c.lineTo(z[0], z[1]); }); tip(z[0], z[1], Math.atan2(l.y, l.x)); e = u * u * (3 - 2 * u); pen(3 * s, "#ffc82e", function(){ c.arc(q[0], q[1], 17 * s, 0, TAU); }); finger(q[0] + (z[0] - q[0]) * e, q[1] + (z[1] - q[1]) * e); }
   else if (h.k === "pump" || h.k === "rub"){ i = h.k === "pump" ? [0, 1] : h.way || [1, 0]; var o = Math.sin(T * 4.6) * r; [-1, 1].forEach(function(w){ tip(q[0] + i[0] * w * r * 1.35, q[1] + i[1] * w * r * 1.35, Math.atan2(i[1] * w, i[0] * w)); }); finger(q[0] + i[0] * o, q[1] + i[1] * o); }
+  else if (h.k === "hold"){ var R1 = (p ? 25 : 27 + Math.sin(T * 4) * 2) * s; pen(3.4 * s, "rgba(238,243,248,.5)", function(){ c.arc(q[0], q[1], R1, 0, TAU); }); if (g > .01){ c.beginPath(); c.arc(q[0], q[1], R1, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, g)); c.lineWidth = 3.4 * s; c.strokeStyle = "#ffc82e"; c.stroke(); } finger(q[0], q[1] + Math.max(0, Math.sin(T * 3)) * 5 * s); }
   else if (h.k === "pour"){ d = h.side || 1; pen(4 * s, "rgba(238,243,248,.6)", function(){ c.arc(q[0], q[1], r * 1.3, -Math.PI / 2 - d * 1.2, -Math.PI / 2 + d * .5, d < 0); }); a = -Math.PI / 2 + d * .5; tip(q[0] + Math.cos(a) * r * 1.3, q[1] + Math.sin(a) * r * 1.3, a + d * Math.PI / 2); a = -Math.PI / 2 + d * (-1.2 + 1.7 * Math.min(1, u * 1.6)); finger(q[0] + Math.cos(a) * r * 1.3, q[1] + Math.sin(a) * r * 1.3); }
   else { pen(3 * s, "#ffc82e", function(){ c.arc(q[0], q[1], (19 + (u < .5 ? u : 1 - u) * 9) * s, 0, TAU); }); finger(q[0], q[1]); }
   c.restore(); }
-return api = { begin:begin, step:step, end:end, down:down, move:move, up:up, draw:draw, on:null, g:0, da:0, tilt:0, y:1, get held(){ return !!p; }, beat:function(t){ return h ? h.k === "turn" ? turned * 2.4 : moved / (16 * s1) + g * 9 : t; } };
+return api = { begin:begin, step:step, end:end, down:down, move:move, up:up, draw:draw, on:null, g:0, da:0, tilt:0, y:1, pick:0, get held(){ return !!p; }, beat:function(t){ return h ? h.k === "turn" ? turned * 2.4 : moved / (16 * s1) + g * 9 : t; } };
 })();
 </script>
