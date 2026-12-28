@@ -436,7 +436,7 @@ window.addEventListener("keydown", e=>{
   if (e.code==="KeyQ" || e.code==="PageDown") shiftBy(-1);
   if (e.code==="Enter" && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#startBtn,#shiftUp,#shiftDown,[data-gear]"))) toggleEngine();
   if (e.code==="KeyF") selectEngine((S.engIdx+1)%ENGINES.length);
-  if (e.code==="KeyM") say("The gearbox belongs to the car. Swap it in Garage, Tune, Gearbox.");
+  if (e.code==="KeyM") say(rideWord("The gearbox belongs to the car. Swap it in Garage, Tune, Gearbox."));
   if (e.code==="Space") refreshHandbrake();
 });
 window.addEventListener("keyup", e=>{

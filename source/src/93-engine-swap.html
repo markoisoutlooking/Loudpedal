@@ -9,7 +9,7 @@ window.equipBody = function(i, quiet){ inCar = window.__inCar = true; try{ equip
 var select = selectEngine;
 selectEngine = function(i){
   if (inCar) return select(i);
-  note(); var was = eng().id, shelf = !!CARS.shelf("eng", ENGINES[i].id); window.__inCar = shelf; try{ select(i); } finally{ window.__inCar = false; } if (shelf && S.engIdx === i) say(eng().name + " is back in the car.", true);
+  note(); var was = eng().id, shelf = !!CARS.shelf("eng", ENGINES[i].id); window.__inCar = shelf; try{ select(i); } finally{ window.__inCar = false; } if (shelf && S.engIdx === i) say(eng().name + rideWord(" is back in the car."), true);
   if (note()) cold(was, shelf);
 };
 /* the heat went out with the old engine. The one that goes in was never started: cold, off, clean oil. The first start is a cold one */

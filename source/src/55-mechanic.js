@@ -110,7 +110,7 @@ $("engineBayCanvas").addEventListener("pointerdown", e => {
 
 /* ---------- wash and spare ---------- */
 $("carWashBtn").addEventListener("click", () => {
-  if (!((S.dirtLevel || 0) > .05)){ say("The car is already clean."); return; }
+  if (!((S.dirtLevel || 0) > .05)){ say(rideWord("The car is already clean.")); return; }
   if (!spendMoney(60, "car wash")) return;
   S.dirtLevel = 0; say("Washed. It shines again."); renderParts(); drawGarageHouse();
 });
@@ -153,7 +153,7 @@ function junkFix(){
     ["tires", S.tireWear, () => S.tireWear = Math.max(0, S.tireWear - .6)], ["spark plugs", S.plugFoul || 0, () => S.plugFoul = 0]].filter(p => p[1] > .05).sort((a, b) => b[1] - a[1])[0];
 }
 function buyJunk(){                                       /* the parts store sells these too */
-  const p = junkFix(); if (!p){ say("Nothing on your car is worn. Keep your money."); return ""; }
+  const p = junkFix(); if (!p){ say(rideWord("Nothing on your car is worn. Keep your money.")); return ""; }
   if (!spendMoney(180, "junkyard part")) return "";
   const good = Math.random() < .62, are = /s$/.test(p[0]) ? " are" : " is"; if (good) p[2]();
   const text = good ? "Good part. Your " + p[0] + are + " in better shape." : "That part was junk. " + fmtMoney(180) + " gone."; say(text); dealsUI(); return text;

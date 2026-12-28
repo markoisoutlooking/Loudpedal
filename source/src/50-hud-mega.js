@@ -377,7 +377,7 @@ const SHOP_ITEMS = [
   { id:"eng_ev", name:"Electric Motor", desc:"Silent instant torque. Or License A.", price:5500, can:()=>!S.ownedEngines.ev, buy:()=>{S.ownedEngines.ev=true;} },
   { id:"eng_v10", name:"V10 High-Revving", desc:"8,500 rpm scream. Or License S.", price:7500, can:()=>!S.ownedEngines.v10, buy:()=>{S.ownedEngines.v10=true;} },
   { id:"chains", name:"Snow chains", desc:"Snow grip, keep speed down.", price:220, can:()=>!S.chains, buy:()=>{S.chains=true;} },
-  { id:"jump", name:"Jump pack", desc:"Starts the car when the battery is flat, for free, every time.", price:300, can:()=>!S.jumpPack, buy:()=>{S.jumpPack=true;} },
+  { id:"jump", name:"Jump pack", get desc(){ return rideWord("Starts the car when the battery is flat, for free, every time."); }, price:300, can:()=>!S.jumpPack, buy:()=>{S.jumpPack=true;} },
   { id:"ext", name:"Fire extinguisher refill", desc:"2 charges.", price:120, can:()=>S.extinguisher<2, buy:()=>{S.extinguisher=2;} }
 ];
 ["i3t","v6","na4","i5t","bbv8","i6t","fpv8","v12","vtwin","i6","flat4t","i8","sb4","dslv8","v6t","ttv8","rot4","w16","mv4","hf4","mt3","sm1"].forEach((id, n) => {
@@ -496,7 +496,7 @@ function renderExtrasInto(el, items){
   items.forEach(it=>{
     if (it.type === "toggle"){
       const row = document.createElement("div"); row.className = "ui-setting";
-      row.innerHTML = '<div class="lab"><b>' + it.label + '</b><span>' + (it.has && !it.has() ? "This car is too old to have it." : it.note) + '</span></div>';
+      row.innerHTML = '<div class="lab"><b>' + it.label + '</b><span>' + (it.has && !it.has() ? rideWord("This car is too old to have it.") : it.note) + '</span></div>';
       const b = document.createElement("button"); b.className = "ui-btn";
       const paint = ()=>{ const none = b.disabled = !!it.has && !it.has(), on = !none && it.get(); b.textContent = none ? "None" : on ? "On" : "Off"; b.setAttribute("aria-pressed", String(!!on)); };
       b.setAttribute("aria-label", it.label);
@@ -533,7 +533,7 @@ function renderExtras(){
     extraToggle("Meth injection", S.methKit ? "Cooler charge air and more power." : "Needs the meth kit from the parts store.", ()=>S.methOn, v=>{ if(v && !S.methKit){ say("Buy the meth kit in the parts store first."); return; } S.methOn=v; })
   ];
   if (BODIES[S.bodyIdx].style === "lowrider")
-    setup.unshift(extraToggle("Hydraulics", "Bounces the car on its suspension.", ()=>S.hydraulicsOn, v=>S.hydraulicsOn=v));
+    setup.unshift(extraToggle("Hydraulics", rideWord("Bounces the car on its suspension."), ()=>S.hydraulicsOn, v=>S.hydraulicsOn=v));
   renderExtrasInto($("extrasSetup"), setup);
   buildSeasonChips($("seasonRow")); syncSeason();
 }
@@ -1477,10 +1477,10 @@ function megaPhysics(dt){
     for (const c of S.traffic || []) if (c.dirt) c.dirt = Math.max(0, c.dirt - k*1.4);
     if (was > 0){ if (was > 0.35) S.rinsing = true;
       S.dirtLevel = Math.max(0, was - k*(1 + 0.5*v)*(S.mode === "offroad" || S.mode === "rally" ? 1 - 0.45*v : 1));
-      if (!S.dirtLevel && S.rinsing){ S.rinsing = false; say("The rain washed your car clean."); } } }
+      if (!S.dirtLevel && S.rinsing){ S.rinsing = false; say(rideWord("The rain washed your car clean.")); } } }
   else { const was = S.dirtLevel, rate = S.mode === "offroad" || S.mode === "rally" ? 0.012 : S.mode === "dyno" ? 0 : S.cond === "snow" ? 0.0042 : 0.0019;
     S.dirtLevel = clamp(was + dt*rate*Math.min(2, Math.abs(S.speed)/18), 0, 1);
-    if (was < 0.6 && S.dirtLevel >= 0.6) say("Your car is filthy. The car wash is in the Garage."); }
+    if (was < 0.6 && S.dirtLevel >= 0.6) say(rideWord("Your car is filthy. The car wash is in the Garage.")); }
   if (S.temp > 122 && !S.coolantLow && Math.random() < dt*0.05){ S.coolantLow = true; say("Coolant low — steam from the hood! Fix it in the Garage."); }
   if (S.coolantLow && Math.random() < dt*8)
     smoke.push({ x:roadW/2+(Math.random()-0.5)*roadW*0.24, y:roadH*0.80, r:12+Math.random()*16, life:1, vx:(Math.random()-0.5)*20 });
