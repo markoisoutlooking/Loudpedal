@@ -30,3 +30,12 @@ function pxMix(a, b, t){
   const bl = (na & 255) + ((nb & 255) - (na & 255)) * t;
   return "rgb(" + (r|0) + "," + (g|0) + "," + (bl|0) + ")";
 }
+/* a repeating picture of rain far away. lean: pixels sideways for every 8 down */
+const PX_RAIN = new Map();
+function pxRain(lean, hard){
+  const id = lean + "|" + hard; let cv = PX_RAIN.get(id); if (cv) return cv;
+  cv = document.createElement("canvas"); const W = cv.width = 256, H = cv.height = 192, g = cv.getContext("2d");
+  for (let i = 0, n = hard ? 130 : 86; i < n; i++){ const x = pxHash(i * 7) * W, y = pxHash(i * 13) * H, l = 5 + 4 * pxHash(i * 3), a = 0.20 * (0.65 + 0.35 * pxHash(i * 5));
+    for (let q = 0; q < l; q++){ g.fillStyle = "rgba(208,224,236," + (a * (0.35 + 0.65 * q / l)).toFixed(2) + ")"; g.fillRect(((Math.round(x - q * lean / 8) % W) + W) % W, Math.round(y + q) % H, 1, 1); } }
+  PX_RAIN.set(id, cv); return cv;
+}
