@@ -16,7 +16,7 @@ var STEEL = ["#eef3f7","#bcc7d2","#8793a0","#56606d","#2f3743"], DARK = ["#59626
 var kind = function(){ return BIKES.KIND[BODIES[S.bodyIdx].style]; };
 /* the room's light falls on it too */
 function lit(cv){ var col = RM.light().thing; if (col === "#ffffff") return cv; var o = document.createElement("canvas"), c = o.getContext("2d"); o.width = cv.width; o.height = cv.height; c.drawImage(cv, 0, 0); c.globalCompositeOperation = "multiply"; c.fillStyle = col; c.fillRect(0, 0, o.width, o.height); c.globalCompositeOperation = "destination-in"; c.drawImage(cv, 0, 0); return o; }
-function pic(id, K, draw){ var key = [K, BODIES[S.bodyIdx].style, RM.sky()].join(); if (key !== KEY){ KEY = key; KEEP = {}; } if (KEEP[id] === undefined){ var g = BIKES.Sheet(Math.ceil(3.6 * K), Math.ceil(1.5 * K), K, Math.round(1 * K), Math.ceil(1.1 * K), null, 0, 1); draw(g); var p = g.finish(0); if (p) p.cv = lit(p.cv); KEEP[id] = p; } return KEEP[id]; }
+function pic(id, K, draw){ var key = [K, BODIES[S.bodyIdx].style, RM.sky()].join(); if (key !== KEY){ KEY = key; KEEP = {}; } if (KEEP[id] === undefined){ var g = BIKES.Sheet(Math.ceil(3.6 * K), Math.ceil(1.5 * K), K, Math.round(1 * K), Math.ceil(1.1 * K), null, 0, 1); if ((BIKES.of(BODIES[S.bodyIdx].style) || {}).fine) g.relief(); g.air = 1; draw(g); var p = g.finish(0); if (p) p.cv = lit(p.cv); KEEP[id] = p; } return KEEP[id]; }
 
 /* the top: a steel deck with a rubber mat and a yellow edge. 0,0 is where the rear wheel stands */
 function deck(g, B){ var e = B.B[0] + .52, i; g.poly([[BACK,0],[e,0],[e,-.075],[BACK,-.075]], RED); g.poly([[BACK,.012],[e,.012],[e,-.012],[BACK,-.012]], RUB, { plain:1 }); for (i = BACK + .1; i < e - .05; i += .16) g.tube([i,-.045], [i + .06,-.045], .012, YEL, { plain:1 }); }

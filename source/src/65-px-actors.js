@@ -110,7 +110,7 @@
     pxCarFine(c, xo, gyo, Lo, o.style || o.body || "jdm", o.color || "#e5e7eb", { fade:A.fade, grow:A.grow,
       spin: o.ref || o, wheelRot: o.dist / 0.33, time: blinkT, night, lights: night, speed: o.speed, seed: 3, lenM: lenO, hurt:(o.ref || o)._hurt,
       yaw: S.mode === "tandem" ? Math.sin(o.dist * 0.03) * 0.55 : (o.yaw || 0) });
-    const tag = o.name || "", up = Math.round(Lo * (/^(superbike|endurance|fighter|cruiser|bagger|chopper)$/.test(o.style) ? .72 : .42)); if (tag){ c.font = "bold 9px sans-serif"; c.textBaseline = "alphabetic"; const tw = c.measureText(tag).width;
+    const tag = o.name || "", up = Math.round(Lo * (/^(superbike|endurance|fighter|cruiser|bagger|chopper|adventure|supermoto)$/.test(o.style) ? .72 : .42)); if (tag){ c.font = "bold 9px sans-serif"; c.textBaseline = "alphabetic"; const tw = c.measureText(tag).width;
       c.fillStyle = "rgba(16,19,25,.8)"; c.fillRect(Math.round(xo + Lo / 2 - tw / 2) - 4, gyo - up - 11, Math.round(tw) + 8, 12);
       c.fillStyle = "#ffc82e"; c.fillText(tag, Math.round(xo + Lo / 2 - tw / 2), gyo - up - 2); }
   }

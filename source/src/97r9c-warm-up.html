@@ -17,10 +17,10 @@
 window.WARM_UP = (function(){
 "use strict";
 var X = REAL, A = CHECK_ART, TAU = Math.PI * 2, on = false, page = true, view = "bay", run = null, foot = false, seen = 0, OUT = {}, need = 0;
-var mo = { r:0, v:0, y:0, b:0, turn:0, share:0, rpm:0, thr:0, cold:0, ph:0, amp:1, crank:false };
+var mo = { r:0, v:0, x:0, y:0, b:0, turn:0, share:0, rpm:0, thr:0, cold:0, ph:0, amp:1, crank:false };
 var $ = function(i){ return document.getElementById(i); }, snd = function(n, o){ if (window.sfx) try{ sfx(n, o); }catch(e){} }, bike = function(){ return onBike(); }, kit = function(){ return CAR_CHECK.kit; };
 /* how much each engine shakes itself: two big cylinders hop, a straight six and a V12 hardly stir */
-var SHAKE = { vtwin:2.1, mv4:.8, hf4:.7, mt3:1.1, i3t:1.35, i4t:1, na4:.95, sb4:.7, i5t:.85, i6:.45, i6t:.45, v6:.75, v6t:.75, v8:1.15, fpv8:.8, bbv8:1.55, scv8:1.45, ttv8:.95, i8:.6, v10:.7, v12:.35, w16:.4, flat4t:.95, flat6:.55, rotary:.6, rot4:.6, dsl:1.7, dslv8:1.5 };
+var SHAKE = { vtwin:2.1, mv4:.8, hf4:.7, mt3:1.1, mv6:.75, dt2:2.4, sm1:1.7, i3t:1.35, i4t:1, na4:.95, sb4:.7, i5t:.85, i6:.45, i6t:.45, v6:.75, v6t:.75, v8:1.15, fpv8:.8, bbv8:1.55, scv8:1.45, ttv8:.95, i8:.6, v10:.7, v12:.35, w16:.4, flat4t:.95, flat6:.55, rotary:.6, rot4:.6, dsl:1.7, dslv8:1.5 };
 var runs = function(){ return !!(X.R && (X.R.idling || S.engineOn)); }, cold = function(){ return clamp((55 - S.temp) / 45, 0, 1); };
 
 /* ---------- on and off ---------- */

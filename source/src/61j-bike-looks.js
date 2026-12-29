@@ -4,6 +4,7 @@
    their kind (BIKES.BASE), so the engine swap and the springs fit each one.
      sport    RACE the Kazeno RR   ENDURO the Kazeno Endurance   FIGHTER the Velloro Nuda
      cruiser  BOBBER the Brannock Drifter   BAGGER the Brannock Longhaul   CHOPPER the Brannock Highbar
+     tall     the Rennholt Fernweg and the Nordhem Kvick, in 61j2: a sport frame that stands higher (up)
    Each is drawn whole and hurt. D holds how badly the front, the side and
    the rear were hit (pack): 1 scraped, 2 badly bent, 3 a wreck.
    tag() names what a shape belongs to: far, arm, frame, engine, pipes,
@@ -18,13 +19,13 @@ const STEEL = ["#eef3f7","#bcc7d2","#8793a0","#56606d","#2f3743"], CHROME = ["#f
 const S = d => { const o = [], t = d.match(/[MLCQ]|-?[\d.]+/g); let i = 0, c = "L"; const n = () => +t[i++]; while (i < t.length){ if (/[MLCQ]/.test(t[i])) c = t[i++]; const p = o[o.length-1]; if (c === "M" || c === "L"){ o.push([n(), n()]); if (c === "M") c = "L"; } else { const a = c === "C" ? [n(), n(), n(), n(), n(), n()] : [n(), n(), n(), n()]; for (let j = 1; j <= 10; j++){ const u = j / 10, v = 1 - u; o.push(c === "C" ? [0, 1].map(q => v*v*v*p[q] + 3*v*v*u*a[q] + 3*v*u*u*a[2+q] + u*u*u*a[4+q]) : [0, 1].map(q => v*v*p[q] + 2*v*u*a[q] + u*u*a[2+q])); } } } return o; };
 const H = pxHash;
 /* the same painter with every point moved first: something bent, or an engine put in its place */
-function moved(g, f){ const w = Object.create(g); w.poly = (p, c, o) => g.poly(p.map(f), c, o); w.tube = (a, b, t, c, o) => g.tube(f(a), f(b), t, c, o); w.path = (p, t, c) => g.path(p.map(f), t, c); w.disc = (p, r, c, o) => g.disc(f(p), r, c, o); w.ring = (p, a, b, c, o) => g.ring(f(p), a, b, c, o); ["z","skin","part","soft","tag"].forEach(k => w[k] = (...a) => { g[k](...a); return w; }); return w; }
-const engine = (g, id, at) => { const E = window.BIKE_SWAP && BIKE_SWAP.ENG[id]; if (E) E(moved(g, p => [p[0] + at[0], p[1] + at[1]])); };
+function moved(g, f){ const w = Object.create(g); w.poly = (p, c, o) => g.poly(p.map(f), c, o); w.tube = (a, b, t, c, o) => g.tube(f(a), f(b), t, c, o); w.path = (p, t, c, o) => g.path(p.map(f), t, c, o); w.disc = (p, r, c, o) => g.disc(f(p), r, c, o); w.ring = (p, a, b, c, o) => g.ring(f(p), a, b, c, o); ["z","skin","part","soft","tag"].forEach(k => w[k] = (...a) => { g[k](...a); return w; }); return w; }
+const engine = (g, id, at) => { const E = window.BIKE_SWAP && BIKE_SWAP.ENG[id]; if (E){ g.stack && g.stack(.0045, .80); E(moved(g, p => [p[0] + at[0], p[1] + at[1]])); g.stack && g.stack(0); } };
 
 /* a shell that gets narrower to the front, the back or both. fr, bk: over how much of its length */
 function hull(g, half, pts, cols, fr, bk, o){ let a = 1e9, b = -1e9; for (const p of pts){ a = Math.min(a, p[0]); b = Math.max(b, p[0]); } const l = b - a, side = (q, f) => f ? Math.sqrt(clamp(q / l / f, 0, 1)) : 1; g.z(0, half).poly(pts, cols, Object.assign({ taper:x => .30 + .70 * Math.min(side(b - x, fr), side(x - a, bk)) }, o)); return g; }
 /* a handlebar runs outward as it runs back: from z0 at its middle to z1 at the grip */
-function bar(g, p, t, cols, z0, z1){ if (!g.vox) return g.z(.2, .1, 1).path(p, t, cols); if (g.rail) return g.rail(p, t, cols, z0, z1); const n = p.length - 1; if (z0 < .06) g.z(0, z0 + .02).tube(p[0], p[1], t, cols); for (let i = 0; i < n; i++){ const a = z0 + (z1 - z0) * i / n, b = (z1 - z0) / n; g.z(a + b / 2, b * .75, 1).tube(p[i], p[i+1], t, cols); } }
+function bar(g, p, t, cols, z0, z1){ if (!g.vox) return g.z(.2, .1, 1, (x, y) => { let b = 1e9, f = 0; for (let i = 1; i < p.length; i++){ const a = p[i-1], X = p[i][0] - a[0], Y = p[i][1] - a[1], u = clamp(((x - a[0]) * X + (y - a[1]) * Y) / (X * X + Y * Y || 1), 0, 1), e = Math.hypot(a[0] + X * u - x, a[1] + Y * u - y); if (e < b){ b = e; f = (i - 1 + u) / (p.length - 1); } } return z0 + (z1 - z0) * f; }).path(p, t, cols); if (g.rail) return g.rail(p, t, cols, z0, z1); const n = p.length - 1; if (z0 < .06) g.z(0, z0 + .02).tube(p[0], p[1], t, cols); for (let i = 0; i < n; i++){ const a = z0 + (z1 - z0) * i / n, b = (z1 - z0) / n; g.z(a + b / 2, b * .75, 1).tube(p[i], p[i+1], t, cols); } }
 
 /* ---- damage ---- */
 /* where a bike was hit, packed in one number: front, side and rear, each 0 whole, 1 scraped, 2 badly bent, 3 a wreck. Gives how bad it is for the front end, the side, both, what lies in the middle, and the tail */
@@ -72,8 +73,8 @@ const wire = (n, o) => rimmed([1 - o.r + .02, 1 - o.f + .02], function(g, i, f, 
     /* over a flat spot the spokes have no pull left: some hang in a bow, some broke off */
     if (d > 11 && d < 15){ const z = smRim(d - 10).fold(-a), h = H(k * 3.3 + 1); if (z > .3 && h < (d - 11) * .22){ g.path([at(a + s, .13), at(a + s * .7 + .10, .34), at(a + s * .5 - .16, .34 + .22 * h)], .005, ["#aab4be"], { plain:1 }); continue; } if (z > .3 && h < .45 + (d - 11) * .16){ g.path([at(a + s, .13), at(a + s * .55 + .13 * (k % 2 ? 1 : -1), .42), at(a + s * .15 - .06, .60), at(a, 1 - fat - .05)], .005, ["#c3ccd5"], { plain:1 }); continue; } } g.tube(at(a + s, .13), at(a, 1 - fat - .05), k % 4 ? .0045 : .008, [k % 4 ? "#8b97a4" : "#f4f8fb"], { plain:1 }); } };
   if (d > 9 && d < 15) bareRim(g, c, r, 1 - fat + .01, (o.w || .055) * .8, o.rim, sp, d); else if (d === 3 && i) bent(g, c, r, 0, o.w || .055, o.rim, sp, .15, fat, this.fold); else if (d === 17){ softTire(g, c, r, 1 - fat, i ? o.w || .055 : .078, o.white); g.z(0, .045).ring(c, r * (1 - fat - .065), r * (1 - fat + .01), o.rim); g.part("turn").z(0, .02); sp((a, q) => [c[0] + Math.cos(a) * r * q, c[1] + Math.sin(a) * r * q]); }
-  else { g.part("hoop").z(0, i ? o.w || .055 : .078).ring(c, r * (1 - fat), r, TIRE, { round:1 }); if (o.white) g.skin().ring(c, r * (1 - fat * .86), r * (1 - fat * .46), ["#f6f2e6","#e9e3d2","#cbc4b1"]); g.z(0, .045).ring(c, r * (1 - fat - .065), r * (1 - fat + .01), o.rim); tread(g, c, r, f, 18, 0); g.z(0, .02); sp((a, q) => [c[0] + Math.cos(a) * r * q, c[1] + Math.sin(a) * r * q]); }
-  const D = i ? .13 : .12; g.z(.05, .004, i ? 1 : 0); rotor(g, c, D, f); g.z(.045, .014, 1); hub(g, c, D, f); });
+  else { g.part("hoop").z(0, i ? o.w || .055 : .078).ring(c, r * (1 - fat), r, TIRE, { round:1 }); if (o.white) g.skin().ring(c, r * (1 - fat * .86), r * (1 - fat * .46), ["#f6f2e6","#e9e3d2","#cbc4b1"]); g.z(0, .045).ring(c, r * (1 - fat - .065), r * (1 - fat + .01), o.rim); tread(g, c, r, f, o.knobs || 18, 0); g.z(0, .02); sp((a, q) => [c[0] + Math.cos(a) * r * q, c[1] + Math.sin(a) * r * q]); }
+  const D = i ? o.disc || .13 : o.disc2 || .12; g.z(.05, .004, i ? 1 : 0); rotor(g, c, D, f); g.z(.045, .014, 1); hub(g, c, D, f); });
 
 /* ================= the sport bike ================= */
 const HEAD = [1.185, .86], SB = [1.41, .305], back = d => d > 2 ? -.17 : d > 1 ? -.06 : 0;      /* how far the fork is bent back, in radians round the steering head */
@@ -281,5 +282,5 @@ const own = { hit(g, D){ return front(g, D & 3, this.HEAD || HEAD, this.B, this.
 for (const L of [RACE, ENDURO, FIGHTER, BAGGER, BOBBER, CHOPPER]) Object.assign(L, own);
 CHOPPER.wheel.rr = [.64, .84];
 BIKES.add("superbike", RACE); BIKES.add("cruiser", BOBBER); BIKES.add("endurance", ENDURO); BIKES.add("fighter", FIGHTER); BIKES.add("bagger", BAGGER); BIKES.add("chopper", CHOPPER);
-return { RACE, ENDURO, FIGHTER, BAGGER, BOBBER, CHOPPER, S, pack, kit:{ curl, HEAD, moved, engine, scuff, dent, torn, crack, front } };
+return { RACE, ENDURO, FIGHTER, BAGGER, BOBBER, CHOPPER, S, pack, kit:{ curl, HEAD, moved, engine, scuff, dent, torn, crack, front, hull, bar, foam, leak, hurt, wire, bent, bareRim, softTire, nearest, arch, own, C:{ STEEL, CHROME, DARK, BLACK, SEAT, GOLD, ALU, CARB, TI, WHITE, GLASS, LAMP, REDL, AMB } } };
 })();

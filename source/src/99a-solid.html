@@ -17,7 +17,7 @@
    ===================================================================== */
 window.SOLID = (function(){
 "use strict";
-var U = 4.17, WT = { kei:780, hatch:1150, roadster:1100, rally:1250, jdm:1350, coupe:1400, sedan:1450, taxi:1550, wagon:1550, perfwagon:1700, classic:1650, vintage:1400, supercar:1450, muscle:1700, crossover:1650, minivan:1900, suv:2150, pickup:2100, driftpickup:1600, van:2350, police:1900, luxury:2100, evhatch:1750, lowrider:1800, buggy:800, limo:2700, armored:4200, foodtruck:3900, truck:6800, bus:11500, superbike:275, endurance:288, fighter:272, cruiser:410, bagger:462, chopper:368 };
+var U = 4.17, WT = { kei:780, hatch:1150, roadster:1100, rally:1250, jdm:1350, coupe:1400, sedan:1450, taxi:1550, wagon:1550, perfwagon:1700, classic:1650, vintage:1400, supercar:1450, muscle:1700, crossover:1650, minivan:1900, suv:2150, pickup:2100, driftpickup:1600, van:2350, police:1900, luxury:2100, evhatch:1750, lowrider:1800, buggy:800, limo:2700, armored:4200, foodtruck:3900, truck:6800, bus:11500, superbike:275, endurance:288, fighter:272, adventure:318, supermoto:229, cruiser:410, bagger:462, chopper:368 };
 var ADD = [], LIS = [], mem = new WeakMap(), API = { U:U, WT:WT, hits:0, deep:0, log:null, off:false }, now = function(){ return S.time || 0; };
 var me = { me:1, k:"you", o:S, quiet:0 }, IN = Math.max, AB = Math.abs;
 /* sheet metal gives way more than in step with the speed: what a hard hit does on top of a knock */

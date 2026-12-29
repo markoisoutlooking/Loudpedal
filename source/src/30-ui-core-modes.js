@@ -897,7 +897,25 @@ ENGINES.push(
     cyl:3, idle:900, redline:8500, inertia:0.125, mass:1012, rub:0.62,
     finalDrive:4.30, ratios:[3.10,3.05,2.10,1.60,1.28,1.05,0.88],
     curve:[[900,158],[2000,206],[3500,238],[5500,264],[6800,252],[7800,228],[8500,198]],
-    turbo:null, cdA:0.62, clutchMax:720, voice:{ bright:1.1, rumble:1.0, burble:0.6 } }
+    turbo:null, cdA:0.62, clutchMax:720, voice:{ bright:1.1, rumble:1.0, burble:0.6 } },
+  { id:"sm1", name:"Big Single", short:"0.7L Big Single",
+    desc:"0.7L motorcycle single · one piston as wide as a V8's, one hard thump every other turn",
+    cyl:1, idle:1450, redline:8800, inertia:0.062, mass:928, rub:0.24,
+    finalDrive:5.60, ratios:[3.10,3.05,2.10,1.60,1.30,1.10,0.93],
+    curve:[[1450,40],[2500,55],[4000,66],[5500,72],[6500,74],[7500,69],[8200,63],[8800,54]],
+    turbo:null, cdA:0.60, clutchMax:240, voice:{ bright:1.0, rumble:1.0, burble:0.8 } },
+  { id:"mv6", name:"Roadster V6", short:"2.4L Motorcycle V6", vee:true,
+    desc:"2.4L motorcycle V6 · six short pots in a wide V, a hoarse roar that climbs to 10,000",
+    cyl:6, idle:1100, redline:10000, inertia:0.118, mass:1016, rub:0.60,
+    finalDrive:4.55, ratios:[3.10,3.05,2.12,1.62,1.32,1.10,0.94],
+    curve:[[1100,146],[2500,190],[4500,228],[6000,248],[7500,252],[8500,242],[9500,220],[10000,206]],
+    turbo:null, cdA:0.62, clutchMax:760, voice:{ bright:1.4, rumble:0.8, burble:0.5 } },
+  { id:"dt2", name:"Drag Twin", short:"2.6L Drag V-Twin", vee:true,
+    desc:"2.6L drag bike V-twin · two pistons as wide as your hand, cut from solid metal, no manners at all",
+    cyl:2, idle:1500, redline:10000, inertia:0.135, mass:1024, rub:0.66,
+    finalDrive:4.10, ratios:[3.10,3.05,2.10,1.60,1.28,1.05,0.88],
+    curve:[[1500,172],[3000,226],[4500,276],[6000,310],[7500,318],[8500,302],[9500,268],[10000,242]],
+    turbo:null, cdA:0.62, clutchMax:900, voice:{ bright:1.2, rumble:1.2, burble:0.9 } }
 );
 /* a car always comes with its own engine; any other has to be owned */
 /* cars that got a new engine of their own later on; an older save keeps the one it had */
