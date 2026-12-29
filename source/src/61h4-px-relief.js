@@ -7,7 +7,7 @@
      RELIEF.light(b, k)       b: { w, h, C:color x3, N:normal x3, Z:height in metres, M:material (255 = nothing here) }, k: dots to a metre. Gives the lit picture
    ================================================================ */
 const RELIEF = (() => {
-const hex = s => [1, 3, 5].map(i => parseInt(s.substr(i, 2), 16)), known = new Map(), NAMES = ["paint","cast","chrome","steel","plastic","rubber","leather","carbon","glass","lamp","dull"];
+const hex = s => [1, 3, 5].map(i => parseInt(s.substr(i, 2), 16)), known = new WeakMap(), NAMES = ["paint","cast","chrome","steel","plastic","rubber","leather","carbon","glass","lamp","dull"];
 /* a ramp says itself what it is: grey and bright is metal, dark is plastic, yellow is anodized */
 function kind(cols){
   if (known.has(cols)) return known.get(cols); const c = cols.map(hex), m = c[Math.min(c.length - 1, cols.length > 2 ? 1 : 0)], hi = Math.max(...m), lo = Math.min(...m), sat = hi ? (hi - lo) / hi : 0, first = Math.min(...c[0]);
@@ -26,11 +26,11 @@ function mask(M, W, H){
 /* two box blurs, r dots each way */
 function blur(F, W, H, r){ const T = new Float32Array(F.length), d = 1 / (2 * r + 1); for (let pass = 0; pass < 2; pass++){ for (let y = 0; y < H; y++){ let s = 0; const a = y * W; for (let x = -r; x < W; x++){ if (x + r < W) s += F[a + x + r]; if (x - r > 0) s -= F[a + x - r - 1]; if (x >= 0) T[a + x] = s * d; } } for (let x = 0; x < W; x++){ let s = 0; for (let y = -r; y < H; y++){ if (y + r < H) s += T[(y + r) * W + x]; if (y - r > 0) s -= T[(y - r - 1) * W + x]; if (y >= 0) F[y * W + x] = s * d; } } } }
 /* what a shiny thing mirrors, by how far up the mirrored ray goes and how blurred it is: bright low sky, blue high sky, a white cloud, the dark line of the land, the road */
-const ENV = [.12, .45].map(b => { const sky = y => y > 0 ? y > .55 && y < .80 ? [255, 255, 255] : y < .10 ? [236, 240, 240] : [214 - y * 88, 226 - y * 66, 240 - y * 30] : y > -.16 ? [44, 46, 50] : [104 + y * 46, 100 + y * 46, 97 + y * 44], l = []; for (let i = 0; i <= 64; i++){ const y = i / 32 - 1, s = [0, 0, 0]; let w = 0; for (let j = -12; j <= 12; j++){ const c = sky(clamp(y + j / 12 * b, -1, 1)), g = 1 - Math.abs(j) / 13; w += g; for (let q = 0; q < 3; q++) s[q] += c[q] * g; } l.push(s.map(v => v / w)); } return l; });
+const ENV = [.12, .45, .05].map(b => { const sky = y => b < .1 ? /* chrome is a mirror: a white horizon, a dark line of land under it, the road going lighter towards you */ y > .62 ? [158, 186, 220] : y > .40 ? [255, 255, 255] : y > 0 ? [250 - y * 190, 252 - y * 150, 255 - y * 90] : y > -.34 ? [30, 33, 39] : [96 - (y + .34) * 110, 96 - (y + .34) * 104, 100 - (y + .34) * 100] : y > 0 ? y > .55 && y < .80 ? [255, 255, 255] : y < .10 ? [236, 240, 240] : [214 - y * 88, 226 - y * 66, 240 - y * 30] : y > -.16 ? [44, 46, 50] : [104 + y * 46, 100 + y * 46, 97 + y * 44], l = []; for (let i = 0; i <= 64; i++){ const y = i / 32 - 1, s = [0, 0, 0]; let w = 0; for (let j = -12; j <= 12; j++){ const c = sky(clamp(y + j / 12 * b, -1, 1)), g = 1 - Math.abs(j) / 13; w += g; for (let q = 0; q < 3; q++) s[q] += c[q] * g; } l.push(s.map(v => v / w)); } return l; });
 /*            paint cast chrome steel plast rubb leath carb glass lamp dull */
 const DIFF =  [.94,  .64, .10,  .34,  .96,  1,   1,    .90, .55,  1.12, 1],
       MIRR =  [.17,  .20, .92,  .62,  .06,  .02, .03,  .12, .50,  .10,  0],
-      SOFT =  [0,    1,   0,    1,    1,    1,   1,    0,   0,    0,    1],
+      SOFT =  [0,    1,   2,    1,    1,    1,   1,    0,   0,    0,    1],
       SPEC =  [.75,  .30, .9,   .55,  .20,  .07, .13,  .45, .8,   .3,   .04],
       SHARP = [70,   14,  90,   26,   18,   7,   10,   46,  90,   40,   8];
 const LX = .30, LY = .74, LZ = .60, HX = LX / 1.789, HY = LY / 1.789, HZ = 1.6 / 1.789;      /* the lamp, and half way between it and you */

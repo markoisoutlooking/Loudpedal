@@ -319,10 +319,10 @@ function lamps(c, o, style, k, head, tail, ind){
   if ((o.lights || o.brake) && tail){ glow(tail, "rgba(255,48,36," + (o.brake ? ".42)" : ".16)"), o.brake ? .10 : .05); lamp(tail, o.brake ? .035 : .024, o.brake ? "#ff7a68" : "#e8352c"); }
   const sig = o.hazard || o.signal > 0 ? o.blink !== undefined ? o.blink : BLINK.lv(style, o.time) : 0; if (sig){ const g0 = c.globalAlpha; c.globalAlpha = g0 * sig; ind.forEach(p => { glow(p, "rgba(255,160,30,.40)", .08); lamp(p, .026, "#ffb52e"); }); c.globalAlpha = g0; }
 }
-/* the chain on the far side, seen through the wheel: it runs as fast as the wheel turns */
+/* the chain on the far side, seen through the wheel: it runs as fast as the wheel turns. belt: a toothed belt instead */
 function chain(c, B, m, scr, all, H, k){
   const C = B.chain, R = H.rear, P = put(H.main, C.at), a = Math.atan2(P[1] - R[1], P[0] - R[0]), n = [-Math.sin(a), Math.cos(a)], run = m.w[0].a * C.r * k, d = Math.max(1.6, .016 * k), w = Math.max(1.4, .020 * k); c.save(); c.lineCap = "butt";
-  for (const s of [1, -1]){ const p = scr(all([R[0] + n[0] * C.r * s, R[1] + n[1] * C.r * s])), q = scr(all([P[0] + n[0] * C.r2 * s, P[1] + n[1] * C.r2 * s])); c.setLineDash([]); c.strokeStyle = "#15171b"; c.lineWidth = w; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); c.setLineDash([d, d]); c.lineDashOffset = -s * run; c.strokeStyle = "#8b8f94"; c.lineWidth = w * .5; c.stroke(); }
+  for (const s of [1, -1]){ const p = scr(all([R[0] + n[0] * C.r * s, R[1] + n[1] * C.r * s])), q = scr(all([P[0] + n[0] * C.r2 * s, P[1] + n[1] * C.r2 * s])); c.setLineDash([]); c.strokeStyle = "#15171b"; c.lineWidth = w; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); if (C.belt){ c.setLineDash([d * .5, d * .8]); c.lineDashOffset = -s * run; c.strokeStyle = "#3b4047"; c.lineWidth = w * .45; c.stroke(); continue; } c.setLineDash([d, d]); c.lineDashOffset = -s * run; c.strokeStyle = "#8b8f94"; c.lineWidth = w * .5; c.stroke(); }
   c.restore(); }
 /* same call and same answer as pxCarSolid (61g) */
 function road(c, x, gy, L, style, color, o, now){
