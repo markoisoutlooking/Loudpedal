@@ -135,6 +135,16 @@ const C=(function engSynthCore(bankCore, sfxCore, simCore){
       bank:[1,0], hdr:[2.5,2.5], pipe:5.6, blow:54, rise:0.75, r1:0.58, r2:0.50, drive:2.6,
       form:[[190,1.3,1.1],[520,1.6,1.3],[1450,1.5,0.80]], dry:0.50, hp:100, lp:[5400,2000],
       noise:0.30, mech:0.05, cv:0.075, lope:0.08, rasp:0.66, raspHz:1650, steep:0.20, chest:0.78, punch:0.66 },
+    mv6: { redline:10000, idle:1100, air:1.7, /* 90-degree V6 on three crank pins: gaps of 90 and 150 degrees by turns, so it never quite smooths out */
+      fire:[[0,0],[90,1],[240,0],[330,1],[480,0],[570,1]], cyl:[1,0.90,1.06,0.93,0.97,0.89],
+      bank:[1,0.88], hdr:[1.9,2.3], pipe:4.7, blow:44, rise:0.55, r1:0.57, r2:0.46, drive:2.6,
+      form:[[245,1.3,1.05],[730,1.6,1.35],[1950,1.6,0.80]], dry:0.50, hp:118, lp:[6300,2350],
+      noise:0.27, mech:0.06, cv:0.065, lope:0.05, rasp:0.70, raspHz:2000, steep:0.18, chest:0.82, punch:0.58 },
+    dt2: { redline:10000, idle:1500, air:1.9, /* two pots of 1.3 liters on one pin at 60 degrees: gaps of 300 and 420 degrees, through short open pipes */
+      fire:[[0,0],[300,1]], cyl:[1,0.92],
+      bank:[1,0.94], hdr:[2.2,2.6], pipe:3.6, blow:64, rise:0.70, r1:0.60, r2:0.50, drive:3.0,
+      form:[[155,1.3,1.15],[430,1.6,1.35],[1280,1.5,0.90],[2900,1.3,0.45]], dry:0.56, hp:84, lp:[5900,2200],
+      noise:0.40, mech:0.08, cv:0.13, lope:0.18, rasp:0.76, raspHz:1650, steep:0.26, chest:0.86, punch:0.84 },
     rot4: { redline:9500, idle:1250, air:1.6, /* four rotors: a port snaps open every 90 degrees */
       fire:[[0,0],[90,1],[180,0],[270,1],[360,0],[450,1],[540,0],[630,1]], cyl:[1,0.88,1.05,0.92,0.98,0.90,1.07,0.94],
       bank:[1,0.88], hdr:[1.5,1.7], pipe:4.9, blow:30, rise:0.32, r1:0.60, r2:0.40, drive:3.2,
@@ -440,6 +450,8 @@ const C=(function engSynthCore(bankCore, sfxCore, simCore){
     hf4:   { cc:1.44, spread:0.12, uneven:1.4, cam:0.20, inl:1.75, inHz:340, tick:0.9, drag:0.55, catchy:1.00, flare:[1900,0.8], raw:1.45, chest:0.8, sag:0.42, cut:200, edge:0.72, back:0.54, body:0.18, steep:1.15, grit:1.4 },
     sm1:   { cc:0.7, spread:0.0, uneven:1.6, cam:0.50, inl:1.70, inHz:170, tick:1.9, drag:0.80, catchy:0.72, flare:[1300,0.9], raw:1.75, chest:1.6, sag:0.85, cut:120, edge:0.74, back:0.60, body:0.30, steep:1.35, grit:1.8 },
     mt3:   { cc:2.3, spread:0.18, uneven:1.5, cam:0.70, inl:1.70, inHz:150, tick:1.4, drag:1.00, catchy:0.80, flare:[1000,1.0], raw:1.75, chest:1.7, sag:0.70, cut:125, edge:0.72, back:0.62, body:0.32, steep:1.3, grit:1.9 },
+    mv6:   { cc:2.44, spread:0.20, uneven:1.5, cam:0.42, inl:1.80, inHz:255, tick:1.1, drag:0.85, catchy:0.94, flare:[1500,0.9], raw:1.60, chest:1.2, sag:0.52, side:0.72, cut:165, edge:0.76, back:0.58, body:0.24, steep:1.25, grit:1.7 },
+    dt2:   { cc:2.62, spread:0.06, uneven:1.4, cam:1.25, inl:1.90, inHz:130, tick:2.0, drag:1.00, catchy:0.50, flare:[1500,1.1], raw:2.00, chest:2.3, sag:0.95, cut:100, edge:0.74, back:0.78, body:0.42, steep:1.5, grit:2.0 },
     vtwin: { cc:1.9, spread:0.05, uneven:1.3, cam:0.80, inl:1.50, inHz:105, tick:2.2, drag:1.10, catchy:0.55, flare:[650,1.2], raw:1.8, chest:2.4, sag:1.05, cut:95, edge:0.60, choke:1, old:1, back:0.62, body:0.44, steep:1.4, grit:1.9 },
     i5t:   { cc:2.5, spread:0.26, uneven:1.7, cam:0.22, inl:1.00, inHz:175, tick:1.0, drag:0.90, catchy:0.94, flare:[850,1.0], raw:1.7, chest:1.4, sag:0.55, cut:135, edge:0.75, back:0.62, body:0.28, steep:1.2, grit:2.0 },
     i6:    { cc:3.0, spread:0.13, uneven:1.4, cam:0.20, inl:1.60, inHz:210, tick:1.0, drag:0.95, catchy:0.98, flare:[1300,1.0], raw:1.35, chest:1.0, sag:0.48, cut:150, edge:0.55, back:0.58, body:0.24, steep:1.05, grit:1.3 },
