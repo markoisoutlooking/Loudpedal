@@ -112,7 +112,7 @@ var KIND = { cone:"cone", crate:"crate", tyre:"tire", barrier:"barrier" };
 API.thing = function(c, o, near, e){ var k = KIND[o.kind]; if (!k || !ready()) return false; if (o.gone || o.flown || (o.lat > (S.lat || 0) + .05) !== near) return true; if (o.hit){ return true; } var x = e.onX(o.dist); if (x < -60 || x > e.VW + 60) return true; put(c, k, x, e.yOf(o.dist, o.lat), e.ppm * (1 + o.lat * .10) * BIG, e.night, null); return true; };
 API.takeThing = function(t){ var k = KIND[t.kind]; if (!k || !ready()) return false; t.flown = 1; knock({ k:k, d:t.dist, lat:t.lat }, S.speed * .9, Math.sign(t.lat - S.lat || 1) * .15, 1); return true; };
 /* a row of cones round an accident */
-API.ready = ready; API.put = put;
+API.ready = ready; API.put = put; API.each = function(a, b, f){ if (ready() && !OFF[S.mode]) each(a, b, f); };
 var phys0 = physics; physics = function(dt){ if (!S.uiPaused || SOLID.test) API.step(dt); return phys0.apply(this, arguments); };
 var reset0 = resetMode; resetMode = function(){ LO.length = 0; API.drops.length = 0; API.gone = {}; FO = {}; memo.clear(); if (window.LPK && LPK.fetch) LPK.fetch("stuff"); return reset0.apply(this, arguments); };
 /* what lies in a lane is something to drive round */

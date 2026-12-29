@@ -47,6 +47,8 @@ function holdRoadEdges(dt){
   const R = roadSides(S.distance), side = S.lat < 0 ? -1 : 1, at = side < 0 ? R.far : R.near, wall = side < 0 ? R.farWall : R.nearWall, soon = side < 0 ? R.farSoon : R.nearSoon;
   const over = side * S.lat - at, v = Math.abs(S.speed);
   S.onRail = 0;
+  /* somebody stands at the curb there and waits for you: you stop beside them, never on them */
+  if (S.mode === "taxi" && S.lat > 0.95 && Math.abs(S.distance - S.taxiDist) < heroLenNow() / 2 + 1.5){ S.lat -= Math.min(S.lat - 0.95, 3 * dt); S.latVel = Math.min(0, S.latVel); }
   if (over <= 0) return;
   if (!wall){                                     /* open ground: it gets softer and pushes back, no hard stop */
     S.latVel -= side * over * 72 * dt; S.latVel *= Math.exp(-dt * 3.5);

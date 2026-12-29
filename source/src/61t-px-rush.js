@@ -68,7 +68,7 @@ const RUSH = window.RUSH = (function(){
     back.save(); back.setTransform(1, 0, 0, 1, 0, 0); back.globalAlpha = 1; back.drawImage(a, 0, 0); back.restore(); return back;
   }
   /* one picture of something that stands still, drawn after the layer was closed */
-  function past(c, im, x, y, w, h){ const d = st.d / (PX.wq || 1), n = d < 3 ? 1 : 5; if (n > 1) c.globalAlpha *= 0.34; for (let i = 0; i < n; i++) c.drawImage(im, x + (n > 1 ? d * (i / (n - 1) - 0.5) : 0), y, w, h); }
+  function past(c, im, x, y, w, h){ if (st.seat){ c.drawImage(im, x, y, w, h); return; } const d = st.d / (PX.wq || 1), n = d < 3 ? 1 : 5; if (n > 1) c.globalAlpha *= 0.34; for (let i = 0; i < n; i++) c.drawImage(im, x + (n > 1 ? d * (i / (n - 1) - 0.5) : 0), y, w, h); }
   /* lamps at night draw streaks too */
   function streak(g, M, y0, y1){ if (st.d > 3) smear(g, M, y0, y1 - y0, st.d * 1.2); }
 

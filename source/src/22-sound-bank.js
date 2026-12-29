@@ -410,6 +410,6 @@ function updateRadio(){
     }
     burst({ type:"bandpass", freq:900, freqEnd:3200, q:2.5, gain:0.06*SND.radio, dur:0.22 });
   }
-  setP(A.radio.g.gain, (S.uiPaused ? 0.42 : S.camera === "cockpit" ? 0.85 : 0.70)*SND.radio, 0.12);
+  setP(A.radio.g.gain, (S.uiPaused ? 0.42 : /cockpit|seat/.test(S.camera) ? 0.85 : 0.70)*SND.radio, 0.12);
   setP(A.radio.f.frequency, S.inTunnel ? 3200 : 9000, 0.3);
 }

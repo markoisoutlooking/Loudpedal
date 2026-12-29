@@ -1,7 +1,5 @@
 <style>
-/* ---- Race style warnings: lamps and turn arrows on the dash, the banner under it ---- */
-#rlWarn{ position:fixed; z-index:23; top:calc(4px + var(--st)); left:50%; transform:translateX(-50%); pointer-events:none; image-rendering:pixelated; display:none; opacity:var(--hud-opacity,1); }
-body.rl-dials #rlWarn{ display:block; } body.ui-home #rlWarn{ display:none !important; } body.rl-cock #rlWarn{ top:auto; bottom:calc(var(--bo,0px) + 1px); z-index:8; }
+/* ---- warnings: the lamps for the dials, the banner under them ---- */
 #warnX{ --c:#ffb52e; position:fixed; z-index:24; left:50%; top:calc(90px + var(--st)); height:52px; transform:translateX(-50%) skewX(-8deg); display:none; align-items:stretch; background:#15171d; border-bottom:4px solid var(--c); color:#fff; pointer-events:none; white-space:nowrap; }
 #warnX.on{ display:flex; } body.ui-home #warnX{ display:none !important; } #warnX.l2{ --c:#ff8a1f; } #warnX.l3{ --c:#ff4335; background:#4a0f0b; } body.rl-dials #warnX{ top:calc(var(--rl-h,124px) + 10px + var(--st)); }
 #warnX>*{ flex:none; } #warnX .pic,#warnX .dir{ display:flex; align-items:center; } #warnX .pic{ background:var(--c); padding:0 10px; } #warnX .dir{ padding:0 12px 0 2px; } #warnX .tx{ padding:6px 16px 0; } #warnX canvas,#warnX .tx{ transform:skewX(8deg); } #warnX canvas{ width:36px; height:36px; image-rendering:pixelated; } #warnX .dir canvas{ width:72px; }
@@ -14,7 +12,7 @@ body.warned .stage .stage-msg{ opacity:0 !important; }                      /* t
 <script>
 (function(){
 "use strict";
-var $ = function(i){ return document.getElementById(i); }, W = 328, H = 80, K = 2;          /* 30 dash pixels wider than the dials on each side, at twice the detail */
+var $ = function(i){ return document.getElementById(i); };
 /* pictures on a 24 grid; "cut" is taken out again */
 var PIC = {
   cel:{ f:"M7 5h8v2h-2v2h3l2 2h1V9h3v9h-3v-2h-1l-3 3H9l-3-3H4v2H2V9h2v3h2V9h3V7H7z", cut:"M13 10l-4 4h2.500l-1.500 3 4.500-4.200H12z" },
@@ -32,7 +30,7 @@ var PIC = {
   turn:{ f:"M10 3v5h12v8H10v5L1 12z" }
 };
 var TELL = { cel:"tellCel", oil:"tellOil", temp:"tellTemp", batt:"tellBatt", brake:"tellBrake", tire:"tellTire", fuel:"tellFuel", lights:"tellLights" }, IDS = Object.keys(TELL);
-var AMB = "#ffb52e", RED = "#ff4335", GRN = "#43e07b", YEL = "#ffd21f", made = {};
+var AMB = "#ffb52e", RED = "#ff4335", GRN = "#43e07b", YEL = "#ffd21f", made = {}, COL = { cel:AMB, oil:RED, temp:RED, batt:RED, brake:RED, tire:AMB, fuel:AMB, lights:GRN };
 /* a picture turned into hard pixels, n wide, in one colour */
 function pic(id, n, col, flip){
   var key = [id, n, col, flip].join(); if (made[key]) return made[key];
@@ -42,24 +40,14 @@ function pic(id, n, col, flip){
   for (var i = 0; i < q.length; i += 4){ var on = q[i + 3] > 115, up = on && (i < n * 4 || q[i - n * 4 + 3] < 1), k = up ? 50 : 0; q[i] = Math.min(255, r + k); q[i + 1] = Math.min(255, g + k); q[i + 2] = Math.min(255, b + k); q[i + 3] = on ? 255 : 0; }
   c.putImageData(d, 0, 0); return made[key] = a;
 }
-var cv = document.createElement("canvas"); cv.id = "rlWarn"; cv.width = W * K; cv.height = H * K; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv); var c = cv.getContext("2d");
 var isOn = function(i){ var e = $(i); return !!e && /\bon\b/.test(e.className); };
-function glow(x, y, r){ var g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, YEL + "66"); g.addColorStop(1, YEL + "00"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
-function skew(x, y, w, h, col){ c.fillStyle = col; for (var j = 0; j < h; j++) c.fillRect(Math.round(x + (h - j) * .16), y + j, w, 1); }
-/* turn arrows: three chevrons that run outward, beside the dash, or in its corners when the screen is narrow */
-function arrows(q, out, on, step){
-  [-1, 1].forEach(function(d, k){
-    var s = out ? 1 : .42, x = out ? (d < 0 ? 26 : W - 26) * K : (30 + q.al[k]) * K, y = (out ? 26 : q.lay === "screen" ? 9 : 7) * K, h = Math.round(17 * s), th = Math.max(2, Math.round(9 * s));
-    for (var i = 0; i < 3; i++){ var lit = on[k] && step >= i; if (lit && out) glow(x + d * i * 14, y, 26); c.fillStyle = lit ? ["#d9a400","#ffc81a","#ffe45c"][i] : out ? "#15171dcc" : "#262b33";
-      for (var j = -h; j <= h; j++) c.fillRect(Math.round(x + d * (i * 14 * s + (h - Math.abs(j)) * .6) - (d < 0 ? th : 0)), Math.round(y + j), th, 1); }
-  });
-}
-/* lamps: a lit one is a slanted colour tile */
-function lamps(q, st){
-  var x0 = (30 + q.x) * K - 4, y0 = (q.lay === "screen" ? 65 : 41) * K;
-  IDS.forEach(function(id, i){ var x = x0 + 22 * i, on = st[id]; skew(x, y0, 20, 22, on || "#20242c"); if (on) skew(x, y0 + 20, 20, 2, "#ffffff"); c.drawImage(pic(id, 17, on ? "#0d0f13" : "#444b57"), x + 3, y0 + 2); });
-}
-var since = 0, was = false, key = "", ban = "";
+/* what is lit now, for the dials (96c). also = lamps that a car lights itself while the key is on and the engine is off */
+window.LAMPS = { pic:pic, state:function(now, also){
+  var st = {}, me = BLINK.me(); also.forEach(function(id){ st[id] = COL[id]; });
+  IDS.forEach(function(id){ var e = $(TELL[id]), cls = e ? e.className : ""; if (isOn(TELL[id]) && !(id === "cel" && /flash/.test(cls) && Math.floor(now / 250) % 2)) st[id] = /red|flash/.test(cls) ? RED : /green/.test(cls) ? GRN : AMB; });
+  return { on:st, left:S.hazard || S.signal === -1 ? me : 0, right:S.hazard || S.signal === 1 ? me : 0 };
+} };
+var ban = "";
 function banner(now){
   var h = window.__hazard, w = $("warnX"); if (!h || !w || !w.classList.contains("on")){ ban = ""; return; }
   var step = Math.floor(now / 110) % 6, k = [h.label, h.level, h.dir, step].join(); if (k === ban) return; ban = k;
@@ -70,12 +58,6 @@ function banner(now){
 }
 function frame(now){
   requestAnimationFrame(frame); if (document.body.classList.contains("ui-home")) return; banner(now);
-  var q = window.__rlWarn; if (!q || !document.body.classList.contains("rl-dials")) return;
-  var l = isOn("tellLeft"), r = isOn("tellRight"), st = {}, step; if ((l || r) && !was) since = now; was = l || r; step = Math.floor((now - since) / 85);
-  IDS.forEach(function(id){ var e = $(TELL[id]), on = isOn(TELL[id]), cls = e ? e.className : ""; if (id === "cel" && /flash/.test(cls) && Math.floor(now / 250) % 2) on = false; if (on) st[id] = /red|flash/.test(cls) ? RED : /green/.test(cls) ? GRN : AMB; else if (q.bulb) st[id] = AMB; });
-  var k = (parseFloat($("rlDash").style.width) || 402) / 268, out = !document.body.classList.contains("rl-cock") && W * k < (document.body.classList.contains("rot") ? innerHeight : innerWidth) - 380;
-  var now2 = [q.lay, q.x, k, out, l, r, was ? Math.min(step, 3) : 0, IDS.map(function(i){ return st[i]; })].join(); if (now2 === key) return; key = now2;
-  cv.style.width = W * k + "px"; cv.style.height = H * k + "px"; c.clearRect(0, 0, W * K, H * K); arrows(q, out, [l, r], step); lamps(q, st);
 }
 requestAnimationFrame(frame);
 

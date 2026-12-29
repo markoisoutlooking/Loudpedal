@@ -179,7 +179,7 @@ function fit(){
   var w = probe.offsetWidth, h = probe.offsetHeight, gas = $("pedalGas"), g = getComputedStyle(gas), want = w > h && !bc.contains("rl-cock") && gas.offsetWidth > 0 && g.visibility !== "hidden" && +g.opacity > .05;   /* no pedals on screen (breakdown help, dyno, photo): the other buttons go back to their own places */
   if (!bc.contains("cd-look")){ bc.add("cd-look"); CONTROLS.dirty(); }      /* every button has the dashboard look, also upright and where the dashboard itself is away */
   if (want !== on){ on = want; bc.toggle("cd-on", on); if (on) moveIn(); else moveOut(); CONTROLS.dirty(); if (window.__realism && __realism.redraw) __realism.redraw(); key = was = ""; }
-  var see = on && (clear || S.camera !== "chase" && S.camera !== "cockpit"); if (see !== bc.contains("cd-clear")) bc.toggle("cd-clear", see);
+  var see = on && (clear || S.camera !== "chase" && S.camera !== "seat" && S.camera !== "cockpit"); if (see !== bc.contains("cd-clear")) bc.toggle("cd-clear", see);
   var help = $("rsHelp"); tall = !on && w > h && bc.contains("rs-on") && help && help.offsetHeight ? 1 - (help.offsetHeight + 14) / h : 0;      /* breakdown help lies along the bottom too */
   var dark = !!(window.PX ? PX.dark : typeof PX !== "undefined" && PX.dark); if (dark !== night()) bc.toggle("cd-dark", dark);
   if (!on) return; var cs = getComputedStyle(probe); scale = cl(w / 918, .72, 1.2); up = parseFloat(cs.paddingBottom) || 0; W = Math.round(w / scale); tall = 1 - (up + (H - 14) * scale) / h;

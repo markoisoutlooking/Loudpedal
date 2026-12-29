@@ -34,7 +34,7 @@ function bodies(){
   for (i = 0; i < (S.opponents || []).length; i++){ o = S.opponents[i]; o.bumpCd = 9; L.push(box(o, "foe", o.len || 4.6, .205, WT[o.style] || 1450)); }
   if (o = S.rival){ o.bump = 9; L.push(box(o, "foe", o.len || 4.6, .205, WT[o.style] || 1450)); }
   if (o = S.leaver) L.push(box(o, "help", o.len || 5.5, .21, 2600, { give:1 }));
-  for (i = 0; i < S.things.length; i++){ o = S.things[i]; if (o.gone || !o.solid) continue; if (o.kind === "block" || o.kind === "broken") L.push(box(o, "wreck", o.kind === "block" ? 3.4 : 4.6, o.kind === "block" ? .30 : .205, 1800, { dead:1 })); }
+  for (i = 0; i < S.things.length; i++){ o = S.things[i]; if (o.gone || !o.solid && o.kind !== "copside") continue; if (o.kind === "block" || o.kind === "broken" || o.kind === "copside") L.push(box(o, "wreck", o.kind === "block" ? 3.4 : 4.6, o.kind === "block" ? .30 : .205, 1800, { dead:1 })); }
   for (i = 0; i < ADD.length; i++) ADD[i](L, d);
   return L; }
 API.bodies = bodies;
