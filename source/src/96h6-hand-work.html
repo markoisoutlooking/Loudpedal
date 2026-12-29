@@ -352,7 +352,7 @@ var PLAN = {
   valves:{ i:{}, pre:["in", "lap"], post:"after" }, plugs:{ i:{}, pre:[1, "gap"] }, cooling:{ i:{ "last":"bleed" } },
   belt:{ i:{ 2:"belt" } }, oil:{ i:{ 4:"oil" } }, turbo:{ i:{}, pre:["fit", "balance"] }, gearbox:{ i:{ 2:"gears" }, any:true }, box:{ i:{}, pre:["fit", "gears"] }, pads:{ i:{}, pre:["end", "brakes"], any:true }, discs:{ i:{}, pre:["end", "brakes"], any:true }, motor:{ i:{ 2:"coils" }, ev:true } };
 /* the last thing on an engine that was open or is new. Only the old ones have a distributor to turn; a computer times the rest. Cooled by water: fill it and get the air out. Cooled by the wind: oil */
-var after = function(e){ return e.electric ? "" : /^(bbv8|i8)$/.test(e.id) ? "timing" : /^(vtwin|flat6)$/.test(e.id) ? "oil" : "bleed"; };
+var after = function(e){ return e.electric ? "" : /^(bbv8|i8)$/.test(e.id) ? "timing" : /^(vtwin|dt2|flat6)$/.test(e.id) ? "oil" : "bleed"; };
 var label = function(id){ return eng().rotors > 0 && { pistons:"Set the rotors in", torque:"Torque the housing bolts" }[id] || LABEL[id]; };
 var plan = function(j){ var p = PLAN[j.kind || j.id]; return p && (p.any || !!eng().electric === !!p.ev) && !(eng().diesel && j.id === "plugs") ? p : null; };
 var LABEL = { torque:"Torque the head bolts", caps:"Torque the crank caps", pistons:"Fit the pistons", timing:"Set the timing", gap:"Set the plug gaps", bleed:"Fill and bleed it", scrape:"Clean the old gasket off", lap:"Grind the valves in", belt:"Route the belt", oil:"Fill the oil right", balance:"Balance the turbo", gears:"Stack the gears", brakes:"Bleed the brakes", coils:"Find and rewind the coil" };

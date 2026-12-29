@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Weak spot checks: dead piston wear, one message, pay, race result</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.BOXES && !!window.engineBreak"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v) bad.push(t); }, told = [];
+      const gas = inputTargets; inputTargets = () => ({ throttle:1, brake:0, clutch:0 });
+      const fresh = () => { S.bodyIdx = BODIES.findIndex(b => b.style === "hatch"); if (S.bodyIdx < 0) S.bodyIdx = 0; S.auto = true; S.mode = "topspeed"; resetMode(false); Object.assign(S, { engineOn:true, cranking:0, temp:90, oilTemp:95, engDmg:0, engBlown:false, pistonBroken:false, speed:0, eventsOn:false, damage:0 }); requestGear(1); };
+      const go = (secs, each) => { for (let t = 0; t < secs; t += 1 / 60){ S.traffic = []; S.things = []; S.fuel = 100; if (each) each(); physics(1 / 60); } };
+      say = t => told.push(String(t)); fresh(); go(12, () => { S.temp = 122; });
+      ok(told.filter(t => /overheat|hot and losing/i.test(t)).length === 1, "an overheating engine is told " + told.filter(t => /overheat|hot and losing/i.test(t)).length + " times");
+      fresh(); engineBreak.piston(); const d0 = S.engDmg; go(20, () => { S.temp = 90; });
+      ok(!S.engBlown && S.engDmg - d0 < 15, "a dead piston wears the engine " + Math.round(S.engDmg - d0) + "% in 20 s"); ok((S.hurt || 0) < .3, "a dead piston cuts the revs too");
+      ok(payOf(100) === 100, "a $100 job pays " + payOf(100));
+      S.raceDone = true; document.body.classList.remove("ui-home"); RACE_END({ name:"Test race", place:2, of:4, text:"", cash:550 }); return bad;
+    })()`);
+    await new Promise(done => setTimeout(done, 4000)); if (!run('document.getElementById("uiCareerEnd").classList.contains("open") && /2nd of 4/.test(document.getElementById("uiCareerEnd").innerText + document.getElementById("ceStars").textContent)')) bad.push("no result after a race");
+    show(bad.length ? "FAIL: " + bad.join("; ") : "PASS: a dead piston can be driven home, heat is told once, pay is in real dollars and a race ends with a result");
+  } catch (error) { show("FAIL: " + error.message); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>
