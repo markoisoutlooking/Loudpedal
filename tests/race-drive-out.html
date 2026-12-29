@@ -25,56 +25,30 @@ frame.addEventListener("load", function(){
   });
   settled().then(ready => {
     assert(ready, "The game did not finish loading");
-    /* 1. a race picked on the start screen (OUT.first) is set up after the drive-out */
-    const start = run(`(() => {
-      S.mode = "drive"; S.career_run = null; S.speed = 0; S.flatTire = false;
-      window.__then = null; document.body.classList.add("ui-home");
-      OUT.first(function(){ window.__then = { mode:S.mode, career_run:S.career_run }; });
-      return { busy:OUT.busy, mode:S.mode, ran:!!window.__then };
-    })()`);
+    /* fixed steps by hand: the ride goes with the road, not with the clock on the wall */
+    const steps = (seconds, until) => { for (let t = 0; t < seconds; t += 1 / 60){ run("physics(1 / 60)"); if (until && run(until)) return t; } return until ? -1 : seconds; };
+    const running = `S.engineOn = true; S.cranking = 0; S.stalled = false; S.traffic = [];`, moving = "OUT.busy || TRAVEL.riding", fresh = (mode, home) => run(`S.auto = true; S.career_run = null; S.eventsOn = false; S.flatTire = false; S.engBlown = false; S.fuel = 60; ${home ? 'document.body.classList.add("ui-home");' : ""} setMode("${mode}"); ${running}`);
+    const go = place => { run(`OUT.play("${place || "garage"}"); ${running}`); }, kept = () => run(`JSON.stringify([S.fuel, S.damage, S.money, S.score, S.odometer, S.carKm, S.tireWear, S.earned])`);
     try {
-      assert(start.busy, "OUT.first did not start a drive-out");
-      assert(start.mode === "drive", "The drive-out did not put the car in drive mode: " + start.mode);
-      assert(!start.ran, "The race callback ran before the drive-out");
-    } catch (error) { result.textContent = "FAIL: " + error.message; return; }
-    run("OUT.skip();");
-    setTimeout(() => {
-      const after = run(`(function(){ var a = { then:window.__then }; return a; })()`);
-      try {
-        assert(after.then && after.then.mode === "drive", "The race callback did not run after the drive-out: " + JSON.stringify(after));
-      } catch (error) { result.textContent = "FAIL: " + error.message; return; }
-      /* 2. a Career event drives out before the event starts */
-      const c = run(`(() => {
-        const e = __career.ALL.find(q => q.type === "race") || __career.ALL[0];
-        window.__cev = e;
-        S.mode = "drive"; S.career_run = null; S.engineOn = false; document.body.classList.add("ui-home");
-        __career.start(e);
-        return { busy:OUT.busy, mode:S.mode, careerRun:S.career_run || null, hud:document.getElementById("careerHud").classList.contains("on") };
-      })()`);
-      try {
-        assert(c.busy, "A Career event did not start with a drive-out");
-        assert(c.mode === "drive", "The Career drive-out did not drive out in drive mode: " + c.mode);
-        assert(!c.careerRun, "The Career event started before the drive-out finished");
-        assert(!c.hud, "The Career HUD was shown before the drive-out finished");
-      } catch (error) { result.textContent = "FAIL: " + error.message; return; }
-      run("OUT.skip();");
-      setTimeout(() => {
-        const done = run(`(() => {
-          const e = window.__cev;
-          return { careerRun:S.career_run || null, id:e && e.id, mode:S.mode, expected:e && e.mode, hud:document.getElementById("careerHud").classList.contains("on"), busy:OUT.busy };
-        })()`);
-        try {
-          assert(!done.busy, "The Career drive-out did not finish");
-          assert(done.careerRun === done.id, "The Career event did not start after the drive-out: " + JSON.stringify(done));
-          assert(done.mode === done.expected, "The Career event did not set its own mode: " + JSON.stringify(done));
-          assert(done.hud, "The Career HUD did not appear after the drive-out");
-          assert(savedData() === originalData, "Test changed stored progress");
-          result.textContent = "PASS: races drive out before they start, including Career events";
-        } catch (error) {
-          result.textContent = "FAIL: " + error.message;
-        }
-      }, 800);
-    }, 800);
+      /* 1. a race: its own road is there from the garage door on, nothing goes black or jumps, and it ends on the line */
+      fresh("airace", true); run(`AWAY.where = "home"; document.body.classList.remove("ui-home")`); go(); assert(run("S.mode") === "airace" && run("TRAVEL.on"), "The race's road should be set before the car leaves the garage"); const far = run("TRAVEL.state.to - S.distance"); assert(far > 40 && far < 120, "A strange way to the race: " + far);
+      const before = kept(), foes = run("S.opponents.map(o => o.dist).join()"); let last = run("S.distance"), jump = 0, dark = 0, time = 0, top = 0; for (; time < 30 && run(moving); time += 1 / 60){ run(`${running} physics(1 / 60)`); const d = run("S.distance"); jump = Math.max(jump, Math.abs(d - last)); last = d; top = Math.max(top, run("S.speed")); if (time > .6 && run(`document.getElementById("outDark").classList.contains("on")`)) dark++; }
+      assert(jump < .6, "The car jumped " + jump.toFixed(1) + " m on the way to the race"); assert(!dark, "The screen went black on the way"); assert(Math.abs(run("S.distance")) < .01 && run("S.speed") === 0, "It should stop on the line, not at " + run("S.distance")); assert(time > 5 && time < 14, "The way to a race took " + time.toFixed(1) + " s"); assert(top > 11 && top < 18, "It should ride there at town speed: " + top); assert(kept() === before, "The ride used something up: " + before + " " + kept()); assert(run("S.opponents.map(o => o.dist).join()") === foes, "The others left without you"); assert(run("!!STARTS.now") && run("STARTS.now.lit") === 0, "The lamps should wait for you");
+      /* 2. another map: the land you leave, the sign, the new land, and you arrive rolling */
+      fresh("desert", true); run(`AWAY.where = "home"; document.body.classList.remove("ui-home")`); go(); const land = m => run(`PWS.at("desert", ${m}).name`), cut = run("TRAVEL.cut"), sign = run("TRAVEL.sign"), at = run("S.distance"); assert(land(at + 5) === "suburb" && land(cut + 5) !== "suburb" && sign > at && sign < cut, "It should leave from town, pass the sign, then the land changes"); assert(run("TRAVEL.near(TRAVEL.sign)"), "Nothing else may stand where the sign stands");
+      let n = 0; while (run(moving) && n++ < 1800) run(`${running} physics(1 / 60)`); assert(run("S.distance") > cut && run("S.speed") > 10, "It should arrive rolling: " + run("S.speed")); assert(!run("!!S.pull") && !run(`document.body.classList.contains("out-on")`), "The car is not handed over");
+      /* 3. the second time is quicker, a tap goes there at once, and a pedal takes over on an open road */
+      const long1 = run("TRAVEL.n.desert"); fresh("desert", true); run(`AWAY.where = "home"; document.body.classList.remove("ui-home")`); go(); assert(run("TRAVEL.state.L") < 100 && run("TRAVEL.n.desert") === long1 + 1, "The next time it should be shorter"); steps(1); run("OUT.skip()"); assert(!run(moving) && run("S.distance") > run("TRAVEL.cut"), "A tap should bring you there"); 
+      fresh("coast", true); run(`AWAY.where = "home"; document.body.classList.remove("ui-home")`); go(); n = 0; while (!run("TRAVEL.riding") && n++ < 900) run(`${running} physics(1 / 60)`); steps(1); run("sliderState.gas.value = .8"); steps(.1); assert(!run("TRAVEL.riding") && run("S.speed") > 5, "The gas pedal should give you the car on an open road"); run("sliderState.gas.value = null");
+      /* 4. picked while you drive */
+      fresh("drive"); run(`document.body.classList.remove("ui-home"); AWAY.on && AWAY.back(); OUT.busy && OUT.skip(); S.distance = 700; S.speed = 14;`); run(`TRAVEL.wrap(function(){ setMode("mountain"); ${running} })`); assert(run("TRAVEL.riding") && Math.abs(run("S.distance") - 700) < 1, "You should go on from where you were: " + run("S.distance")); assert(run("S.speed") > 8, "It should not stop first");
+      fresh("drive"); run(`TRAVEL.wrap(function(){ setMode("dyno"); })`); assert(!run("TRAVEL.riding"), "The dyno is a room: no ride"); 
+      /* 5. a Career event: your car drives out first, its clock starts when you are there */
+      const c = run(`(() => { const e = window.__cev = __career.ALL.find(q => q.type === "race"); setMode("drive"); S.career_run = null; __ui.home(); __career.start(e); return { busy:OUT.busy, mode:S.mode, want:e.mode, id:e.id, run:S.career_run }; })()`);
+      assert(c.busy && c.mode === c.want && c.run === c.id, "A Career event should set its road and drive out: " + JSON.stringify(c)); n = 0; while (run(moving) && n++ < 1800) run(`${running} physics(1 / 60)`); run("__career.tick()"); assert(Math.abs(run("S.distance")) < .01 && run("S.time - __career.RUN.t0") < .3, "The Career clock ran on the way"); run("OUT.busy && OUT.skip(); __career.quit()");
+      assert(savedData() === originalData, "Test changed stored progress");
+      result.textContent = "PASS: you ride to a race and to another map without a cut, nothing is used up on the way, a tap or a pedal ends it, and Career clocks wait.";
+    } catch (error) { result.textContent = "FAIL: " + error.message; }
   }).catch(error => { result.textContent = "FAIL: " + error.message; });
 });
 fetch(gameSrc, { cache: "no-store" }).then(response => {

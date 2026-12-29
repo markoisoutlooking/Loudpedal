@@ -503,7 +503,7 @@ const TAKE = window.TAKE = (() => {
   inputTargets = function(){
     const t = own();
     if (lock){ if (t.throttle < .05) lock = false; else t.throttle = 0; }
-    if (S.pull || S.help || window.ROADSIDE && ROADSIDE.stopping()) t.throttle = 0;
+    if (S.pull || S.help || window.ROADSIDE && ROADSIDE.stopping()) t.throttle = S.pull && S.pull.gas || 0;      /* a ride that drives itself has its own foot on the gas: 99w */
     if (S.pull && S.pull.roll) t.clutch = 1;              /* it drives itself to a spot: the foot is on the clutch */
     return t;
   };

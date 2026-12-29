@@ -15,16 +15,17 @@
   V.hilly = ["hill","mountain","touge","offroad","rally"].includes(S.mode);
   V.grid = ["city","taxi","delivery"].includes(S.mode); V.gridOff = V.grid ? 157.5 : 0;
   V.clear = V.grid ? (m => { const r = ((m - 150) % 180 + 180) % 180; return r < 9.5 || r > 169; }) : null;
-  if (RING.on()){ const k0 = V.clear; V.clear = m => !!RING.near(m, 4.6) || !!(k0 && k0(m)); }                /* nothing stands on the drive of a place */
+  if (RING.on()){ const k0 = V.clear; V.clear = m => !!RING.near(m, 4.6) || !!(k0 && k0(m)); }
+  if (window.TRAVEL && TRAVEL.world){ const k1 = V.clear; V.clear = m => TRAVEL.near(m) || !!(k1 && k1(m)); }                /* nothing stands on the drive of a place */
   W3.PW.frame++;
   const E = W3.env(cond, V, S.mode);
   {
     const PWs = W3.PW, jump = PWs.cur !== E || Math.abs(dist - (PWs.ld || 0)) > 40;
     if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; PWs.long = WEA.fade(); }
     PWs.cur = E; PWs.ld = dist; /* a new place: paint one of everything first, then let variety trickle in */
-    if (jump){ PWs.hurry = 45; const b0 = W3.biome(E, dist - 11), b1 = W3.biome(E, dist + 20); E.qb = -1; W3.ahead(E, b0); W3.drain(E, b0 === b1 ? 90 : 45); if (b0 !== b1){ W3.ahead(E, b1); W3.drain(E, 55); } }
+    if (jump){ PWs.hurry = 45; const b0 = W3.biome(E, dist - 11), b1 = W3.biome(E, dist + 20); E.qb = -1; W3.ahead(E, b0); W3.drain(E, (b0 === b1 ? 90 : 45) * (window.TRAVEL && TRAVEL.world && OUT.busy ? 2 : 1));      /* behind the garage door there is time to paint more */ if (b0 !== b1){ W3.ahead(E, b1); W3.drain(E, 55); } }
     else if (PWs.hurry > 0) PWs.hurry--;
-    PWs.sync = false; PWs.left = jump ? 45 : 4;             /* ms of painting allowed this frame */
+    PWs.sync = false; PWs.left = jump ? window.TRAVEL && TRAVEL.world && OUT.busy ? 110 : 45 : 4;             /* ms of painting allowed this frame */
     const scene = (c, E) => { if (!isHome || !window.HOMESCENE || !HOMESCENE.draw(c, E, V, W3)) W3.scene(c, E, V); };      /* the main menu has its own view: 98q */
     V.glow = []; if (!onDyno) scene(c, E);
     if (PWs.prev && PWs.prev !== E){                          /* light changes melt into each other */
@@ -36,7 +37,7 @@
         c.globalAlpha = 1 - t; c.drawImage(fc, 0, 0); c.globalAlpha = 1;
       }
     }
-    if (!jump){ if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, PWs.hurry ? 7 : PWs.slow ? 1.2 : 2); }
+    if (!jump){ if (!PWs.hurry && !(window.TRAVEL && TRAVEL.world && E.q.length)) W3.ahead(E, W3.biome(E, dist + 190));      /* on a ride the land you leave is painted to the end first */ W3.drain(E, PWs.hurry ? 7 : PWs.slow ? 1.2 : window.TRAVEL && TRAVEL.riding ? 4 : 2); }
     { const nx = WEA.soon(cond), E2 = nx && W3.env(nx, V, S.mode); if (E2 && E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, PWs.slow ? 1 : 2); } }      /* and the world of the weather that is coming */
     if (light === "cycle" && !WEA.front){                     /* paint the next light before it arrives */
       const ph = PX.sunT || 0, nx = ph > 0.30 && ph < 0.38 ? "sunset" : ph > 0.44 && ph < 0.52 ? "night" : ph > 0.78 && ph < 0.86 ? "sunset" : ph > 0.92 ? "day" : null;
