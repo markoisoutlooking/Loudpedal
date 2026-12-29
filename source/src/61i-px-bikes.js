@@ -223,7 +223,7 @@ const rim = (style, i, K, os, haze, bad) => hold([style, "rim", i, K, os, haze, 
 
 /* ---- how it moves. One set of springs for each bike on the screen ---- */
 const ONE = [1, 0, 0, 1, 0, 0], LIVE = new WeakMap(), GAP = 6.2832 / 5, ez = q => q * q * (3 - 2 * q), hum = x => { const i = Math.floor(x), f = ez(x - i); return (pxHash(i * 7.31) * (1 - f) + pxHash((i + 1) * 7.31) * f) * 2 - 1; };
-const REST = { cf:0, cr:0, hf:0, hr:0, tip:0, lean:0, tw:0, bag:0, sx:0, sy:0, ln:0, hx:0, hy:0, hd:0, breath:0, brk:0, gas:0, kick:0, wind:0 };
+const REST = { cf:0, cr:0, hf:0, hr:0, tip:0, lean:0, tw:0, bag:0, sx:0, sy:0, ln:0, hx:0, hy:0, hd:0, breath:0, brk:0, gas:0, kick:0, wind:0, tf:0, tr:0 };
 /* w: how fast it swings (radians a second), z: 1 settles at once, less leaves some swing in it */
 function spring(m, k, to, w, z, dt){ const v = k + "V"; m[v] = (m[v] || 0) + ((to - m[k]) * w * w - 2 * z * w * (m[v] || 0)) * dt; m[k] += m[v] * dt; }
 function move(B, o, style){
@@ -242,22 +242,26 @@ function move(B, o, style){
   m.since += dt; if (me && S.gear !== m.gear){ if (m.gear && S.gear && v > 2){ m.since = 0; m.up = S.gear > m.gear; if (m.up && m.gear === 1) m.pull = Math.max(m.pull, .75); } m.gear = S.gear; } m.kick = m.since < .42 ? Math.sin(m.since / .42 * 3.1416) * (m.up ? 1 : -.6) : 0;
   /* the front wheel comes up only on a hard pull in the low gears, a hand high, and settles again while the pull goes on */
   const lf = me ? S.loadF || .5 : .5; if (gas < .3 || a < 1) m.pull = Math.min(1, m.pull + dt * 2); else if (m.tip > .02) m.pull = Math.max(0, m.pull - dt / 1.1);
-  const up = !me || !race || air ? 0 : gas > .6 && v > 2 && v < 30 && a > 3 && S.gear < 3 ? clamp((.36 - lf) * 1.8, 0, tcNow() ? .10 : .24) * ez(Math.min(1, m.pull * 1.6)) : brk > .8 && v > 9 && a < -7 ? -.035 : 0;
+  const up = !me || !(race || B.lifts) || air ? 0 : gas > .6 && v > 2 && v < 30 && a > 3 && S.gear < 3 ? clamp((.36 - lf) * 1.8, 0, tcNow() ? .10 : .24) * ez(Math.min(1, m.pull * 1.6)) : brk > .8 && v > 9 && a < -7 ? -.035 : 0;
   /* road under each tire, the rear meets it a wheelbase later */
   const rough = !me ? .007 : /^(offroad|rally)$/.test(S.mode) ? .032 : S.mode === "desert" || S.cond === "snow" ? .014 : .007, fine = clamp(1.2 - v / 16, .15, 1), road = x => (hum(x / 1.9) * .6 + hum(x / .62) * .4 * fine) * rough * Math.min(1, v / 2);
   ease("hf", air ? -.02 : road(rot + B.B[0]), 40); ease("hr", air ? -.02 : road(rot), 40);
-  const jolt = clamp((o.bounce || 0) / ((o.px || 1) * 40), -.04, .04), low = -(o.stance || 0) * .03 + .006 * Math.min(1, v / 20), firm = race ? 17 : 12.5, slack = race ? .34 : .28;
+  const jolt = clamp((o.bounce || 0) / ((o.px || 1) * 40), -.04, .04), low = -(o.stance || 0) * .03 + .006 * Math.min(1, v / 20),
+    /* B.ride: how heavy it is and how it is sprung, for a bike that has it. firm: how fast the springs swing, dive and squat: metres for each m/s2, deep: how far the fork goes in, tip, flick: how fast it leans, most: how far */
+    Q = B.ride || { firm:race ? 17 : 12.5, slack:race ? .34 : .28, dive:race ? .0092 : .0120, squat:race ? .0058 : .0036, deep:.085, sit:.05, flick:7.5, calm:.75, most:.24, turn:1 }, firm = Q.firm, slack = Q.slack;
   if (m.air && !air) m.cfV = m.crV = 1.1; m.air = air; const n = Math.ceil(dt * 120), h = dt / n;
   for (let i = 0; i < n; i++){
-    spring(m, "cf", air || m.tip > .02 ? -.045 : low + jolt + m.hf * 1.6 + clamp(-a * (race ? .0092 : .0120), -.035, .085), firm, slack, h); spring(m, "cr", air ? -.05 : low + jolt + m.hr * 1.6 + clamp(a * (race ? .0058 : .0036), -.05, .05) + Math.max(0, m.tip) * .12, firm * .95, slack, h);
-    m.cf = clamp(m.cf, -.05, .10); m.cr = B.hard ? clamp(m.cr, -.008, .010) : clamp(m.cr, -.05, .085);      /* a hardtail has no springs at the back, only in its saddle */
+    spring(m, "cf", air || m.tip > .02 ? -.045 : low + jolt + m.hf * 1.6 + clamp(-a * Q.dive, -.035, Q.deep), firm, slack, h); spring(m, "cr", air ? -.05 : low + jolt + m.hr * 1.6 + clamp(a * Q.squat, -.05, Q.sit) + Math.max(0, m.tip) * .12, firm * .95, slack, h);
+    m.cf = clamp(m.cf, -.05, Q.deep + .015); m.cr = B.hard ? clamp(m.cr, -.008, .010) : clamp(m.cr, -.05, Q.sit + .035);      /* a hardtail has no springs at the back, only in its saddle */
     const was = m.tip; spring(m, "tip", up, up ? 5.2 : 6.5, .85, h); if (was > 0 && m.tip <= 0 && !up){ m.cfV = (m.cfV || 0) - m.tipV * 1.1; m.tip = m.tipV = 0; }      /* the fork takes it as the wheel comes down */
-    spring(m, "lean", (bend !== null ? bend : clamp(side * (.05 + v * .009), -.24, .24)) + .035 * m.down, 7.5, .75, h);
+    spring(m, "lean", (bend !== null ? bend : clamp(side * (.05 + v * .009) * Q.turn, -Q.most, Q.most)) + .035 * m.down, Q.flick, Q.calm, h);
     spring(m, "tw", (gas - .3) * .016 * (race ? .4 : 1), 15, .28, h); spring(m, "bag", clamp(-a * .007, -.05, .05) - (m.crV || 0) * .10, 9, .25, h);
     /* the rider comes after the bike: thrown back by gas, forward by the brakes, and up and down on the seat a beat late */
     spring(m, "tuck", race ? brk > .15 || v < 2 ? 0 : clamp(.10 + v / 52 + gas * .20, 0, 1) : clamp(.1 + v / 60 - gas * .25, 0, 1), 4.6, .7, h);
     spring(m, "ln", clamp(-a * (race ? .014 : .026), -.13, race ? .14 : .22) + Math.abs(m.lean) * .25 + m.kick * .10, 8, .42, h); spring(m, "hx", clamp(-a * (race ? .006 : .009), -.045, .05), 7, .55, h);
     const seat = -(m.cr * .72 + m.cf * .28); spring(m, "ride", seat, 12, .38, h); m.hy = clamp(m.ride - seat, -.035, .035) - Math.abs(m.lean) * .05; spring(m, "look", m.ln + m.tuck * .5, 7, .40, h); }
+  /* a tire takes the weight: the front one under the brakes, the rear one under power, both when the springs hit the end */
+  if (B.ride){ ease("tf", clamp(.004 + Math.max(0, -a) * B.ride.tire + Math.max(0, m.cfV || 0) * .02, 0, .020), 18); ease("tr", clamp(.004 + Math.max(0, a) * B.ride.tire * 1.3 + Math.max(0, m.crV || 0) * .02, 0, .020), 18); }
   ease("down", v < .7 || v < 3 && gas < .15 ? 1 : 0, v < 3 ? 6 : 9); const slow = clamp(1 - v, 0, 1), buffet = clamp((v - 12) / 30, 0, 1);
   m.hd = clamp(m.look - m.ln - m.tuck * .5, -.25, .25) * .9 + hum(m.t * .55) * .20 * slow * m.down + hum(m.t * 9) * .055 * buffet; m.breath = Math.sin(m.t * 1.9) * (.35 + .5 * slow); m.shiver = hum(m.t * 7 + 40) * .024 * buffet;
   /* the beat of the engine: a twin rocks in its frame, a four only hums */
@@ -268,7 +272,7 @@ function move(B, o, style){
 const mul = (m, n) => [m[0]*n[0] + m[2]*n[1], m[1]*n[0] + m[3]*n[1], m[0]*n[2] + m[2]*n[3], m[1]*n[2] + m[3]*n[3], m[0]*n[4] + m[2]*n[5] + m[4], m[1]*n[4] + m[3]*n[5] + m[5]], put = (m, p) => [m[0]*p[0] + m[2]*p[1] + m[4], m[1]*p[0] + m[3]*p[1] + m[5]], rot = (a, r, b = a) => { const c = Math.cos(r), s = Math.sin(r); return [c, s, -s, c, b[0] - a[0]*c + a[1]*s, b[1] - a[0]*s - a[1]*c]; };
 /* where every part hangs, from the springs */
 function hang(B, m, yaw){
-  const [ax, ay] = B.A, [bx, by] = B.B, pitch = Math.atan2(m.cr - m.cf, bx), main = rot(B.A, pitch, [ax, ay - m.cr]), rear = [ax, ay + m.hr], front = [bx - m.cf * B.rake, by + m.hf], pv = put(main, B.pivot), arm = Math.atan2(pv[1] - rear[1], pv[0] - rear[0]) - Math.atan2(B.pivot[1] - ay, B.pivot[0] - ax), up = m.tip < 0 ? front : rear, mid = bx / 2, c = Math.cos(yaw), s = Math.sin(yaw) * .17;
+  const [ax, ay] = B.A, [bx, by] = B.B, pitch = Math.atan2(m.cr - m.cf, bx), main = rot(B.A, pitch, [ax, ay - m.cr]), rear = [ax, ay + m.hr - (m.tr || 0)], front = [bx - m.cf * B.rake, by + m.hf - (m.tf || 0)], pv = put(main, B.pivot), arm = Math.atan2(pv[1] - rear[1], pv[0] - rear[0]) - Math.atan2(B.pivot[1] - ay, B.pivot[0] - ax), up = m.tip < 0 ? front : rear, mid = bx / 2, c = Math.cos(yaw), s = Math.sin(yaw) * .17;
   return { main, back:main, eng:mul(main, rot([.8, .3], m.tw, [.8 + m.sx, .3 + m.sy])), cap:mul(main, rot([bx, by], 0, [bx + m.sx * .35, by + m.sy * .35])), bag:mul(main, rot([.02, .62], m.bag)), arm:rot(B.A, arm, rear), low:rot(B.B, pitch, front), rear, front,
     all:mul(mul([c, -s, 0, 1, mid * (1 - c), mid * s], [1, 0, 0, Math.cos(m.lean) - m.lean * .10, 0, 0]), rot(up, m.tip)) };
 }
@@ -283,6 +287,11 @@ function lamps(c, o, style, k, head, tail, ind){
   if ((o.lights || o.brake) && tail){ glow(tail, "rgba(255,48,36," + (o.brake ? ".42)" : ".16)"), o.brake ? .10 : .05); lamp(tail, o.brake ? .035 : .024, o.brake ? "#ff7a68" : "#e8352c"); }
   const sig = o.hazard || o.signal > 0 ? o.blink !== undefined ? o.blink : BLINK.lv(style, o.time) : 0; if (sig){ const g0 = c.globalAlpha; c.globalAlpha = g0 * sig; ind.forEach(p => { glow(p, "rgba(255,160,30,.40)", .08); lamp(p, .026, "#ffb52e"); }); c.globalAlpha = g0; }
 }
+/* the chain on the far side, seen through the wheel: it runs as fast as the wheel turns */
+function chain(c, B, m, scr, all, H, k){
+  const C = B.chain, R = H.rear, P = put(H.main, C.at), a = Math.atan2(P[1] - R[1], P[0] - R[0]), n = [-Math.sin(a), Math.cos(a)], run = m.w[0].a * C.r * k, d = Math.max(1.6, .016 * k), w = Math.max(1.4, .020 * k); c.save(); c.lineCap = "butt";
+  for (const s of [1, -1]){ const p = scr(all([R[0] + n[0] * C.r * s, R[1] + n[1] * C.r * s])), q = scr(all([P[0] + n[0] * C.r2 * s, P[1] + n[1] * C.r2 * s])); c.setLineDash([]); c.strokeStyle = "#15171b"; c.lineWidth = w; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); c.setLineDash([d, d]); c.lineDashOffset = -s * run; c.strokeStyle = "#8b8f94"; c.lineWidth = w * .5; c.stroke(); }
+  c.restore(); }
 /* same call and same answer as pxCarSolid (61g) */
 function road(c, x, gy, L, style, color, o, now){
   const B = KIND[style], s = C3[style], U = o.px || 1, fit = o.grow || 1, k = L / B.len, m = now || move(B, o, style), os = m.still ? 1 : 2, K = m.still ? k : m.K > k * 1.6 && m.K < k * 2.6 ? m.K : (m.K = Math.round(k * 2.15)), has = o.rider !== undefined ? o.rider : !!(o.live || o.px || typeof o.spin === "object"), d = ready(m, style, K, os, color, state(o, style, color), o.finish || "", 8), crooked = (d & 3) > 2 ? 3 : 0, off = [0, 0].map((_, i) => axle(B, d)[i] - B.B[i]);
@@ -301,7 +310,7 @@ function road(c, x, gy, L, style, color, o, now){
   const suit = B.fine && id ? DRIVER.dress(B.dress).top === "race" ? "race" : "road" : 0, hung = (M, far) => M.list.filter(l => l[0] < 0 === far).flatMap(l => l[2].map(([n, p, r]) => [limbPic(id, n, l[0] < 0, K, os, suit), rot([0, 0], -r, [p[0] * MAN, p[1] * MAN])]));
   if (M) group([id, "far", K, os, suit], hung(M, true), () => [0, 1].map(d => hung(puppet(B.pose({ tuck:.4 * (1 - d), down:d })), true)));
   const part = n => [piece(style, n, K, os, color, d, dirt, fin), H[n]]; group([style, "back", K, os], [part("back")]);
-  stood.forEach((p, i) => { const q = m.w[i], bad = i ? crooked : 0, T = flat === i ? [1.05, 0, 0, .90, p[0], p[1] - B.A[1] * .10] : [1, 0, 0, 1, p[0], p[1]], haze = q.f >= .52 ? 1 + Math.round(clamp((q.f - .60) / .70, 0, 1) * 4) : 0; const N = mul(T, rot([0, 0], -q.a)); show(rim(style, i, K, os, haze, bad), bad ? N : T, "cv");      /* a bent rim turns with its dent */ spokes(c, style, i, K, os, q.f, r => show(r, N, "cv"), haze, bad);
+  stood.forEach((p, i) => { const q = m.w[i], bad = i ? crooked : 0, T = flat === i ? [1.05, 0, 0, .90, p[0], p[1] - B.A[1] * .10] : (z => [1 + z * .8, 0, 0, 1 - z, p[0], p[1]])((i ? m.tf : m.tr) / (i ? B.B : B.A)[1] || 0), haze = q.f >= .52 ? 1 + Math.round(clamp((q.f - .60) / .70, 0, 1) * 4) : 0; if (!i && B.chain && !m.still) chain(c, B, m, scr, p => put(H.all, p), H, k); const N = mul(T, rot([0, 0], -q.a)); show(rim(style, i, K, os, haze, bad), bad ? N : T, "cv");      /* a bent rim turns with its dent */ spokes(c, style, i, K, os, q.f, r => show(r, N, "cv"), haze, bad);
     if (o.brakeHeat){ const z = scr(put(H.all, p)); hot(c, Math.round(z[0]), Math.round(z[1]), B.B[1] * k, o.brakeHeat[i]); } });
   group([style, "bike", K, os, color, d, dirt, fin], PARTS.slice(1).map(part));
   const dir = Math.cos(m.tip), rise = Math.sin(m.tip), tips = B.tips.map(t => ({ p:at(t, "eng"), u:[-dir, rise - .12] }));

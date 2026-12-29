@@ -41,7 +41,7 @@ function hands(F, d, m, a, b, guard){ F.z(.36, .085, 1).tube(a, b, .040, RUB, { 
 
 /* ================= the adventure bike ================= */
 const TOUR = Object.assign(Object.create(BIKES.BASE.superbike), { look:"tour", bench:{ gear:[0, .015], box:[0, .072], bottle:[-.085, .305], coil:[.965, .930], spots:{ sight:[.850, .405], volt:[.385, .900], fuses:[.235, .970], filter:[.80, .945], plugs:[.990, .960], coolant:[.965, .705], rad:[1.085, .66], shock:[.468, .625], p0:[1.44, .41], chain:[.26, .45] } }, name:"Adventure", skin:"Take the side panels and skid plate off", join:[1.105, .43], join2:[.60, .335], bolts:[[.575,.500],[.600,.455],[.90,.665]], eng:"mv4", up:.085, engAt:[.765,.495], pivot:[.55,.525], A:[0,.335], B:[1.56,.348], HEAD:[1.215,1.015], rake:.50, harm:1.1, x0:-.36, len:2.27, tips:[[-.035,.79,.17]], head:[1.44,1.05], tail:[-.155,1.005], indF:[1.32,.93], indR:[-.10,.945], seat:[.42,.96], half:.40, tall:1.88, high:1.50, tie:[[.12,.93],[1.27,.86]],
-  wheel:lace({ tire:"dirt", f:.215, r:.275, w:.046, wr:.075, rim:RIMG, spokes:36, disc:.155, disc2:.125, hub:.044, carrier:BLACK, wave:0 }),
+  wheel:lace({ tire:"dirt", f:.215, r:.275, w:.046, wr:.075, rim:RIMG, spokes:36, disc:.155, disc2:.125, hub:.044, sprocket:.092, carrier:BLACK, wave:0 }),
   far(g0, D){ g0.relief && g0.relief(); g0.tag("far"); const g = this.hit(g0, D); g.part("back").tube([1.50, .47], [1.205, .99], .056, RIMG); g.tube([1.565, .345], [1.47, .52], .044, DARK); },
   body(g, P, D){ g.relief && g.relief(); const { d, m, r, u, t, e } = hurt(D), K = this, up = this.up, U = moved(g, p => [p[0], p[1] + up]); g.soft();
     chassis(g, P, D, K, { arm:["#7d8691","#565f6b","#343b45","#1d2128"], coil:["#ffe08a","#e8b032","#8a5a08"], cool:[.40, .74] });
@@ -78,7 +78,7 @@ const TOUR = Object.assign(Object.create(BIKES.BASE.superbike), { look:"tour", b
 
 /* ================= the supermoto ================= */
 const MOTO = Object.assign(Object.create(BIKES.BASE.superbike), { look:"moto", bench:{ gear:[-.175, .045], box:[-.305, .022], bottle:[0, .01], coil:[.862, .905], after:{ box:"seat" }, spots:{ sight:[.800, .397], volt:[.210, .930, "seat"], fuses:[.060, 1.0, "seat"], filter:[.49, .895, "box"], plugs:[.875, .925, "tank"], coolant:[1.045, .41, "fairing"], rad:[1.085, .68, "fairing"], shock:[.468, .635], p0:[1.345, .365], chain:[.26, .43] } }, name:"Supermoto", skin:"Take the side panels and skid plate off", join:[1.035, .53], join2:[.70, .54], bolts:[[.575,.505],[.590,.430],[1.010,.500]], eng:"sm1", up:.095, engAt:[.755,.505], pivot:[.55,.535], A:[0,.312], B:[1.47,.302], HEAD:[1.165,.955], rake:.45, harm:1.0, x0:-.33, len:2.10, tips:[[-.045,.835,.12]], head:[1.36,.945], tail:[-.205,1.0], indF:[1.29,.845], indR:[-.16,.93], seat:[.44,.95], half:.38, tall:1.80, high:1.22, tie:[[.10,.90],[1.21,.80]],
-  wheel:lace({ tire:"sticky", f:.255, r:.285, w:.060, wr:.080, rim:BLACK, spokes:32, disc:.160, disc2:.110, hub:.040, carrier:GOLD, wave:12, tape:"#ff6a1c" }),
+  wheel:lace({ tire:"sticky", f:.255, r:.285, w:.060, wr:.080, rim:BLACK, spokes:32, disc:.160, disc2:.110, hub:.040, sprocket:.100, carrier:GOLD, wave:12, tape:"#ff6a1c" }),
   far(g0, D){ g0.relief && g0.relief(); g0.tag("far"); const g = this.hit(g0, D); g.part("back").tube([1.415, .42], [1.155, .93], .052, DARK); g.tube([1.475, .30], [1.39, .47], .040, CHROME); },
   body(g, P, D){ g.relief && g.relief(); const { d, m, r, u, t, e } = hurt(D), K = this; g.soft();
     chassis(g, P, D, K, { arm:ALU, coil:["#ffffff","#d5dbe1","#7c8794"], cool:[.47, .70], fill:"M.54 .36 L.55 .56 L.68 .62 L.86 .62 L.92 .44 L.88 .30 L.66 .28 Z", box:"M.36 .70 L.40 .78 L.58 .80 L.70 .76 L.68 .68 L.46 .64 Z" });
@@ -105,6 +105,9 @@ const MOTO = Object.assign(Object.create(BIKES.BASE.superbike), { look:"moto", b
   pose(o){ const t = clamp(o.tuck, 0, 1), d = o.down || 0; return { hip:[.47 + d * .02, 1.015 - d * .04], lean:.20 + t * .30, near:lp([.475 - Math.sin(d * 3.14) * .05, .565], [.56, .12], d), far:[.475, .565], hand:[.945, 1.116], arms:.33, tip:.03 + t * .18, toe:d * .22 - .10 * (1 - d) }; } });
 
 for (const L of [TOUR, MOTO]) Object.assign(L, own, { fine:1 });
+/* 240 kg on long soft springs: it dives, squats and leans late. 130 kg on firm ones: it snaps over, and the front comes up */
+TOUR.ride = { firm:9.5, slack:.30, dive:.0165, squat:.0085, deep:.130, sit:.075, flick:5.0, calm:.85, most:.25, turn:.9, tire:.0016 }; TOUR.chain = { at:[.60, .42], r:.092, r2:.036 };
+MOTO.ride = { firm:16, slack:.40, dive:.0135, squat:.0090, deep:.115, sit:.070, flick:11, calm:.62, most:.34, turn:1.35, tire:.0010 }; MOTO.lifts = 1; MOTO.chain = { at:[.60, .45], r:.100, r2:.032 };
 BIKES.add("adventure", TOUR); BIKES.add("supermoto", MOTO);
 return { TOUR, MOTO };
 })();
