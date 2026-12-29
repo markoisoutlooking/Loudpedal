@@ -37,13 +37,14 @@ function coil(g, a, b, r, n, t, cols){ const dx = b[0] - a[0], dy = b[1] - a[1],
 function used(g, x0, y0, x1, y1, n, s, col = "#8d9197"){ if (g.vox) return; g.skin(); for (let i = 0; i < n; i++){ const u = H(s + i * 2.1), v = H(s + i * 4.7), x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * v, l = .006 + H(s + i * 7.9) * .02, a = (H(s + i * 3.3) - .5) * 1.2; g.tube([x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l], .0009, [col], { plain:1 }); } }
 
 /* ---- a laced wheel ----
+   g.air: it hangs on a stand, so nothing presses it flat
    hoop   tire and rim: they keep their light while the wheel turns
    turn   blocks or cuts of the tread, lettering, spokes, hub, disc with its holes
    o: tire, f and r (how much of the wheel is tire, front and rear), w (half as wide), rim, spokes, disc, disc2, wave, carrier, hubc, tape */
 function lace(o){ return function(g, i, f, d){
   const c = i ? this.B : this.A, r = c[1], fat = i ? o.f : o.r, half = i ? o.w : o.wr, at = (a, q) => [c[0] + Math.cos(a) * r * q, c[1] + Math.sin(a) * r * q], dirt = o.tire === "dirt", hurt = d > 2 && i, in0 = 1 - fat; if (g.relief) g.relief();
-  g.soft(); if (hurt) BIKE_LOOKS.kit.bent(g, c, r, 0, o.w, o.rim, () => {}, .15, fat, this.fold); else {
-    g.part("hoop").z(0, half); const flat = (g.load || .010) / r, out = dirt ? .972 : 1, ring = (q, n, sag) => Array.from({ length:n }, (_, j) => { const a = j / n * 6.2832, s = -Math.sin(a), cut = 1 - flat; let k = q; if (sag && q * s > cut) k = cut / s; else if (sag && s > .72) k = q * (1 + flat * .28 * Math.sin((s - .72) / .28 * 3.14)); return at(a, k); });
+  g.soft(); if (hurt) BIKE_LOOKS.kit.bent(g, c, r, 0, o.w, o.rim, dirt ? q => { const n = i ? 34 : 28, w = 6.2832 / n; g.z(0, half * .98); for (let j = 0; j < n; j++){ const a = j * w + f, s = j % 2 ? .885 : .925; g.poly([q(a, s), q(a + w * .60, s), q(a + w * .62, 1.012), q(a - w * .02, 1.012)], RUB, { round:.006 }); } } : () => {}, .15, fat, this.fold); else {
+    g.part("hoop").z(0, half); const flat = (g.air ? 0 : g.load || .010) / r, out = dirt ? .972 : 1, ring = (q, n, sag) => Array.from({ length:n }, (_, j) => { const a = j / n * 6.2832, s = -Math.sin(a), cut = 1 - flat; let k = q; if (sag && q * s > cut) k = cut / s; else if (sag && s > .72) k = q * (1 + flat * .28 * Math.sin((s - .72) / .28 * 3.14)); return at(a, k); });
     /* the tire: a round body, squeezed flat where it stands */
     const N = g.vox && !g.k ? 48 : 96, a = ring(out, N, 1), b = ring(in0, N); g.poly(a.concat([a[0]], [b[0]], b.slice().reverse()), RUB, { round:half * .95 });
     g.skin().ring(c, r * (in0 + fat * .10), r * (in0 + fat * .16), ["#2b2f35"], { rise:.002 }); g.ring(c, r * (in0 + fat * (dirt ? .56 : .66)), r * (in0 + fat * (dirt ? .585 : .685)), ["#08090b"], { sink:.003 });
