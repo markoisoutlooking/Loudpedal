@@ -2,7 +2,7 @@
    MOTORCYCLES in the list of cars. Saves keep the place in the list, so
    they stand after every car and new ones only ever go below them.
    base = metres between the axles (34), massKg is with the rider on.
-   They leave the factory with sb4 and vtwin (30); sm1 is the supermoto's own; hf4 and mt3 are made for them too. How they look: 61j, how they move: 61i.
+   They leave the factory with sb4 and vtwin (30); sm1 is the supermoto's own; hf4, mt3, mv6 and dt2 are made for them too. How they look: 61j, how they move: 61i.
    like = the bike it shares its frame points, engine place and helmet with.
    ================================================================ */
 BODIES.push(
@@ -22,7 +22,7 @@ const onBike = i => { const b = BODIES[i === undefined ? S.bodyIdx : i]; return 
 const rideWord = t => onBike() ? String(t).replace(/\b(your|the|this|same) car\b(?! (?:dealer|auction|meet|wash|ahead|in front|behind))/gi, "$1 bike") : t;
 const PARK_AT = () => onBike() ? 24 : -14;             /* the middle of the parking box, in metres from the start: a bike has no reverse, so its box is ahead */
 /* a frame holds an engine made for a motorcycle and nothing else. engineOk (30) asks this, so every shop, menu and save does */
-const BIKE_ENGINES = ["sb4", "vtwin", "mv4", "hf4", "mt3", "sm1"], BIKE_ONLY = ["mv4", "hf4", "mt3", "sm1"], engineFits = (id, i) => onBike(i) ? BIKE_ENGINES.includes(id) : !BIKE_ONLY.includes(id);
+const BIKE_ENGINES = ["sb4", "vtwin", "mv4", "hf4", "mt3", "sm1", "mv6", "dt2"], BIKE_ONLY = ["mv4", "hf4", "mt3", "sm1", "mv6", "dt2"], engineFits = (id, i) => onBike(i) ? BIKE_ENGINES.includes(id) : !BIKE_ONLY.includes(id);
 const whyNoFit = i => onBike(i) ? "That is a car engine. It doesn't fit a motorcycle." : "That is a motorcycle engine. It doesn't fit a car.";
 /* tuning parts and settings of a car: no room for them on a bike, however they got there (rec in 92) */
 const CAR_PARTS = /^(kit|turbo|meth|diff|mounts|drv|brace|aero|cage|cool)$/, CAR_SETTINGS = /^(wing|bal|lock|camber|toe)$/;
@@ -35,6 +35,7 @@ const RIDER_KG = 75, bikeMass = () => { const b = BODIES[S.bodyIdx], kg = id => 
    spin: how much of the weight that turns in the engine is left without a car's flywheel and clutch */
 const BIKE_BOX = { sb4:{ gears:[2.65,2.09,1.73,1.50,1.36,1.26], mph:198, spin:.4 }, vtwin:{ gears:[3.21,2.21,1.57,1.23,1.00], mph:142, spin:.7 },
   mv4:{ gears:[2.78,2.14,1.75,1.52,1.36,1.25], mph:201, spin:.4 }, hf4:{ gears:[2.50,1.92,1.58,1.36,1.19,1.08], mph:200, spin:.42 }, mt3:{ gears:[2.40,1.72,1.36,1.13,.98], mph:210, spin:.5 },
+  mv6:{ gears:[2.42,1.84,1.50,1.28,1.13,1.02], mph:222, spin:.46 }, dt2:{ gears:[2.20,1.62,1.30,1.10,.96], mph:236, spin:.5 },
   sm1:{ gears:[2.50,1.78,1.40,1.14,.96,.84], mph:124, spin:.6 } };
 /* what is lost between the pistons and the road, in Nm. A chain and six small gears take about a tenth; a car's gearbox, shaft and axle a good deal more */
 const engLoss = (() => { const most = new WeakMap(); return (E, rpm) => { if (!onBike()) return (10 + rpm * .0055 * (E.rub || 1)) * (window.stockPow ? stockPow(E, S.bodyIdx) : 1); let m = most.get(E); if (!m) most.set(E, m = Math.max(...E.curve.map(p => p[1]))); return m * (.04 + .07 * rpm / E.redline); }; })();
