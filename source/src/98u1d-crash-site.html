@@ -33,7 +33,7 @@ function begin(a){
 /* the frame: S as it is there and then, only while the road is drawn */
 const KEEP = ["distance", "speed", "traffic", "movers", "wreck", "viewDist", "camera", "time", "carGone", "throttle", "shake", "opponents", "rival", "things", "peds", "cops", "chase", "hazard", "sky", "brake", "uiPaused", "lat"];
 function set(){
-  const a = ask.a, n = ask.room === "ride" ? 9 : a.n > 1 ? 1 : 0; if (st.n !== n){ st.n = n; st.t0 = now; } const t = now - st.t0, dt = clamp(now - (st.last || now), 0, .1); st.last = now;
+  const a = ask.a, n = ask.room === "ride" ? 9 : a.n > 1 ? 1 : 0; if (st.n !== n){ st.n = n; st.t0 = now; PXA.mode = ""; /* another moment: nobody fades in or out of it (61n) */ } const t = now - st.t0, dt = clamp(now - (st.last || now), 0, .1); st.last = now;
   /* as much of the road as the page shows, and all of its height: a low, wide screen sees further to both sides */
   st.M = Math.max(st.wide, st.wide / (ask.asp || 2) * (road.width || 2) / (road.height || 1)); st.X = st.x0 - (st.M - st.wide) / 2; VIEW.metres = st.M * .74; VIEW.playerX = (st.D - st.X) / st.M; S.viewDist = "site"; S.camera = "chasefar"; S.uiPaused = false; PXL.lag = 0; S.speed = S.throttle = S.shake = S.brake = 0; S.opponents = []; S.rival = null; S.cops = []; S.chase = false; S.time = (S.time || 0) + (now - live);
   S.sky = []; if (st.menu){ S.distance = st.D; S.lat = st.lat; S.carGone = false; S.wreck = null; }
