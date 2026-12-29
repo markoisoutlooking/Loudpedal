@@ -50,3 +50,4 @@ Read it before you start and once more before you hand over. When the owner poin
 - Used too many agents and too much usage. Few, short runs.
 - Painted a wheel anew for every step of the camera, a tenth of a second each time. Paint it in one size and scale it.
 - Placed the fuel doors by a formula and looked at three cars. On others they sat on a window, a wheel arch or a passenger door. A place on a body is looked at on every body.
+- Painted a standing car before your own, so from the upper lane the ambulance seemed to stand on the wreck. The nearer lane is in front, for things that stand still too, and what you see is where you hit it.
