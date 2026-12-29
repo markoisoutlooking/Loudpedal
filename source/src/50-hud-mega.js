@@ -464,8 +464,8 @@ function partHealth(){
     { id:"gearbox", name:"Gearbox / synchros", health:1-S.gearboxDmg, desc:"Grinding wears synchros; shifts slow down.", cost:800,
       fix:()=>{ S.gearboxDmg=0; } },
     { id:"brakes", name:"Brakes", health:S.brakesOut ? 0.02 : clamp(Math.min(1-S.pads*0.9, 1-(S.brakeTemp-40)/(S.brakeFadeAt*1.6)),0.1,1), desc:(S.brakesOut ? "They failed. " : S.pads >= 1 ? "Metal on metal. " : S.pads > CHASSIS.THIN ? "Pads almost gone. " : "") + "Front " + tempText(S.brakeTemp) + " · rear " + tempText(S.brakeTempR) + ". They fade above " + tempText(S.brakeFadeAt) + " and cool by themselves." },
-    { id:"tires", name:"Tires (" + S.tireSet + ")", health:1-S.tireWear, desc:tempText(S.tireTemp) + " · " + (S.tirePressure||32) + " psi" + (S.flatTire?" · FLAT!":""), cost:380, act:"New tires", need:S.flatTire || S.spikeDamage > 0,
-      fix:()=>{ S.tireWear=0; S.flatTire=false; S.spikeDamage=0; } },
+    { id:"tires", name:"Tires (" + S.tireSet + ")", health:1-S.tireWear, desc:tempText(S.tireTemp) + " · " + (S.tirePressure||32) + " psi" + (S.flatTire ? SMASH.needRim() ? " · bare rim, bent" : SMASH.bare() ? " · bare rim" : " · FLAT!" : ""), cost:380 + SMASH.rimCost(), act:SMASH.needRim() ? "New rim, new tires" : "New tires", need:S.flatTire || S.spikeDamage > 0,
+      fix:()=>{ S.tireWear=0; S.flatTire=false; S.softFlat=S.rimWear=0; S.spikeDamage=0; } },
     { id:"oil", name:"Engine oil", health:S.oilLevel, desc:"Pressure " + barText(S.oilPressure||0) + ". Low oil kills bearings.", cost:140,
       fix:()=>{ S.oilLevel=1; } },
     { id:"cooling", name:"Radiator", health:S.coolantLow?0.35:1, desc:"Engine " + tempText(S.temp) + (S.coolantLow?" · LOW — steam risk":""), cost:300,
@@ -1743,14 +1743,6 @@ function megaPhysics(dt){
       }
     }
   }
-  /* stunt ramps */
-  if ((S.mode === "stunt") && !S.airborne && Math.abs(S.speed) > 10){
-    const rampDist = Math.floor(S.distance/170)*170+110;
-    const lat = [-0.7,0.15,0.8][Math.abs(Math.floor(S.distance/170))%3];
-    if (Math.abs(S.distance-rampDist) < 2.6 && Math.abs(S.lat-lat) < 0.55 && S.speed > 0){
-      S.airborne = true; S.airVy = Math.abs(S.speed)*0.34; S.jumps++;
-      say("BIG AIR — steer to flip!"); }
-  }
   /* drawbridge */
   if (S.mode === "drawbridge" && !S.bridgeDone && Math.abs(S.distance-S.bridgeGapAt) < 3){
     if (mph > 52){
@@ -1957,7 +1949,7 @@ refreshHUD = function(){
   }
   const chipWarn = $("chipWarn");
   if (chipWarn){
-    const w = S.engineFire ? "ENGINE FIRE" : S.flatTire ? "FLAT TIRE" : S.wrongWay ? "WRONG WAY"
+    const w = S.engineFire ? "ENGINE FIRE" : S.flatTire ? SMASH.bare() ? "BARE RIM" : "FLAT TIRE" : S.wrongWay ? "WRONG WAY"
       : S.understeer ? "UNDERSTEER" : "";
     chipWarn.hidden = !w; chipWarn.textContent = w;
   }

@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A blown tire leaves the bare rim, everywhere, until it is fixed</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), nap = ms => new Promise(done => setTimeout(done, ms));
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await nap(50);
+      try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.WORKSHOP && !!window.BIKE_SWAP && !!window.ROADSIDE"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }, R0 = 60, whole = () => { S.flatTire = false; S.blownWheel = ""; S.softFlat = S.rimWear = S.spikeDamage = 0; S.tireWear = 0; };
+      /* how much of the ring where the tire is still has paint, at its top and at its foot */
+      const ring = dead => { const cv = document.createElement("canvas"); cv.width = cv.height = 160; const c = cv.getContext("2d", { willReadFrequently:true }); PX_BARE = smDead(dead, 0); pxDrawWheel(c, 80, 80, R0, 0, "five", "#c3ccd6", "#b3231b", 0, 0, 1, 1, 1); PX_BARE = 0; const d = c.getImageData(0, 0, 160, 160).data, on = (a, r) => d[(Math.round(80 + Math.sin(a) * r) * 160 + Math.round(80 + Math.cos(a) * r)) * 4 + 3] > 40; let top = 0, foot = 0, metal = 0; for (let i = 0; i < 24; i++){ const a = i / 24 * 6.2832; if (on(a, R0 * .94)) Math.sin(a) < 0 ? top++ : foot++; if (on(a, R0 * .4)) metal++; } return { top, foot, metal }; };
+      const okd = ring(null), bare = ring({ at:"f", wear:0 }), bent = ring({ at:"f", wear:.6 }), soft = ring({ at:"f", soft:1 });
+      ok(okd.top + okd.foot > 21, "A whole wheel has no tire"); ok(!bare.top && !bare.foot && bare.metal > 8, "Rubber is left on a rim after a blowout"); ok(!bent.top && !bent.foot && bent.metal > 5, "Rubber is left on a bent rim"); ok(soft.top > 9, "A slow leak takes the tire off"); ok(soft.foot < okd.foot, "A tire without air is still round at the road");
+      ok(smRim(0).foot(0) > .97 && smRim(4).off > smRim(3).off && smRim(3).off > smRim(2).off && smRim(2).off > .02 && smRim(1).off < .05, "The rim doesn't bend step by step");
+      /* a rim that was driven on is still round for most of its edge, and no two go the same way */
+      const was = S.rimSeed, edge = []; for (let k = 1; k < 8; k++){ S.rimSeed = k; const E = smRim(4), v = Array.from({ length:200 }, (_, i) => E.f(i / 200 * 6.2832)); ok(v.filter(q => q > .95).length > 100, "The worst rim is hardly round any more (" + k + ")"); ok(E.spots.length === 2 && Math.abs(E.spots[0][1] - E.spots[1][1]) > .02, "Both flat spots are the same length (" + k + ")"); edge.push(v.map(q => q.toFixed(2)).join()); } ok(new Set(edge).size === 7, "Two rims broke the same way"); S.rimSeed = was;
+      /* off the car a wheel has no brake in it */
+      { const w = pxWheelSprite(40.4, "five", "#aeb7c3", "off", 0, 0, 1, 1, PX_BRK), d = w.getContext("2d").getImageData(0, 0, w.width, w.width).data; let red = 0, clear = 0; for (let y = 0; y < w.width; y++) for (let x = 0; x < w.width; x++){ const j = (y * w.width + x) * 4, q = Math.hypot(x - w.R, y - w.R); if (q > 14 && q < 24){ if (!d[j + 3]) clear++; if (d[j] > d[j + 1] + 60 && d[j + 3]) red++; } } ok(!red && clear > 200, "A wheel that is off the car still has its brake in it"); }
+      BODIES.forEach((b, i) => { if (![0, 4, 30].includes(i) && !onBike(i)) return; S.ownedBodies[i] = true; equipBody(i, true); const n = b.name; DBG.god = false; S.mode = "drive"; S.wreck = S.help = S.pull = null; S.chase = false; whole(); ok(!SMASH.tire() && !SMASH.rimCost(), "A whole " + n + " has a dead wheel");
+        for (const at of ["f", "r"]){ whole(); smFx.clear(); S.speed = 20; ok(SMASH.blow(at, "worn", true), "The " + n + " can't blow a tire"); const t = SMASH.tire(); ok(t && t.at === at && !t.soft && !t.step && !SMASH.needRim(), "A fresh blowout on the " + n + " is not a round bare rim");
+          if (onBike(i)){ const D = BIKES.state({ damage:0 }, b.style, S.look.paint), w = at === "f" ? 1 : 0; ok(BIKES.wheelAs(D, w) === 10 && BIKES.wheelAs(D, 1 - w) < 10, "The " + n + " keeps a whole tire after a blowout"); ok(BIKES.sink(BIKES.of(b.style), D, w, 0) > .03, "The " + n + " doesn't come down on its rim"); }
+          else { const a = pxSolidAsk(b.style, S.look.paint, 300, { flat:SMASH.tire() }); ok(a.o.kit.flat === at, "The solid " + n + " keeps its tire"); }
+          S.speed = 0; let c = ROADSIDE.cause(), p = c.call.cost; ok(c.id === "flat", "Nobody can help the " + n + " with a blown tire"); S.rimWear = .6; ok(SMASH.needRim() && SMASH.rimCost() > 100, "A long way on the rim costs the " + n + " no rim"); ok(c.call.cost === p + SMASH.rimCost(), "The tire van forgets the price of a rim for the " + n);
+          const job = WORKSHOP.list.find(q => q.id === "tires"); ok(job.cost() === 380 + SMASH.rimCost() && /rim/.test(job.say()), "The workshop forgets the rim of the " + n); job.fix(); ok(!SMASH.tire() && !S.rimWear && !S.softFlat, "The " + n + " is still broken after the workshop"); }
+        whole(); ok(SMASH.leak("r") && SMASH.tire().soft && !SMASH.needRim(), "A slow leak on the " + n + " is no soft tire"); if (onBike(i)) ok(BIKES.wheelAs(BIKES.state({ damage:0 }, b.style, S.look.paint), 0) === 17, "A slow leak on the " + n + " doesn't show"); ROADSIDE.cause().fix("call"); ok(!SMASH.tire(), "The tire van leaves the " + n + " flat"); });
+      /* the drive on the rim: it wears by the meter, and a flat tire comes apart */
+      equipBody(0, true); whole(); S.speed = 25; SMASH.blow("f", "worn", true); let last = 0, up = true; for (let i = 0; i < 60 * 70; i++){ S.speed = 25; SMASH.step(1 / 60, 25); if (S.rimWear < last) up = false; last = S.rimWear; } ok(up && last > .5, "Driving on the rim doesn't wear it: " + last); whole(); SMASH.leak("r"); for (let i = 0; i < 60 * 80; i++){ S.speed = 25; SMASH.step(1 / 60, 25); } ok(SMASH.tire() && !SMASH.tire().soft, "A flat tire driven for a mile is still whole"); whole();
+      /* a bike's tire job is done on that bike */
+      const m = BODIES.findIndex((b, i) => onBike(i)); equipBody(m, true); SMASH.blow("f", "worn", true); ok(/rim/.test(BIKE_SWAP.wheels("tires").steps[1].t), "The workshop has no bare rim to take out of a motorcycle"); S.rimWear = .6; ok(/new rim/.test(BIKE_SWAP.wheels("tires").steps[2].t), "A bent rim goes back on a motorcycle"); whole(); equipBody(0, true); S.speed = 0;
+      return bad;
+    })()`);
+    show(bad.length ? "FAIL: " + bad.length + " faults. " + bad.slice(0, 12).join("; ") : "PASS: a blowout leaves the bare rim on cars, a truck, an electric car and every motorcycle, the road bends it step by step until it needs a new one at its price, a slow leak keeps a whole flat tire, and every repair makes the wheel whole");
+  } catch (error) { show("FAIL: " + error.message); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>
