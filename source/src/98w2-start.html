@@ -31,7 +31,7 @@ function draw(q){
 function smoke(c, x, y, v, dt, me){ if (Math.random() < dt * 40 * (window.REAL && REAL.R && REAL.start ? REAL.start.fog(0) : 0) * (.4 + v)) puffs.push({ m:me, x:x, y:y, t:0, v:18 + v * 40 }); for (var i = puffs.length - 1; i >= 0; i--){ var p = puffs[i]; if (p.m !== me) continue; p.t += dt; if (p.t > .9){ puffs.splice(i, 1); continue; } c.fillStyle = "rgba(205,210,220," + (.34 * (1 - p.t / .9)).toFixed(2) + ")"; c.beginPath(); c.arc(p.x - p.t * p.v, p.y - p.t * 9, 2.5 + p.t * 11, 0, 7); c.fill(); } }
 function stop(){ on = false; cv.classList.remove("on"); cv.width = cv.height = 0; dots = []; puffs = []; }
 L.on(function(layer){
-  if (layer !== "front") return; var q = CREWS.run, live = q && q.c.kind === "road" && q.ph === "line"; if (S.uiPaused && on){ return; }
+  if (layer !== "front") return; var q = CREWS.run, live = q && q.c.kind === "road" && q.ph === "line" && !(window.TRAVEL && TRAVEL.on); if (S.uiPaused && on){ return; }
   if (live && was !== q && !on){ was = q; on = true; out = 0; t0 = last = now(); rv = mv = 0; cv.classList.add("on"); } if (!on) return; if (!q || q.ph === "end" || document.body.classList.contains("ui-home")){ stop(); return; } if (q.ph === "race" && !out) out = now(); draw(q); });
 window.__ui && setInterval(function(){ if (on && (!CREWS.run || document.body.classList.contains("ui-home"))) stop(); }, 700);
 })();
