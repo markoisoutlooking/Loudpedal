@@ -45,7 +45,7 @@ function setup(F){
 }
 /* a few pictures in each frame, so that a slow phone never stands still. READY: all of them are there */
 var BUSY = 0, MISS = false, READY = false;
-function pic(id, draw){ var r = KEEP.get(id); if (r === undefined){ if (BUSY > 26 && !want){ MISS = true; return null; } var t0 = performance.now(), g = BIKES.Sheet(Math.ceil(3.5 * k), Math.ceil(2.05 * k), k, Math.round(.8 * k), Math.ceil(1.75 * k), null, 0, 2); draw(g); try{ r = g.finish(/^(L|wh)/.test(id) ? (S.dirtLevel || 0) * .55 : 0); }catch(e){ r = null; } KEEP.set(id, r && r.cv && r.cv.width > 3 ? r : null); r = KEEP.get(id); BUSY += performance.now() - t0; } return r; }
+function pic(id, draw){ var r = KEEP.get(id); if (r === undefined){ if (BUSY > 26 && !want){ MISS = true; return null; } var t0 = performance.now(), g = BIKES.Sheet(Math.ceil(3.5 * k), Math.ceil(2.05 * k), k, Math.round(.8 * k), Math.ceil(1.75 * k), null, 0, 2); if (KD.fine) g.relief(); draw(g); try{ r = g.finish(/^(L|wh)/.test(id) ? (S.dirtLevel || 0) * .55 : 0); }catch(e){ r = null; } KEEP.set(id, r && r.cv && r.cv.width > 3 ? r : null); r = KEEP.get(id); BUSY += performance.now() - t0; } return r; }
 function layer(id){ return pic("L" + id, function(g){ g.only(id.split("+")); if (id === "far") KD.far(g, D); KD.body(g, P0, D); g.only(null); }); }
 function part(id){ return layer(OFF[kind()][id].tags.join("+")); }
 /* how far a part reaches, in metres: left, right, bottom, top */
