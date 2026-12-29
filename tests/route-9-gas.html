@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The gas station is Route 9 Gas on every sign, its crew is dressed for work, and life goes on behind it</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.GASUI && !!window.GAS_CREW && !!window.GAS_VIEW && !!window.FOLK && !!SHOP_ROOM.atlas()"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    /* the station's pictures come with its first visit */
+    run("S.mode = 'drive'; S.cond = 'day'; GASUI.open()");
+    for (let i = 0; i < 100 && !run("!!(GASUI.state() && GASUI.scene() && SHOP_ROOM.atlas())"); i++) await new Promise(done => setTimeout(done, 50));
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); };
+      /* the words on the signs: every one that is painted while the station is on the screen, and on the road */
+      const said = [], P = Object.getPrototypeOf(document.getElementById("gsCanvas").getContext("2d")), cv = document.getElementById("gsCanvas"), C = cv.getContext("2d"), was = C.fillText; C.fillText = function(t){ said.push(String(t)); return was.apply(this, arguments); };
+      const see = n => { for (let i = 0; i < n; i++) GASUI.frame(.05); };
+      see(40); C.fillText = was; const all = said.join("|");
+      ok(/ROUTE 9 GAS/.test(all) && said.includes("9"), "the pump and the shop say Route 9 Gas"); ok(!/PIT STOP|LOUD PEDAL/.test(all), "an old name is still on a sign: " + all.slice(0, 200));
+      /* the crew: three people of their own, each painted for both ways he can look, never the player */
+      const ids = [0, 1, 2].map(n => GAS_CREW.id(n)), left = [0, 1, 2].map(n => GAS_CREW.id(n, true)); ok(ids.every(Boolean) && new Set(ids.concat(left)).size === 6, "three of the crew, two ways: " + ids.concat(left)); ok(ids.every(i => FOLK.has(i) && FOLK.part(i, "head") && FOLK.part(i, "torso") && i !== DRIVER.id("foot")), "everybody of the crew can be painted");
+      /* the background: every place in every light paints, and moves */
+      const c = document.createElement("canvas"); c.width = 520; c.height = 198; const g = c.getContext("2d", { willReadFrequently:true }), spot = LIVE_VIEW.spot, cond = S.cond, shot = t => { GAS_VIEW.draw(g, 520, 181, t, { seed:2 }); return g.getImageData(0, 0, 520, 190).data.slice(); }, off = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 16) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) > 18) n++; return n / (a.length / 16); };
+      try { for (const [k, p] of [["day", "country"], ["night", "city"], ["sunset", "coast"], ["rain", "hills"], ["storm", "city"], ["fog", "country"], ["snow", "hills"], ["day", "desert"]]){ S.cond = k; LIVE_VIEW.spot = () => p; for (let i = 0; i < 34; i++) shot(9 + i * .03); const a = shot(20), b = shot(21.5); ok(a.some((v, i) => i % 4 !== 3 && v > 20), k + " in the " + p + " is black"); ok(off(a, b) > (k === "fog" ? .01 : .03), k + " in the " + p + " stands still: " + off(a, b).toFixed(3)); } }
+      catch (e){ ok(false, "the background fails: " + e.message); } finally { LIVE_VIEW.spot = spot; S.cond = cond; }
+      GASUI.close(); return bad.join("; ");
+    })()`);
+    show(bad.length ? "FAIL: " + bad.length + " faults. " + bad.slice(0, 12).join("; ") : "PASS: every sign says Route 9 Gas, three people work there in their own clothes, and the background is painted and moves in every place and light.");
+  } catch (error) {
+    show("FAIL: " + (error.stack || error));
+  }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>

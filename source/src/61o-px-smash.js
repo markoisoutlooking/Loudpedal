@@ -141,7 +141,7 @@ const smFx = window.smFx = (() => {
     { const c = CARS.now(), h = P3D.car(c), d = S.damage; if (seen && seen.c === c && d >= seen.d && !DBG.god) scrap(S.distance, S.lat + .04, Math.abs(S.speed), paint(), seen.h, h, heroLenNow()); seen = { c, h, d };
       /* a holed radiator in a bent nose: it steams there while the engine is warm */
       if (S.coolantLow && h[0] > 1 && !eng().electric && (S.temp || 0) > 70 && (steam += dt * (S.engineOn ? 7 : 3)) >= 1){ steam = 0; puff((hero.noseX - e.playerX) / e.ppm + S.distance - .35, .75, S.lat + .04, Math.abs(S.speed) * .55, rnd(.7, 1.2), .10, rnd(.35, .6), rnd(.7, 1.2), .5, 0, 1); } }
-    const v = Math.abs(S.speed), X = x => S.distance + (x - e.playerX) / e.ppm, lat = S.lat + .03, wet = WEA.wet > .3, snow = S.cond === "snow", dirt = S.offroad || S.mode === "offroad" || S.mode === "rally";
+    const v = Math.abs(S.speed), X = x => S.distance + (x - e.playerX) / e.ppm, lat = S.lat + .03, wet = WEA.wet > .3, snow = S.cond === "snow", dirt = S.offroad || (S.mode === "offroad" || S.mode === "rally") && !(window.TRAVEL && TRAVEL.paved(S.distance));
     const w = S.wreck, fwd = S.drivetrain === "fwd", awd = S.drivetrain === "awd", peel = S.time < S.peelUntil && S.throttle > .4;
     let rate = 0, size = 1, life = 1, ends = [fwd ? hero.wxF : hero.wxR]; if (awd) ends = [hero.wxR, hero.wxF];
     if (w){ if (w.kind === "spin" && !w.fall){ ends = [hero.wxR, hero.wxF]; if (dirt) rate = 40 * Math.sqrt(1 - w.t / w.dur); } }      /* no tire smoke in a crash (the owner, Dec 26): only black marks on the road, and dust off it */

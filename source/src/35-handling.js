@@ -712,21 +712,15 @@ function physics(dt){
     } else S.parkHold = 0;
   }
 
-  /* free roam ramps + airborne */
-  if (S.mode === "freeroam" && !S.airborne && speedAbs > 11){
-    const rampDist = Math.floor(S.distance / 190) * 190 + 120;
-    const rampLat = [-0.8, 0.2, 0.9][Math.abs(Math.floor(S.distance/190)) % 3];
-    if (Math.abs(S.distance - rampDist) < 2.4 && Math.abs(S.lat - rampLat) < 0.55 && S.speed > 0){
-      S.airborne = true; S.airVy = speedAbs * 0.24; S.jumps++;
-      say("Airborne!"); }
-  }
+  /* ramps (35b) + airborne */
+  JUMP.step(dt);
   if (S.airborne){
     S.airTime = (S.airTime||0) + dt;
     S.flipVel = (S.flipVel||0) + (S.steer * 2.6 + (S.handbrake ? 1.8 : 0) - (S.flipVel||0)*0.6) * dt;
     S.flip = (S.flip||0) + S.flipVel * dt;
     S.airY += S.airVy * dt; S.airVy -= 9.81 * dt;
-    if (S.airY <= 0){
-      S.airY = 0; S.airborne = false;
+    if (S.airVy < 0 && S.airY <= JUMP.touch()){
+      S.airY = JUMP.touch(); S.landVy = S.airVy; S.airborne = false;
       const flips = Math.abs(S.flip||0) / (Math.PI*2);
       const clean = Math.abs(((S.flip||0) % (Math.PI*2) + Math.PI*3) % (Math.PI*2) - Math.PI) < 0.65;
       S.shake = Math.max(S.shake, clean ? 0.45 : 0.95); audioClunk(clean ? 1.1 : 1.7, "land");

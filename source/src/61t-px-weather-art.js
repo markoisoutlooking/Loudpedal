@@ -88,7 +88,8 @@ const weaArt = (() => {
   }
   let rising = false, last = 0;
   function road(c, E, V){
-    const w = WEA.wet; if (Math.abs(w - last) > .002){ rising = w > last && WEA.rain > .02; last = w; } if (w < .015 || E.wet || E.fall || S.mode === "tunnel" && S.inTunnel) return; const dirt = PWS.biome(E, V.dist).road; if (dirt && dirt.k === "dirt") return;
+    const P = PWS.PW, w = WEA.wet * (P.prev && P.prev !== E && (P.prev.fall || P.prev.wet) ? P.mix || 0 : 1);      /* the old picture has its own wet or snowy road until it has melted away */
+    if (Math.abs(w - last) > .002){ rising = w > last && WEA.rain > .02; last = w; } if (w < .015 || E.wet || E.fall || S.mode === "tunnel" && S.inTunnel) return; const dirt = PWS.biome(E, V.dist).road; if (dirt && dirt.k === "dirt") return;
     const kind = rising && w < .62 ? "d" : "p", f = (kind === "d" ? w / .62 : w) * N, a = Math.floor(f), t = f - a, lay = (o, al) => { if (!o || al < .02) return; c.globalAlpha = al; const W = 20 * V.ppm; for (let i = Math.floor(V.off / W); i * W - V.off < E.VW + 4; i++){ const x = Math.round(i * W) - V.off, n = Math.min(o.width, Math.round((i + 1) * W) - V.off - x); if (PWS.biome(E, (i + .5) * 20).road.k === "dirt") continue; if (!V.hilly) c.drawImage(o, 0, 0, n, o.height, x, E.top, n, o.height); else for (let q = 0; q < n; q += 8){ const z = Math.min(8, n - q); c.drawImage(o, q, 0, z, o.height, x + q, E.top + Math.round(V.ground((x + q + V.off) / V.ppm) - V.Y0), z, o.height); } } c.globalAlpha = 1; };
     const lo = a > 0 ? tile(E, kind, a - 1) : null, hi = a < N ? tile(E, kind, a) : null; lay(lo, hi ? 1 - t * .9 : 1); lay(hi, lo || a === 0 ? t : 1);
     /* a warm road breathes steam when the sun is back on it */
