@@ -18,7 +18,7 @@
       const Lc = COP_LEN * ppm * (1 + o.lat * 0.10), xc = onX(o.dist) - Lc / 2; if (xc + Lc < -30 || xc > VW + 30) continue;
       const yc = yOf(o.dist, o.lat), w = o.wreck, A = PXA.of(o, COP_LEN);
       const un = COP_UNITS[o.unit] || COP_UNITS.patrol, cr = pxCarFine(c, xc, yc, Lc, un.style, un.color, { fade:A.fade, grow:A.grow, spin:o.ref || o, wheelRot:o.dist / 0.33, brake:o.brake, time:(S.time || now) + o.phase, night, lights:!w, speed:o.speed, seed:5, lenM:COP_LEN, police:w ? 0 : 1,
-        yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100, hurt:(o.ref || o)._burnt ? [4, 1, 0, 0, 1, 3] : (o.ref || o)._burn ? BURN.soon(o.ref || o, Lc, un.style, un.color, { yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100 }, [4, 1, 0, 0, 1, 3]) : window.DENT ? DENT.by(o.ref || o, 100 - o.hp / (o.hpMax || 100) * 100) : undefined, wheelKind:"steelie", rim:"#8b95a2" });
+        yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100, hurt:(o.ref || o)._burnt ? BURN.look(o.ref || o, 4) : (o.ref || o)._burn ? BURN.soon(o.ref || o, Lc, un.style, un.color, { yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100 }, BURN.look(o.ref || o, 4)) : window.DENT ? DENT.by(o.ref || o, 100 - o.hp / (o.hpMax || 100) * 100) : undefined, wheelKind:"steelie", rim:"#8b95a2" });
       if (un.style !== "police" && A.fade > .6) rlLightbar(c, cr, Lc, now + o.phase, !w, un.style === "muscle");
       if (!w && S.chase && A.fade > .6){ const fl = Math.floor(now * 5 + o.phase) % 2; c.globalAlpha = night ? 0.20 : 0.10; pxDisc(c, xc + Lc * 0.41, yc - Lc * 0.30, Math.round(15 * zoom), fl ? "#ff3a30" : "#3c78ff"); c.globalAlpha = 1; }
       if (w && !(window.BURN && (o.ref || o)._burn) && Math.random() < 0.4) PX.parts.push({ x:xc + Lc * 0.8, y:yc - Lc * 0.2, vx:-6, vy:-22, life:1.1, max:1.1, col:"rgba(70,72,80,", size:5 });
@@ -88,7 +88,7 @@
       signal: t.signal || 0, hazard: !!t.hazard, blink: BLINK.car(t), time: blinkT, night,
       lights: night || cond === "storm" || cond === "fog" || cond === "sunset" || Math.max(WEA.gloom, WEA.dust * 1.6) > .35 + pxHash((t.phase || 0) * 7) * .5,      /* one driver after the other */
       finish: t.finish, dirt: t.dirt, spoiler: t.spoiler, roofCargo: t.roofCargo,
-      yaw: (t.yaw || 0) * 1.1, lenM, hurt: (t.ref || t)._burnt ? [3, 0, 0, 0, 1, 3] : (t.ref || t)._burn ? BURN.soon(t.ref || t, L, t.style || "sedan", t.color || "#94a3b8", Object.assign({ yaw:(t.yaw || 0) * 1.1 }, look), [3, 0, 0, 0, 1, 3]) : (t.ref || t)._hurt, speed: t.speed, seed: (t.phase || 0) * 10, wet: WEA.wet > .35,
+      yaw: (t.yaw || 0) * 1.1, lenM, hurt: (t.ref || t)._burnt ? BURN.look(t.ref || t, 3) : (t.ref || t)._burn ? BURN.soon(t.ref || t, L, t.style || "sedan", t.color || "#94a3b8", Object.assign({ yaw:(t.yaw || 0) * 1.1 }, look), BURN.look(t.ref || t, 3)) : (t.ref || t)._hurt, speed: t.speed, seed: (t.phase || 0) * 10, wet: WEA.wet > .35,
       brakeHeat: pxCarHeat(t.ref || t, !!t.brakeLight, Math.abs(t.speed || 0))
     });
   }
