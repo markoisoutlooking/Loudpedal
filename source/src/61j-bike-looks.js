@@ -20,7 +20,7 @@ const S = d => { const o = [], t = d.match(/[MLCQ]|-?[\d.]+/g); let i = 0, c = "
 const H = pxHash;
 /* the same painter with every point moved first: something bent, or an engine put in its place */
 function moved(g, f){ const w = Object.create(g); w.poly = (p, c, o) => g.poly(p.map(f), c, o); w.tube = (a, b, t, c, o) => g.tube(f(a), f(b), t, c, o); w.path = (p, t, c, o) => g.path(p.map(f), t, c, o); w.disc = (p, r, c, o) => g.disc(f(p), r, c, o); w.ring = (p, a, b, c, o) => g.ring(f(p), a, b, c, o); ["z","skin","part","soft","tag"].forEach(k => w[k] = (...a) => { g[k](...a); return w; }); return w; }
-const engine = (g, id, at) => { const E = window.BIKE_SWAP && BIKE_SWAP.ENG[id]; if (E){ g.stack && g.stack(.0045); E(moved(g, p => [p[0] + at[0], p[1] + at[1]])); g.stack && g.stack(0); } };
+const engine = (g, id, at) => { const E = window.BIKE_SWAP && BIKE_SWAP.ENG[id]; if (E){ g.stack && g.stack(.0045, .80); E(moved(g, p => [p[0] + at[0], p[1] + at[1]])); g.stack && g.stack(0); } };
 
 /* a shell that gets narrower to the front, the back or both. fr, bk: over how much of its length */
 function hull(g, half, pts, cols, fr, bk, o){ let a = 1e9, b = -1e9; for (const p of pts){ a = Math.min(a, p[0]); b = Math.max(b, p[0]); } const l = b - a, side = (q, f) => f ? Math.sqrt(clamp(q / l / f, 0, 1)) : 1; g.z(0, half).poly(pts, cols, Object.assign({ taper:x => .30 + .70 * Math.min(side(b - x, fr), side(x - a, bk)) }, o)); return g; }
