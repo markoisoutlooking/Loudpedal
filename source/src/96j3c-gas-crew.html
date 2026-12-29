@@ -31,6 +31,21 @@ function shield(c, x, y, h, o){
   c.restore();
 }
 
+/* ---------- one clean line round a part. The parts come from a small picture, so their edge is a staircase. side(): where the part
+   begins and ends in every row of dots from y0 to y1, smoothed. trace(): that as a path. crisp(): the part once more inside the
+   smooth line, what was in the old edge pushed outside. new: a painter for a part that is made afresh, else the old picture stays ---------- */
+var Z = 2, M = 36;
+function side(v, y0, y1){ var c = v.c, W = v.cv.width, D = c.getImageData(0, (y0 + M) * Z, W, (y1 - y0) * Z).data, n = (y1 - y0) * Z, a = [], b = [], i, x, k, out = []; for (i = 0; i < n; i++){ for (x = 0; x < W && D[(i * W + x) * 4 + 3] < 110; x++); if (x === W) continue; for (k = W - 1; D[(i * W + k) * 4 + 3] < 110; k--); a.push([x / Z - M, y0 + i / Z]); b.push([(k + 1) / Z - M, y0 + i / Z]); }
+  [a, b].forEach(function(l){ out.push(l.map(function(p, i){ var s = 0, w = 0, j, r = Math.min(9, i, l.length - 1 - i); for (j = -r; j <= r; j++){ var q = r + 1 - Math.abs(j); s += l[i + j][0] * q; w += q; } return [s / w, p[1]]; })); }); out.forEach(function(l){ if (l.length) l.push([l[l.length - 1][0], y1 + .5]); }); return out; }
+function trace(c, E, inset){ var i; c.beginPath(); E[0].forEach(function(p, i){ c[i ? "lineTo" : "moveTo"](p[0] + inset, p[1]); }); for (i = E[1].length - 1; i >= 0; i--) c.lineTo(E[1][i][0] - inset, E[1][i][1]); c.closePath(); }
+function rim(c, E, inset, from, to, w){ c.strokeStyle = "#0b0a0d"; c.lineWidth = w || 2.2; c.lineJoin = c.lineCap = "round"; E.forEach(function(l, k){ var on = false; c.beginPath(); l.forEach(function(p){ if (p[1] < from || p[1] > to) return; c[on ? "lineTo" : "moveTo"](p[0] + (k ? -inset : inset), p[1]); on = true; }); c.stroke(); }); }
+function crisp(v, y0, y1, o){ o = o || {}; var c = v.c, E = side(v, y0, y1), old = document.createElement("canvas"), mid; old.width = v.cv.width; old.height = v.cv.height; old.getContext("2d").drawImage(v.cv, 0, 0); c.save(); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.clearRect(-M, y0, v.w + M * 2, y1 - y0); rim(c, E, .9, o.from === undefined ? y0 : o.from, o.to === undefined ? y1 : o.to); trace(c, E, .9); c.clip();
+  if (o.make) o.make(c, E); else for (var y = y0; y < y1; y += .5){ var i = Math.min(E[0].length - 1, Math.round((y - E[0][0][1]) * Z)); if (i < 0) continue; mid = (E[0][i][0] + E[1][i][0]) / 2; var half = (E[1][i][0] - E[0][i][0]) / 2, k = half / Math.max(1, half - 2.4); c.drawImage(old, 0, (y + M) * Z, old.width, 1, mid + (-M - mid) * k, y, old.width / Z * k, .55); }
+  c.restore(); return E; }
+/* a roundish thing lit from the front: dark at his back, light a third from the front */
+function round(c, E, col, k){ var q = [1, 3, 5].map(function(i){ return parseInt(col.substr(i, 2), 16); }), t = function(a){ return "rgb(" + q.map(function(v){ return Math.max(0, Math.min(255, Math.round(v * a * (k || 1)))); }).join() + ")"; }; for (var i = 0; i < E[0].length; i++){ var a = E[0][i][0], b = E[1][i][0], y = E[0][i][1], g = c.createLinearGradient(a, 0, b, 0); g.addColorStop(0, t(.50)); g.addColorStop(.30, t(.86)); g.addColorStop(.66, t(1.16)); g.addColorStop(.88, t(.96)); g.addColorStop(1, t(.62)); c.fillStyle = g; c.fillRect(a - 2, y, b - a + 4, .6); } }
+function cloth(c, x, y, w, h){ for (var i = 0; i < w * h / 7; i++){ c.fillStyle = i % 2 ? "rgba(255,255,255,.035)" : "rgba(0,0,0,.07)"; c.fillRect(x + (i * 37.7 % w), y + (i * 53.3 % h), 1.2, .6); } }
+
 /* ---------- painted over the finished parts, in the dots of the sheet: the head is about 64 wide, he looks to the right ---------- */
 function cap(v, o){
   var c = v.c, i; c.save(); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.lineCap = "round"; c.translate(1, 4.4); c.transform(1, .035, 0, .96, 0, 0);          /* pulled down to the eyebrows */
@@ -52,7 +67,9 @@ function cap(v, o){
   c.restore();
 }
 function shirt(v, o){
-  var c = v.c, i, F = 72 + (o.belly || 0) * .6; c.save(); c.globalCompositeOperation = "source-atop"; c.globalAlpha = 1; c.lineCap = "round";
+  var c = v.c, i, F = 72 + (o.belly || 0) * .6;
+  crisp(v, 3, 132, { make:function(c, E){ round(c, E, NAVY); cloth(c, 0, 0, 100, 132); c.lineCap = "round"; line(c, [[16, 16], [32, 10, 52, 26]], "rgba(5,9,18,.55)", 1.3); line(c, [[16, 18], [32, 12.4, 52, 28.4]], "rgba(150,172,214,.20)", .8); } });
+  c.save(); c.globalCompositeOperation = "source-atop"; c.globalAlpha = 1; c.lineCap = "round";
   c.save(); c.beginPath(); c.rect(-20, -20, 200, 152); c.clip(); shade(c, 84, 20, -6, 70, .20);
   /* folds at the waist and under the arm, where a tucked in shirt bunches up */
   [[[20, 128], [26, 112, 40, 104]], [[38, 131], [46, 116, 60, 108]], [[58, 131], [64, 120, 74, 114]], [[8, 118], [14, 104, 30, 96]], [[40, 40], [52, 50, 56, 66]]].forEach(function(p, k){ line(c, p, "rgba(5,9,18,.50)", 2.2); line(c, p.map(function(q){ return q.map(function(a, n){ return n % 2 ? a - 1.6 : a + 1.4; }); }), "rgba(150,172,214,.26)", 1.3); });
@@ -65,10 +82,30 @@ function shirt(v, o){
   c.globalCompositeOperation = "source-over"; shape(c, [[36, 5], [52, 0, 64, 5], [72, 14, 67, 25], [60, 20, 53, 17], [42, 13, 36, 5]], "#263654", function(c){ shade(c, 64, 0, 40, 22, .22); line(c, [[36, 5], [42, 13, 53, 17], [60, 20, 67, 25], [72, 14, 64, 5]], "#a92c21", 3); }, 1.8);
   c.restore();
   /* name patch */
-  if (!o.vest){ c.save(); c.translate(56, 41); c.scale(.70, .96); c.fillStyle = "#0b0a0d"; c.beginPath(); c.ellipse(0, 0, 12.4, 6.6, 0, 0, TAU); c.fill(); c.fillStyle = CREAM; c.beginPath(); c.ellipse(0, 0, 11.4, 5.7, 0, 0, TAU); c.fill(); c.strokeStyle = RED; c.lineWidth = .9; c.beginPath(); c.ellipse(0, 0, 10, 4.5, 0, 0, TAU); c.stroke(); c.fillStyle = RED; c.font = "italic 800 6.6px 'Barlow Race','Barlow Game',sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; if (o.left) c.scale(-1, 1); c.fillText(o.n, 0, .4); c.restore(); }
+  if (!o.vest){ c.save(); c.translate(56, 41); c.scale(.70, .96); c.fillStyle = "#0b0a0d"; c.beginPath(); c.ellipse(0, 0, 12.4, 6.6, 0, 0, TAU); c.fill(); c.fillStyle = CREAM; c.beginPath(); c.ellipse(0, 0, 11.4, 5.7, 0, 0, TAU); c.fill(); c.strokeStyle = RED; c.lineWidth = .9; c.beginPath(); c.ellipse(0, 0, 10, 4.5, 0, 0, TAU); c.stroke(); c.fillStyle = RED; c.font = "italic 800 6.8px 'Barlow Race','Barlow Game',sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; i = Math.min(1, 14.6 / c.measureText(o.n).width); c.scale(o.left ? -i : i, i); c.fillText(o.n, 0, .4); c.restore(); }
 }
-function sleeve(v, far, o){ var c = v.c; c.save(); c.globalCompositeOperation = "source-atop"; c.fillStyle = far ? "#7e2119" : RED; c.fillRect(-10, 34.5, 80, 4.4); c.fillStyle = "rgba(255,255,255,.22)"; c.fillRect(-10, 34.5, 80, .9); line(c, [[2, 6], [12, 14, 14, 30]], "rgba(5,9,18,.42)", 2); if (!far) shield(c, 25, 21, 18, { sx:o.left ? -1 : 1 }); c.restore(); }
-function over(o){ return function(v, n, far){ if (n === "head") cap(v, o); else if (n === "torso") shirt(v, o); else if (n === "upper") sleeve(v, far, o); }; }
+function sleeve(v, far, o){ var c = v.c, k = far ? .62 : 1, skin = FOLK.skins[o.skin];
+  crisp(v, 44, 95, { to:86, make:function(c, E){ round(c, E, skin, far ? .70 : .94); var g = c.createLinearGradient(0, 44, 0, 58); g.addColorStop(0, "rgba(20,8,6,.52)"); g.addColorStop(1, "rgba(20,8,6,0)"); c.fillStyle = g; c.fillRect(-10, 44, 80, 16); g = c.createRadialGradient(22, 66, 1, 22, 66, 13); g.addColorStop(0, "rgba(255,232,206,.16)"); g.addColorStop(1, "rgba(255,232,206,0)"); c.fillStyle = g; c.fillRect(0, 50, 50, 34); } });
+  crisp(v, 3, 48, { make:function(c, E){ round(c, E, NAVY, k * 1.06); cloth(c, 0, 0, 50, 48); line(c, [[9, 8], [14, 18, 12, 32]], "rgba(5,9,18,.45)", 2); line(c, [[33, 10], [35, 20, 32, 33]], "rgba(5,9,18,.32)", 1.6); c.fillStyle = far ? "#7e2119" : RED; c.fillRect(-10, 36, 80, 4.6); c.fillStyle = "rgba(255,255,255,.20)"; c.fillRect(-10, 36, 80, .9); c.fillStyle = "rgba(0,0,0,.28)"; c.fillRect(-10, 40.6, 80, 1.2); } });
+  c.save(); c.strokeStyle = "#0b0a0d"; c.lineWidth = 2; c.lineCap = "round"; var E = side(v, 45, 47); if (E[0].length){ c.beginPath(); c.moveTo(E[0][0][0] + .6, 47.4); c.quadraticCurveTo((E[0][0][0] + E[1][0][0]) / 2, 49, E[1][0][0] - .6, 47.4); c.stroke(); } c.restore(); if (!far) shield(c, 23, 21, 18, { sx:o.left ? -1 : 1 }); }
+/* a woman's profile of her own: the front of the head is made new, from the forehead to the chin */
+function face(v, o){
+  var c = v.c, T = FOLK.skins[o.skin], f = document.createElement("canvas"), d, i, g; f.width = v.cv.width; f.height = v.cv.height; d = f.getContext("2d"); d.scale(Z, Z); d.translate(M, M); d.lineCap = "round";
+  var tone = function(k){ return "rgb(" + [1, 3, 5].map(function(i){ return Math.max(0, Math.min(255, Math.round(parseInt(T.substr(i, 2), 16) * k))); }).join() + ")"; };
+  shape(d, [[30, 20], [57, 20], [59, 26, 58.2, 32], [57.2, 35.6, 57.8, 37.4], [60, 41, 63.6, 44.8], [64.4, 46.6, 62, 47.6], [59.6, 48.4, 59.8, 49.8], [62.6, 51, 62.2, 52.8], [61.4, 53.8, 60.6, 54], [62.2, 55, 61.6, 56.8], [60.4, 58.4, 58.6, 58.8], [58.4, 60.2, 59.4, 62.4], [59.6, 66, 55, 67.4], [49, 68.6, 43, 65.8], [36, 62, 30, 56]], tone(.97), function(d){
+    g = d.createLinearGradient(34, 0, 63, 0); g.addColorStop(0, "rgba(60,24,10,.20)"); g.addColorStop(.45, "rgba(60,24,10,0)"); g.addColorStop(1, "rgba(255,238,214,.20)"); d.fillStyle = g; d.fillRect(28, 16, 40, 56);
+    g = d.createLinearGradient(0, 60, 0, 69); g.addColorStop(0, "rgba(70,28,14,0)"); g.addColorStop(1, "rgba(70,28,14,.42)"); d.fillStyle = g; d.fillRect(28, 58, 40, 12);
+    [[50, 49, 7, "214,92,74", .24], [52.5, 38.6, 5.4, "110,50,34", .26], [59.4, 49.6, 2.6, "90,36,22", .34], [58.6, 60, 3, "90,36,22", .18], [48, 45, 5, "255,236,214", .20], [61, 44, 2, "255,240,222", .34]].forEach(function(q){ g = d.createRadialGradient(q[0], q[1], 0, q[0], q[1], q[2]); g.addColorStop(0, "rgba(" + q[3] + "," + q[4] + ")"); g.addColorStop(1, "rgba(" + q[3] + ",0)"); d.fillStyle = g; d.fillRect(q[0] - 9, q[1] - 9, 18, 18); });
+    /* lips */ path(d, [[55.6, 53.9], [58.4, 51.6, 60.4, 51], [63.4, 51.4, 62.4, 53.2], [60, 54.2, 55.6, 53.9]]); d.fillStyle = "#a04c42"; d.fill(); path(d, [[55.6, 53.9], [59, 54.6, 61.2, 54], [63, 55, 61.8, 57], [58.6, 57.8, 55.6, 53.9]]); d.fillStyle = "#b9604f"; d.fill(); line(d, [[55.2, 53.7], [58.4, 54.4, 61.6, 53.8]], "#4a1716", .8); d.fillStyle = "rgba(255,226,214,.5)"; d.fillRect(59.2, 55.2, 1.8, .7);
+    /* nostril */ line(d, [[59.2, 46.4], [60.2, 45.6, 61.2, 46.6]], "rgba(72,26,16,.75)", .9);
+    /* eye: white, iris, lashes, lid */ path(d, [[49.6, 40], [52.6, 36.8, 56.6, 38.2], [56.8, 40.2, 55.6, 41.2], [52.4, 42, 49.6, 40]]); d.fillStyle = "#f4efe6"; d.fill(); d.save(); d.clip(); d.fillStyle = "#4d2f1c"; d.beginPath(); d.ellipse(55, 39.5, 1.7, 2.1, 0, 0, TAU); d.fill(); d.fillStyle = "#0d0907"; d.beginPath(); d.ellipse(55.3, 39.5, .8, 1.2, 0, 0, TAU); d.fill(); d.fillStyle = "#fff"; d.fillRect(54.3, 38.2, .8, .8); d.restore(); line(d, [[48.4, 39.6], [52.2, 36.2, 56.8, 38]], "#150d0b", 1.5); line(d, [[56.8, 38], [58.2, 37.4]], "#150d0b", 1.1); line(d, [[48.4, 39.6], [47.2, 38.4]], "#150d0b", 1.1); line(d, [[50, 40.6], [52.6, 42.2, 55.6, 41.4]], "rgba(60,26,18,.7)", .7); line(d, [[50, 36.2], [53, 34.6, 56.6, 35.8]], "rgba(96,42,24,.5)", .8);
+    line(d, [[47.6, 33.6], [51.4, 30.2, 57.4, 32.2]], FOLK.hair(o.hc), 1.7);
+  }, 2);
+  /* its back edge melts into the cheek that is there */
+  d.globalCompositeOperation = "destination-in"; g = d.createLinearGradient(39, 0, 46, 0); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "#000"); d.fillStyle = g; d.fillRect(-M, -M, v.w + M * 2, v.h + M * 2);
+  c.save(); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.clearRect(46, 26, 60, 49); c.drawImage(f, -M, -M, f.width / Z, f.height / Z); c.restore();
+}
+function over(o){ return function(v, n, far){ if (n === "head"){ if (o.f) face(v, o); cap(v, o); } else if (n === "torso") shirt(v, o); else if (n === "upper") sleeve(v, far, o); else if (n === "fore" || n === "fist") crisp(v, 14, 66, { from:16 }); else if (n === "thigh") crisp(v, 1, 124); else if (n === "shin") crisp(v, 14, 103); else if (n === "hip") crisp(v, 5, 66); }; }
 
 var added = false;
 function id(n, left){ if (!window.FOLK || !window.SHOP_ROOM || !SHOP_ROOM.atlas || !SHOP_ROOM.atlas()) return null; if (!added){ added = true; [0, 1].forEach(function(l){ TEAM.forEach(function(o, i){ o = Object.assign({ top:"tee", c1:NAVY, c2:RED, legs:"pants", c3:"#3b4049", shoe:"#4a3426", left:l }, o); o.over = over(o); FOLK.add("folk" + (first + i + l * 10), o); }); }); } return "folk" + (first + (left ? 10 : 0) + (n % TEAM.length + TEAM.length) % TEAM.length); }

@@ -130,8 +130,10 @@ function lot(){
   look(T !== wasT, -40, 480, hz + 190); wasT = T;
   /* sky, town and traffic: a picture of its own, so a moving camera never has to paint it again */
   var GV = window.GAS_VIEW, lw = 520, lh = hz + (GV ? 16 : 2); R(-40, hz + 1, 520, h - hz, n > .5 ? "#15182a" : "#8f8e87"); if (!lv || lv.height !== Math.round(lh * 2)){ lv = mk(lw * 2, Math.round(lh * 2)); lvAt = -1; }
-  if (tm - lvAt > .030){ lvAt = tm; var lc = lv.getContext("2d"), sd = Math.floor(pxHash(S.fuelStationAt || 1) * 9); lc.setTransform(2, 0, 0, 2, 0, 0); lc.clearRect(0, 0, lw, lh); if (!GV || !GV.draw(lc, lw, hz, tm, { seed:sd, still:still, folk:stroller })) LIVE_VIEW.draw(lc, 0, 0, lw, lh, tm, { road:.955, len:78, seed:sd }); }
-  g.imageSmoothingEnabled = true; g.drawImage(lv, -40 + (cam.x - 220) * .25, 0, lw, lh);
+  /* what of it shows once the station stands in front: the strip under the roof, the way out on the left, the sky on the right */
+  var open = GV && img(k) && hz > 70 ? [[0, Math.max(0, hz - 123), 520, Math.min(hz, 123) - 61], [0, hz - 61, 252, 77], [392, 0, 128, Math.max(0, hz - 123)]] : null;
+  if (tm - lvAt > .030){ lvAt = tm; var lc = lv.getContext("2d"), sd = Math.floor(pxHash(S.fuelStationAt || 1) * 9); lc.setTransform(2, 0, 0, 2, 0, 0); if (!GV) lc.clearRect(0, 0, lw, lh); if (!GV || !GV.draw(lc, lw, hz, tm, { seed:sd, still:still, folk:stroller, open:open })) LIVE_VIEW.draw(lc, 0, 0, lw, lh, tm, { road:.955, len:78, seed:sd }); }
+  g.imageSmoothingEnabled = true; x = -40 + (cam.x - 220) * .25; if (!open) g.drawImage(lv, x, 0, lw, lh); else open.forEach(function(o, i){ var up = i === 1 ? 1 : 0, dn = i === 2 ? 1 : 0; if (o[3] > 0) g.drawImage(lv, o[0] * 2, (o[1] - up) * 2, o[2] * 2, (o[3] + up + dn) * 2, x + o[0], o[1] - up, o[2], o[3] + up + dn); });          /* one dot over each other, so no line shows between them */
   var im = img(k); if (im){ var big = ground(im, k, n); g.imageSmoothingEnabled = cam.k > 1.002; g.drawImage(big, -40, hz - 300, 520, 490); if (h > hz + 188) g.drawImage(im, 0, im.naturalHeight - 6, im.naturalWidth, 4, -40, hz + 187, 520, h - hz - 186); }
   else { p = at(-1.6, 3.9, -8); q = at(9, 0, -8); R(p[0], p[1], q[0] - p[0], q[1] - p[1], X.shade("#e6dcc8", -n * .5)); p = at(-9, 5.5, 3); R(-40, 0, 520, Math.max(0, hz - 119), X.shade("#dfe4e8", -n * .4)); }
   if (cn === "snow") snowLie();
@@ -154,7 +156,10 @@ function lot(){
 }
 function snowLie(){ var i, a, b; g.fillStyle = "#f4f8fc"; [[-1.7, 8.9, 3.86, -7.6], [-3.95, -2.05, 5.76, -10.9], [-.15, 1.35, 4.56, -8.9], [3.9, 5.9, 4.68, -8.7]].forEach(function(q, k){ a = at(q[0], q[2], q[3]); b = at(q[1], q[2], q[3]); for (i = a[0]; i < b[0]; i += 2) g.fillRect(i, a[1] - 2.4 - H1(Math.floor(i / 6) + k * 9) * 1.6, 2, 3.4 + H1(Math.floor(i / 6) + k * 9) * 1.6); }); a = at(0, 0, -5.6)[1]; b = at(0, 0, -18)[1]; for (i = 0; i < 150; i++){ var y = b + H1(i) * (a - b), w = 10 + H1(i + 7) * 36; g.globalAlpha = .55; g.fillRect(-50 + H1(i + 3) * 215, y, w, 1.6); } g.globalAlpha = 1; }
 /* ROUTE, the road sign with the 9, GAS: px high, around x, y. off: the letter that is out just now (its tube is old), -1 for none */
-function brand(x, y, px, col, back, off){
+var brands = {};
+function brand(x, y, px, col, back, off){          /* painted once for each size, then copied */
+  var id = [px.toFixed(2), col, back, off, Z, document.fonts && document.fonts.status].join(), v = brands[id], w = px * 7.4, q = px * 1.6; if (!v){ if (Object.keys(brands).length > 12) brands = {}; v = brands[id] = mk(w * Z, q * Z); var keep = g; g = v.getContext("2d"); g.scale(Z, Z); write(w / 2, q / 2, px, col, back, off); g = keep; } g.imageSmoothingEnabled = true; g.drawImage(v, x - w / 2, y - q / 2, w, q); }
+function write(x, y, px, col, back, off){
   var C = window.GAS_CREW, i, f = "italic 800 " + px + "px 'Barlow Race','Barlow Game',sans-serif", H = px * 1.16, gap = px * .16, wide = function(t){ return g.measureText(t).width; }; g.font = f; g.textBaseline = "middle"; g.textAlign = "left"; var a = wide("ROUTE"), m = C ? H * .92 : wide("9"), X0 = x - (a + m + wide("GAS") + gap * 2) / 2, put = function(t, X1, from){ for (i = 0; i < t.length; i++){ if (back){ g.fillStyle = back; g.fillText(t[i], X1 + px * .04, y + px * .05); } g.fillStyle = i + from === off ? "#b98a80" : col; g.fillText(t[i], X1, y); X1 += wide(t[i]); } };
   put("ROUTE", X0, 0); put("GAS", X0 + a + m + gap * 2, 5); if (C) C.shield(g, X0 + a + gap + m / 2, y - px * .04, H); else put("9", X0 + a + gap, 8);
 }
@@ -191,9 +196,9 @@ function shopLife(n){
 /* the second of the crew sweeps in front of the shop, leans on the broom to watch the road go by, and walks on */
 var kp = null;
 function keeper(){
-  var p, K, u, b, top, foot, at1, id; if (!kp) kp = { x:.2, to:.2, dir:1, step:0, mode:"sweep", t:0, st:0 }; id = staff(1, kp.dir); if (!id) return; kp.t += dt; var walk = false;
+  var p, K, u, b, top, foot, at1, id; var bk = !!BIKES.of(BODIES[S.bodyIdx].style), lo = bk ? -1.3 : -1.05, hi = bk ? -.45 : 3.0;              /* behind a bike there is nothing to hide him: he keeps to the left of it */ if (!kp) kp = { x:bk ? -1.2 : .2, to:.2, dir:1, step:0, mode:"sweep", t:0, st:0 }; id = staff(1, kp.dir); if (!id) return; kp.t += dt; var walk = false;
   if (kp.mode === "walk"){ var d = kp.to - kp.x; if (Math.abs(d) < .03){ kp.mode = "sweep"; kp.t = 0; } else { var go = clamp(d, -dt * 1.05, dt * 1.05); kp.x += go; kp.step += Math.abs(go) / 1.35; kp.dir = d < 0 ? -1 : 1; walk = true; } }
-  else if (kp.mode === "sweep"){ kp.x = clamp(kp.x + kp.dir * dt * .10, -1.05, 3.0); if (kp.t > 7){ kp.mode = "rest"; kp.t = 0; } } else if (kp.t > 4.5){ kp.mode = "walk"; kp.t = 0; kp.to = kp.x > 1 ? -.9 + H1(Math.floor(tm)) * 1.2 : 1.4 + H1(Math.floor(tm)) * 1.4; }
+  else if (kp.mode === "sweep"){ kp.x = clamp(kp.x + kp.dir * dt * (bk ? .05 : .10), lo, hi); if (kp.t > 7){ kp.mode = "rest"; kp.t = 0; } } else if (kp.t > 4.5){ kp.mode = "walk"; kp.t = 0; kp.to = bk ? kp.x > -.85 ? -1.3 : -.55 : kp.x > 1 ? -.9 + H1(Math.floor(tm)) * 1.2 : 1.4 + H1(Math.floor(tm)) * 1.4; }
   kp.b = ease(kp.b === undefined ? 1 : kp.b, kp.mode === "sweep" ? 1 : 0, 5); b = kp.b; u = still ? 0 : Math.sin(tm * 2.5); p = at(kp.x, 0, -6.35); K = 1.75 * p[2] / 100; top = [6 + 5 * b, 82 - 4 * b]; foot = [13 + b * (22 + u * 8), 2]; at1 = function(v){ return [top[0] + (foot[0] - top[0]) * v, top[1] + (foot[1] - top[1]) * v]; };
   if (b > .7 && u > .2 && Math.random() < dt * 9) bit({ layer:3, x:p[0] + kp.dir * (foot[0] + 6) * K, y:p[1] - 1, vx:kp.dir * (5 + Math.random() * 9), vy:-2 - Math.random() * 5, t:0, l:.9, s:.8, grow:2, a:.26, c:"#cfc6b4", puff:1 });
   g.fillStyle = "rgba(4,6,10,.30)"; g.beginPath(); g.ellipse(p[0], p[1], K * 15, 1.8, 0, 0, 7); g.fill();
@@ -247,7 +252,7 @@ function hose(fx, fy, r){
 }
 /* ---------- the attendant: waves you in, sees to the hose, wipes the window while a full tank runs, pours oil, waves you off ---------- */
 function worker(cx, cl, fx, fy, r, glass, n){
-  var m = T.man, K = TALL / 100, y = gy + 14, pour = T.pour > 0, away = fx - 32, hurry = T.go > 0, wantIt = T.want && !T.in && !T.go && !pour, gmid = cl + (glass[0] + glass[1]) / 2, wx = gmid - 36;
+  var m = T.man, K = TALL / 100, y = gy + 14, pour = T.pour > 0, bike = BIKES.of(BODIES[S.bodyIdx].style), away = fx - (bike ? 47 : 32),              /* on a bike he stands back by the tail and leans in, so the tank stays in view */ hurry = T.go > 0, wantIt = T.want && !T.in && !T.go && !pour, gmid = cl + (glass[0] + glass[1]) / 2, wx = gmid - 36;
   if (m.latch && T.nozzle >= 1 && T.auto && !m.done && gmid < 430 && !/buggy|monster/.test(BODIES[S.bodyIdx].style) && !BIKES.of(BODIES[S.bodyIdx].style)){ if (!m.job && (m.idle = (m.idle || 0) + dt) > .35){ m.job = "wipe"; wipe = { t:0, on:0 }; m.idle = 0; } } else if (m.job && !T.auto){ m.job = ""; wipe = null; }
   if (T.hand) m.job = ""; var base = fuelKind() === "dsl" ? 60 : HOME, goal = T.hand ? -70 : pour && !m.has && !m.latch ? cx + L * .27 : m.job ? wx : m.latch ? away : wantIt ? (m.has ? away : base) : m.has && T.nozzle > .8 ? away : m.has ? base : HOME, d = goal - m.px, wk = Math.abs(d) > .8, sp = hurry ? 210 : 112, go = clamp(d, -dt * sp, dt * sp);
   if (wk){ m.px += go; m.step += Math.abs(go) / (60 * K); m.dir = d < 0 ? -1 : 1; } else { m.px = goal; if (!m.job) m.step = 0; }
@@ -260,7 +265,7 @@ function worker(cx, cl, fx, fy, r, glass, n){
   if (m.has && !m.at) T.nozzle = clamp((m.px - base) / Math.max(1, away - base), 0, 1) * .8;
   m.rest = home && !m.has && !wantIt ? (m.rest || 0) + dt : 0; if (m.rest > .4) m.dir = 1;
   var P = function(X0, Y0){ return [(X0 - m.px) / K * m.dir, (y - Y0) / K]; }, o = { dir:m.dir, wk:wk, pour:pour && !wk && !m.has };
-  if (m.has || home && wantIt && !m.latch){ o.near = P(m.nx - 5 * m.dir, m.ny + 3); o.gun = m.has; if (m.at){ o.lean = .10; o.look = .22; o.far = [15 + Math.sin(tm * .8) * .4, 62]; } }
+  if (m.has || home && wantIt && !m.latch){ o.near = P(m.nx - 5 * m.dir, m.ny + 3); o.gun = m.has; if (m.at){ o.lean = bike ? .30 : .10; o.look = .22; o.far = bike ? [9, 56] : [15 + Math.sin(tm * .8) * .4, 62]; } }
   else if (o.pour){ o.lean = .30; o.look = .2; o.near = [25, 74 + Math.sin(tm * 5)]; o.far = [22, 70]; m.dir = o.dir = 1; }
   else if (m.job && !wk){ m.dir = o.dir = 1; wipe.on = 1; var s = wipe.t, pass = s % 1.1 / 1.1, u = Math.floor(s / 1.1) % 2 ? 1 - pass : pass, gx = cl + glass[0] + (glass[1] - glass[0]) * u, top = gy + 6 - glass[2], bot = gy + 6 - glass[3], yy = top + (bot - top) * (.46 + .5 * u + Math.sin(pass * 12.6) * .14); wipe.x = gx; wipe.y = yy; wipe.u = u; o.near = P(gx - 13, yy + 5); o.lean = .20 + u * .12; o.look = .08; o.far = [14, 66]; o.squeegee = true; }
   else if (T.in && T.x < -.12 || T.go && T.x < .7 && !wk){ m.dir = o.dir = 1; o.near = [19 + Math.sin(tm * 9) * 4, 97 - Math.abs(Math.sin(tm * 9)) * 1.5]; o.look = -.08; }
