@@ -141,6 +141,7 @@ const smFx = window.smFx = (() => {
     else if (peel){ rate = 34; size = 1.3; life = 1.5; }
     else if (S.lockF > .5 || S.lockR > .5){ rate = 20; size = .8; ends = S.lockF > .5 ? S.lockR > .5 ? [hero.wxF, hero.wxR] : [hero.wxF] : [hero.wxR]; }
     else if (Math.abs(S.slideA || 0) > .30 && v > 8 || S.slip > .6 && v > 1){ rate = 24 * clamp(S.slip + Math.abs(S.slideA || 0), .5, 1.3); size = 1.05; life = 1.15; if (Math.abs(S.slideA || 0) > .3) ends = [hero.wxR]; }
+    const gone = SMASH.tire(); if (gone){ ends = ends.filter(x => x !== (gone.at === "f" ? hero.wxF : hero.wxR)); if (!ends.length){ rate = 0; ends = [hero.wxR]; } }      /* no smoke off a dead tire or off bare metal */
     if (wet){ rate *= .35; life *= .6; } if (snow){ rate *= .3; }
     due = Math.min(6, due + rate * dt);
     while (due >= 1){ due--; const x = ends[Math.floor(R() * ends.length)], still = v < 3;

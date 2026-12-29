@@ -140,7 +140,7 @@ function price(j, self){ return j.fit && self ? 0 : Math.round(j.cost() * (self 
 function total(l, self){ return l.reduce(function(a, j){ return a + price(j, self); }, 0); }
 function snapshot(){ return { tires:S.tireWear, flat:SMASH.tire() || (S.spikeDamage > 0 ? { at:"r", soft:1, step:0 } : null), discs:S.discs, pads:S.pads, oil:1 - S.oilLevel, plugs:S.plugFoul, clutch:S.clutchWear, gearbox:S.gearboxDmg, align:S.align, volts:S.battery, engine:S.engBlown || S.pistonBroken ? 1 : S.engDmg / 100 }; }
 function begin(j, self, speed, paid){
-  var a = j.art ? j.art() : ART[j.id]; if (a.start) a.start(); if (self) a = HAND.wrap(j, a); pick = j; RUN = { j:j, a:a, bad:j.bad(), w:snapshot(), self:self, speed:speed || 1, step:0, tap:0, f:-1, wait:.35, end:0, paid:paid || 0 }; $("wStep").classList.add("on"); showStep(); render(); }
+  var a = j.art ? j.art() : onBike() && window.BIKE_SWAP && /^(tires|discs|pads)$/.test(j.id) ? BIKE_SWAP.wheels(j.id) : ART[j.id]; if (a.start) a.start(); if (self) a = HAND.wrap(j, a); pick = j; RUN = { j:j, a:a, bad:j.bad(), w:snapshot(), self:self, speed:speed || 1, step:0, tap:0, f:-1, wait:.35, end:0, paid:paid || 0 }; $("wStep").classList.add("on"); showStep(); render(); }
 /* a sound engine can be taken apart for practice: free, and careful work makes it a little better */
 function tune(j){ if (RUN || !HAND.has(j)) return; snd("ratchet"); queue = []; begin(j, true, 1.25, 0); RUN.tune = true; RUN.bad = 0; render(); }
 var playing = function(){ return HAND.now(RUN); }, shownGame = null;

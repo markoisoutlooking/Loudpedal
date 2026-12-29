@@ -86,12 +86,18 @@ $("dbgRepair").addEventListener("click", function(){
 });
 /* a bike by the road: pick what breaks, stop, and see it fixed */
 (function(){
-  var BREAK = { "Nail in the tire":function(){ BIKE_TROUBLE.nail(); }, "Torn tire":function(){ SMASH.blow("r", "worn", true); }, "Chain or belt off":function(){ BIKE_TROUBLE.drive("off"); }, "Chain or belt snapped":function(){ BIKE_TROUBLE.drive("snap"); }, "Flat battery":function(){ S.battery = 10.8; S.engineOn = false; refreshStartUI(); }, "Out of gas":function(){ S.fuel = 0; }, "Brakes gone":function(){ S.pads = 1; S.brakesOut = true; },
+  var BREAK = { "Nail in the tire":function(){ BIKE_TROUBLE.nail(); }, "Blown tire":function(){ SMASH.blow("r", "worn", true); }, "Chain or belt off":function(){ BIKE_TROUBLE.drive("off"); }, "Chain or belt snapped":function(){ BIKE_TROUBLE.drive("snap"); }, "Flat battery":function(){ S.battery = 10.8; S.engineOn = false; refreshStartUI(); }, "Out of gas":function(){ S.fuel = 0; }, "Brakes gone":function(){ S.pads = 1; S.brakesOut = true; },
     "Too hot":function(){ if (BIKE_TROUBLE.sport()) S.coolantLow = true; else { CARS.now().hot = 1; S.temp = 122; } }, "Fouled plugs":function(){ S.plugFoul = .8; }, "Low oil":function(){ S.oilLevel = .2; }, "Small fall":function(){ fell(1, "side", 10); }, "Bad fall":function(){ fell(2, "side", 20); }, "Bent fork":function(){ fell(3, "front", 34); } };
   function fell(n, where, dmg){ CARS.hit(where); S.damage = Math.min(98, S.damage + dmg); if (CARS.settle) CARS.settle(); CARS.now().fall = n; CARS.now().lie = 1; }
   var row = document.createElement("div"), sel = $("dbgCond").cloneNode(false), go = document.createElement("button"); row.className = $("dbgRepair").parentNode.className; sel.id = "dbgBreak"; sel.setAttribute("aria-label", "What breaks on the bike"); Object.keys(BREAK).forEach(function(k){ var o = document.createElement("option"); o.textContent = o.value = k; sel.appendChild(o); });
   go.className = "ui-btn"; go.id = "dbgBreakGo"; go.textContent = "Break the bike"; row.appendChild(sel); row.appendChild(go); $("dbgRepair").parentNode.after(row);
   go.addEventListener("click", function(){ if (!onBike()){ say("Take a bike out first."); return; } BREAK[sel.value](); closeDebug(); });
+})();
+/* a dead wheel on whatever you drive: bare, bent by miles on the road, or only flat */
+(function(){
+  var T = { "Front tire blown":["f", 0], "Rear tire blown":["r", 0], "Front rim bent":["f", .4], "Rear rim bent":["r", .4], "Front rim broken":["f", .95], "Slow leak at the back":["r", 0, 1] }, row = document.createElement("div"), sel = $("dbgCond").cloneNode(false), go = document.createElement("button"); row.className = $("dbgRepair").parentNode.className; sel.id = "dbgTire"; sel.setAttribute("aria-label", "What happens to a tire"); Object.keys(T).forEach(function(k){ var o = document.createElement("option"); o.textContent = o.value = k; sel.appendChild(o); });
+  go.className = "ui-btn"; go.id = "dbgTireGo"; go.textContent = "Break a tire"; row.appendChild(sel); row.appendChild(go); $("dbgBreak").parentNode.after(row);
+  go.addEventListener("click", function(){ var q = T[sel.value]; S.flatTire = false; S.softFlat = S.rimWear = 0; if (q[2]) SMASH.leak(q[0]); else if (SMASH.blow(q[0], "worn")) S.rimWear = q[1]; closeDebug(); });
 })();
 $("dbgGod").addEventListener("click", function(){
   DBG.god = !DBG.god;
