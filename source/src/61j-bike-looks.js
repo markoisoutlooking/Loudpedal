@@ -1,10 +1,11 @@
 /* ================================================================
-   WHAT THE MOTORCYCLES LOOK LIKE. 61i moves and turns them, this file
-   holds their shapes. All share the frame points and the engine place of
-   their kind (BIKES.BASE), so the engine swap and the springs fit each one.
-     sport    RACE the Kazeno RR   ENDURO the Kazeno Endurance   FIGHTER the Velloro Nuda
-     cruiser  BOBBER the Brannock Drifter   BAGGER the Brannock Longhaul   CHOPPER the Brannock Highbar
-     tall     the Rennholt Fernweg and the Nordhem Kvick, in 61j2: a sport frame that stands higher (up)
+   WHAT THE MOTORCYCLES SHARE. 61i moves and turns them, this file has
+   the tools they are drawn with: bends, dents, tears, leaks, a wheel that
+   hit something, a bare rim. The bikes are in 61j2 (Fernweg, Kvick), 61j3
+   (Kazeno RR, Kazeno Endurance, Velloro Nuda) and 61j4 (Brannock Drifter,
+   Longhaul, Highbar), and 61j1 has the small things on them. All share the
+   frame points and the engine place of their kind (BIKES.BASE), so the
+   engine swap and the springs fit each one.
    Each is drawn whole and hurt. D holds how badly the front, the side and
    the rear were hit (pack): 1 scraped, 2 badly bent, 3 a wreck.
    tag() names what a shape belongs to: far, arm, frame, engine, pipes,
