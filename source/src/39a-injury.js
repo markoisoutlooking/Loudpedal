@@ -81,7 +81,7 @@ var HARM = (() => {
   const level = q => 3 * Math.pow(q, .24);
 
   /* what the person wears and what the car has. o overrides, for tests */
-  function gear(o){ const b = BODIES[S.bodyIdx] || {}, bike = onBike(), y = b.year || 2005, wear = bike && (BIKES.of(b.style) || {}).dress;
+  function gear(o){ const b = BODIES[S.bodyIdx] || {}, bike = onBike() && !(o && o.foot), y = b.year || 2005, wear = bike && (BIKES.of(b.style) || {}).dress;
     return Object.assign({ bike, year:y, style:b.style, helmet:bike ? (wear === "superbike" || window.DRIVER && DRIVER.lid && DRIVER.lid("cruiser") === "full" ? "full" : "open") : "", suit:bike ? (wear === "superbike" ? "leathers" : "jacket") : "", belt:!bike && y >= 1964, airbag:!bike && y >= 1994, open:!bike && /roadster|cabrio/.test(b.style || ""), cage:!bike && !!S.rollCage, harness:!bike && !!S.harness, kg:effMass() }, o); }
   /* how much of the harm still gets through to each area */
   function shield(g, front){
@@ -116,6 +116,10 @@ var HARM = (() => {
         while (left > 9 && n < 3){ const u = Math.sqrt(left) * (n ? .33 : .36 + .05 * clamp((slide - 70) / 20, 0, 1)); add("kerb", u, .20, n % 2 ? { back:.9, head:.6, ["leg" + s]:.7, hips:.7, chest:.4 } : { ["foot" + s]:.8, ["leg" + s]:.9, hips:.8, chest:.8, head:.7, belly:.6, neck:.6, ["arm" + s]:.7 }, { t:free }); left = left * .5 - 2 * mu * G * 60; n++; } }
       const wear = slide * slide / 2 / G / 60 * (c.wet ? .55 : c.dirt ? .8 : 1) * (g.suit === "leathers" ? .16 : g.suit === "jacket" ? .55 : 1.4);      /* metres slid, against what the clothes stand */
       return { L, wear, end }; }
+    /* on foot, hit by a car (99x): the bumper takes the legs, the hood the hips, the windshield the head, and then comes the road. How often that
+       kills follows the counts of real accidents: one in ten at 23 mph, half at 42, three quarters at 50 */
+    if (c.kind === "foot"){ const big = c.what === "truck", far = clamp(v / 12, .3, 1.2); add(c.what || "car", v * .50, .16, { ["foot" + s]:.8, ["leg" + s]:1, ["leg" + o]:.5 }); add(c.what || "car", v * (big ? .82 : .66), big ? .13 : .17, { hips:.9, belly:.6, chest:big ? 1 : .55, ["arm" + s]:.6, back:.4 }); if (v > 6) add(c.what || "car", v * (big ? .80 : .70) , .16, { head:.8 * far, neck:.7, ["arm" + o]:.4, chest:.4 }); add("road", Math.hypot(up(clamp(.5 + v * .06, .5, 1.6)), v * .10), .055, { ["hand" + o]:.8, ["arm" + o]:.7, hips:.5, head:.5, back:.4 });
+      const run = v * .8, wear = run * run / 2 / G / 60 * 1.1; return { L, wear, end:null }; }
     const D = ride(g), dv = Math.max(0, c.dv === undefined ? v : c.dv), unb = !g.belt && !g.harness;
     if (c.kind === "roll"){ const n = clamp(c.turns || 1, 1, 4); add("wheel", v * .20, D * .6, { chest:.5, neck:.7, head:.5, armL:.5 }); for (let i = 0; i < n; i++) add("roof", (1.8 + v * .105 + v * v * .0006) * (g.cage ? .7 : 1), g.cage ? .07 : .055, { head:unb ? 1.5 : g.open && !g.cage ? 1.35 : .8, neck:g.open && !g.cage ? 1.4 : 1, back:g.open && !g.cage ? .7 : .4, armL:g.open ? 1.1 : .8, handL:g.open ? 1 : .7, chest:unb ? 1 : .3, hips:unb ? .8 : .2 }, { roof:1 }); if (dv > 1) add("wheel", dv, D, { chest:1, head:.8, neck:.8, belly:.6, legL:.6, legR:.6, footR:.5 }, { front:1 }); }
     else if (c.kind === "side"){ const w = dv * (c.seat ? 1 : .75); add("wheel", w, D * .42, { chest:.9, hips:1, armL:1, head:.8, neck:.7, belly:.7, legL:.7 }); }
@@ -130,7 +134,7 @@ var HARM = (() => {
 
   /* ---- the injuries, and what they come to ---- */
   function judge(c){
-    const g = gear(c.gear), seed = c.seed === undefined ? Math.random() * 1e4 : c.seed, B = blows(Object.assign({ seed }, c), g), best = {}, wide = c.flat ? 0 : 1, ease = soft() && !c.flat ? .6 : 1; let hard = 0;
+    const g = gear(c.kind === "foot" ? { foot:1, helmet:"", suit:"", belt:false, airbag:false, cage:false, harness:false } : c.gear), seed = c.seed === undefined ? Math.random() * 1e4 : c.seed, B = blows(Object.assign({ seed }, c), g), best = {}, wide = c.flat ? 0 : 1, ease = soft() && !c.flat ? .6 : 1; let hard = 0;
     B.L.forEach((b, i) => { const p = shield(g, b.front), q = harm(b); b.q = q; b.g = b.u * b.u / (2 * G * b.d); const day = vary(seed, 50 + i, .30 * wide); hard = Math.max(hard, q);
       for (const a in b.w){ const k = kindOf(a), weak = me.inj.reduce((m, j) => j.a === a && !c.flat ? Math.max(m, 1 + .12 * j.lv) : m, 1), x = level(q * day * b.w[a] * p[k] * vary(seed, i * 20 + a.length * 3 + a.charCodeAt(0) + a.charCodeAt(a.length - 1), .75 * wide) / TOL[k]) * ease * weak;
         if (!best[a] || x > best[a].x) best[a] = { a, x, at:b.at, t:b.t || 0 }; } });

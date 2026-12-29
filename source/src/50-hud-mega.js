@@ -1546,6 +1546,7 @@ function megaPhysics(dt){
   }
   if ((!ctxLabel || /barn/.test(ctxLabel)) && GAS.near() && S.fuel < 99){ ctxLabel = eng().electric ? "Pull in to charge" : "Pull in for gas"; ctxFn = GAS.pullIn; }
   if (!ctxLabel && window.OUT){ const q = OUT.near(); if (q){ ctxLabel = "Pull in to " + q.say; ctxFn = () => OUT.enter(q.id); } }
+  if (!ctxLabel && window.ONFOOT){ const q = ONFOOT.near(); if (q){ ctxLabel = q.say; ctxFn = ONFOOT.out; } }
   S.contextLabel = ctxLabel; S.contextAction = ctxFn;
   /* fire spraying (hold) */
   if (S.mode === "fire" && S.spraying && Math.abs(S.distance-S.incidentDist) < 40 && stopped && S.sprayLeft > 0){

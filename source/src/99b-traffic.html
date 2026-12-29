@@ -17,7 +17,7 @@ var AB = Math.abs, MX = Math.max, MN = Math.min, R = Math.random, API = { said:n
 var EV = []; API.on = function(f){ EV.push(f); }; function ev(k, c){ for (var i = 0; i < EV.length; i++) try{ EV[i](k, c); }catch(e){ if (!API.err){ API.err = e; console.error(e); } } }
 var od = function(b){ return b.me ? S.distance : b.o.dist; }, ol = function(b){ return b.me ? S.lat : b.o.lat || 0; }, ov = function(b){ return b.me ? S.speed : b.o.speed || 0; };
 function look(){
-  OBS = SOLID.bodies().slice(); var b = BODIES[S.bodyIdx] || {}, i, o; YOU.hl = (b.len || 4.6) / 2; YOU.hw = (b.w || 1) * .205; OBS.push(YOU);
+  OBS = SOLID.bodies().slice(); var b = BODIES[S.bodyIdx] || {}, i, o; YOU.hl = (b.len || 4.6) / 2; YOU.hw = (b.w || 1) * .205; if (window.ONFOOT && ONFOOT.on){ YOU.hl = .3; YOU.hw = .1; if (o = ONFOOT.seen()) OBS.push(o); } else OBS.push(YOU);      /* on foot you are a person on the road, and your car a thing that stands there */
   for (i = 0; i < S.things.length; i++){ o = S.things[i]; if (o.gone || o.hit || !o.solid && !o.warn || o.kind === "block" || o.kind === "broken" || o.kind === "oil" || AB(o.lat) > 1.5) continue; OBS.push({ k:"thing", o:o, hl:(o.len || 1) / 2, hw:MN(.24, (o.w || .2) * .5) }); }
   for (i = 0; i < S.peds.length; i++){ o = S.peds[i]; if (o.state === "cross" && AB(o.lat) < 1.1) OBS.push({ k:"ped", o:o, hl:.5, hw:.10 }); }
   if (window.STUFF) STUFF.obstacles(OBS);
@@ -60,7 +60,7 @@ API.step = function(dt, me){
   for (i = 0; i < T.length; i++) if (T[i].dist > S.distance - 32) front++;
   S.trafficTimer -= dt; if (front < want && S.trafficTimer <= 0){ spawnTraffic(); S.trafficTimer = (S.mode === "rushhour" ? .55 : 1.15) * (want > 10 ? .4 : 1); }
   /* life behind you too: when you are slow, cars come up from behind */
-  spawnBack -= dt; if (spawnBack <= 0){ spawnBack = 2.5 + R() * 3; if (want > 2 && me < 11 && T.length < want + 4 && S.distance > 130 && !S.help && !S.pull){ var n0 = T.length; spawnTraffic(-92 - R() * 14); if (T.length > n0){ c = T[T.length - 1]; if (!room2(c)) T.pop(); else c.speed = MN(c.cruise, 13); } } }
+  spawnBack -= dt; if (spawnBack <= 0){ spawnBack = 2.5 + R() * 3; if (want > 2 && me < 11 && T.length < want + 4 && S.distance > 130 && !S.help && (!S.pull || window.ONFOOT && ONFOOT.on)){ var n0 = T.length; spawnTraffic(-92 - R() * 14); if (T.length > n0){ c = T[T.length - 1]; if (!room2(c)) T.pop(); else c.speed = MN(c.cruise, 13); } } }
   if (thinkNow) look();
   for (i = T.length - 1; i >= 0; i--){
     c = T[i]; var P = TRAFFIC_PERS[c.pers] || TRAFFIC_PERS.normal; c.wheelSpin += c.speed * dt / .33; c.honkCooldown -= dt; c.hitCooldown = 1; c.changeTimer -= dt; c.changeCooldown = MX(0, (c.changeCooldown || 0) - dt); c._loc = city; if (!c._sb) SOLID.bodies(); var rel = c.dist - S.distance;
