@@ -96,7 +96,7 @@ API.step = function(dt, me){
     if (rel < (me < 9 ? -120 : -45) || rel > 340 || S.chase && S.lastBlockAt && AB(c.dist - S.lastBlockAt) < 30 && rel > 60){ T.splice(i, 1); continue; }
     /* you are in the way */
     var bg = S.distance - c.dist - YOU.hl - c._sb.hl; if (AB(S.lat - c.lat) < .42 && bg > 0 && bg < 11 && S.speed < 2.5 && c.speed < 2 && !c.atRed && !S.help && !hurt){ c.queue = (c.queue || 0) + dt; if (c.queue > 3.5 && c.honkCooldown <= 0){ c.honkCooldown = 6 + R() * 6; if (typeof honk === "function") honk(.5, truck); ev("block", c); } } else { if (c.honkCooldown <= 0 && bg > 1 && bg < 9 && AB(S.lat - c.lat) < .5 && S.speed < c.speed - 3 && S.speed > 2){ c.honkCooldown = 6 + R() * 5; if (typeof honk === "function") honk(.5, truck); ev("cut", c); } c.queue = 0; }
-    if (!c.passed && rel < -(c.len / 2 + 2)){ c.passed = true; var lg = AB(c.lat - S.lat); if (!c.hit && lg > .43 && lg < .98 && me > c.speed + 5){ S.nearMiss++; S.score += 150; if (typeof earnMoney === "function") earnMoney(45, "near miss"); if (S.mode !== "weave" || me * 2.237 < 80) say("Near miss! +150 · +" + fmtMoney(payOf(45))); } } }
+    if (!c.passed && rel < -(c.len / 2 + 2)){ c.passed = true; var lg = AB(c.lat - S.lat); if (!c.hit && lg > .43 && lg < .98 && me > c.speed + 5){ S.nearMiss++; S.score += 150; if (typeof earnMoney === "function") earnMoney(15, "near miss"); if (S.mode !== "weave" || me * 2.237 < 80) say("Near miss! +150 · +" + fmtMoney(payOf(15))); } } }
 };
 function room2(c){ for (var i = 0; i < S.traffic.length; i++){ var o = S.traffic[i]; if (o !== c && AB(o.lat - c.lat) < .4 && AB(o.dist - c.dist) < 16) return false; } return true; }
 /* racers do not drive into each other or into you: they go round, or lift */

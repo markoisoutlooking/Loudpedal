@@ -2,12 +2,11 @@
    ROAD LIFE: wanted stars that react to what you do, and more events
    S.heat     0 to 1, how close you are to the first star
    crime()    anything illegal; adds heat, or stars during a chase
-   S.movers   cars with a story: ambulance, getaway car
-   S.sky      things in the air: supply plane, fireworks, wind
-   S.dare     a short challenge with a goal and a clock
+   S.movers   cars with a story: the ambulance
+   S.sky      things in the air: fireworks, wind
    36 runs the chase and the event list; this adds to both.
    ================================================================ */
-Object.assign(S, { heat:0, heatHold:0, starsOn:true, crimeWhy:"", crimeAt:-99, movers:[], sky:[], dare:null, badgeT:30, seenCrash:0, starTold:0, lawEye:0 });
+Object.assign(S, { heat:0, heatHold:0, starsOn:true, crimeWhy:"", crimeAt:-99, movers:[], sky:[], seenCrash:0, starTold:0, calmT:0, wantedWas:9, lawEye:0 });
 /* sounds by name; silent until the sound set with them is in the game */
 const roadSfx = (n, o) => { if (window.sfx && !S.uiPaused) sfx(n, o); };
 const lawModes = () => S.starsOn && !S.career_run && STREET_MODES.includes(S.mode);
@@ -52,11 +51,17 @@ function lawStep(dt){
   if (S.chase){
     S.heat = 0; const n = Math.max(1, Math.ceil(S.wanted - 0.001));
     if (n > S.starTold){ if (S.starTold && STAR_CALL[n]) say("Dispatch: " + STAR_CALL[n], true); S.starTold = n; }
-    /* a badge on the road takes a star away, if you can reach it */
-    if (!S.career_run && S.wanted > 1.4){ S.badgeT -= dt; if (S.badgeT <= 0){ S.badgeT = rnd(34, 50); addThing({ kind:"badge", dist:S.distance + Math.max(190, S.speed * 6), lat:pickOf(lanesForMode()), len:1.4, w:0.34, solid:false, onHit(t){ t.gone = true; if (!S.chase) return; S.wanted = Math.max(0.55, S.wanted - 1); S.starTold = Math.ceil(S.wanted - 0.001); if (typeof chirp === "function") chirp(2); say("One star gone! They lost your plate."); } }); } }
+    /* drive clean and the stars go down: no new trouble for a while and one car is called off, on the street the last one too */
+    if (S.wanted > S.wantedWas + 0.05) S.calmT = 0; S.wantedWas = S.wanted;
+    if (!S.career_run && (S.wanted > 1.4 || S.mode !== "police") && (S.calmT += dt) > 22){
+      S.calmT = 0; if (S.wanted <= 1.4) return chaseEnd("escaped");
+      S.wantedWas = S.wanted = Math.max(0.55, S.wanted - 1); S.starTold = Math.ceil(S.wanted - 0.001); S.backupT = Math.max(S.backupT, 9);
+      const far = S.cops.filter(c => !c.wreck && !c.quit).sort((a, b) => Math.abs(b.dist - S.distance) - Math.abs(a.dist - S.distance)); if (far.length > 1) far[0].quit = true;
+      say("Dispatch: Too risky. One car, back off.", true);
+    }
     return;
   }
-  S.starTold = 0; S.badgeT = Math.min(S.badgeT, 26);
+  S.starTold = 0; S.calmT = 0; S.wantedWas = 9;
   if (!lawModes()){ S.heat = 0; return; }
   /* speeding only matters when a patrol car can see it */
   const limit = speedLimit();      /* they let a little go by */
@@ -67,7 +72,7 @@ function lawStep(dt){
 
 /* ---------------- cars with a story ---------------- */
 function moverStep(m, dt){
-  const rel = m.dist - S.distance; m.t = (m.t || 0) + dt; m.cd = Math.max(0, (m.cd || 0) - dt);
+  const rel = m.dist - S.distance; m.t = (m.t || 0) + dt;
   const free = l => laneFree(l, m.dist - 6, m.dist + 12 + m.speed * 0.8);
   const go = l => { if (l !== undefined) m.to = l; };
   if (m.to !== undefined){ const d = clamp((m.to - m.lat) * 4, -1.2, 1.2); m.lat += d * dt; m.yaw += (d * 0.24 - m.yaw) * (1 - Math.exp(-dt / 0.1)); if (Math.abs(m.to - m.lat) < 0.02) m.to = undefined; } else m.yaw = (m.yaw || 0) * Math.exp(-dt * 8);
@@ -79,29 +84,9 @@ function moverStep(m, dt){
     if (rel > 7 && !m.done){ m.done = 1; payEvent(250, "Thanks for making room!"); }
     if (!free(m.lat) && m.to === undefined && rel > -6) go(side());
     if (rel > 260 || m.t > 40) m.out = true;
-  } else if (m.kind === "getaway"){
-    if (m.wreck){ v = 0; m.yaw += (m.speed > 1 ? 2.2 : 0) * dt * m.spin; m.speed = Math.max(0, m.speed - 10 * dt); }
-    else {
-      v = rel < 26 ? S.speed + 3 : rel > 90 ? S.speed * 0.8 : S.speed * 0.94 + 1; v = clamp(v, 14, m.top);
-      m.cash = (m.cash || 0) - dt; if (m.cash <= 0 && rel > 8 && rel < 200){ m.cash = 1.1; addThing({ kind:"cash", dist:m.dist - 3, lat:m.lat, len:0.8, w:0.34, solid:false }); }
-      if (m.to === undefined && (!free(m.lat) || rel < 14 && rel > 0 && Math.abs(S.lat - m.lat) < 0.4 && Math.random() < dt * 0.9)) go(lanes.filter(l => free(l) && Math.abs(l - m.lat) > 0.3)[Math.random() * 2 | 0] ?? side());
-      if (m.cd <= 0 && Math.abs(rel) < (heroLenNow() + 4.6) / 2 + (window.SOLID ? 0.12 : 0) && Math.abs(S.lat - m.lat) < (window.SOLID ? 0.46 : 0.42) && !S.airborne){
-        m.cd = 0.9; m.hits--; m.speed += 4; S.speed *= 0.93; S.shake = Math.max(S.shake, 0.5); S.damage = Math.min(100, S.damage + 2); audioClunk(1.3);
-        if (m.hits <= 0){ m.wreck = true; m.spin = Math.random() < 0.5 ? -1 : 1; m.won = 1; S.heat = 0; payEvent(1500, "Robbers stopped!"); } else say("Good hit! " + m.hits + " more to stop them.");
-      }
-      if (m.t > 55 || rel > 300 || rel < -70){ m.out = true; say("The robbers got away."); }
-    }
-    if (m.wreck && rel < -40) m.out = true;
   }
-  if (!m.wreck) m.speed = Math.max(0, m.speed + clamp((v - m.speed) * 1.8, -9, 7) * dt);
+  m.speed = Math.max(0, m.speed + clamp((v - m.speed) * 1.8, -9, 7) * dt);
   m.dist += m.speed * dt;
-}
-/* ---------------- dares: a goal and a clock ---------------- */
-function startDare(d){ S.dare = Object.assign({ t:0, n:0 }, d); S.evt.dare = true; say(d.say, true); }
-function dareStep(dt){
-  const d = S.dare; if (!d) return; d.t += dt; d.n = d.now(d, dt);
-  if (d.n >= 1){ S.dare = null; roadSfx("win"); payEvent(d.pay, "Dare done!"); endEvent(); }
-  else if (d.fail && d.fail(d) || d.t > d.time){ S.dare = null; roadSfx("no"); say("Dare lost. Next time."); endEvent(); }
 }
 /* ---------------- the new events ---------------- */
 const isNight = () => typeof PXL !== "undefined" && PXL.n > 0.45;
@@ -121,25 +106,15 @@ ROAD_EVENTS.push(
       onHit(t){ t.hit = true; t.vx = S.speed * 0.9; t.vy = 9; S.speed *= 0.93; S.damage = Math.min(100, S.damage + 3); S.shake = 0.5; audioClunk(1.0); say("Bonk! There goes the wheel."); } }); say("Is that a wheel? Loose wheel ahead!"); } },
   { kind:"tumble", w:3, need:() => S.mode === "desert", start(at){ for (let i = 0; i < 7; i++) addThing({ kind:"tumble", dist:at + rnd(-30, 60), lat:-1.6 - i * 0.6, len:1, w:0.22, solid:false, go:rnd(0.5, 0.9), phase:Math.random() * 6, size:rnd(0.7, 1.2), onHit(t){ t.gone = true; t.burst = 1; roadBurst(t, "#b08a4c", 12); say("Tumbleweed! All over the grille."); } }); say("Strong wind. Tumbleweeds rolling."); } },
   { kind:"ambulance", w:3, need:() => S.speed > 10 && !["mountain","freeroam"].includes(S.mode), start(){ S.movers.push({ kind:"ambulance", dist:S.distance - 95, lat:lanesForMode().reduce((a, b) => Math.abs(a - S.lat) < Math.abs(b - S.lat) ? a : b), speed:Math.max(24, S.speed + 9), len:5.15, yaw:0, siren:1, phase:Math.random() * 9 }); say("Ambulance behind you! Change lane.", true); }, step(){ if (!S.movers.some(m => m.kind === "ambulance")) endEvent(); } },
-  { kind:"getaway", w:2, need:() => S.speed > 14, start(){ const l = lanesForMode().filter(x => laneFree(x, S.distance + 40, S.distance + 90)); S.movers.push({ kind:"getaway", dist:S.distance + 62, lat:l.length ? pickOf(l) : 0, speed:S.speed + 2, top:clamp((peakStats(eng()).pp || 200) / 6.6, 28, 55), len:4.7, yaw:0, hits:3, style:pickOf(["van","sedan","muscle"]), phase:Math.random() * 9 }); roadSfx("bank_alarm"); say("Bank robbers! Bump them 3 times to stop them.", true); }, step(){ if (!S.movers.some(m => m.kind === "getaway" && !m.won)) endEvent(); } },
-  { kind:"supply", w:3, start(at){ S.sky.push({ kind:"plane", t:0 }); roadSfx("plane", { delay:2.2 });   /* loudest as it crosses the middle of the screen */
-      const l = pickOf(lanesForMode()), gift = S.fuel < 45 ? "fuel" : S.damage > 12 ? "fix" : pickOf(["money","fix","fuel"]);
-      addThing({ kind:"supply", gift, dist:at + 60, lat:l, len:1.6, w:0.42, solid:false, drop:1, phase:Math.random() * 6, onHit(t){ if (t.y > 1.3) return; t.gone = true; roadBurst(t, "#ffd21f", 14); if (typeof chirp === "function") chirp(2);
-        if (gift === "fuel"){ S.fuel = Math.min(100, S.fuel + 35); say("Fuel drop! Tank topped up."); } else if (gift === "fix"){ S.damage = Math.max(0, S.damage - 25); say("Repair kit! Damage down to " + Math.round(S.damage) + "%."); } else payEvent(500, "Supply crate!"); } });
-      say("Supply drop! Catch the crate."); } },
-  { kind:"fireworks", w:2, need:isNight, start(){ S.sky.push({ kind:"fireworks", t:0, next:0, pops:[] }); S.evt.until = S.time + 14; say("Fireworks tonight! Eyes on the road."); }, step(){ if (S.time > S.evt.until) endEvent(); } },
-  { kind:"gust", w:2, need:() => ["highway","coast","desert","mountain"].includes(S.mode), start(){ S.evt.dir = sideRand(); S.evt.until = S.time + 7; S.sky.push({ kind:"wind", t:0, life:7, dir:S.evt.dir }); roadSfx("whoosh"); say("Strong side wind! Hold it straight."); }, step(){ const e = S.evt; if (S.speed > 8) S.latVel += e.dir * 0.75 * Math.max(0, Math.sin(S.time * 2.1)) / 120; if (S.time > e.until) endEvent(); } },
-  { kind:"dareSpeed", w:2, need:() => S.speed > 12, start(){ const top = clamp((peakStats(eng()).pp || 200) / 6.6, 30, 58), goal = Math.min(top, Math.max(24, S.speed * 1.35)), step = 5, show = Math.ceil(mphOf(goal) / step) * step, v = show / (S.units === "mph" ? 2.237 : 3.6);
-      startDare({ name:"Hit " + show + " " + unitOf(), time:20, pay:400, from:S.speed, now:d => S.speed >= v - 0.1 ? 1 : clamp((S.speed - d.from) / Math.max(1, v - d.from), 0, 0.99), say:"Dare: hit " + show + " " + unitOf() + " in 20 seconds!" }); }, step(){} },
-  { kind:"dareClean", w:2, need:() => S.speed > 12, start(){ const c0 = S.crashes; startDare({ name:"No scratches", time:60, pay:350, d0:S.distance, now:d => clamp((S.distance - d.d0) / 900, 0, 1), fail:() => S.crashes > c0, say:"Dare: 900 m without a scratch!" }); }, step(){} },
-  { kind:"dareNear", w:2, need:() => S.speed > 12, start(){ const n0 = S.nearMiss; startDare({ name:"3 near misses", time:40, pay:600, now:() => clamp((S.nearMiss - n0) / 3, 0, 1), say:"Dare: 3 near misses in 40 seconds!" }); }, step(){} }
+  { kind:"fireworks", w:2, need:() => isNight() && ["highway","coast","desert","mountain"].includes(S.mode),   /* where you see the sky */ start(){ S.sky.push({ kind:"fireworks", t:0, next:0, pops:[] }); S.evt.until = S.time + 14; say("Fireworks tonight! Eyes on the road."); }, step(){ if (S.time > S.evt.until) endEvent(); } },
+  { kind:"gust", w:2, need:() => ["highway","coast","desert","mountain"].includes(S.mode), start(){ S.evt.dir = sideRand(); S.evt.until = S.time + 7; S.sky.push({ kind:"wind", t:0, life:7, dir:S.evt.dir }); roadSfx("whoosh"); say("Strong side wind! Hold it straight."); }, step(){ const e = S.evt; if (S.speed > 8) S.latVel += e.dir * 0.75 * Math.max(0, Math.sin(S.time * 2.1)) / 120; if (S.time > e.until) endEvent(); } }
 );
-/* little bits thrown up where something was hit or collected */
+/* little bits thrown up where something was hit */
 function roadBurst(t, col, n){ S.bits = S.bits || []; for (let i = 0; i < n; i++) S.bits.push({ dist:t.dist, lat:t.lat, y:0.5 + Math.random() * 0.6, vx:S.speed * 0.8 + rnd(-4, 5), vy:rnd(2, 6), t:0, life:rnd(0.4, 0.9), col }); }
 
 const eventsCore = eventsStep;
 eventsStep = function(dt){
-  eventsCore(dt); lawStep(dt); dareStep(dt);
+  eventsCore(dt); lawStep(dt);
   for (const t of S.things){
     const rel = t.dist - S.distance; t.age = (t.age || 0) + dt; if (t.hit) continue;
     if (t.go && rel < (t.kind === "duck" ? 95 : t.kind === "tumble" ? 160 : 60 + S.speed * 0.9)) t.lat += t.go * (t.honked ? 2 : 1) * dt, t.on = true;
@@ -147,13 +122,12 @@ eventsStep = function(dt){
     if (t.fly) t.y = (t.y || 0) + 2.6 * dt;
     if (t.roll && rel < 90 + S.speed * 2.2){ t.on = true; if (t.lat < t.rest){ t.lat += t.roll * dt; t.y = Math.abs(Math.sin(t.age * 5 + t.phase)) * 0.9 * clamp((t.rest - t.lat), 0.1, 1); t.spin = (t.spin || 0) + dt * 6; if (t.lat > -1.1 && !t.thud){ t.thud = 1; if (Math.abs(rel) < 90) audioClunk(0.7); } } else t.y = 0; }
     if (t.mv && rel < 200){ t.dist += t.mv * dt; t.y = Math.abs(Math.sin(t.age * 4)) * 0.8; t.lat += Math.sin(t.age * 1.3 + t.wob) * 0.25 * dt; }
-    if (t.drop){ t.y = Math.max(0, (rel > 20 ? clamp((rel - 45) / Math.max(12, S.speed) * 3.2, 0, 9) : 0)); }
   }
   for (let i = S.movers.length - 1; i >= 0; i--){ moverStep(S.movers[i], dt); if (S.movers[i].out) S.movers.splice(i, 1); }
   for (let i = S.sky.length - 1; i >= 0; i--){ const k = S.sky[i]; k.t += dt; if (k.t > (k.life || 15)) S.sky.splice(i, 1); }
   if (S.bits) for (let i = S.bits.length - 1; i >= 0; i--){ const b = S.bits[i]; b.t += dt; b.dist += b.vx * dt; b.y = Math.max(0, b.y + b.vy * dt); b.vy -= 14 * dt; if (b.t > b.life) S.bits.splice(i, 1); }
 };
 const endEventCore = endEvent;
-endEvent = function(){ endEventCore(); S.dare = null; if (S.evtT > 22) S.evtT = rnd(14, 28); };
+endEvent = function(){ endEventCore(); if (S.evtT > 22) S.evtT = rnd(14, 28); };
 const resetLifeCore = resetRoadLife;
-resetRoadLife = function(){ resetLifeCore(); S.movers = []; S.sky = []; S.bits = []; S.dare = null; S.heat = 0; S.heatHold = 0; S.starTold = 0; S.seenCrash = S.crashes || 0; S.badgeT = 30; S.evtT = rnd(12, 20); };
+resetRoadLife = function(){ resetLifeCore(); S.movers = []; S.sky = []; S.bits = []; S.heat = 0; S.heatHold = 0; S.starTold = 0; S.seenCrash = S.crashes || 0; S.evtT = rnd(12, 20); };

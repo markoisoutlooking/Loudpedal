@@ -337,7 +337,7 @@ function physics(dt){
     const r = rec();
     if (!r.drift || S.driftChain > r.drift) r.drift = Math.round(S.driftChain);
     if (S.driftChain > 250){ say("Drift chain " + Math.round(S.driftChain) + " pts banked.");
-      if (typeof earnMoney === "function") earnMoney(Math.round(S.driftChain/9), "drift"); }
+      if (typeof earnMoney === "function") earnMoney(Math.round(S.driftChain/12), "drift"); }
     S.driftChain = 0;
   }
 
@@ -356,8 +356,7 @@ function physics(dt){
   const strain = 0.12 + 0.88*clamp((S.rpm / E.redline - 0.2) / 0.6, 0, 1);      /* idling to cool down does little harm */
   if (S.temp > 110 && S.temp <= 118 && S.engineOn && !E.electric) S.engDmg = Math.min(100, S.engDmg + dt*(S.temp - 110)*0.09*strain);      /* running hot wears it for good */
   if (S.temp > 118 && S.engineOn){
-    S.engDmg = Math.min(100, S.engDmg + dt*(0.8 + (S.temp - 118)*0.30)*strain);
-    if (Math.random() < dt*0.5) say("Overheating is damaging the engine — back off!");
+    S.engDmg = Math.min(100, S.engDmg + dt*(0.8 + (S.temp - 118)*0.30)*strain);      /* "Check engine: OVERHEATING" has told it once */
   }
   /* rubber warms from rolling, from every bit of cornering and braking it has to hold, and most of all from sliding; wet roads cool it */
   const airNow = typeof engineAmbient === "function" ? engineAmbient() : 20, work = clamp(Math.hypot(S._accelSm || 0, S.latAccel || 0) / 9.81, 0, 1.3) * clamp(speedAbs / 12, 0, 1);
@@ -377,6 +376,9 @@ function physics(dt){
   if (S.runStart === null && S.speed > 0.8 && S.prevSpeedExt <= 0.8){
     S.runStart = S.time; S.runStartDist = S.distance; S.quarterDone = false;
   }
+  /* only a real run counts: from a standstill and flat out. The strips and career events have a clock of their own */
+  S.runLift = S.throttle < 0.5 || S.brake > 0.15 ? (S.runLift || 0) + dt : 0;
+  if (S.runLift > 1 || S.mode === "drag" || S.career_run) S.runStart = null;
   if (S.runStart !== null && !S.quarterDone && S.mode !== "pinkslip" && S.distance - S.runStartDist >= 402.3){
     S.quarterDone = true;
     const et = S.time - S.runStart, r = rec();
@@ -577,8 +579,8 @@ function physics(dt){
       const latGap = Math.abs(c.lat - S.lat);
       if (!c.hit && latGap > 0.47 && latGap < 0.98 && speedAbs > c.speed + 5){
         S.nearMiss++; S.score += 150;
-        if (typeof earnMoney === "function") earnMoney(45, "near miss");
-        if (S.mode !== "weave" || speedAbs*2.237 < 80) say("Near miss! +150 · +" + fmtMoney(payOf(45))); }
+        if (typeof earnMoney === "function") earnMoney(15, "near miss");
+        if (S.mode !== "weave" || speedAbs*2.237 < 80) say("Near miss! +150 · +" + fmtMoney(payOf(15))); }
     }
     /* fair collision: real overlap of two car rectangles, using the
        hero car's actual length; the lateral box is a touch forgiving
@@ -650,7 +652,7 @@ function physics(dt){
   if (S.hydro > 0) S.hydro -= dt;
 
   /* a car that is bent right through still moves, but the wheels rub and it only crawls: repair it, or get help on the spot (58) */
-  if (S.damage >= 99.5 && !S.career_run && !DBG.god && speedAbs > 1){
+  if (S.damage >= 99.5 && !S.career_run && !DBG.god && speedAbs > 1 && !S.wreck && S.trainAt !== S.bodyIdx + 1){
     if (speedAbs > 9) S.speed -= Math.sign(S.speed) * dt * clamp((speedAbs - 9) * 1.5, 0, 9);
     if (Math.random() < dt * 14 && typeof railSpark === "function") railSpark(1);
     if (!(S.time - (S._bentAt ?? -99) < 45 && S.time >= S._bentAt)){ S._bentAt = S.time; say("The bodywork is rubbing on the wheels. Stop and call for help, or go to the garage.", true); }
@@ -665,7 +667,7 @@ function physics(dt){
     const nl = nextCityLight(S.distance);
     const gap = nl.dist - 12 - S.distance;
     if (gap > 78 && gap < 102 && S._cityAnnIdx !== nl.idx){
-      S._cityAnnIdx = nl.idx;
+      S._cityAnnIdx = nl.idx; if (nl.state === 0) S._cityRedIdx = nl.idx;      /* said once; again only when the light changes */
       say("Intersection ahead — light is " +
         (nl.state === 2 ? "green." : nl.state === 1 ? "amber." : "red, get ready to brake."));
     }
@@ -693,7 +695,7 @@ function physics(dt){
       const pts = Math.round(pkg * 6 + Math.max(0, 240 - S.deliveryTime * 2));
       S.score += pts;
       /* career events pay through their stars, so no second payment there */
-      const pay = S.career_run ? 0 : Math.round(pkg * 2.6 + Math.max(0, 150 - S.deliveryTime));
+      const pay = S.career_run ? 0 : Math.round(pkg * 2 + Math.max(0, 100 - S.deliveryTime));
       if (pay) earnMoney(pay, "delivery");
       say("Delivered in " + S.deliveryTime.toFixed(1) + " s · package " + Math.round(pkg) + "% · +" + pts + " pts" +
         (pay ? " · +" + fmtMoney(payOf(pay)) : "") + ". Reset for another run.", true);
@@ -729,8 +731,8 @@ function physics(dt){
       if (!clean && flips > 0.18){ S.damage = Math.min(100, S.damage + 14); say("Bad landing! Damage " + Math.round(S.damage) + "%."); }
       else { say((flips >= 0.85 ? "FLIP landed! " : "Landed! ") + "+" + pts + " · air " + (S.airTime||0).toFixed(1) + " s");
         if (typeof earnMoney === "function") earnMoney(Math.round(pts/4), "stunt"); }
-      if (S.bridgeJump){ S.bridgeJump = false; earnMoney(450, "drawbridge");
-        say("Drawbridge cleared! +" + fmtMoney(payOf(450) + (clean || flips <= 0.18 ? payOf(Math.round(pts / 4)) : 0)), true); }
+      if (S.bridgeJump){ S.bridgeJump = false; earnMoney(200, "drawbridge");
+        say("Drawbridge cleared! +" + fmtMoney(payOf(200) + (clean || flips <= 0.18 ? payOf(Math.round(pts / 4)) : 0)), true); }
       { const f = onBike() && !S.wreck && !DBG.god && FALLS.landed(speedAbs, flips, clean); if (f){ FALLS.start(f); SMASH.down(f.v); } }      /* two wheels forgive less: 39b */
       S.flip = 0; S.flipVel = 0; S.airTime = 0;
     }
