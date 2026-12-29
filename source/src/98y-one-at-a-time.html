@@ -1,6 +1,8 @@
 <style>
 body.msg-top .stage .stage-msg.stage-msg,body.msg-top.rot .stage .stage-msg.stage-msg{ top:calc(7px + var(--st,0px)) !important; } body.msg-top .stage .objective{ opacity:0 !important; } #rcBtn,.context-btn{ transition:margin-top .2s; }
 body.msg-busy #phoneX.on{ translate:calc(100% + 24px) 0 !important; opacity:0 !important; } .stage-msg .bx{ overflow-wrap:anywhere; }
+/* under the guide (99v3) a message has nowhere to move up to: the action button waits until it has been read */
+body.nav-on.cd-on #contextBtn{ transition:opacity .16s; } body.nav-on.cd-on.msg-top #contextBtn{ opacity:0 !important; pointer-events:none !important; }
 /* one banner over the road at a time: what is about to hit you, then a message, then the Pull over sign, then the small notes on the left. The rest waits and comes back (busy() below) */
 #rcBtn,#realChip{ transition:opacity .16s, margin-top .2s; } body.one-warn #stageMsg:not(.msg-first){ opacity:0 !important; } body.one-warn #rcBtn,body.one-msg #rcBtn{ opacity:0 !important; pointer-events:none; }
 body.one-warn #realChip,body.one-msg #realChip,body.one-rc #realChip{ opacity:0 !important; } body.one-warn #phoneX.on{ translate:calc(100% + 24px) 0 !important; opacity:0 !important; }

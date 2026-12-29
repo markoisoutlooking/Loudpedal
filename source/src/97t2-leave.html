@@ -41,7 +41,7 @@ $("lvStay").addEventListener("click", stay); window.addEventListener("keydown", 
 [["MY_GARAGE", "garage"], ["GARAGE", "garage"], ["CAR_CHECK", "check"], ["WORKSHOP", "shop"], ["PARTS_STORE", "store"], ["DEALER", "dealer"], ["AUCTION", "auction"], ["CREWS", "crews"], ["MY_SHOP", "mine"]].forEach(function(q){ var o = window[q[0]], f = o && o.open; if (!f) return; o.open = function(){ var a = arguments; if (pass || !onRoad()) return f.apply(o, a); ask(q[1], function(){ f.apply(o, a); }); }; });
 window.addEventListener("click", function(e){
   if (pass || !e.target.closest || !onRoad()) return; var b = e.target.closest("#pGarage,#uiPauseGarage,#uiPauseCustom,#pHome,#uiPauseHome,#pCheck,[data-place]"), k, name; if (!b) return;
-  if (b.dataset.place){ k = b.dataset.place; if (k === S.mode || ![].some.call($("modeSelect").options, function(o){ return o.value === k; })) return; name = (b.querySelector("b") || b).textContent.trim(); e.stopImmediatePropagation(); e.preventDefault(); return ask("place", function(){ b.click(); if ($("uiModes").classList.contains("open")) $("mPlaceGo").click(); }, name); }
+  if (b.dataset.place){ k = b.dataset.place; if (k === S.mode || ![].some.call($("modeSelect").options, function(o){ return o.value === k; })) return; name = (b.querySelector("b") || b).textContent.trim(); e.stopImmediatePropagation(); e.preventDefault(); return ask("place", function(){ TRAVEL.wrap(function(){ b.click(); if ($("uiModes").classList.contains("open")) $("mPlaceGo").click(); }); }, name); }
   e.stopImmediatePropagation(); e.preventDefault(); ask(/Home/.test(b.id) ? "home" : b.id === "pCheck" ? "check" : "garage", function(){ b.click(); });
 }, true);
 
