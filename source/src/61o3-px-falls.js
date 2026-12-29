@@ -36,6 +36,7 @@ const FALLPX = (() => {
 
   /* ---- the rider: the loose body of 39a1, drawn round (61h3). side: only the arm and leg behind the bike, or all but those ---- */
   function rider(c, cx, gy, L, w, e, side){
+    if (w.ghost) return NIL();      /* 98u1d paints them itself */
     const m = w.man, D = PX.fine || 1, k = L / BIKES.of(w.style).len, tz = e.lanePx / F.U / e.ppm, bx = S.distance - w.x0, hx = F.mid(m), z0 = (S.lat || 0) * F.U, gy2 = gy + (e.ground ? e.ground(w.x0 + hx) - e.ground(S.distance) : 0);
     if (side >= 0){ c.save(); for (const [i, r] of [[F.B.PL, .30], [F.B.CH, .30], [F.B.HD, .20], [F.B.KL, .20], [F.B.KR, .20], [F.B.AL, .16], [F.B.AR, .16], [F.B.WR, .12], [F.B.WL, .12]]){ const h = Math.max(0, m.y[i] - .1), a = .17 * clamp(1 - h * .75, .12, 1); c.fillStyle = "rgba(5,7,11," + a.toFixed(3) + ")"; c.beginPath(); c.ellipse(cx + (m.x[i] - bx) * k, gy2 + (m.z[i] - z0) * tz * k, r * k * (1 + h * .4), Math.max(1.4, r * k * .30), 0, 0, 7); c.fill(); } c.restore(); }
     seen.x = cx + (hx - bx) * k; seen.y = gy2 + (F.mid(m, "z") - z0) * tz * k; seen.k = k; BODYPX.draw(c, w.style, m, { x:cx - bx * k, y:gy2 - z0 * tz * k, k, tz, D, side:side || 0 }); return NIL(); }
