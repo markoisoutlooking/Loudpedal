@@ -145,6 +145,16 @@ function engSynthCore(bankCore, sfxCore, simCore){
       bank:[1,0], hdr:[2.5,2.5], pipe:5.6, blow:54, rise:0.75, r1:0.58, r2:0.50, drive:2.6,
       form:[[190,1.3,1.1],[520,1.6,1.3],[1450,1.5,0.80]], dry:0.50, hp:100, lp:[5400,2000],
       noise:0.30, mech:0.05, cv:0.075, lope:0.08, rasp:0.66, raspHz:1650, steep:0.20, chest:0.78, punch:0.66 },
+    mv6: { redline:10000, idle:1100, air:1.7, /* 90-degree V6 on three crank pins: gaps of 90 and 150 degrees by turns, so it never quite smooths out */
+      fire:[[0,0],[90,1],[240,0],[330,1],[480,0],[570,1]], cyl:[1,0.90,1.06,0.93,0.97,0.89],
+      bank:[1,0.88], hdr:[1.9,2.3], pipe:4.7, blow:44, rise:0.55, r1:0.57, r2:0.46, drive:2.6,
+      form:[[245,1.3,1.05],[730,1.6,1.35],[1950,1.6,0.80]], dry:0.50, hp:118, lp:[6300,2350],
+      noise:0.27, mech:0.06, cv:0.065, lope:0.05, rasp:0.70, raspHz:2000, steep:0.18, chest:0.82, punch:0.58 },
+    dt2: { redline:10000, idle:1500, air:1.9, /* two pots of 1.3 liters on one pin at 60 degrees: gaps of 300 and 420 degrees, through short open pipes */
+      fire:[[0,0],[300,1]], cyl:[1,0.92],
+      bank:[1,0.94], hdr:[2.2,2.6], pipe:3.6, blow:64, rise:0.70, r1:0.60, r2:0.50, drive:3.0,
+      form:[[155,1.3,1.15],[430,1.6,1.35],[1280,1.5,0.90],[2900,1.3,0.45]], dry:0.56, hp:84, lp:[5900,2200],
+      noise:0.40, mech:0.08, cv:0.13, lope:0.18, rasp:0.76, raspHz:1650, steep:0.26, chest:0.86, punch:0.84 },
     rot4: { redline:9500, idle:1250, air:1.6, /* four rotors: a port snaps open every 90 degrees */
       fire:[[0,0],[90,1],[180,0],[270,1],[360,0],[450,1],[540,0],[630,1]], cyl:[1,0.88,1.05,0.92,0.98,0.90,1.07,0.94],
       bank:[1,0.88], hdr:[1.5,1.7], pipe:4.9, blow:30, rise:0.32, r1:0.60, r2:0.40, drive:3.2,

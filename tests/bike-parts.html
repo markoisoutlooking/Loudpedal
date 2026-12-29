@@ -25,7 +25,7 @@ frame.addEventListener("load", async function(){
     for (const [open, id] of [["PARTS_STORE.open('engine')", "uiStore"], ["USED_ENGINES.open()", "uiYard"], ["WORKSHOP.open('fit','engine')", "uiWorkshop"]]){ run(open); for (let i = 0; i < 200 && !run("document.getElementById('" + id + "').classList.contains('open')"); i++) await new Promise(done => setTimeout(done, 50)); }
     const bad = run(`(() => {
       const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }, carPart = /^(kit|turbo|meth|diff|mounts|drv|brace|aero|cage|cool)$/; say = () => {};
-      const RR = 64, CRUISER = 65, bikes = [RR, CRUISER, 71], fit = ["sb4", "vtwin", "mv4", "hf4", "mt3", "sm1"], bikeOnly = ["mv4", "hf4", "mt3", "sm1"], own = i => BODIES[i].sig, all = ENGINES.map(e => e.id), at = id => ENGINES.findIndex(e => e.id === id);
+      const RR = 64, CRUISER = 65, bikes = [RR, CRUISER, 71], fit = ["sb4", "vtwin", "mv4", "hf4", "mt3", "mv6", "dt2", "sm1"], bikeOnly = ["mv4", "hf4", "mt3", "mv6", "dt2", "sm1"], own = i => BODIES[i].sig, all = ENGINES.map(e => e.id), at = id => ENGINES.findIndex(e => e.id === id);
       /* the save below: a car engine and car parts in both bikes, loaded with the superbike parked in front */
       ok(S.bodyIdx === RR && eng().id === "sb4", "An old save keeps the " + eng().name + " in the " + BODIES[S.bodyIdx].name);
       const same = __tune.power().pp; ok(same > 160 && same < 225 && !eng().turbo, "The superbike from an old save makes " + same + " hp");
