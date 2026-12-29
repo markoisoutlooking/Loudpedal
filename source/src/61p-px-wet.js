@@ -15,7 +15,8 @@ const wetFx = window.wetFx = (() => {
       seenMode = "", owed = new WeakMap(), heroPool = null, mudAt = -9;
   const raining = () => WEA.rain > .05;
   const busy = () => PX.low || PX.coarse > 1 || (window.__fpsNow || 60) < 42;
-  const dirtMode = () => S.mode === "offroad" || S.mode === "rally";
+  const paved = m => !!(window.TRAVEL && TRAVEL.paved(m));      /* the town road on the way to a dirt road: 99w */
+  const dirtMode = () => (S.mode === "offroad" || S.mode === "rally") && !paved(S.distance);
   /* what the ground beside the road is made of */
   const PAVED = new Set(["pave", "lot"]), soft = m => { const b = PWS.at(S.mode, m); return !PAVED.has(b.near.k); };
 
@@ -118,7 +119,7 @@ const wetFx = window.wetFx = (() => {
     } else { if (o.me) heroPool = null; d.h = 0; }
     /* loose ground: clods off the driven wheels, heavier and higher when it is soaked or they spin */
     if (dirt){
-      const sand = S.mode === "desert" || PWS.at(S.mode, o.at).near.k === "sand", snow = WEA.cover() > .4, mud = !sand && !snow && (level > .2 || S.mode === "offroad"), spin = o.me ? clamp((S.slip || 0) + Math.abs(S.slideA || 0), 0, 1.4) : 0, gas = o.me ? .35 + .65 * (S.throttle || 0) : .5;
+      const sand = S.mode === "desert" && !paved(o.at) || PWS.at(S.mode, o.at).near.k === "sand", snow = WEA.cover() > .4, mud = !sand && !snow && (level > .2 || S.mode === "offroad" && !paved(o.at)), spin = o.me ? clamp((S.slip || 0) + Math.abs(S.slideA || 0), 0, 1.4) : 0, gas = o.me ? .35 + .65 * (S.throttle || 0) : .5;
       d.m = Math.min(24, d.m + dt * (mud ? 190 : 45) * (clamp(v / 13, 0, 1.3) * (.4 + .6 * gas) + spin * .9) * few * cut);
       while (d.m >= 1){ d.m--; const a = o.axles[R() < .72 ? 0 : 1], big = R() < .22;
         drop(o.at + a - rnd(.1, .34), rnd(.05, .3), o.lat + rnd(-.03, .10), v * rnd(.05, .62) - spin * rnd(1, 6), (R() < .4 ? rnd(2.6, 5.2) : rnd(.8, 3)) + spin * 1.8 + v * .07, rnd(-.12, .34), big ? rnd(.14, .25) : rnd(.06, .13), snow ? 3 : sand ? 2 : 1, 3);

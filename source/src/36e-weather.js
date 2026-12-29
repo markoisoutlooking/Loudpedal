@@ -60,6 +60,8 @@ const WEA = window.WEA = (() => {
         if (u > F.end){ drop(); wait = rnd(110, 230) * (heat() > 2 ? 1.6 : 1); }
       }
     }
+    /* on a ride the weather of the place comes with its light: 99w */
+    const turn = window.TRAVEL && TRAVEL.sees(Q); if (turn){ for (const n of ["gloom", "rain", "snow", "fog", "dust", "wind"]) Q[n] = TRAVEL.mix(turn[n], W[n] || 0); for (const n of ["wet", "pool", "cover"]) Q[n] = TRAVEL.mix(turn[n], W[n] || 0); if (S.cond !== p && !lives()) S.cond = p; return; }
     const q = dt * (F ? .5 : .9); for (const n of ["gloom", "rain", "snow", "fog", "dust", "wind"]) Q[n] = to(Q[n], W[n] || 0, q, q);
     /* the road: the first drops spot it, half a minute of real rain floods it. It dries by heat, wind and sun, and the puddles last longest */
     const dry = heat() * (1 + Q.wind * .5) * (Q.gloom > .5 ? .35 : 1), melt = Q.cover > 0 && Q.snow < .05 ? dt * dry / 45 : 0;
