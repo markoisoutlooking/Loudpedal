@@ -31,6 +31,7 @@ const BACKFIRE = {
   vtwin:  { lift:1.15, shift:0.45, limit:0.90, bang:0.95, flame:0.7 },
   mv4:    { lift:0.90, shift:0.85, limit:0.95, bang:0.15, flame:0.8 },
   hf4:    { lift:0.80, shift:0.85, limit:0.90, bang:0.05, flame:0.7 },
+  sm1:    { lift:1.10, shift:0.75, limit:0.95, bang:0.60, flame:0.7 },
   mt3:    { lift:1.05, shift:0.70, limit:0.90, bang:0.55, flame:0.9 },
   sb4:    { lift:0.80, shift:0.85, limit:0.95, bang:0.00, flame:0.7 },
   rot4:   { lift:1.55, shift:1.00, limit:1.40, bang:0.35, flame:1.5 },
@@ -69,7 +70,7 @@ const ENGINE_FEEL = {
   v6t:{ idle:0.16, pull:0.82, rough:0.15 },  ttv8:{ idle:0.50, pull:0.98, rough:0.35 },
   i8:{ idle:0.10, pull:0.66, rough:0.05 },   w16:{ idle:0.24, pull:1.10, rough:0.10 },
   vtwin:{ idle:1.05, pull:1.00, rough:0.60 }, sb4:{ idle:0.10, pull:0.62, rough:0.05 },
-  mv4:{ idle:0.22, pull:0.70, rough:0.18 }, hf4:{ idle:0.10, pull:0.74, rough:0.05 }, mt3:{ idle:0.55, pull:0.98, rough:0.32 },
+  mv4:{ idle:0.22, pull:0.70, rough:0.18 }, hf4:{ idle:0.10, pull:0.74, rough:0.05 }, mt3:{ idle:0.55, pull:0.98, rough:0.32 }, sm1:{ idle:0.85, pull:0.80, rough:0.50 },
   rot4:{ idle:0.40, pull:0.86, rough:0.40 }, dslv8:{ idle:0.90, pull:1.05, rough:0.35 },
   dsl:{ idle:0.75, pull:0.88, rough:0.25 }
 };

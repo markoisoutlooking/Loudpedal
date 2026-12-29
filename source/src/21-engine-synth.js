@@ -135,6 +135,11 @@ function engSynthCore(bankCore, sfxCore, simCore){
       bank:[1,0.92], hdr:[1.75,1.85], pipe:4.6, blow:43, rise:0.50, r1:0.56, r2:0.44, drive:2.4,
       form:[[330,1.3,1.0],[930,1.7,1.35],[2250,1.6,0.75]], dry:0.50, hp:135, lp:[6500,2400],
       noise:0.23, mech:0.05, cv:0.055, lope:0.03, rasp:0.66, raspHz:2150, steep:0.15, chest:0.80, punch:0.54 },
+    sm1: { redline:8800, idle:1450, air:1.8, /* one pot of 0.7 liter: a beat every second turn, and a hole between them */
+      fire:[[0,0]], cyl:[1],
+      bank:[1,0], hdr:[2.3,2.3], pipe:4.2, blow:56, rise:0.60, r1:0.60, r2:0.50, drive:2.7,
+      form:[[210,1.3,1.1],[610,1.7,1.35],[1700,1.6,0.80]], dry:0.50, hp:95, lp:[5600,2100],
+      noise:0.30, mech:0.08, cv:0.085, lope:0.10, rasp:0.64, raspHz:1750, steep:0.20, chest:0.82, punch:0.74 },
     mt3: { redline:8500, idle:900, air:1.7, /* three pots of three quarters of a liter each, one beat every 240 degrees */
       fire:[[0,0],[240,0],[480,0]], cyl:[1,0.88,1.08],
       bank:[1,0], hdr:[2.5,2.5], pipe:5.6, blow:54, rise:0.75, r1:0.58, r2:0.50, drive:2.6,
