@@ -158,7 +158,7 @@ function usefulSet(k, t){
 /* A motorcycle's engine leaves the factory far closer to its limit than a car's, and a bike has no room for a turbo, so the same parts add less.
    With every part on it ends where real ones do: a 1000 cc superbike goes from about 215 hp to 237 with a race exhaust and its map (Ducati V4 R),
    a big V-twin from 94 at the wheel to 126 as the largest engine its maker sells (Harley 117 and 135). What each part adds is in fitTune(), after the car's. */
-var BIKE_ROOM = { sb4:1, vtwin:1.4, mv4:.9, hf4:1, mt3:.55, sm1:1.1 };      /* the triple comes with cams, pistons and porting already done */
+var BIKE_ROOM = { sb4:1, vtwin:1.4, mv4:.9, hf4:1, mt3:.55, mv6:.5, dt2:.35, sm1:1.1 };      /* the triple, the V6 and the drag twin come with cams, pistons and porting already done, the drag twin with nearly everything */
 /* ---------- parts + settings -> the numbers the physics uses ---------- */
 function fitTune(t){
   var f = {}, V = function(k){ return val(t, k); }, L = function(p, a){ return a[Math.min(f[p] || 0, a.length - 1)]; };
