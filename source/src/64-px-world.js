@@ -15,16 +15,17 @@
   V.hilly = ["hill","mountain","touge","offroad","rally"].includes(S.mode);
   V.grid = ["city","taxi","delivery"].includes(S.mode); V.gridOff = V.grid ? 157.5 : 0;
   V.clear = V.grid ? (m => { const r = ((m - 150) % 180 + 180) % 180; return r < 9.5 || r > 169; }) : null;
-  if (RING.on()){ const k0 = V.clear; V.clear = m => !!RING.near(m, 4.6) || !!(k0 && k0(m)); }                /* nothing stands on the drive of a place */
+  if (RING.on()){ const k0 = V.clear; V.clear = m => !!RING.near(m, 4.6) || !!(k0 && k0(m)); }
+  if (window.TRAVEL && TRAVEL.world){ const k1 = V.clear; V.clear = m => TRAVEL.near(m) || !!(k1 && k1(m)); }                /* nothing stands on the drive of a place */
   W3.PW.frame++;
   const E = W3.env(cond, V, S.mode);
   {
     const PWs = W3.PW, jump = PWs.cur !== E || Math.abs(dist - (PWs.ld || 0)) > 40;
-    if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; PWs.long = WEA.fade(); }
+    if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; PWs.long = window.TRAVEL && TRAVEL.turning() || WEA.fade(); }
     PWs.cur = E; PWs.ld = dist; /* a new place: paint one of everything first, then let variety trickle in */
-    if (jump){ PWs.hurry = 45; const b0 = W3.biome(E, dist - 11), b1 = W3.biome(E, dist + 20); E.qb = -1; W3.ahead(E, b0); W3.drain(E, b0 === b1 ? 90 : 45); if (b0 !== b1){ W3.ahead(E, b1); W3.drain(E, 55); } }
+    if (jump){ PWs.hurry = 45; const b0 = W3.biome(E, dist - 11), b1 = W3.biome(E, dist + 20); E.qb = -1; W3.ahead(E, b0); W3.drain(E, (b0 === b1 ? 90 : 45) * (window.TRAVEL && TRAVEL.world && OUT.busy ? 2 : 1));      /* behind the garage door there is time to paint more */ if (b0 !== b1){ W3.ahead(E, b1); W3.drain(E, 55); } }
     else if (PWs.hurry > 0) PWs.hurry--;
-    PWs.sync = false; PWs.left = jump ? 45 : 4;             /* ms of painting allowed this frame */
+    PWs.sync = false; PWs.left = window.TRAVEL && TRAVEL.veiled() ? 45 : jump ? window.TRAVEL && TRAVEL.world && OUT.busy ? 110 : 45 : 4;             /* ms of painting allowed this frame */
     const scene = (c, E) => { if (!isHome || !window.HOMESCENE || !HOMESCENE.draw(c, E, V, W3)) W3.scene(c, E, V); };      /* the main menu has its own view: 98q */
     V.glow = []; if (!onDyno) scene(c, E);
     if (PWs.prev && PWs.prev !== E){                          /* light changes melt into each other */
@@ -32,11 +33,13 @@
       if (t >= 1 || PWs.prev.VW !== VW || PWs.prev.H0 !== horizon) PWs.prev = null;
       else {
         const fc = PWs.fadeCv || (PWs.fadeCv = document.createElement("canvas")); if (fc.width !== VW || fc.height !== VH){ fc.width = VW; fc.height = VH; }
-        const keep = PWs.left, gl = V.glow; PWs.left = 0; PWs.sync = false; V.glow = null; scene(fc.getContext("2d"), PWs.prev); PWs.left = keep; V.glow = gl;
+        const keep = PWs.left, gl = V.glow; PWs.left = window.TRAVEL && TRAVEL.turning() ? 6 : 0; PWs.sync = false;      /* on a ride new things come into view: they are painted in both lights, so none of them is see-through */
+        V.glow = null; scene(fc.getContext("2d"), PWs.prev); PWs.left = keep; V.glow = gl;
         c.globalAlpha = 1 - t; c.drawImage(fc, 0, 0); c.globalAlpha = 1;
       }
     }
-    if (!jump){ if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, PWs.hurry ? 7 : PWs.slow ? 1.2 : 2); }
+    if (!jump){ if (window.TRAVEL && TRAVEL.world) TRAVEL.paint(E, dist); else if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, window.TRAVEL && TRAVEL.veiled() ? 30 : PWs.hurry ? 7 : PWs.slow ? 1.2 : window.TRAVEL && (TRAVEL.on || TRAVEL.turning()) ? E.q.length && E.q[0][0] || TRAVEL.turning() ? 7 : TRAVEL.was() ? 2 : 4 : 2); }
+    if (window.TRAVEL) TRAVEL.dawn(E, V, dist);
     { const nx = WEA.soon(cond), E2 = nx && W3.env(nx, V, S.mode); if (E2 && E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, PWs.slow ? 1 : 2); } }      /* and the world of the weather that is coming */
     if (light === "cycle" && !WEA.front){                     /* paint the next light before it arrives */
       const ph = PX.sunT || 0, nx = ph > 0.30 && ph < 0.38 ? "sunset" : ph > 0.44 && ph < 0.52 ? "night" : ph > 0.78 && ph < 0.86 ? "sunset" : ph > 0.92 ? "day" : null;
@@ -142,11 +145,11 @@
       box(x - w / 2 - u, y - 9 * u - h - u, w + 2 * u, h + 2 * u, "#16191d"); box(x - w / 2, y - 9 * u - h, w, h, red ? "#e23b2e" : "#ffc72e");
       for (let q = 0; q < 2; q++) for (let r = 0; r < 9; r++) box(x + b.dir * ((q ? 3 : -4) + 2 - Math.abs(r - 4)) * u - (b.dir < 0 ? 3 * u : 0), y - 9 * u - h + (r + 1) * u, 3 * u, u, red ? "#fff" : "#16191d"); }
   if (M === "autocross" && !window.STUFF) every(34, 0, 30, (x, k) => { if (k < 1) return; const lat = k % 2 === 0 ? -0.55 : 0.55; for (const s of [-0.34, 0.34]){ box(x - 7, latY(lat + s) - 1, 14, 2, "rgba(10,12,16,.3)"); put(WP.cone, x, latY(lat + s), 0); } });
-  if (M === "freeroam") every(190, 120, 120, (x, k) => { box(x - 2.5 * ppm, latY([-0.8, 0.2, 0.9][Math.abs(k) % 3]) + 6, 5 * ppm, 4, "rgba(10,12,16,.3)"); put(WX.ramp, x, latY([-0.8, 0.2, 0.9][Math.abs(k) % 3]), 0); });
-  if (M === "stunt") every(170, 110, 120, (x, k) => { box(x - 2.5 * ppm, latY([-0.7, 0.15, 0.8][Math.abs(k) % 3]) + 6, 5 * ppm, 4, "rgba(10,12,16,.3)"); put(WX.ramp, x, latY([-0.7, 0.15, 0.8][Math.abs(k) % 3]), 1); });
+  if (M === "freeroam") every(190, 120, 200, (x, k) => { box(x - JUMP.LEN / 2 * ppm, latY([-0.8, 0.2, 0.9][Math.abs(k) % 3]) + 6, JUMP.LEN * ppm, 4, "rgba(10,12,16,.3)"); put(WX.ramp, x, latY([-0.8, 0.2, 0.9][Math.abs(k) % 3]), 0); });
+  if (M === "stunt") every(170, 110, 200, (x, k) => { box(x - JUMP.LEN / 2 * ppm, latY([-0.7, 0.15, 0.8][Math.abs(k) % 3]) + 6, JUMP.LEN * ppm, 4, "rgba(10,12,16,.3)"); put(WX.ramp, x, latY([-0.7, 0.15, 0.8][Math.abs(k) % 3]), 1); });
   if (M === "monster") every(85, 55, 120, (x, k) => { const L2 = Math.round(4.2 * ppm), i = ((k % 3) + 3) % 3, o = W3.car(E, 30 + i, "hatch", ["#8a929a","#7f3a34","#3f5a78"][i], L2), y = latY([-0.5, 0.25, 0.75][Math.abs(k) % 3]); if (!o) return;
     if (S.crushed && S.crushed.has(k)){ const h = Math.round(o.h * 0.5); c.drawImage(o.cv, x - o.ax - (L2 >> 1), y - Math.round(o.ay * 0.5), o.w, h); } else c.drawImage(o.cv, x - o.ax - (L2 >> 1), y - o.ay); });
-  if (M === "runway"){ const x = playerX + ((S.planeDist || 0) - dist) * ppm, o = W3.get(E, WX.plane, 4, 0); if (o && x > -160 && x < VW + 160) W3.put(c, o, Math.round(x), Math.round(wRoadTop - 6 - (S.planeAlt || 0) * 1.8 * wz)); }
+  if (M === "runway"){ const x = playerX + ((S.planeDist || 0) - dist) * ppm, o = W3.get(E, WX.plane, 4, 0); if (o && x > -o.w && x < VW + o.w) W3.put(c, o, Math.round(x), Math.round(wRoadTop - 6 - (S.planeAlt || 0) * 1.8 * wz)); }
 
   /* ---- jobs and hazards ---- */
   if (S.chase){                                               /* helicopter joins at four stars */
@@ -169,8 +172,8 @@
       void tail; }
   });
   function wRoadHalf(){ return E.roadH; }
-  if (M === "drawbridge" && S.bridgeGapAt){ const x = atX(S.bridgeGapAt + 1.5); if (onScr(x, 420)){ put(WX.btower, x - 40, wRoadTop - 2); put(WX.btower, x + 7 * ppm + 40, wRoadTop - 2); put(WX.gap, x, wRoadTop); }
-    const sx = atX(S.bridgeGapAt - 45); if (onScr(sx, 80)) put(WX.work, sx, sideY); }
+  if (M === "drawbridge" && S.bridgeGapAt) for (const at of [S.bridgeWas, S.bridgeGapAt]){ if (!at) continue; const x = atX(at + 1.5);      /* the one you just flew stays behind you */ if (onScr(x, 420)){ put(WX.btower, x - 40, wRoadTop - 2); put(WX.btower, x + 7 * ppm + 40, wRoadTop - 2); put(WX.gap, x, wRoadTop); }
+    const sx = atX(at - 45); if (onScr(sx, 80)) put(WX.work, sx, sideY); }
   if (M === "taxi" && S.taxiDist && !(window.RIDE && RIDE.scene())){ const x = atX(S.taxiDist), pk = S.taxiState === "pickup"; if (onScr(x, 60)){ const y = pk ? wRoadBot + 10 : wRoadTop - 4, b = Math.round(Math.sin(now * 4) * 3); put(WP.people, x, y, 2); for (let q = 0; q < 8; q++) box(x - 8 + q, y - 52 * wz + b + q, 16 - q * 2, 1, "#58e08a"); box(x - 3, y - 60 * wz + b, 6, 8 * wz, "#58e08a"); } }
   if ((M === "ambulance" || M === "fire") && S.incidentDist){ const resc = M === "ambulance" && window.RESCUE && RESCUE.scene(), wk = resc ? RESCUE.wreck() : null, x = resc && !wk ? -9999 : atX(wk ? wk.d : S.incidentDist); if (onScr(x, 200)){
     for (let i = 0; i < 5; i++) put(WP.cone, x - 90 + i * 45, latY(0.66) + 12, 0);
@@ -196,7 +199,7 @@
   }
   /* low wall along the near shoulder, over water and in tunnels (solid: nearWallAt in 38) */
   if (M === "tunnel" || E.th.b.some(b => b.nearWall)) for (let i = Math.floor(V.off / ppm / 10); i * 10 * ppm - V.off < VW; i++){
-    if (!nearWallAt(i * 10 + 5) || M === "drawbridge" && S.bridgeGapAt && i * 10 + 10 > S.bridgeGapAt - 4 && i * 10 < S.bridgeGapAt + 11) continue;      /* no wall across the open bridge */
+    if (!nearWallAt(i * 10 + 5) || M === "drawbridge" && [S.bridgeWas, S.bridgeGapAt].some(at => at && i * 10 + 10 > at - 4 && i * 10 < at + 11)) continue;      /* no wall across the open bridge */
     const x0 = atX(i * 10), w = atX(i * 10 + 10) - x0, y = latY(tarmacEdge() + NEAR_WALL), h = Math.round(0.40 * lanePx), n = 4, m = "#b4b1a8";
     box(x0, y - h, w, h, wT.c(m, -0.12)); box(x0, y - h, w, Math.max(2, Math.round(h * 0.3)), wT.c(m, 0.14)); box(x0, y - 2, w, 2, wT.c(m, -0.38)); box(x0, y, w, 2, "rgba(8,10,14,.35)");
     for (let q = 0; q < n; q++) box(x0 + Math.round(q * w / n), y - h, 1, h, wT.c(m, -0.42));

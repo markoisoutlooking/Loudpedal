@@ -49,7 +49,7 @@ function refreshHUD(light){
   putText($("statDamage"), Math.round(S.damage) + "%");
   $("statDamageMeter").style.width = S.damage + "%";
   $("statDamageBox").classList.toggle("warn", S.damage > 40);
-  putText($("statTires"), Math.round(S.tireTemp) + "°C · " + Math.round((1-S.tireWear)*100) + "%");
+  putText($("statTires"), tempText(S.tireTemp) + " · " + Math.round((1-S.tireWear)*100) + "%");
   $("statTireMeter").style.width = clamp(S.tireTemp/1.4,0,100) + "%";
   putText($("statGearbox"), Math.round((1-S.gearboxDmg)*100) + "%");
   $("statGearboxMeter").style.width = ((1-S.gearboxDmg)*100) + "%";
@@ -302,17 +302,20 @@ const ENGINE_SHOP = {
   fpv8:{ price:8200, lic:"S" }, v12:{ price:9800, lic:"S" },
   vtwin:{ price:1400, lic:"B" }, i6:{ price:2000, lic:"B" }, flat4t:{ price:3600, lic:"B" },
   i8:{ price:3900, lic:"A" }, sb4:{ price:4400, lic:"A" }, dslv8:{ price:4800, lic:"A" }, v6t:{ price:6200, lic:"A" },
-  ttv8:{ price:7800, lic:"S" }, rot4:{ price:9200, lic:"S" }, w16:{ price:16000, lic:"S" }
+  ttv8:{ price:7800, lic:"S" }, rot4:{ price:9200, lic:"S" }, w16:{ price:16000, lic:"S" },
+  mv4:{ price:6900, lic:"A" }, hf4:{ price:8600, lic:"S" }, mt3:{ price:12500, lic:"S" }, mv6:{ price:17500, lic:"S" }, dt2:{ price:26000, lic:"S" }, sm1:{ price:2900, lic:"C" }
 };
 function fmtMoney(n){ return "$" + Math.round(n).toLocaleString(); }
 /* ONE MONEY SCALE, in real dollars, the same as repairs and used cars: a trick is pocket money ($15 to $60), a job is
    $100 to $500, a race win about $1,000. About $250 for a minute of good driving. Messages must show payOf(n),
    the amount that really lands in the wallet. */
 const payOf = n => Math.round(n);
+/* every dollar that is really earned or sold for comes in here, so a hospital bill gets its part. Refunds, loans and the debug menu go straight to S.money */
+function cashIn(n){ S.money += n; HARM.owe(n); refreshMoneyUI(); }
 function earnMoney(n, why){
   if (!n) return;
   n = payOf(n);
-  S.money += n; S.earned += n; HARM.owe(n);
+  cashIn(n); S.earned += n;
   if (S.loan > 0){ const pay = Math.min(S.loan, Math.round(n*0.25)); S.loan -= pay; S.money -= pay; }
   refreshMoneyUI();
 }
@@ -346,7 +349,7 @@ function onCrash(impact, sideSwipe, mechanical){
 const _selectEngine = selectEngine;
 selectEngine = function(i){
   const e = ENGINES[i];
-  if (!engineFits(e.id)){ say(e.name + " is a car engine. It doesn't fit a motorcycle.", true); return; }
+  if (!engineFits(e.id)){ say(whyNoFit(), true); return; }
   if (!engineOk(e.id)){
     const info = ENGINE_SHOP[e.id];
     say(e.name + " is locked — " + fmtMoney(info.price) + ", or pass License " + info.lic + ".", true);
@@ -375,10 +378,10 @@ const SHOP_ITEMS = [
   { id:"eng_ev", name:"Electric Motor", desc:"Silent instant torque. Or License A.", price:5500, can:()=>!S.ownedEngines.ev, buy:()=>{S.ownedEngines.ev=true;} },
   { id:"eng_v10", name:"V10 High-Revving", desc:"8,500 rpm scream. Or License S.", price:7500, can:()=>!S.ownedEngines.v10, buy:()=>{S.ownedEngines.v10=true;} },
   { id:"chains", name:"Snow chains", desc:"Snow grip, keep speed down.", price:220, can:()=>!S.chains, buy:()=>{S.chains=true;} },
-  { id:"jump", name:"Jump pack", desc:"Starts the car when the battery is flat, for free, every time.", price:300, can:()=>!S.jumpPack, buy:()=>{S.jumpPack=true;} },
+  { id:"jump", name:"Jump pack", get desc(){ return rideWord("Starts the car when the battery is flat, for free, every time."); }, price:300, can:()=>!S.jumpPack, buy:()=>{S.jumpPack=true;} },
   { id:"ext", name:"Fire extinguisher refill", desc:"2 charges.", price:120, can:()=>S.extinguisher<2, buy:()=>{S.extinguisher=2;} }
 ];
-["i3t","v6","na4","i5t","bbv8","i6t","fpv8","v12","vtwin","i6","flat4t","i8","sb4","dslv8","v6t","ttv8","rot4","w16"].forEach((id, n) => {
+["i3t","v6","na4","i5t","bbv8","i6t","fpv8","v12","vtwin","i6","flat4t","i8","sb4","dslv8","v6t","ttv8","rot4","w16","mv4","hf4","mt3","sm1","mv6","dt2"].forEach((id, n) => {
   const e = ENGINES.find(x => x.id === id), p = ENGINE_SHOP[id];
   SHOP_ITEMS.splice(6 + n, 0, { id:"eng_" + id, name:e.name, desc:e.desc.split("· ")[1].replace(/^./, c => c.toUpperCase()) + ". Or License " + p.lic + ".",
     price:p.price, can:()=>!S.ownedEngines[id], buy:()=>{ S.ownedEngines[id] = true; } });
@@ -457,23 +460,23 @@ function passLicense(id){
 function fuelCost(){ const n = Math.round((100-S.fuel)*1.9); return S.fuel < 15 && S.money < n ? 0 : n; }
 function partHealth(){
   return [
-    { id:"clutch", name:"Clutch", health:1-S.clutchWear, desc:"Wear " + Math.round(S.clutchWear*100) + "% · temp " + Math.round(S.clutchTemp) + "°C. Slipping = smoke + lost drive.", cost:650,
+    { id:"clutch", name:"Clutch", health:1-S.clutchWear, desc:"Wear " + Math.round(S.clutchWear*100) + "% · temp " + tempText(S.clutchTemp) + ". Slipping = smoke + lost drive.", cost:650,
       fix:()=>{ S.clutchWear=0; S.clutchTemp=40; } },
     { id:"gearbox", name:"Gearbox / synchros", health:1-S.gearboxDmg, desc:"Grinding wears synchros; shifts slow down.", cost:800,
       fix:()=>{ S.gearboxDmg=0; } },
-    { id:"brakes", name:"Brakes", health:S.brakesOut ? 0.02 : clamp(Math.min(1-S.pads*0.9, 1-(S.brakeTemp-40)/(S.brakeFadeAt*1.6)),0.1,1), desc:(S.brakesOut ? "They failed. " : S.pads >= 1 ? "Metal on metal. " : S.pads > CHASSIS.THIN ? "Pads almost gone. " : "") + "Front " + Math.round(S.brakeTemp) + "°C · rear " + Math.round(S.brakeTempR) + "°C. They fade above " + Math.round(S.brakeFadeAt) + "°C and cool by themselves." },
-    { id:"tires", name:"Tires (" + S.tireSet + ")", health:1-S.tireWear, desc:Math.round(S.tireTemp) + "°C · " + (S.tirePressure||32) + " psi" + (S.flatTire?" · FLAT!":""), cost:380, act:"New tires", need:S.flatTire || S.spikeDamage > 0,
-      fix:()=>{ S.tireWear=0; S.flatTire=false; S.spikeDamage=0; } },
-    { id:"oil", name:"Engine oil", health:S.oilLevel, desc:"Pressure " + (S.oilPressure||0).toFixed(1) + " bar. Low oil kills bearings.", cost:140,
+    { id:"brakes", name:"Brakes", health:S.brakesOut ? 0.02 : clamp(Math.min(1-S.pads*0.9, 1-(S.brakeTemp-40)/(S.brakeFadeAt*1.6)),0.1,1), desc:(S.brakesOut ? "They failed. " : S.pads >= 1 ? "Metal on metal. " : S.pads > CHASSIS.THIN ? "Pads almost gone. " : "") + "Front " + tempText(S.brakeTemp) + " · rear " + tempText(S.brakeTempR) + ". They fade above " + tempText(S.brakeFadeAt) + " and cool by themselves." },
+    { id:"tires", name:"Tires (" + S.tireSet + ")", health:1-S.tireWear, desc:tempText(S.tireTemp) + " · " + (S.tirePressure||32) + " psi" + (S.flatTire ? SMASH.needRim() ? " · bare rim, bent" : SMASH.bare() ? " · bare rim" : " · FLAT!" : ""), cost:380 + SMASH.rimCost(), act:SMASH.needRim() ? "New rim, new tires" : "New tires", need:S.flatTire || S.spikeDamage > 0,
+      fix:()=>{ S.tireWear=0; S.flatTire=false; S.softFlat=S.rimWear=0; S.spikeDamage=0; } },
+    { id:"oil", name:"Engine oil", health:S.oilLevel, desc:"Pressure " + barText(S.oilPressure||0) + ". Low oil kills bearings.", cost:140,
       fix:()=>{ S.oilLevel=1; } },
-    { id:"cooling", name:"Radiator", health:S.coolantLow?0.35:1, desc:"Engine " + Math.round(S.temp) + "°C" + (S.coolantLow?" · LOW — steam risk":""), cost:300,
+    { id:"cooling", name:"Radiator", health:S.coolantLow?0.35:1, desc:"Engine " + tempText(S.temp) + (S.coolantLow?" · LOW — steam risk":""), cost:300,
       fix:()=>{ S.coolantLow=false; S.temp=Math.min(S.temp,90); } },
     { id:"plugs", name:"Spark plugs", health:1-S.plugFoul, desc:S.plugFoul>0.6?"Fouled — misfiring. Rich idle does this.":"Clean spark.", cost:160,
       fix:()=>{ S.plugFoul=0; } },
     { id:"battery", name:"Battery", health:clamp((S.battery-10.4)/2.1,0.05,1), desc:(S.voltage||12.6).toFixed(1) + " V" + (S.battery<11.4?". Too weak to start the engine.":". Drains when the engine is off."), cost:S.jumpPack?0:80, act:"Jump start",
       fix:()=>{ S.battery=12.7; } },
     { id:"turbo", name:eng().electric?"Motor / inverter":eng().id==="scv8"?"Supercharger":"Turbo", health:clamp(1-(S.chargeTemp-45)/117,0.25,1),
-      desc:"Charge temp " + Math.round(S.chargeTemp) + "°C · boost " + S.boost.toFixed(2) + " bar. Cools by itself." },
+      desc:"Charge temp " + tempText(S.chargeTemp) + " · boost " + barText(S.boost) + ". Cools by itself." },
     { id:"body", name:"Bodywork", health:1-S.damage/100, desc:"Damage " + Math.round(S.damage) + "%" + (S.headlightOut?" · headlight out":"") + (S.dirtLevel>0.3?" · dirty":""), cost:Math.max(1,Math.round(S.damage*20*(S.insurance?0.25:1)) + (S.headlightOut?40:0)), need:S.headlightOut || S.engineFire,
       fix:()=>{ S.damage=0; S.headlightOut=false; S.engineFire=false; S.burnt=0; } },
     { id:"fuel", name:eng().electric?"Charge":"Fuel", health:S.fuel/100, desc:eng().electric?"Charge here or at a charging stop.":"Fill up here or at a gas station.", cost:fuelCost(), act:fuelCost()?(eng().electric?"Charge":"Fill up"):"Free top-up",
@@ -494,7 +497,7 @@ function renderExtrasInto(el, items){
   items.forEach(it=>{
     if (it.type === "toggle"){
       const row = document.createElement("div"); row.className = "ui-setting";
-      row.innerHTML = '<div class="lab"><b>' + it.label + '</b><span>' + (it.has && !it.has() ? "This car is too old to have it." : it.note) + '</span></div>';
+      row.innerHTML = '<div class="lab"><b>' + it.label + '</b><span>' + (it.has && !it.has() ? rideWord("This car is too old to have it.") : it.note) + '</span></div>';
       const b = document.createElement("button"); b.className = "ui-btn";
       const paint = ()=>{ const none = b.disabled = !!it.has && !it.has(), on = !none && it.get(); b.textContent = none ? "None" : on ? "On" : "Off"; b.setAttribute("aria-pressed", String(!!on)); };
       b.setAttribute("aria-label", it.label);
@@ -531,7 +534,7 @@ function renderExtras(){
     extraToggle("Meth injection", S.methKit ? "Cooler charge air and more power." : "Needs the meth kit from the parts store.", ()=>S.methOn, v=>{ if(v && !S.methKit){ say("Buy the meth kit in the parts store first."); return; } S.methOn=v; })
   ];
   if (BODIES[S.bodyIdx].style === "lowrider")
-    setup.unshift(extraToggle("Hydraulics", "Bounces the car on its suspension.", ()=>S.hydraulicsOn, v=>S.hydraulicsOn=v));
+    setup.unshift(extraToggle("Hydraulics", rideWord("Bounces the car on its suspension."), ()=>S.hydraulicsOn, v=>S.hydraulicsOn=v));
   renderExtrasInto($("extrasSetup"), setup);
   buildSeasonChips($("seasonRow")); syncSeason();
 }
@@ -1392,7 +1395,7 @@ function resetMegaMode(){
   if (window.RIDE) RIDE.reset(); if (window.RESCUE) RESCUE.reset();
   S.taxiState = "pickup"; S.taxiDist = (S.d0 || 0) + 420; S.taxiFare = 0; S.taxiTimer = 0;
   S.incidentDist = (S.d0 || 0) + 700; S.fireOut = 0; callOut(); S.sprayLeft = 100; S.planeDist = 30; S.planeAlt = 0;
-  S.trainTimer = 12; S.trainPassing = 0; S.bridgeGapAt = 520; S.bridgeDone = false;
+  S.trainTimer = 12; S.trainPassing = 0; S.bridgeGapAt = 520; S.bridgeWas = null; S.bridgeDone = false;
   S.fuelStationAt = 850; S.tollAt = 1400; S.tollPaid = false; S.cameraAt = (S.d0 || 0) + 650; RING.sync();
   S.weaveScore = 0; S.weaveCombo = 1; S.weaveTimer = 0; S.weaveContacts = 0; S.weaveBest = S.weaveBest||0;
   const mkOpp = (name, dist, lat, speed, color, style)=>({ name, dist, lat, speed, cruise:speed, color, style, braking:false, steer:0, yaw:0, phase:Math.random()*9 });
@@ -1400,6 +1403,8 @@ function resetMegaMode(){
     S.opponents = [ mkOpp("RIVAL-1",26,-0.66,0,"#2563eb","jdm"),
       mkOpp("RIVAL-2",40,0,0,"#c81e1e","muscle"),
       mkOpp("RIVAL-3",55,0.66,0,"#eab308","supercar") ];
+    /* motorcycles race motorcycles, of the kind you ride */
+    if (onBike()){ const b = BODIES[S.bodyIdx], kin = BODIES.filter(q => q.bike && (q.like || q.style) === (b.like || b.style)); S.opponents.forEach((o, i) => { const q = kin[(kin.indexOf(b) + 1 + i) % kin.length]; o.style = q.style; o.len = q.len; }); }
     S.raceFinish = 1200;
     /* rivals are matched to your engine and car weight, not to the parts you
        fitted: a clean run is close, and upgrades give you the edge */
@@ -1473,10 +1478,10 @@ function megaPhysics(dt){
     for (const c of S.traffic || []) if (c.dirt) c.dirt = Math.max(0, c.dirt - k*1.4);
     if (was > 0){ if (was > 0.35) S.rinsing = true;
       S.dirtLevel = Math.max(0, was - k*(1 + 0.5*v)*(S.mode === "offroad" || S.mode === "rally" ? 1 - 0.45*v : 1));
-      if (!S.dirtLevel && S.rinsing){ S.rinsing = false; say("The rain washed your car clean."); } } }
+      if (!S.dirtLevel && S.rinsing){ S.rinsing = false; say(rideWord("The rain washed your car clean.")); } } }
   else { const was = S.dirtLevel, rate = S.mode === "offroad" || S.mode === "rally" ? 0.012 : S.mode === "dyno" ? 0 : S.cond === "snow" ? 0.0042 : 0.0019;
     S.dirtLevel = clamp(was + dt*rate*Math.min(2, Math.abs(S.speed)/18), 0, 1);
-    if (was < 0.6 && S.dirtLevel >= 0.6) say("Your car is filthy. The car wash is in the Garage."); }
+    if (was < 0.6 && S.dirtLevel >= 0.6) say(rideWord("Your car is filthy. The car wash is in the Garage.")); }
   if (S.temp > 122 && !S.coolantLow && Math.random() < dt*0.05){ S.coolantLow = true; say("Coolant low — steam from the hood! Fix it in the Garage."); }
   if (S.coolantLow && Math.random() < dt*8)
     smoke.push({ x:roadW/2+(Math.random()-0.5)*roadW*0.24, y:roadH*0.80, r:12+Math.random()*16, life:1, vx:(Math.random()-0.5)*20 });
@@ -1738,25 +1743,17 @@ function megaPhysics(dt){
       }
     }
   }
-  /* stunt ramps */
-  if ((S.mode === "stunt") && !S.airborne && Math.abs(S.speed) > 10){
-    const rampDist = Math.floor(S.distance/170)*170+110;
-    const lat = [-0.7,0.15,0.8][Math.abs(Math.floor(S.distance/170))%3];
-    if (Math.abs(S.distance-rampDist) < 2.6 && Math.abs(S.lat-lat) < 0.55 && S.speed > 0){
-      S.airborne = true; S.airVy = Math.abs(S.speed)*0.34; S.jumps++;
-      say("BIG AIR — steer to flip!"); }
-  }
   /* drawbridge */
   if (S.mode === "drawbridge" && !S.bridgeDone && Math.abs(S.distance-S.bridgeGapAt) < 3){
     if (mph > 52){
       S.airborne = true; S.airVy = Math.abs(S.speed)*0.20; S.bridgeDone = true;
       S.bridgeJump = true;   /* paid on landing, see the airborne code in 35 */
       say("FLYING THE DRAWBRIDGE!");
-      S.bridgeGapAt = S.distance + 1100; S.bridgeDone = false;
+      S.bridgeWas = S.bridgeGapAt; S.bridgeGapAt = S.distance + 1100; S.bridgeDone = false;
     } else {
       S.speed *= 0.35; S.damage = Math.min(100,S.damage+10); S.shake = 1;
       say("Too slow — you dropped into the gap edge! It takes " + roadPace(52) + " to fly it.", true);
-      S.bridgeGapAt = S.distance + 700;
+      S.bridgeWas = S.bridgeGapAt; S.bridgeGapAt = S.distance + 700;
     }
   }
   /* train */
@@ -1797,9 +1794,9 @@ function megaPhysics(dt){
       : b.name === "Hairpin" ? "Hairpin " + side + ", brake hard!" : b.name === "Tight" ? "Tight " + side + ", lift and turn in" : "Easy " + side + ", hold it";
     if (note !== S.rallyNote && S.time - S.rallyNoteAt > 1.5){
       S.rallyNote = note; S.rallyNoteAt = S.time;
-      say("Co-driver: " + note); beep(660,0.07,0.04);
+      say((onBike() ? "Your notes: " : "Co-driver: ") + note); beep(660,0.07,0.04);
       try{
-        if (S.voiceNotes && window.speechSynthesis){
+        if (S.voiceNotes && !onBike() && window.speechSynthesis){
           const u = new SpeechSynthesisUtterance(note); u.rate = 1.25; u.volume = 0.7;
           speechSynthesis.cancel(); speechSynthesis.speak(u);
         }
@@ -1931,7 +1928,7 @@ refreshHUD = function(){
   }
   if ($("rdBoost")) putText($("rdBoost"), (E.turbo ? S.boost.toFixed(2)+" bar" : "NA") +
     " · pk " + (S.boostPeak||0).toFixed(2));
-  if ($("rdOil")) putText($("rdOil"), (S.oilPressure||0).toFixed(1) + " bar · " + Math.round(S.temp) + "°C");
+  if ($("rdOil")) putText($("rdOil"), barText(S.oilPressure||0) + " · " + tempText(S.temp));
   if ($("rdVolt")) putText($("rdVolt"), (S.voltage||12.6).toFixed(1) + " V · " + (S.gForce||0).toFixed(2) + "g");
   if ($("rdOdo")) putText($("rdOdo"), S.carKm.toFixed(1) + " km · " + S.trip.toFixed(1));
   const wl = $("warnLights");
@@ -1959,7 +1956,7 @@ refreshHUD = function(){
   }
   const chipWarn = $("chipWarn");
   if (chipWarn){
-    const w = S.engineFire ? "ENGINE FIRE" : S.flatTire ? "FLAT TIRE" : S.wrongWay ? "WRONG WAY"
+    const w = S.engineFire ? "ENGINE FIRE" : S.flatTire ? SMASH.bare() ? "BARE RIM" : "FLAT TIRE" : S.wrongWay ? "WRONG WAY"
       : S.understeer ? "UNDERSTEER" : "";
     chipWarn.hidden = !w; chipWarn.textContent = w;
   }

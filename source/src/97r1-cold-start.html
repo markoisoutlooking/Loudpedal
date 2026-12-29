@@ -147,17 +147,17 @@ function heatSoak(d, r){ if (S.time - (r.offAt || -99) > 600 || S.time < (r.offA
 var f0 = S.fuel; X.sys("tank", { slow:function(d, r){ var g = S.fuel - f0; if (g > 3){ r.stale *= 1 - clamp(g / Math.max(5, S.fuel), 0, 1); r.gelProof *= 1 - clamp(g / Math.max(5, S.fuel), 0, 1) > .5 ? 1 : 0; } f0 = S.fuel; } });
 
 /* ---------- what comes out of the pipe, called from 65 once per drawn frame ---------- */
-var drip = 0;
+var drip = 0, fogOf = function(cold){ return clamp((9 - X.air()) / 16, 0, 1) * (.35 + .65 * X.hum()) * (.35 + .65 * cold); };
 function pipe(c, hero, k){
   var r = X.R; if (!r || !S.engineOn || eng().electric || !k.spawn) return; var o = X.air(), cold = clamp((70 - S.temp) / 60, 0, 1), v = Math.abs(S.speed), ex = hero.ex || []; if (!ex.length) return;
   /* breath: the colder and damper the air, the longer it hangs. A warm engine still shows it in deep frost */
-  var fog = clamp((9 - o) / 16, 0, 1) * (.35 + .65 * X.hum()) * (.35 + .65 * cold); if (fog > .06 && k.rate(26 * fog)) k.puff(13 + 10 * S.throttle, .9 + 1.5 * fog, "rgba(238,243,250,", 3 + Math.round(3 * fog));
+  var fog = fogOf(cold); if (fog > .06 && k.rate(26 * fog)) k.puff(13 + 10 * S.throttle, .9 + 1.5 * fog, "rgba(238,243,250,", 3 + Math.round(3 * fog));
   /* water from the cold pipe drips out until it has dried */
   if (r.ran < 55 && cold > .15 && v < 6 && k.rate(5 * cold)){ var e = ex[Math.floor(Math.random() * ex.length)]; k.spawn(e[0], e[1] + 1, -4 - Math.random() * 5, 16, .55, "rgba(150,190,220,", 1); }
   if (r.early && r.ran < 7 && k.rate(40)) k.fume(20, 1.5, "rgba(232,236,240,", 5); else if (r.ran > 7) r.early = 0;
 }
 
 X.oil = { OILS:OILS, right:rightOil, of:gradeOf, visc:visc, thick:thick, push:push, safe:safeRevs, set:function(i){ X.R.oilGrade = i === rightOil() ? 0 : i; } };
-X.start = { shape:shape, carb:C, isCarb:carb, wants:wants, glow:function(){ return G; }, just:function(){ return T0; }, pipe:pipe, gelAt:gelAt, warmTo:warmTo };
+X.start = { fog:fogOf, shape:shape, carb:C, isCarb:carb, wants:wants, glow:function(){ return G; }, just:function(){ return T0; }, pipe:pipe, gelAt:gelAt, warmTo:warmTo };
 })();
 </script>

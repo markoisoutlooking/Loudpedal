@@ -25,7 +25,7 @@ body.ui-home #leftHud{ display:none; } @media (orientation:portrait){ body:not(.
 .chap{ margin-bottom:14px; } .chap header{ display:flex; align-items:baseline; gap:10px; margin:0 0 6px; } .chap header b{ font-size:18px; font-weight:800; } .chap header span{ font-size:14.5px; color:var(--dim); }
 .chap .evs{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; }
 .cev{ text-align:left; background:var(--panel2); border:1px solid var(--line); border-bottom:3px solid #0a0c10; border-radius:9px; padding:8px 10px; min-height:74px; color:var(--ink); display:flex; flex-direction:column; justify-content:space-between; }
-.cev b{ font-size:15.5px; line-height:1.12; font-weight:800; } .cev .s{ font-size:17px; letter-spacing:1px; color:rgba(255,255,255,.22); } .cev .s i{ font-style:normal; color:var(--accent); } .cev.boss{ border-color:#7a5d10; } .cev.sel{ border-color:var(--accent); background:#2c2611; } .cev:disabled{ opacity:.45; }
+.cev b{ font-size:15.5px; line-height:1.12; font-weight:800; } .cev .s{ font-size:17px; letter-spacing:1px; color:rgba(255,255,255,.22); } .cev .s i{ font-style:normal; color:var(--accent); } .cev.boss{ border-color:#7a5d10; } .cev.sel{ background:var(--sel); } .cev:disabled{ opacity:.45; }
 #carInfo{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px; align-items:center; border-top:1px solid var(--line); padding-top:10px; } #carInfo b{ font-size:19px; } #carInfo p{ margin:2px 0 0; font-size:15px; line-height:1.35; color:var(--dim); } #carInfo p em{ font-style:normal; color:var(--accent); font-weight:700; }
 #carGo{ min-width:150px; min-height:58px; font-size:21px; }
 @media (orientation:portrait){ body:not(.rot) .chap .evs{ grid-template-columns:repeat(2,minmax(0,1fr)); } body:not(.rot) #carInfo{ grid-template-columns:1fr; } }
@@ -130,15 +130,15 @@ function begin(e){
   if (e.junk){ var ln = lanesForMode(); for (var i = 0; i < 26; i++) addThing({ kind:["crate","tyre","barrier"][i % 3], dist:120 + i * 33, lat:ln[Math.floor(pxHash(i * 3.7) * ln.length)], len:1.1, w:i % 3 === 2 ? 0.46 : 0.24 }); }
   RUN.base = e.type === "score" ? (e.mode === "drift" ? S.driftScore : S.nearMiss) : 0;
   U.close("uiHome"); U.start(); if (S.auto) requestGear(1); RUN.t0 = S.time; RUN.arm = true;
-  if (e.type === "police"){ S.speed = 12; chaseStart(e.stars, "Lose the police!"); S.wantedCap = Math.min(e.stars + 1, 3); }
+  if (e.type === "police"){ var hunt = function(){ if (RUN.e !== e) return; S.speed = Math.max(12, S.speed); chaseStart(e.stars, "Lose the police!"); S.wantedCap = Math.min(e.stars + 1, 3); }; if (window.TRAVEL) TRAVEL.after(hunt); else hunt(); }
   $("careerHud").classList.add("on"); put("chG", e.name);
 }
 function grade(e, v){ var n = 0; for (var i = 0; i < 3; i++) if (lower(e) ? v <= e.s[i] : v >= e.s[i]) n = i + 1; return n; }
 function finish(n, text, why){
   if (RUN.over) return; RUN.over = true; var e = RUN.e, was = st(e), win = 0, more = []; RUN.last = { n:n, text:text };
   if (n > was){ S.career.stars[e.id] = n; win += Math.round(cash(e) * (n - was) / 3) + (was ? 0 : cash(e)); }
-  if (win){ S.money += win; S.earned += win; refreshMoneyUI(); more.push("+" + fmtMoney(win)); }
-  if (e.boss && n > 0 && !S.career.paid[e.ch]){ S.career.paid[e.ch] = true; var c = CH[e.ch], bi = BODIES.findIndex(function(b){ return b.name === c.car; }); if (bi >= 0){ if (S.ownedBodies[bi]){ S.money += 5000; refreshMoneyUI(); more.push("+$5,000 (you already own the " + c.car + ")"); } else { S.ownedBodies[bi] = true; CARS.fresh(bi); more.push("New car: <em>" + c.car + "</em>"); } }
+  if (win){ cashIn(win); S.earned += win; more.push("+" + fmtMoney(win)); }
+  if (e.boss && n > 0 && !S.career.paid[e.ch]){ S.career.paid[e.ch] = true; var c = CH[e.ch], bi = BODIES.findIndex(function(b){ return b.name === c.car; }); if (bi >= 0){ if (S.ownedBodies[bi]){ cashIn(5000); more.push("+$5,000 (you already own the " + c.car + ")"); } else { S.ownedBodies[bi] = true; CARS.fresh(bi); more.push("New car: <em>" + c.car + "</em>"); } }
     if (c.eng && !S.ownedEngines[c.eng]){ S.ownedEngines[c.eng] = true; more.push("New engine: <em>" + ENGINES.find(function(x){ return x.id === c.eng; }).name + "</em>"); if (typeof buildEnginePicker === "function") buildEnginePicker(); } if (CH[e.ch + 1] && !CH[e.ch + 1].free) more.push("Chapter " + (e.ch + 2) + " is open: " + CH[e.ch + 1].name); }
   if (window.__saveGame) __saveGame(); if (n && typeof chirp === "function") chirp(n);
   setTimeout(function(){ PLAIN = false; $("ceMap").textContent = "Career"; $("ceRetry").textContent = "Try again"; $("ceRetry").classList.remove("ui-primary"); $("ceName").textContent = e.name; $("ceStars").innerHTML = [0,1,2].map(function(i){ return i < n ? '<i style="animation-delay:' + (.12 + i * .22) + 's">★</i>' : "★"; }).join(""); $("ceVal").textContent = text;
@@ -154,6 +154,7 @@ var PLAIN = false; window.RACE_END = function(q){
 function next(e){ var i = ALL.indexOf(e); for (var k = 1; k < ALL.length; k++){ var x = ALL[(i + k) % ALL.length]; if (open(x) && !st(x)) return x; } return null; }
 function careerTick(){
   var e = RUN.e; if (!e || RUN.over || S.uiPaused || S.replayActive) return; if (e.road ? !(window.LP_ROADS && LP_ROADS.on) : S.mode !== e.mode){ stop(); RUN.back = null; return; }      /* you picked another place: that one is saved */
+  if (window.TRAVEL && TRAVEL.on){ RUN.arm = true; RUN.top = 0; return; }      /* on the way there: nothing counts yet */
   if (RUN.arm){ RUN.arm = false; RUN.t0 = S.time; }
   var t = S.time - RUN.t0, d = S.distance, v, p = 0, txt = "", now = 0; RUN.top = Math.max(RUN.top, S.speed);
   if (e.type === "time"){ v = e.clock ? e.clock() : t; p = d / e.dist; txt = T(v); now = grade(e, v); if (d >= e.dist) return finish(now, T(v), "Too slow this time. Aim for " + T(e.s[0]) + "."); if (t > e.s[0] * 1.5) return finish(0, "Out of time"); }

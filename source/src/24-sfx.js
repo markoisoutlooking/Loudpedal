@@ -39,7 +39,7 @@ function sfxBankCore(h){
       thud(at, f, a, dec){ this.tn(at, dec*6, f*1.7, f*0.8, [1,0.45,0.22], a, 0.001, dec); }
     };
   }
-  const SAW = [1,0.5,0.34,0.25,0.2,0.16,0.14,0.12], LOOP = /^(skid|gravel|rim_loop|knock|valve_tick|rattle|scrape_metal|steam|starter_(new|old|dsl)|turntable|pump|charge|horn_(sport|old|air|small))$/;
+  const SAW = [1,0.5,0.34,0.25,0.2,0.16,0.14,0.12], LOOP = /^(skid|gravel|rim_loop|flat_loop|knock|valve_tick|rattle|scrape_metal|steam|starter_(new|old|dsl)|turntable|pump|charge|horn_(sport|old|air|small))$/;
   const LIST = {
     /* ---- menus and money ---- */
     tap:[0.07, k => { k.hit(0, 1500, 0.5, 0.007, ROD); k.nz(0, 0.02, 3200, 0, 1, 0.5, 0.0004, 0.003); k.thud(0, 260, 0.25, 0.008); }],
@@ -247,6 +247,9 @@ function sfxBankCore(h){
     }
     for (let i=0;i<L;i++) n[i] = rnd()*2-1;
     yield;
+    if (name === "flat_loop"){                      /* a tire without air: the side slaps the road twice a turn, soft and low, over a dull rubbing */
+      const N = 12; for (let i=0;i<L;i++){ const u = i/L*N % 1; n[i] *= 0.16 + 1.5*Math.exp(-u*7)*(Math.floor(i/L*N) & 1 ? 0.7 : 1); }
+      yield* biquad(n, "bp", 190, 0.9, sr, o, 1.5); yield* biquad(n, "bp", 430, 1.1, sr, o, 0.9); yield* biquad(n, "bp", 980, 0.9, sr, o, 0.28); return norm(o, 0.17); }
     if (name === "rim_loop"){                       /* bare wheel on asphalt: a hard metal scrape that rings and shudders once a turn */
       const N = 14, w = [710, 1190, 1870, 2960]; for (let i=0;i<L;i++){ const u = i/L*N % 1; n[i] *= 0.45 + 0.75*Math.pow(1-u, 3) + (rnd() < 0.004 ? 2.5 : 0); }
       for (let j=0;j<w.length;j++) yield* biquad(n, "bp", w[j], j === 0 ? 5 : 8, sr, o, [1.0, 1.2, 0.9, 0.5][j]); yield* biquad(n, "bp", 3300, 0.7, sr, o, 0.35); return norm(o, 0.16); }
@@ -328,7 +331,9 @@ function sfxDrive(E, sm, dtA, now, amb, r){
   /* wheels stopped, or dragged well past their grip: a low tearing skid under the squeal */
   const hard = !r.dirt && !r.snow, lock = (S.lockF === undefined ? clamp((r.br - 0.55)*2.2, 0, 1)*clamp((S.slip - 0.25)*2, 0, 1) : Math.max(S.lockF, S.lockR || 0)) + (S.handbrake ? 0.75 : 0)*clamp(r.spd/9, 0, 1);
   sfxLoop("skid", "skid", hard ? amb*0.50*Math.min(1, lock + r.slide*0.35)*clamp(r.spd/5, 0, 1)*(r.wet ? 0.45 : 1) : 0, 0.78 + clamp(r.spd/45, 0, 0.5), 0.045);
-  { const m = S.flatTire && S.blownWheel && !S.airborne ? clamp(S.rimWear / SMASH.RIM, 0, 1) : 0, over = S.wreck && S.wreck.kind === "roll" ? 0.8 : 0; sfxLoop("rimL", "rim_loop", amb*Math.max(over, m*m*0.62)*clamp(r.spd/7, 0, 1)*(r.dirt ? 0.3 : 1), 0.72 + clamp(r.spd/38, 0, 0.75), 0.05); }
+  { const T = !S.airborne && SMASH.tire(), over = S.wreck && S.wreck.kind === "roll" ? 0.8 : 0, bend = T && !T.soft ? T.step/4 : 0, turn = 1 + bend*0.55*Math.sin(S.distance/1.45*6.2832);      /* a bent rim growls louder and softer once a turn */
+    sfxLoop("rimL", "rim_loop", amb*Math.max(over, T && !T.soft ? (0.46 + 0.24*bend)*turn : 0)*clamp(r.spd/6, 0, 1)*(r.dirt ? 0.3 : 1), (0.72 + clamp(r.spd/38, 0, 0.75))*(1 - 0.10*bend), 0.05);
+    sfxLoop("flatL", "flat_loop", T && T.soft ? amb*0.62*clamp(r.spd/5, 0, 1)*(r.dirt ? 0.5 : 1) : 0, 0.55 + clamp(r.spd/16, 0, 1.6), 0.05); }
   sfxLoop("gravel", "gravel", r.dirt ? amb*0.55*clamp(r.spd/20, 0, 1)*(0.55 + r.slide*0.7) : 0, 0.85 + clamp(r.spd/50, 0, 0.5), 0.08);
   startStep(amb, now);
   sfxCar(amb, now);

@@ -1,6 +1,6 @@
 <style>
-/* a motorcycle has no hood, no cabin and no doors to walk up to */
-body.on-bike [data-gs="check"],body.on-bike [data-gs="close"],body.on-bike #pCheck,body.on-bike #pClose,body.sees-bike #dSit,body.sees-bike #dClosely{ display:none !important; }
+/* a motorcycle has no cabin to sit in */
+body.sees-bike #dSit,body.sees-bike #dClosely{ display:none !important; }
 /* nor a windshield to wipe. The switch keeps its place, so nothing next to it moves */
 body.on-bike #hudWipe{ visibility:hidden !important; pointer-events:none !important; }
 body.on-bike [data-gear="-1"],body.on-bike .hgate-wrap{ display:none !important; }   /* no reverse, no H gate: 96k2-foot-shift.html */
@@ -14,9 +14,9 @@ body.on-bike [data-gear="-1"],body.on-bike .hgate-wrap{ display:none !important;
    ================================================================ */
 (function(){
 "use strict";
-var asked = false, back = function(k){ return function(){ if (!onBike()) return k.apply(this, arguments); if (window.WORKSHOP && document.body.classList.contains("ui-home")) return WORKSHOP.open(); }; };
-if (window.CAR_CHECK) CAR_CHECK.open = back(CAR_CHECK.open);
-if (window.UPCLOSE){ var up = UPCLOSE.open; UPCLOSE.open = function(o){ if (!onBike(o && o.i !== undefined ? o.i : S.bodyIdx)) return up.apply(this, arguments); }; }
+var asked = false;
+/* looking at your own bike up close is walking round it in its check-up (97r8g) */
+if (window.UPCLOSE){ var up = UPCLOSE.open; UPCLOSE.open = function(o){ var i = o && o.i !== undefined ? o.i : S.bodyIdx; if (!onBike(i)) return up.apply(this, arguments); if (i !== S.bodyIdx || !window.BIKE_CHECK) return; CAR_CHECK.open("hood"); BIKE_BENCH.walk = true; CAR_CHECK.paint(); }; }
 function look(){
   var on = onBike(), d = document.getElementById("uiDealer"), id = d && d.classList.contains("open") && window.DEALER && DEALER.car !== undefined ? DEALER.car : S.bodyIdx;
   if (on && (S.gear < 0 || S.pendingGear < 0 || S.autoSel < 0)){ S.gear = Math.max(0, S.gear); S.pendingGear = null; S.autoSel = Math.max(0, S.autoSel); refreshGearUI(); }      /* you were in the car's reverse */
@@ -25,14 +25,17 @@ function look(){
 }
 setInterval(look, 250); look();
 /* the same words in the shops, the garage and at the roadside. Anything about a car that isn't yours says "a car" and stays */
-var WORDS = [[/\b(your|this|the) car\b(?! (ahead|in front|behind|beside|next|dealer|auction|wash))/gi, "$1 bike"], [/\b(the|your) trunk\b/gi, "your bag"],
+var OWN = /\b(your|this|the) car\b(?! (ahead|in front|behind|beside|next|dealer|auction|wash))/gi, WORDS = [[OWN, "$1 bike"], [/\b(the|your) trunk\b/gi, "your bag"],
   [/^In car$/, "On bike"], ["Engines, turbos, brakes, tires", "Engines, brakes, tires"], ["answers the wheel quicker", "turns in quicker"], ["Seats and trim out", "Rear seat and trim off"], ["Light panels and glass", "Light panels"], [" and less body roll", ""], ["Less weight spinning at each corner", "Less weight spinning in each wheel"], ["You can see them through the wheels.", "You can see them at the wheels."]];
-function words(t){ return WORDS.reduce(function(s, w){ return s.replace(w[0], w[1]); }, t); }
-var talk = say; say = function(t){ if (onBike() && typeof t === "string") arguments[0] = words(t); return talk.apply(this, arguments); };
+/* a bus is not a car either, and what washes a bike is not a car wash */
+var WASH = [[/^Car is clean$/, "Clean already"], [/^Car wash( · \$60)?$/, "Wash$1"]], KIND = { bus:"bus", van:"van", van2:"van", truck:"truck", foodtruck:"truck", monster:"truck", pickup:"truck", pickup2:"truck", driftpickup:"truck" };
+var kind = function(){ var b = BODIES[S.bodyIdx] || {}; return onBike() ? "bike" : KIND[b.style] || KIND[b.like] || ""; };
+function words(t){ var k = kind(); if (!k) return t; t = WASH.reduce(function(s, w){ return s.replace(w[0], w[1]); }, t); return onBike() ? WORDS.reduce(function(s, w){ return s.replace(w[0], w[1]); }, t) : t.replace(OWN, "$1 " + k); }
+var talk = say; say = function(t){ if (typeof t === "string") arguments[0] = words(t); return talk.apply(this, arguments); };
 if (window.MutationObserver){
   var fix = function(n){ if (n.nodeType === 3){ var w = words(n.data); if (w !== n.data) n.data = w; } else if (n.nodeType === 1) n.childNodes.forEach(fix); };
-  var eye = new MutationObserver(function(l){ if (onBike()) l.forEach(function(m){ if (m.type === "characterData") fix(m.target); else m.addedNodes.forEach(fix); }); });
-  ["uiStore","uiWorkshop","uiYard","uiGarage","uiGas","uiHelp","uiEngRoom"].forEach(function(id){ var e = document.getElementById(id); if (e) eye.observe(e, { childList:true, characterData:true, subtree:true }); });
+  var eye = new MutationObserver(function(l){ if (kind()) l.forEach(function(m){ if (m.type === "characterData") fix(m.target); else m.addedNodes.forEach(fix); }); });
+  ["uiStore","uiWorkshop","uiYard","uiGarage","uiGas","uiHelp","uiEngRoom","uiCheck"].forEach(function(id){ var e = document.getElementById(id); if (e) eye.observe(e, { childList:true, characterData:true, subtree:true }); });
 }
 })();
 </script>

@@ -19,7 +19,7 @@ function book(o, zone, pts){
 SOLID.on(function(kind, b, u, x){
   if (!b || b.fixed || b.k === "post") return;
   if (kind === "between"){ var m = b.m + x.m; if (!x.fixed) book(x.o, 0, u * 1.6 * b.m / m * K[0]); book(b.o, 2, u * 1.6 * x.m / m * K[2]); return; }      /* x drove into the back of b */
-  if (kind === "end"){ var e = x.front ? 2 : 0; if (x.imp > 1.6) book(b.o, e, Math.min(38, x.imp * effMass() / b.m) * K[e]); }
+  if (kind === "end"){ var e = x.front ? 2 : 0; if (x.imp > 1.6) book(b.o, e, Math.min(60, x.imp * effMass() / b.m * SOLID.crush(x.imp)) * K[e]); }
   else if (kind === "side" && u > 1.6) book(b.o, 1, Math.min(14, u * effMass() / b.m) * K[1]); });
 A.by = function(o, total){
   var d = total - (o._was || 0); if (d > .5){ o._was = total; var r = o.dist - S.distance, near = Math.abs(r) < 9; book(o, !near ? 0 : Math.abs((o.lat || 0) - S.lat) > .24 ? 1 : r > 0 ? 2 : 0, d); }

@@ -214,11 +214,16 @@ $("modeManual").addEventListener("click", ()=>{ initAudio(); setAuto(false); });
 $("modeAuto").addEventListener("click", ()=>{ initAudio(); setAuto(true); });
 $("unitMph").addEventListener("click", ()=>setUnits("mph"));
 $("unitKmh").addEventListener("click", ()=>setUnits("kmh"));
+/* one system everywhere: °F, psi and lb go with mph, °C, bar and kg with km/h. The temperature button in Settings can still pick its own */
+Object.defineProperty(S, "tempUnit", { configurable:true, enumerable:true, get:() => S.tempPick || (S.units === "kmh" ? "C" : "F"), set:v => { S.tempPick = v; } });
+const tempText = c => S.tempUnit === "F" ? Math.round(c * 1.8 + 32) + "°F" : Math.round(c) + "°C";
+const barText = b => S.units === "kmh" ? b.toFixed(1) + " bar" : Math.round(b * 14.5) + " psi";
+const kgText = (kg, n) => (S.units === "kmh" ? kg : Math.round(kg * 2.20462)).toLocaleString("en-US") + (n ? "" : S.units === "kmh" ? " kg" : " lb");
 function setUnits(u){
   S.units = u; S.accelBest = null; S.lastAccel = null;
   $("unitMph").setAttribute("aria-pressed", String(u==="mph"));
   $("unitKmh").setAttribute("aria-pressed", String(u==="kmh"));
-  buildSpeedo();
+  buildSpeedo(); if (window.__ui && __ui.syncOptions) __ui.syncOptions();
 }
 $("soundBtn").addEventListener("click", ()=>{
   initAudio();
@@ -521,7 +526,7 @@ function refreshHUDCore(){
     if (pill){
       const cls = "temp-pill" + (S.temp > 115 ? " over" : S.temp > 105 ? " hot" : S.temp >= 70 ? " warm" : "");
       if (pill.className !== cls) pill.className = cls;
-      const tv = S.tempUnit === "F" ? Math.round(S.temp*9/5+32) + "°F" : Math.round(S.temp) + "°C";
+      const tv = tempText(S.temp);
       const el = $("tempPillVal"); if (el) putText(el, tv);
       const fill = $("tempPillFill"); if (fill) fill.style.width = clamp((S.temp-40)/90,0,1)*100 + "%";
     }
@@ -580,7 +585,7 @@ function refreshHUDCore(){
     putText($("boostVal"), vac.toFixed(2) + " <small>bar</small>", true);
     $("boostMeter").style.width = (S.engineOn ? clamp((vac+0.7)/0.7*100,0,100) : 0) + "%";
   }
-  putText($("tempVal"), Math.round(S.temp) + " <small>°C</small>", true);
+  putText($("tempVal"), tempText(S.temp).replace("°", " <small>°") + "</small>", true);
   $("tempMeter").style.width = clamp((S.temp-20)/110*100,0,100) + "%";
   putText($("loadVal"), Math.round(clamp(S.load,0,1)*100) + " <small>%</small>", true);
   $("loadMeter").style.width = clamp(S.load*100,0,100) + "%";
@@ -619,7 +624,7 @@ function refreshHUDCore(){
   putText($("chipBoost"), "BOOST " + S.boost.toFixed(2) + " BAR");
   $("chipMatch").hidden = S.time > S.matchMsgUntil;
   $("chipHot").hidden = S.temp < 105;
-  putText($("chipHot"), S.temp > 115 ? "OVERHEATING " + Math.round(S.temp) + "°C" : "ENGINE HOT " + Math.round(S.temp) + "°C");
+  putText($("chipHot"), S.temp > 115 ? "OVERHEATING " + tempText(S.temp) : "ENGINE HOT " + tempText(S.temp));
   if (S.pendingGear !== null) refreshGearUI();
 }
 
@@ -680,6 +685,7 @@ function loop(now){
   lastT = now;
   frame++;
   if (typeof pollGamepad === "function") pollGamepad();
+  if (S.uiPaused || S.photoMode) S.shake = 0;      /* the physics fades a shake out, and it stands still here: the start screen kept shaking after a crash */
   if (S.uiPaused){ simAcc = 0; simPrev = simCurr = null;
     drawRoad(); if ((frame % 4) === 0) refreshHUD(); return; }
   if (S.photoMode){ simAcc = 0; simPrev = simCurr = null;
@@ -872,7 +878,44 @@ ENGINES.push(
     finalDrive:3.10, ratios:[3.00,3.30,1.95,1.32,1.00,0.78,0.62],
     curve:[[600,560],[1000,860],[1600,1010],[2400,990],[3000,850],[3900,600]],
     turbo:{ maxBoost:1.80, spoolStart:900, spoolFull:1650, share:0.52, bov:false },
-    cdA:0.72, clutchMax:1900, voice:{ bright:0.4, rumble:1.3, burble:0.6 } }
+    cdA:0.72, clutchMax:1900, voice:{ bright:0.4, rumble:1.3, burble:0.6 } },
+  /* three more for motorcycles only (BIKE_ONLY in 31b), each larger and faster than the one before it. New engines go at the end: a save keeps the place in this list */
+  { id:"mv4", name:"Superbike V4", short:"1.2L Superbike V4", vee:true,
+    desc:"1.2L superbike V4 · an uneven growl that turns into a howl at 13,000",
+    cyl:4, idle:1300, redline:13000, inertia:0.065, mass:948, rub:0.38,
+    finalDrive:6.05, ratios:[3.10,3.15,2.20,1.66,1.34,1.12,0.95],
+    curve:[[1300,62],[3000,86],[5000,100],[7000,117],[9000,129],[10000,130],[11500,122],[12500,114],[13000,106]],
+    turbo:null, cdA:0.60, clutchMax:390, voice:{ bright:1.6, rumble:0.6, burble:0.4 } },
+  { id:"hf4", name:"Hyperbike Four", short:"1.4L Hyperbike I4",
+    desc:"1.4L hyperbike inline-4 · pulls from any speed in any gear, and does not stop",
+    cyl:4, idle:1100, redline:11000, inertia:0.078, mass:964, rub:0.44,
+    finalDrive:5.40, ratios:[3.10,3.05,2.12,1.62,1.32,1.11,0.95],
+    curve:[[1100,84],[2500,113],[4000,134],[6000,150],[7500,158],[9000,154],[10500,142],[11000,133]],
+    turbo:null, cdA:0.60, clutchMax:450, voice:{ bright:1.5, rumble:0.55, burble:0.3 } },
+  { id:"mt3", name:"Big Triple", short:"2.3L Big Triple",
+    desc:"2.3L motorcycle triple · each piston is bigger than a V8's, tuned with race cams and ram air",
+    cyl:3, idle:900, redline:8500, inertia:0.125, mass:1012, rub:0.62,
+    finalDrive:4.30, ratios:[3.10,3.05,2.10,1.60,1.28,1.05,0.88],
+    curve:[[900,158],[2000,206],[3500,238],[5500,264],[6800,252],[7800,228],[8500,198]],
+    turbo:null, cdA:0.62, clutchMax:720, voice:{ bright:1.1, rumble:1.0, burble:0.6 } },
+  { id:"sm1", name:"Big Single", short:"0.7L Big Single",
+    desc:"0.7L motorcycle single · one piston as wide as a V8's, one hard thump every other turn",
+    cyl:1, idle:1450, redline:8800, inertia:0.062, mass:928, rub:0.24,
+    finalDrive:5.60, ratios:[3.10,3.05,2.10,1.60,1.30,1.10,0.93],
+    curve:[[1450,40],[2500,55],[4000,66],[5500,72],[6500,74],[7500,69],[8200,63],[8800,54]],
+    turbo:null, cdA:0.60, clutchMax:240, voice:{ bright:1.0, rumble:1.0, burble:0.8 } },
+  { id:"mv6", name:"Roadster V6", short:"2.4L Motorcycle V6", vee:true,
+    desc:"2.4L motorcycle V6 · six short pots in a wide V, a hoarse roar that climbs to 10,000",
+    cyl:6, idle:1100, redline:10000, inertia:0.118, mass:1016, rub:0.60,
+    finalDrive:4.55, ratios:[3.10,3.05,2.12,1.62,1.32,1.10,0.94],
+    curve:[[1100,146],[2500,190],[4500,228],[6000,248],[7500,252],[8500,242],[9500,220],[10000,206]],
+    turbo:null, cdA:0.62, clutchMax:760, voice:{ bright:1.4, rumble:0.8, burble:0.5 } },
+  { id:"dt2", name:"Drag Twin", short:"2.6L Drag V-Twin", vee:true,
+    desc:"2.6L drag bike V-twin · two pistons as wide as your hand, cut from solid metal, no manners at all",
+    cyl:2, idle:1500, redline:10000, inertia:0.135, mass:1024, rub:0.66,
+    finalDrive:4.10, ratios:[3.10,3.05,2.10,1.60,1.28,1.05,0.88],
+    curve:[[1500,172],[3000,226],[4500,276],[6000,310],[7500,318],[8500,302],[9500,268],[10000,242]],
+    turbo:null, cdA:0.62, clutchMax:900, voice:{ bright:1.2, rumble:1.2, burble:0.9 } }
 );
 /* a car always comes with its own engine; any other has to be owned */
 /* cars that got a new engine of their own later on; an older save keeps the one it had */
@@ -949,6 +992,7 @@ const TUNE = { final:1, spacing:1, boost:1, grip:1, gears:[1,1,1,1,1,1,1] };
 const SND  = { exhaust:1, turbo:1, intake:1, crackle:1, straight:false, antilag:false };
 const RECORDS = {};   // per engine id: {zero60, quarter, top, drift}
 const GHOST = {};     // per engine id: {samples:[[t,dist]], et}
+const ghostSpin = {};  // its turning wheels, for the drawing
 
 Object.assign(S, {
   mode:"drive", cond:"day", camera:"chase", viewDist:"wide", warnBeep:true,
@@ -967,7 +1011,7 @@ Object.assign(S, {
   pitch:0, pitchVel:0, _accelSm:0, prevSpeedExt:0, clutchKickAt:-9, prevClutchPedal:0, clutchPressAt:-9,
   objective:"", lastObjectiveAt:0, redLightAt:-9, hillBest:0, dynoTq:0, dynoDrag:0, dynoDist:0, dynoV:0,
   flameUntil:0, offroad:false, headlights:"auto",
-  assist:"sport", signalClick:true, signalAutoCancel:true, tempUnit:"C",
+  assist:"sport", signalClick:true, signalAutoCancel:true,
   oilTemp:70, celReason:"", celFlash:false, limp:false, sigTurnAcc:0, sigLat0:0, sigSince:0
 });
 
@@ -1180,7 +1224,7 @@ const MODE_INFO = {
   meet:     "Rev battle. Hold the revs in the glowing band.",
   mechanic: "Tap a part to look at it or fix it.",
   offroad:  "Mud slows you down. Soft suspension helps.",
-  rally:    "Your co-driver calls the bends. Listen.",
+  rally:    "The pace notes call the bends.",
   autocross:"Drive around the cones without touching them.",
   airace:   "Three rivals. First over the line wins.",
   championship:"Three races. A better place earns more points.",

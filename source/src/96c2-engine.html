@@ -48,6 +48,7 @@ function warn(k, every, msg, loud){ var w = saidAt[k], t = S.time; if (w && t >=
 
 /* ---------- breaking ---------- */
 function snapBelt(){
+  if (onBike()) return BIKE_TROUBLE.drive("snap");      /* no belt on its engine: chain or rear belt, 58a */
   if (S.beltBroken || eng().electric) return; S.beltBroken = true; S.engDmg = Math.max(S.engDmg, 4);
   S.shake = Math.max(S.shake, .5); audioClunk(.6); if (window.sfx) sfx("belt_snap"); say("The belt snapped! No charging and no cooling. Pull over before it overheats.", true);
 }
@@ -116,7 +117,7 @@ function step(dt){
     ill += 2.2 * clamp((CARS.now().wValve || 0) / 60 - .2, 0, 1) * clamp((n - .5) / .4, 0, 1) * S.throttle;      /* a bent valve misses at high revs */
     if (ill && S.time > (S.missUntil || 0) && hit(ill, dt)) misfire(clamp(Math.max(bad, S.hot) * (.6 + .5 * Math.random()), .1, 1));
     if (S.pistonBroken ? S.time - (S.pistonAt || 0) > 8 : S.oilLevel < .35) warn("blue", 90, S.pistonBroken ? "Blue smoke: oil is getting past the broken piston." : "Blue smoke: the engine is burning its last oil.");
-    else if (partBad("gasket") > .4) warn("white", 90, "White smoke: coolant is leaking past the head gasket.");
+    else if (partBad("gasket") > .4 && !ENGINE_BUILD.air(E)) warn("white", 90, E.rotors ? "White smoke: coolant is leaking past a rotor seal." : "White smoke: coolant is leaking past the head gasket.");
     else if (S.coolantLow) warn("white", 90, "Thick white smoke: the engine is losing coolant.");
     else if (S.plugFoul > .6) warn("black", 90, "Black smoke: the spark plugs are fouled.");
     if (S.revHeat > .3 && S.temp > 100 && n > .84 * lim) warn("rev", 9, S.temp > 112 ? "It's about to blow! Lift off!" : "You're cooking it. Ease off the revs.", S.temp > 112);
@@ -127,22 +128,22 @@ function step(dt){
     /* worn parts get worse in their own way: rings burn the oil, a leaking gasket loses the coolant, dry bearings go fast */
     var worn = CARS.now(), wear = function(k){ return clamp((worn[k] || 0) / 60, 0, 1); };
     if (wear("wPiston") > .15) S.oilLevel = clamp(S.oilLevel - dt * .0009 * wear("wPiston") * (.3 + n), .1, 1);
-    if (wear("wGasket") > .4 && S.temp > 102 && !S.coolantLow && hit(.02 * wear("wGasket"), dt)){ S.coolantLow = true; say("The head gasket is leaking coolant. Watch the temperature."); }
+    if (wear("wGasket") > .4 && S.temp > 102 && !S.coolantLow && !ENGINE_BUILD.air(E) && hit(.02 * wear("wGasket"), dt)){ S.coolantLow = true; say((E.rotors ? "A rotor seal" : "The head gasket") + " is leaking coolant. Watch the temperature."); }
     if (S.oilPressure < .8 && n > .45){ S.engDmg = Math.min(100, S.engDmg + dt * .9); warn("dry", 25, "Almost no oil pressure! Take the revs down now."); }
     /* high revs on cold oil scrape the metal */
     if (S.oilTemp < 45 && n > .68){ S.engDmg = Math.min(100, S.engDmg + dt * .35); warn("cold", 9, "The oil is still cold. High revs wear the engine now."); }
-    var soon = ENGINE_BUILD.fair; if (S.temp > 117 && !S.beltBroken && n > .5 && soon("beltW", "The drive belt is slipping from the heat. Lift off, or it snaps.") && hit(.022 * (1 + S.engDmg / 40), dt)) snapBelt();
+    var soon = ENGINE_BUILD.fair; if (S.temp > 117 && !S.beltBroken && !onBike() && n > .5 && soon("beltW", "The drive belt is slipping from the heat. Lift off, or it snaps.") && hit(.022 * (1 + S.engDmg / 40), dt)) snapBelt();
     if (S.engDmg > 48 && !S.pistonBroken && n > .7 && S.temp > 110 && soon("pistW", "A worn piston is getting too hot. Lift off now, or it breaks.") && hit(.08, dt)) breakPiston();
     if (S.pistonBroken){
       S.oilLevel = clamp(S.oilLevel - dt * .0025, .1, 1); if (n > .6 || S.throttle > .7){ S.engDmg = Math.min(100, S.engDmg + dt * .4 * Math.max(n, .7)); if (S.engDmg > 85) warn("rodW", 30, "The broken piston is hammering the block. Stop, or the engine blows."); }
       if (hit(9 - 4 * n, dt)){ S.rpm = Math.max(E.idle * .6, S.rpm - 30 - 50 * Math.random()); S.shake = Math.max(S.shake, .12); }
     }
-    if (S.beltBroken){ S.battery = Math.max(10.2, S.battery - dt * .034); if (S.battery < 10.7){ S.engineOn = false; S.stalled = true; audioStall(); say("The battery ran out, so the engine died. It needs a new belt.", true); refreshStartUI(); } }
+    if (S.beltBroken && !onBike()){ S.battery = Math.max(10.2, S.battery - dt * .034); if (S.battery < 10.7){ S.engineOn = false; S.stalled = true; audioStall(); say("The battery ran out, so the engine died. It needs a new belt.", true); refreshStartUI(); } }
   }
   if (S.engDmg >= 100 && !S.engBlown) blow();
   if (S.gearboxDmg >= 1 && !S.boxBroken) breakBox();
   if (S.engBlown && (S.engineOn || S.cranking > 0 && !(window.CRANK && !CRANK.fires))){ S.engineOn = false; S.cranking = 0; S.stalled = true; refreshStartUI(); }
-  if (S.boxBroken) neutral();
+  if (S.boxBroken || BIKE_TROUBLE.belt()) neutral();
   /* pressing Drive starts the car and puts it back in D */
   if (goD && S.engineOn){ goD = false; if (S.auto && S.autoSel === 0 && !S.boxBroken) requestGear(1); }
   /* you pressed Drive: a car that had to be swapped or started first goes in D as well */
@@ -154,9 +155,9 @@ var core = physicsCore; physicsCore = function(dt){
   core(dt); if (!DBG.god) step(dt); else if (S.engBlown || S.boxBroken || S.pistonBroken || S.beltBroken){ S.engDmg = 0; S.gearboxDmg = 0; step(dt); } };
 
 /* nothing goes into a broken gearbox */
-var no = function(){ audioGrind(); warn("box", 2, "The gearbox is broken. No gear goes in."); };
-var req = requestGear; requestGear = function(g){ if (S.boxBroken){ if (g) no(); return; } req(g); };
-var by = shiftBy; shiftBy = function(d){ if (S.boxBroken) return no(); by(d); };
+var no = function(){ audioGrind(); if (!S.boxBroken) return warn("box", 2, BIKE_TROUBLE.sport() ? "The engine runs, but the chain is off the wheel." : "The engine runs, but the rear belt is torn."); warn("box", 2, "The gearbox is broken. No gear goes in."); };
+var req = requestGear; requestGear = function(g){ if (S.boxBroken || BIKE_TROUBLE.belt()){ if (g) no(); return; } req(g); };
+var by = shiftBy; shiftBy = function(d){ if (S.boxBroken || BIKE_TROUBLE.belt()) return no(); by(d); };
 
 /* ---------- starting ---------- */
 var tog = toggleEngine; toggleEngine = function(){

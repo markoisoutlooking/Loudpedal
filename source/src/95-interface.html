@@ -6,6 +6,7 @@
    and nothing in between, so the road is always clear.
    ===================================================================== */
 :root{
+  /* what is selected gets a lighter face, never an outline */ --sel:#3d4454; --seledge:#20242d;
   --ink:#f4f2ec; --dim:#b3b8c1; --faint:#868d99; --accent:#ffc82e; --gold:#ffc82e; --danger:#ff4b3e;
   --go:#3fd17a; --cl:#59b6ff; --tar:#12151b; --tar2:#1b1f27; --glass:rgba(16,19,25,.84); --glass2:#14171d;
   --glass-line:rgba(255,255,255,.13); --panel:#171b22; --panel2:#1b2028; --line:#2b313c;
@@ -37,7 +38,7 @@ button:focus-visible, select:focus-visible, input:focus-visible{ outline:3px sol
 .ui-chips{ gap:6px; } .ui-chips button{ background:var(--panel2); border:1px solid var(--line); border-radius:8px; min-height:44px; font-size:15px; }
 .ui-mode-card{ background:var(--panel2); border:1px solid var(--line); border-radius:9px; min-height:62px; padding:10px 12px; }
 .ui-mode-card b{ font-size:16.5px; font-weight:800; } .ui-mode-card span{ font-size:13.5px; }
-.ui-mode-card[aria-pressed="true"]{ background:#2c2611; border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.ui-mode-card[aria-pressed="true"]{ background:var(--sel);  }
 .ui-mode-grid{ gap:8px; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)); }
 .ui-learn-steps li{ background:var(--panel2); border-radius:9px; font-size:16px; } .ui-learn-steps li b.n{ background:var(--accent); color:#191400; border-radius:7px; }
 #uiModeSearch{ background:#0e1116; border-radius:9px; min-height:48px; }
@@ -74,7 +75,7 @@ button:focus-visible, select:focus-visible, input:focus-visible{ outline:3px sol
 #uiHome .hrow .ui-chips{ flex-wrap:nowrap; } #uiHome .hrow .ui-chips button{ min-height:40px; padding:6px 13px; flex:0 0 auto; }
 #uiHome .hrow .engines{ display:flex; flex-wrap:nowrap; gap:6px; } #uiHome .hrow .engine-btn{ flex:0 0 auto; min-height:50px; min-width:104px; max-width:150px; height:auto; background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:6px 10px; }
 #uiHome .hrow .engine-btn b{ font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #uiHome .hrow .engine-btn span{ display:block; font-family:inherit; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-#uiHome .hrow .engine-btn[aria-pressed="true"]{ background:#2c2611; border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+#uiHome .hrow .engine-btn[aria-pressed="true"]{ background:var(--sel);  }
 #uiHome .hrow .ui-row{ gap:6px; flex-wrap:nowrap; margin:0 !important; } #uiHome .hrow .ui-btn{ min-height:44px; padding:6px 10px; font-size:15px; }
 #homeCar{ position:absolute; z-index:3; right:calc(16px + var(--sr)); width:min(440px, calc(var(--lw)*.44)); top:calc(56px + var(--st)); }
 #homeCar .ui-carousel .carname b{ font-size:30px; font-weight:900; line-height:1; text-shadow:0 2px 0 rgba(0,0,0,.6), 0 0 14px rgba(0,0,0,.65); }
@@ -84,7 +85,7 @@ button:focus-visible, select:focus-visible, input:focus-visible{ outline:3px sol
 #homePaint #uiPaintDots{ margin:0; gap:0; justify-content:space-between; flex-wrap:nowrap; }
 #homePaint #uiPaintDots button{ width:29px !important; height:29px !important; min-height:29px; border-radius:7px; border:2px solid rgba(255,255,255,.55); position:relative; }
 #homePaint #uiPaintDots button::after{ content:""; position:absolute; inset:-9px -3px; }
-#homePaint #uiPaintDots button[aria-pressed="true"]{ border-color:#fff; box-shadow:0 0 0 3px var(--accent); }
+#homePaint #uiPaintDots button[aria-pressed="true"]{    transform:scale(.78); border-radius:50%; }
 #uiDrive{ right:calc(16px + var(--sr)) !important; bottom:calc(12px + var(--bo)) !important; width:min(340px, calc(var(--lw)*.40)) !important; min-height:72px !important; height:72px; font-size:32px !important; letter-spacing:.02em; }
 #uiDrive small{ font-size:15px; letter-spacing:0; opacity:1; font-weight:700; }
 #uiHomeSecondary{ left:calc(16px + var(--sl)) !important; bottom:calc(12px + var(--bo)) !important; width:min(456px, calc(var(--lw)*.50)) !important; max-width:none !important; flex-wrap:nowrap; gap:6px; }
@@ -239,7 +240,7 @@ rows.forEach(function(r){ P.appendChild(r); });
 /* bring the chosen weather/engine into view in its row */
 function reveal(){ document.querySelectorAll("#uiHomePanel .scr").forEach(function(s){ var a = s.querySelector('[aria-pressed="true"]'); if (!a) return; var x = a.getBoundingClientRect(), b = s.getBoundingClientRect(); var hid = document.body.classList.contains("rot") ? false : x.right > b.right - 30; if (hid) s.scrollLeft += x.right - b.right + 60; }); }
 /* ---- progress is saved on this device ---- */
-var KEY = "carsim.save.v1", KEEP = ["playerName","keyTurn","vibration","season","money","loan","insurance","earned","bills","ownedEngines","engFactory","engSecond","license","ownedBodies","carCustom","carDirt","ownedLooks","lookSlots","paintMix","carTune","achievements","tireSet","tirePressure","suspStiff","suspHeight","aeroAngle","absOn","tractionOn","exhaustType","limiterType","gearboxType","heelToe","backfireMode","driveMode","drivetrain","turboSize","intercooler","methKit","e85","weightStage","rollCage","harness","chains","jumpPack","extinguisher","trunk","odometer","assist","viewDist","laneAssist","signalClick","signalAutoCancel","headlights","warnBeep","tempUnit","launchRpmFrac","hillBest","driftBest","career","eventsOn","carCond","engYard","engUsed"];
+var KEY = "carsim.save.v1", KEEP = ["playerName","keyTurn","vibration","season","money","loan","insurance","earned","bills","ownedEngines","engFactory","engSecond","license","ownedBodies","carCustom","carDirt","ownedLooks","lookSlots","paintMix","carTune","achievements","tireSet","tirePressure","suspStiff","suspHeight","aeroAngle","absOn","tractionOn","exhaustType","limiterType","gearboxType","heelToe","backfireMode","driveMode","drivetrain","turboSize","intercooler","methKit","e85","weightStage","rollCage","harness","chains","jumpPack","extinguisher","trunk","odometer","assist","viewDist","laneAssist","signalClick","signalAutoCancel","headlights","warnBeep","tempPick","launchRpmFrac","hillBest","driftBest","career","eventsOn","carCond","engYard","engUsed"];
 var wiped = false, lastSave = "";
 function save(){
   if (wiped) return;

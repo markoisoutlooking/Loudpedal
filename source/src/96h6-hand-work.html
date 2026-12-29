@@ -348,16 +348,19 @@ GAME.lap = function(o){
 
 /* ---------- which repair gets which game. i: the step it takes the place of, pre: before that step, post: after the last. A job can bring its own as plan ---------- */
 var PLAN = {
-  engine:{ i:{ 2:"pistons", 4:"torque" }, post:"timing" }, forged:{ i:{ 2:"pistons", 4:"torque" } }, pistons:{ i:{ 2:"pistons", 4:"torque" } }, gasket:{ i:{ 2:"scrape", 4:"torque" } }, bearings:{ i:{ 2:"caps" } },
-  valves:{ i:{}, pre:["in", "lap"], post:"timing" }, plugs:{ i:{}, pre:[1, "gap"] }, cooling:{ i:{ "last":"bleed" } },
+  engine:{ i:{ 2:"pistons", 4:"torque" }, post:"after" }, forged:{ i:{ 2:"pistons", 4:"torque" } }, pistons:{ i:{ 2:"pistons", 4:"torque" } }, gasket:{ i:{ 2:"scrape", 4:"torque" } }, bearings:{ i:{ 2:"caps" } },
+  valves:{ i:{}, pre:["in", "lap"], post:"after" }, plugs:{ i:{}, pre:[1, "gap"] }, cooling:{ i:{ "last":"bleed" } },
   belt:{ i:{ 2:"belt" } }, oil:{ i:{ 4:"oil" } }, turbo:{ i:{}, pre:["fit", "balance"] }, gearbox:{ i:{ 2:"gears" }, any:true }, box:{ i:{}, pre:["fit", "gears"] }, pads:{ i:{}, pre:["end", "brakes"], any:true }, discs:{ i:{}, pre:["end", "brakes"], any:true }, motor:{ i:{ 2:"coils" }, ev:true } };
+/* the last thing on an engine that was open or is new. Only the old ones have a distributor to turn; a computer times the rest. Cooled by water: fill it and get the air out. Cooled by the wind: oil */
+var after = function(e){ return e.electric ? "" : /^(bbv8|i8)$/.test(e.id) ? "timing" : /^(vtwin|dt2|flat6)$/.test(e.id) ? "oil" : "bleed"; };
 var label = function(id){ return eng().rotors > 0 && { pistons:"Set the rotors in", torque:"Torque the housing bolts" }[id] || LABEL[id]; };
 var plan = function(j){ var p = PLAN[j.kind || j.id]; return p && (p.any || !!eng().electric === !!p.ev) && !(eng().diesel && j.id === "plugs") ? p : null; };
 var LABEL = { torque:"Torque the head bolts", caps:"Torque the crank caps", pistons:"Fit the pistons", timing:"Set the timing", gap:"Set the plug gaps", bleed:"Fill and bleed it", scrape:"Clean the old gasket off", lap:"Grind the valves in", belt:"Route the belt", oil:"Fill the oil right", balance:"Balance the turbo", gears:"Stack the gears", brakes:"Bleed the brakes", coils:"Find and rewind the coil" };
 function wrap(j, a){
   var p = a.plan || plan(j); if (!p) return a; var st = a.steps.map(function(s, i){ var g = p.i[i] || i === a.steps.length - 1 && p.i.last; return g ? Object.assign({}, s, { hand:g }) : s; });
   if (p.pre){ var at = p.pre[0] === "in" ? Math.max(1, st.length - 2) : p.pre[0]; if (p.pre[0] === "end") at = st.length - 1; if (p.pre[0] === "fit"){ at = st.length - 1; st.forEach(function(s, i){ if (/^(Bolt|Slide|Set|Lift|Fit|Close|Tighten)/.test(s.t) && at === st.length - 1 && i) at = i; }); } if (p.pre[0] === "in") st.forEach(function(s, i){ if (/new valves/.test(s.t)) at = i; }); st[at] = Object.assign({}, st[at], { hand:p.pre[1], pre:true }); }
-  if (p.post) st.push({ t:LABEL[p.post], n:1, dur:1.2, sfx:"ratchet", tool:"ratchet", at:function(){ return [100, -30]; }, hand:p.post });
+  var post = p.post === "after" ? after(a.eng || eng()) : p.post, z = st.length - 1; if (post && post !== "timing"){ if (!st[z].hand) st[z] = Object.assign({}, st[z], { hand:post, pre:true }); post = ""; }      /* fluids go in before it runs */
+  if (post) st.push({ t:LABEL[post], n:1, dur:1.2, sfx:"ratchet", tool:"ratchet", at:function(){ return [100, -30]; }, hand:post });
   return Object.assign({}, a, { steps:st, hand:true });
 }
 /* the game for the step the job is at. The simple way skips it */

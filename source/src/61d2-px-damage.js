@@ -24,7 +24,7 @@ function of(o, style, color){
   return h && (h[0] || h[1] || h[2] || h[3] || h[4] || h[5]) ? h : null;
 }
 const code = h => h ? (h[5] || 0)*1e5 + h[0]*1e4 + h[1]*1e3 + h[2]*100 + h[3]*10 + h[4] : 0;
-const CRUSH = [0, 7, 30, 66, 112], REACH = [0, 60, 135, 215, 290], TENT = [0, 0, 12, 40, 62], DROP = [0, 1, 7, 18, 34], DEEP = [0, 5, 17, 36, 60], RX = [0, 46, 84, 128, 176], CAVE = [0, 16, 38, 62], SOLID = { body:1, front:1, rear:1, cab:1, tyre:1, under:1, pipe:1, pipeEnd:1 };
+const CRUSH = [0, 7, 30, 66, 112], REACH = [0, 60, 135, 215, 290], TENT = [0, 0, 12, 40, 62], DROP = [0, 1, 7, 18, 34], DEEP = [0, 5, 17, 36, 60], RX = [0, 46, 84, 128, 176], CAVE = [0, 16, 38, 62], FOLD = [0, .16, .52, .86], SOLID = { body:1, front:1, rear:1, cab:1, tyre:1, under:1, pipe:1, pipeEnd:1 };
 const mid = s => (s.ax[0] + s.ax[1]) / 2;
 /* the two places a side gets hit: the doors, and the panel behind them */
 const spots = (s, n) => [[mid(s) - 30, .52, RX[n], 1], [s.ax[0] + 130, .66, RX[n]*.7, n > 2 ? .8 : 0], [s.ax[1] - 120, .60, RX[n]*.6, n > 3 ? .7 : 0]];
@@ -39,7 +39,9 @@ function bend(s, h, x, y, z, part){
     /* the hood or the trunk lid folds up like a tent */
     if (up && part !== "cab" && y < sh + 60){ const c = e ? s.cowl : s.deck > 0 ? 1000 - s.deck : 0, m = c ? (c + 1000) / 2 : 960, w = c ? Math.max(38, (1000 - c) * .34) : 24, k = c ? 1 : .35; Y += TENT[n] * k * fold((u0 - m) / w) * (1 - .4 * Math.min(1, z*z/(hw*hw))) * (.86 + .28*nz(z/40, 5)); } }
   if (h[1] && Math.abs(z) > hw*.5 && part !== "under"){ const n = h[1], far = z < 0, q = part === "cab" ? .45 * bell((x - mid(s) + 30) / RX[n]) * (n > 2 ? 1 : 0) : dent(s, n, x, Math.min(y, sh)); Q -= Math.sign(z) * DEEP[n] * q * (far ? .55 : 1); }
-  if (h[3] && s.cab && y > s.cab.belt && part !== "body"){ const top = P3.surf(s, mid(s) - 60), t = Math.min(1.1, (y - s.cab.belt) / Math.max(30, top - s.cab.belt)), side = z > 0 ? 1 : .55; Y -= CAVE[h[3]] * t * side * (.78 + .44*nz(x/70, 9)); Q -= CAVE[h[3]] * .30 * t; }
+  /* an open car has no roof to press in: the windshield frame takes it. It folds back over the dash, more on the side it came down on */
+  if (h[3] && s.open && s.cab && part === "cab"){ const g = s.cab.roof, bx = g[g.length-1][0] - 24, by = s.cab.belt, k = sm((y - by) / 26), a = FOLD[h[3]] * k * (z > 0 ? 1 : .72) * (.92 + .22*nz(z/34, 4)), dx = x - bx, dy = Math.max(0, y - by); X = X - x + bx + dx * Math.cos(a) - dy * Math.sin(a); Y += Math.max(6, dy * Math.cos(a) * (1 - .05*h[3]) + dx * Math.sin(a) * .5) - dy; Q -= 5 * h[3] * k * (nz(y/20, 6) - .3); }
+  else if (h[3] && s.cab && y > s.cab.belt && part !== "body"){ const top = P3.surf(s, mid(s) - 60), t = Math.min(1.1, (y - s.cab.belt) / Math.max(30, top - s.cab.belt)), side = z > 0 ? 1 : .55; Y -= CAVE[h[3]] * t * side * (.78 + .44*nz(x/70, 9)); Q -= CAVE[h[3]] * .30 * t; }
   if (!own && x < 230 && y > P3.surf(s, x) + 14 && (h[2] > 2 || h[3] > 1)){ Y -= 10 + 24 * z / hw; X -= 8 * z / hw; }      /* the wing hangs on one leg */
   return [X, Math.max(3, Y), Q];
 }
@@ -59,7 +61,7 @@ function folds(u, v, w){ const i = Math.floor(u), j = Math.floor(v); let a = 9, 
 function crack(a, b, R, ln, seed){ const r = Math.hypot(a, b); if (r > R) return 0; const n = 11, g = (Math.atan2(b, a) / 6.2832 + 1) * n + seed, i = Math.floor(g), f = Math.abs(g - i - .5 - (hs(i + seed)-.5)*.6) * 6.2832 / n * r; if (f < ln*.62) return 1; const ring = R * (.16 + .20*Math.floor(r / (R*.22))) + (hs(i*3 + seed)-.5)*R*.09; return Math.abs(r - ring) < ln*.6 && hs(i*7 + Math.floor(r / (R*.22)) + seed) > .3 ? 1 : 0; }
 /* where the fire was: f = [1 sooty, 2 blistered, 3 burnt out, 4 to 6 the same at the back, 7 to 9 along the floor (battery)]. Paint goes black from the top of the engine down, bubbles and turns to ash and rust */
 function burnt(s, f, c, part, p, N, pane){
-  const floor = f > 6, back = f > 3 && !floor, n = (f - 1) % 3 + 1, x = p[0], y = p[1], z = p[2], edge = back ? (s.deck > 0 ? s.deck : 260) : s.cowl || 700, hw = T(s, "hw", x) || 1, top = N[1] > .5, sh = T(s, "sh", x), h0 = (y - s.sill) / Math.max(40, sh - s.sill), h = floor ? -h0 * .4 : h0, u = floor ? 1.25 - h0 * .95 : back ? (edge + 70 - x) / 190 : (x - edge + 70) / 190;
+  const floor = f > 6, back = f > 3 && !floor, n = (f - 1) % 3 + 1, x = p[0], y = p[1], z = p[2], edge = back ? (s.deck > 0 ? Math.max(s.deck, 190) : 260) : s.cowl || 700, hw = T(s, "hw", x) || 1, top = N[1] > .5, sh = T(s, "sh", x), h0 = (y - s.sill) / Math.max(40, sh - s.sill), h = floor ? -h0 * .4 : h0, u = floor ? 1.25 - h0 * .95 : back ? (edge + 70 - x) / 190 : (x - edge + 70) / 190;
   if (part === "tyre" || part === "under") return n > 2 && u > .2 ? mix(c, BLK[7], .5) : c;
   const wild = nz(x/46 + 3, y/34 + z/60) * .55 + nz(x/13, y/9 + z/15) * .25, a = sm(u * .9 + (n - 1) * .16 + h * .30 - wild * .95 + (top ? .22 : 0) - .12) * [0, .62, .90, 1][n]; if (a < .03) return c;
   if (n > 2 && !floor && top && part !== "cab" && Math.abs(z) < hw * .86 && (back ? x < edge - 14 : x > edge + 16)){ const q = nz(z/11, x/8); return q > .78 ? CH[3] : q > .62 ? [92, 58, 40] : q > .34 ? BLK[5] : BLK[7]; }      /* the hood is gone: a black engine */
@@ -78,6 +80,7 @@ function dress(s, h, px, skin, isPane, kit){
     if (pane && g){
       const ws = x > g.ws - 2 && (N[1] > .66 && N[0] > .1 || N[0] > .5), rs = !ws && x < g.rs + 2 && N[0] < -.35, n = ws ? Math.max(F - 1, C) : rs ? Math.max(R - 1, C - 1) : near ? Math.max(D - 1, C) : 0; if (n < 2 && !(ws && C)) return c;
       const hh = roofTop - g.belt, y0 = g.belt + hh*(ws ? .55 : .5), a = ws || rs ? z - (ws ? 40 : -20) : x - (x < M - 60 ? s.ax[0] + 70 : M + 40), b = (y - y0) * (ws ? 1.9 : 1), big = hh * (n > 2 ? 2.4 : 1.5), r = Math.hypot(a, b);
+      if (s.open && ws && C > 1){ const q = nz(z/13 + 4, y/11), low = (y - g.belt) / hh; return q > .70 - (low < .22 || low > .86 ? .22 : 0) - (3 - C) * .10 ? mix(c, [206,220,228], q > .8 ? .55 : .22) : crack(a, b, big, px, 3) ? mix(c, [226,238,244], .6) : BLK[7]; }      /* its glass is out, with a few teeth left in the frame */
       if (n > 2 && !ws && r < hh * (.62 + .5*nz(Math.atan2(b, a)*2.2 + 9, 3))) return y < g.belt + hh*.34 && nz(x/16, z/16) > .5 ? BLK[4] : BLK[7];      /* no glass left: the dark cabin */
       const k = crack(a, b, big, px, ws ? 3 : 8); return k ? mix(c, [226,238,244], .78) : r < hh*.16 ? mix(c, [214,228,236], .62) : mix(c, [190,206,214], .10 + .10*nz(x/9 + z/9, y/9)); }
     /* how badly this spot was hit */
@@ -95,13 +98,15 @@ function dress(s, h, px, skin, isPane, kit){
     if (w > .10){ const a = top ? z : part === "front" || part === "rear" ? z : x, b = top ? x : y, size = part === "cab" ? 74 : cell + 16 - 16*w, [t, e] = folds(a/size, b/(size*(top ? 1.25 : .8)), top ? 40 : part === "cab" ? 80 : 0), k = Math.min(1.25, w*(sd === w ? 2 : 1.25));
       c = t > 0 ? mix(c, [255,250,240], t*.26*k) : mix(c, [7,8,15], -t*.46*k); if (w > .24 && e*size < px*.95) c = t > .1 ? mix(c, [6,7,13], .62) : mix(c, [240,242,246], .30);
       const m = nz(a/27 + 5, b/13) + (nz(a/7, b/5) - .5)*.30; if (m > 1.14 - w*.40 && part !== "cab") c = mix(c, METAL[m*31 & 1 ? 1 : t > 0 ? 0 : 2], .82); }
+    /* upside down on the road without a roof: the top edges, the trunk lid and the hood are ground down to metal */
+    if (C && s.open && (part === "body" || part === "cab" && !pane || part === "rear") && y > T(s,"sh",x) - 16 - 8*C){ const q = nz(x/46, z/9) * .7 + nz(x/11, z/4 + y/5) * .45, edge = az > hw*.62 ? .16 : 0; if (q + edge > .92 - C*.13) return mix(c, q > .62 ? METAL[(x + z) & 1 ? 0 : 1] : [24,26,32], .74); }
     /* long scrapes along the side, and rubbed corners */
     if (D && !top && az > hw*.5 && part !== "cab"){ for (let i = 0; i < 2 + D*2; i++){ const yy = s.sill + (T(s,"sh",x) - s.sill) * (.24 + .56*hs(i*4.7 + 1)) + 5*Math.sin(x/90 + i*2), a0 = M - 60 - RX[D]*(.7 + hs(i*9)*.9), a1 = M + RX[D]*(.5 + hs(i*5 + 2)*1.1); if (x > a0 && x < a1 && Math.abs(y - yy) < px*.56 && nz(x/20, i*8.3) > .30) return mix(c, i & 1 ? [222,226,230] : [26,28,34], .72); } }
     if (F && x > 975 - F*8 || R && x < 25 + R*8){ const m = nz(z/13 + x/7, y/6); if (m > .82 - (x > 500 ? F : R)*.03) c = mix(c, m > .90 ? CH[2] : CH[4], .6); }
     return c; };
 }
 /* how a car of the player's really is right now, to add to what pxCar is given; nothing for a car that is not theirs */
-function real(i){ const me = i === S.bodyIdx, c = me ? CARS.now() : S.ownedBodies && S.ownedBodies[i] && (S.carCond && S.carCond[i] || {}); if (!c || me && !(S.ownedBodies && S.ownedBodies[i])) return {}; return { dirt:S.carDirt && +S.carDirt[i] || 0, damage:+c.damage || 0, hurt:car(c), flat:c.flatTire ? { at:c.blownWheel || "f", wear:+c.rimWear || 0 } : null }; }
+function real(i){ const me = i === S.bodyIdx, c = me ? CARS.now() : S.ownedBodies && S.ownedBodies[i] && (S.carCond && S.carCond[i] || {}); if (!c || me && !(S.ownedBodies && S.ownedBodies[i])) return {}; return { dirt:S.carDirt && +S.carDirt[i] || 0, damage:+c.damage || 0, hurt:car(c), flat:SMASH.tire(c) }; }
 return { of, code, car, real, dark, mine:() => dark(car(CARS.now())), screen:() => { const h = car(CARS.now()); return !!h && (h[0] > 2 || h[3] > 0); },      /* is the windshield of your car cracked */
    some, zones, bend, warp, dress, clear:() => KEEP.clear() };
 })();

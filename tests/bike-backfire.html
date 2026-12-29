@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A modified motorcycle backfires</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const save = JSON.stringify({ v:1, eng:0, body:0, auto:false, units:"mph", sound:true, mode:"drive", cond:"day", records:{}, snd:{}, s:{ money:68427, engFactory:true, engSecond:true, ownedEngines:{ i4t:true, dsl:true, v8:true }, ownedBodies:{ 0:true, 64:true, 65:true } } });
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.BOXES && !!window.__tune && !!window.FOLK"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }, bikes = BODIES.map((b, i) => i).filter(i => onBike(i)); say = () => {}; S.money = 1e6; let N = 0; const luck = Math.random; Math.random = () => (N = (N * 16807 + 11) % 2147483647, N / 2147483647);
+      ok(bikes.length > 1, "No motorcycles in the list");
+      const wear = id => { LOOKS.set({ pipe:id }); __carSets(); }, E = () => eng();
+      /* n rides: a second of full throttle at 90% of the red line and a shift, then off the gas; or only cruising */
+      const ride = (n, cruise) => { EXF.log.length = 0; for (let k = 0; k < n; k++){ Object.assign(S, { engineOn:true, cranking:0, temp:92, exhaustHeat:.95, gear:3, fuelCut:false, engDmg:0, plugFoul:0, limiterType:"hard" }); let t = S.time;
+          if (cruise){ EXF.st.over = null; EXF.st.fall = 0; S.rpm = E().redline * .45; for (let i = 0; i < 400; i++){ S.time = t += 1 / 60; S.throttle = .2; EXF.step(1 / 60, .2); } continue; }
+          S.rpm = E().redline * .9; S.throttle = 1; for (let i = 0; i < 90; i++){ S.time = t += 1 / 60; EXF.step(1 / 60, 1); } EXF.event("up"); S.throttle = 0; for (let i = 0; i < 90; i++){ S.time = t += 1 / 60; S.rpm = Math.max(2000, S.rpm - E().redline * .006); EXF.step(1 / 60, 0); } }
+        const c = why => EXF.log.filter(q => q.why === why).length; return { out:EXF.amount(), n:EXF.log.length, up:c("up"), lift:c("lift"), fire:EXF.log.filter(q => q.flame).length }; };
+      for (const i of bikes){ S.ownedBodies[i] = true; equipBody(i, true); const n = BODIES[i].name; ok(LOOKS.fits(i, "pipe"), "No other exhaust can go on the " + n); ok(!EXHAUST.ids().includes("none"), "The " + n + " can ride with no exhaust at all");
+        for (const id of BIKE_ENGINES){ S.ownedEngines[id] = true; selectEngine(ENGINES.findIndex(e => e.id === id)); const at = n + " with " + id; ok(BACKFIRE[id] && EXF.ENG[id], id + " has no backfire of its own");
+          S.crackleMap = 0; wear(""); S.crackleMap = 0; const stock = ride(30); wear("sport"); S.crackleMap = 0; const slip = ride(30); wear("straight"); S.crackleMap = 0; const open = ride(30); S.crackleMap = 2; const map = ride(30), calm = ride(6, true);
+          ok(EXHAUST.of(S.look) === "straight" && S.exhaustType === "straight", "The open pipe doesn't stay on the " + n); ok(stock.n <= 5 && !stock.fire, at + " pops " + stock.n + " times on the stock silencer"); ok(slip.n > stock.n, at + " pops no more with a slip-on"); ok(open.out > slip.out * 1.2 && map.out > open.out && slip.out > stock.out * 3 && open.n > stock.n + 5, at + " lets no more through an open pipe than through a slip-on"); ok(map.fire > 0, at + " throws no fire with an open pipe and a sport map"); ok(map.up > 0 && map.lift > 0, at + " doesn't crack on a shift and off the gas"); ok(!calm.n, at + " pops while cruising"); } }
+      Math.random = luck; return bad; })()`);
+    show(bad.length ? "FAIL\n" + bad.join("\n") : "PASS");
+  } catch (error) { show("FAIL\n" + (error.stack || error)); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:k=>k==="carsim.save.v1"?' + JSON.stringify(save).replace(/</g, "\\u003c") + ':null,setItem:()=>{},removeItem:()=>{}}});window.__raf = []; window.requestAnimationFrame = f => window.__raf.push(f);';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>

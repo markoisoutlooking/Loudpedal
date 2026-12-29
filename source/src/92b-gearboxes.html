@@ -26,12 +26,12 @@ var CAR = {
   hatch:[5,"auto",6], coupe:[6,"auto",8], muscle:[4,"slush",3], supercar:[6,"dct",7], pickup:[6,"auto",8], jdm:[5,"auto",6], police:[6,"auto",8], truck:[6,"auto",6], lowrider:[4,"slush",3], monster:[4,"slush",3],
   sedan:[6,"auto",8], wagon:[6,"auto",8], crossover:[6,"cvt",1], suv:[6,"auto",8], minivan:[5,"auto",6], van:[6,"auto",6], taxi:[5,"auto",6], pickup2:[5,"auto",6], van2:[5,"auto",6], drift:[6,"seq",6], gt:[7,"dct",8], track:[6,"seq",6], vanta:[6,"dct",7], hyperion:[7,"dct",7],
   kei:[5,"cvt",1], classic:[4,"slush",3], roadster:[6,"auto",6], rally:[6,"dct",7], luxury:[6,"auto",8], perfwagon:[6,"auto",8], driftpickup:[4,"slush",4], buggy:[4,"slush",3], armored:[6,"auto",6], limo:[5,"auto",8], foodtruck:[5,"auto",6], bus:[6,"auto",6], trackhyper:[6,"seq",7], vintage:[3,"slush",3],
-  superbike:[6,"seq",6], cruiser:[5,"auto",6],
+  superbike:[6,"seq",6], cruiser:[5,"auto",6], adventure:[6,"seq",6], supermoto:[6,"seq",6],
   muscle_mk2:[6,"dct",7], muscle_quarter:[4,"slush",3], pickup_street:[6,"auto",8], pickup_crew:[5,"auto",8], jdm_tour:[6,"auto",8], jdm_sprint:[5,"auto",6], jdm_attack:[6,"seq",6], jdm_neo:[6,"dct",7], supercar_gara:[6,"seq",7], gt_four:[6,"auto",8], gt_ring:[6,"dct",7], hatch_estate:[5,"cvt",1], hatch_pick:[5,"auto",5], hatch_cup:[6,"seq",6]
 };
 /* what an engine brings along when it goes into another car */
 var ENG = {
-  i3t:[5,"cvt",1], i4t:[6,"dct",7], vtwin:[5,"auto",6], na4:[6,"auto",6], i6:[6,"auto",8], flat4t:[5,"auto",5], v6:[6,"auto",8], i5t:[6,"dct",7], sb4:[6,"seq",6], i6t:[6,"auto",8], v6t:[6,"auto",8], flat6:[7,"dct",7], rotary:[5,"slush",4], rot4:[6,"seq",6], v8:[5,"auto",6], ttv8:[6,"auto",8], scv8:[6,"auto",8], bbv8:[4,"slush",3], i8:[3,"slush",3], fpv8:[6,"dct",7], v10:[6,"dct",7], v12:[6,"dct",7], w16:[7,"dct",7], dsl:[6,"auto",8], dslv8:[6,"auto",6]
+  i3t:[5,"cvt",1], i4t:[6,"dct",7], vtwin:[5,"auto",6], na4:[6,"auto",6], i6:[6,"auto",8], flat4t:[5,"auto",5], v6:[6,"auto",8], i5t:[6,"dct",7], sb4:[6,"seq",6], mv4:[6,"seq",6], hf4:[6,"seq",6], mt3:[5,"auto",6], mv6:[6,"seq",6], dt2:[5,"auto",6], sm1:[6,"seq",6], i6t:[6,"auto",8], v6t:[6,"auto",8], flat6:[7,"dct",7], rotary:[5,"slush",4], rot4:[6,"seq",6], v8:[5,"auto",6], ttv8:[6,"auto",8], scv8:[6,"auto",8], bbv8:[4,"slush",3], i8:[3,"slush",3], fpv8:[6,"dct",7], v10:[6,"dct",7], v12:[6,"dct",7], w16:[7,"dct",7], dsl:[6,"auto",8], dslv8:[6,"auto",6]
 };
 /* gears of real gearboxes of each kind; only their spacing is used */
 var SETS = {
@@ -54,7 +54,7 @@ function of(i, id, kind){
   b.lo = E.ratios[1] * E.finalDrive * (few ? OLD4.lo : K.lo); b.hi = E.ratios[6] * E.finalDrive * (few ? OLD4.hi : t === "manual" && n === 5 ? 1.08 : K.hi); if (HEAVY.test(st)){ b.s *= 1.7; b.snd = "shift_air"; b.heavy = 1; } if (few) b.snd = "shift_iron";
   /* a motorcycle engine in a car: little pull low down, so a shorter final drive, as real swaps have. The heavier the car, the shorter */
   if (id === "sb4" && id !== factoryEngine(i)){ var hv = clamp((BODIES[i].massKg || E.mass * BODIES[i].massF) / 800, 1, 2); b.lo *= hv; b.hi *= Math.pow(hv, .57); }
-  var own = onBike(i) && BIKE_BOX[id]; if (own){ b.n = own.gears.length; b.hi = E.redline * Math.PI / 30 * WHEEL_R / (own.mph * .44704); b.lo = b.hi * own.gears[0] / own.gears[b.n - 1]; b.over = [0].concat(own.gears.map(function(q){ return b.hi * q / own.gears[b.n - 1]; })); return memo[key] = b; }
+  var own = onBike(i) && BIKE_BOX[id]; if (own){ b.n = own.gears.length; b.hi = E.redline * Math.PI / 30 * WHEEL_R / (own.mph * (BODIES[i].geared || 1) * .44704); b.lo = b.hi * own.gears[0] / own.gears[b.n - 1]; b.over = [0].concat(own.gears.map(function(q){ return b.hi * q / own.gears[b.n - 1]; })); return memo[key] = b; }
   b.over = [0]; if (set) for (var g = 0; g < n; g++) b.over.push(b.lo * Math.pow(b.hi / b.lo, n > 1 ? Math.log(set[0] / set[g]) / Math.log(set[0] / set[n - 1]) : 0)); return memo[key] = b;
 }
 function cur(){ return of(S.bodyIdx, eng().id, S.auto ? "auto" : "manual"); }

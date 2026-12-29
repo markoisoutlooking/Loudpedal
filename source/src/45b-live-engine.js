@@ -56,9 +56,9 @@ function liveVoice(o){
   const hear = !!S.hearRevAt, mine = !hear || S.hearBodyIdx == null && (!S.hearEng || S.hearEng === eng().id);
   if (LIVE.id !== o.id){ LIVE.id = o.id; LIVE.seed = LIVE.seed*7 % 1000003; LIVE.key = ""; liveSend({ id:o.id, seed:LIVE.seed }); }
   const crank = hear ? HEAR.cranking() : S.cranking > 0 && !/^(flat|locked)$/.test(S.startKind), mode = crank ? 1 : o.running ? 2 : 0, B = o.body, type = !mine ? "sport" : S.exhaustType in LIVE_OPEN ? S.exhaustType : "sport", X = mine ? exhProfile() : EXH_PROFILES.sport;
-  if (!LIVE.hpAt || now > LIVE.hpAt || mode !== LIVE.mode){ LIVE.hpAt = now + (hear ? 0.3 : 1); const fx = hearFix(), h = mine && !hear ? liveHealth(E) : fx ? { health:fx.health, slap:fx.slap } : { health:[1], slap:0 }, k = JSON.stringify(h); if (fx && fx.miss && mode === 2 && Math.random() < fx.miss) liveSend({ miss:1 + Math.floor(4*Math.random()) }); if (k !== LIVE.key){ LIVE.key = k; LIVE.fix = h; liveSend({ set:h }); } }
+  if (!LIVE.hpAt || now > LIVE.hpAt || mode !== LIVE.mode){ LIVE.hpAt = now + (hear ? 0.3 : 1); const fx = hearFix(), h = mine && (!hear || HEAR.hold && HEAR.hold.real) ? liveHealth(E) : fx ? { health:fx.health, slap:fx.slap } : { health:[1], slap:0 }, k = JSON.stringify(h); if (fx && fx.miss && mode === 2 && Math.random() < fx.miss) liveSend({ miss:1 + Math.floor(4*Math.random()) }); if (k !== LIVE.key){ LIVE.key = k; LIVE.fix = h; liveSend({ set:h }); } }
   if (mode !== LIVE.mode){ if (mode === 1) liveSend({ crank:Object.assign({ kind:S.startKind || "ok" }, LIVE.fix) }); if (mode === 2 && LIVE.mode === 1) LIVE.t0 = now; P.mode.setValueAtTime(mode, now); LIVE.mode = mode; }
-  const cold = hear ? 0.35 : clamp((55 - S.temp)/45, 0, 1), F = LIVE_FLARE[o.id] || [600, 0.9], dt = now - LIVE.t0, flare = mode === 2 && LIVE.t0 && dt < 5 ? F[0]*Math.exp(-Math.pow(dt/F[1], 2)*1.6)*(1-o.throttle) : 0;
+  const real = hear && HEAR.hold && HEAR.hold.real, cold = hear && !real ? 0.35 : clamp((55 - S.temp)/45, 0, 1), F = LIVE_FLARE[o.id] || [600, 0.9], dt = now - LIVE.t0, flare = mode === 2 && LIVE.t0 && dt < 5 ? F[0]*Math.exp(-Math.pow(dt/F[1], 2)*1.6)*(1-o.throttle) : 0;
   const boost = E.turbo ? clamp((A.sm.boost || 0)/E.turbo.maxBoost, 0, 1) : 0, thr = clamp(o.throttle, 0, 1), bst = hear && E.turbo ? 0.7*thr : boost;
   /* free revs fill the cylinders far less than pulling a car does: a blip barks, a pull roars */
   const work = hear ? 0.55 : clamp(0.42 + 0.75*(o.load || 0), 0.42, 1), map = E.diesel ? 1 + 0.6*bst : 0.25 + 0.42*Math.min(1, flare/F[0]) + 0.75*Math.pow(thr, 0.6)*(0.62 + 0.38*work)*(1 + 0.4*bst);
@@ -73,8 +73,8 @@ function liveVoice(o){
   setP(LIVE.g.gain, mode ? Math.pow(10, db/20)*SND.exhaust*o.camExh*o.tunnelF*duck : 0, mode ? (duck < 1 ? 0.012 : 0.03) : 0.12); return true;
 }
 /* loudness of each engine against the others, and how far the revs jump when it catches (revs, seconds) */
-const LIVE_DB = -7.6, LIVE_TRIM = { v8:1.0, i4t:1.5, rotary:-0.5, dsl:-1.0, v10:-1.5, v12:-1.5, i3t:1.5, vtwin:2, i6:0.5, v6:2, v6t:1.2, ttv8:2.5, bbv8:2.3, i8:1.5, dslv8:1.5, scv8:0.8, flat4t:0.5, i5t:0.5, fpv8:-0.5 };
-const LIVE_FLARE = { v8:[900,1.5], bbv8:[1100,1.7], scv8:[850,1.1], ttv8:[950,1.0], fpv8:[2000,1.0], i4t:[700,0.9], na4:[1500,0.8], i3t:[650,0.8], sb4:[2600,0.8], vtwin:[650,1.2], i5t:[850,1.0], i6:[1300,1.0], i6t:[1000,1.0], v6:[750,1.0], v6t:[900,0.9], flat4t:[800,1.0], flat6:[1600,0.9], i8:[300,1.6], v10:[2300,1.0], v12:[2100,1.1], w16:[700,1.2], rotary:[1500,1.3], rot4:[2200,1.2], dsl:[120,0.8], dslv8:[100,1.0] };
+const LIVE_DB = -7.6, LIVE_TRIM = { v8:1.0, i4t:1.5, rotary:-0.5, dsl:-1.0, v10:-1.5, v12:-1.5, i3t:1.5, vtwin:2, mt3:1.2, mv6:0.8, dt2:1.8, sm1:1.8, i6:0.5, v6:2, v6t:1.2, ttv8:2.5, bbv8:2.3, i8:1.5, dslv8:1.5, scv8:0.8, flat4t:0.5, i5t:0.5, fpv8:-0.5 };
+const LIVE_FLARE = { v8:[900,1.5], bbv8:[1100,1.7], scv8:[850,1.1], ttv8:[950,1.0], fpv8:[2000,1.0], i4t:[700,0.9], na4:[1500,0.8], i3t:[650,0.8], sb4:[2600,0.8], mv4:[2300,0.8], hf4:[1900,0.8], mt3:[1000,1.0], mv6:[1500,0.9], dt2:[1500,1.1], sm1:[1300,0.9], vtwin:[650,1.2], i5t:[850,1.0], i6:[1300,1.0], i6t:[1000,1.0], v6:[750,1.0], v6t:[900,0.9], flat4t:[800,1.0], flat6:[1600,0.9], i8:[300,1.6], v10:[2300,1.0], v12:[2100,1.1], w16:[700,1.2], rotary:[1500,1.3], rot4:[2200,1.2], dsl:[120,0.8], dslv8:[100,1.0] };
 
 /* ----------------------------------------------------------------
    "Hear it": every engine shows itself its own way. It starts like it
@@ -89,6 +89,10 @@ const HEAR = window.HEAR = (function(){
     scv8:  { crank:0.70, up:1.8, down:0.70, gas:[[1.0,1.18,.8],[1.7,2.35,1]] },                   ttv8:{ crank:0.60, up:1.6, down:0.65, gas:[[1.2,1.9,.9]] },
     fpv8:  { crank:0.55, up:3.0, down:1.40, gas:[[1.1,1.2,1],[1.45,1.55,1],[1.8,2.4,1]] },        i4t:{ crank:0.55, up:1.9, down:0.80, gas:[[1.1,1.25,.8],[1.9,2.5,1]] },
     i3t:   { crank:0.55, up:1.7, down:0.85, gas:[[1.4,1.7,.9]] },                                 na4:{ crank:0.60, up:2.5, down:1.20, gas:[[1.0,1.95,1]] },
+    mv4:   { crank:0.45, up:4.6, down:2.40, gas:[[0.85,0.94,1],[1.12,1.21,1],[1.42,1.52,1],[1.9,2.4,1]] }, hf4:{ crank:0.45, up:4.0, down:2.10, gas:[[0.9,1.02,1],[1.22,1.34,1],[1.8,2.4,1]] },
+    sm1:   { crank:0.70, up:2.9, down:1.50, gas:[[1.2,1.32,1],[1.65,1.78,1],[2.2,2.55,1]] },
+    mt3:   { crank:0.80, up:2.6, down:1.30, gas:[[1.3,1.42,1],[1.75,1.88,1],[2.35,2.75,1]] },
+    mv6:   { crank:0.60, up:3.4, down:1.70, gas:[[1.05,1.16,1],[1.42,1.54,1],[2.0,2.5,1]] }, dt2:{ crank:1.15, up:3.2, down:1.40, gas:[[1.7,1.80,1],[2.15,2.25,1],[2.7,3.0,1]] },
     sb4:   { crank:0.40, up:5.0, down:2.60, gas:[[0.8,0.88,1],[1.05,1.13,1],[1.3,1.38,1],[1.75,2.25,1]] }, vtwin:{ crank:0.90, up:1.5, down:0.80, gas:[[1.5,1.62,1],[2.0,2.12,1],[2.7,3.0,1]] },
     i5t:   { crank:0.60, up:1.9, down:0.85, gas:[[1.1,1.3,.9],[1.9,2.45,1]] },                    i6:{ crank:0.60, up:1.9, down:0.90, gas:[[1.2,2.1,.9]] },
     i6t:   { crank:0.65, up:1.7, down:0.80, gas:[[1.1,1.25,.8],[1.8,2.55,1]] },                   v6:{ crank:0.60, up:1.6, down:0.75, gas:[[1.5,1.95,.8]] },
@@ -104,14 +108,9 @@ const HEAR = window.HEAR = (function(){
     /* t = seconds since the button. Gives the share of the revs from idle to the red line, and the gas */
     step(t, dt, E){
       api.count = (api.count || 0) + 1;
-      if (api.hold){ const row = H[E.id] || H.i4t, h = api.hold; if (S.hearRevAt !== at || id !== E.id || !h.on){ at = S.hearRevAt; id = E.id; h.on = 1; u = 0; was = 0; popAt = 0; q = { crank:E.electric ? 0 : row.crank*(0.85 + 0.35*Math.random()) }; } api.len = len = t + 9; last = t;
+      if (api.hold){ const row = H[E.id] || H.i4t, h = api.hold; if (S.hearRevAt !== at || id !== E.id || !h.on){ at = S.hearRevAt; id = E.id; h.on = 1; u = 0; was = 0; popAt = 0; q = { crank:E.electric || h.warm ? 0 : row.crank*(0.85 + 0.35*Math.random()) }; } api.len = len = t + 9; last = t;
         if (t < q.crank){ turn = (E.diesel ? 135 : E.rotors ? 190 : 165)*(1 - Math.exp(-t/0.12)); api.rpm = Math.max(60, turn); api.share = 0; api.thr = 0; return api; }
-        const thr = h.thr && !(h.cut > t) ? 1 : 0; u += dt*(thr ? row.up*(1.1 - 0.55*u) : -row.down*(0.35 + 0.9*u)); if (u > 0.985){ h.cut = t + 0.055; u = 0.975; } u = clamp(u, 0, 1); api.share = u; api.thr = thr; api.rpm = E.idle*(1 + 0.012*Math.sin(t*7) * (u < 0.02 ? 1 : 0)) + (E.redline - E.idle)*u;
-        if (window.EXF && !E.electric && E.id === eng().id){ if (was && !h.thr && u > 0.40) popAt = t + 0.08; if (h.cut > t && Math.random() < 0.10*EXF.amount()) EXF.pop(0.3 + 0.5*Math.random(), "hear"); if (popAt && t > popAt && u > 0.24){ const k = EXF.amount()*(0.4 + 0.6*u); if (k > 0.12 && Math.random() < Math.min(0.9, k)) EXF.pop(0.25 + 0.9*k*Math.random(), "hear"); popAt = Math.random() < 0.85*k ? t + 0.05 + 0.2*Math.random() : 0; } } was = h.thr; return api; }
-      api.count = (api.count || 0) + 1;
-      if (api.hold){ const row = H[E.id] || H.i4t, h = api.hold; if (S.hearRevAt !== at || id !== E.id || !h.on){ at = S.hearRevAt; id = E.id; h.on = 1; u = 0; was = 0; popAt = 0; q = { crank:E.electric ? 0 : row.crank*(0.85 + 0.35*Math.random()) }; } api.len = len = t + 9; last = t;
-        if (t < q.crank){ turn = (E.diesel ? 135 : E.rotors ? 190 : 165)*(1 - Math.exp(-t/0.12)); api.rpm = Math.max(60, turn); api.share = 0; api.thr = 0; return api; }
-        const thr = h.thr && !(h.cut > t) ? 1 : 0; u += dt*(thr ? row.up*(1.1 - 0.55*u) : -row.down*(0.35 + 0.9*u)); if (u > 0.985){ h.cut = t + 0.055; u = 0.975; } u = clamp(u, 0, 1); api.share = u; api.thr = thr; api.rpm = E.idle*(1 + 0.012*Math.sin(t*7) * (u < 0.02 ? 1 : 0)) + (E.redline - E.idle)*u;
+        const thr = h.thr && !(h.cut > t) ? 1 : 0; const low = h.low || 0; u += dt*(thr ? row.up*(1.1 - 0.55*u) : u < low ? (low - u)*6 : -row.down*(0.35 + 0.9*u)); if (!thr && u < low && u > low - 0.004) u = low; if (u > 0.985){ h.cut = t + 0.055; u = 0.975; } u = clamp(u, 0, 1); api.share = u; api.thr = thr; api.rpm = E.idle*(1 + 0.012*Math.sin(t*7) * (u < 0.02 ? 1 : 0)) + (E.redline - E.idle)*u;
         if (window.EXF && !h.own && !E.electric && E.id === eng().id){ if (was && !h.thr && u > 0.40) popAt = t + 0.08; if (h.cut > t && Math.random() < 0.10*EXF.amount()) EXF.pop(0.3 + 0.5*Math.random(), "hear"); if (popAt && t > popAt && u > 0.24){ const k = EXF.amount()*(0.4 + 0.6*u); if (k > 0.12 && Math.random() < Math.min(0.9, k)) EXF.pop(0.25 + 0.9*k*Math.random(), "hear"); popAt = Math.random() < 0.85*k ? t + 0.05 + 0.2*Math.random() : 0; } } was = h.thr; return api; }
       const row = H[E.id] || H.i4t; if (S.hearRevAt !== at || id !== E.id){ at = S.hearRevAt; id = E.id; const j = () => 0.94 + 0.12*Math.random(); q = { crank:liveOn() && !S.hearWarm && !E.electric ? row.crank*(0.85 + 0.35*Math.random()) : 0, up:row.up, down:row.down, gas:row.gas.map(g => { const a = g[0]*j(); return [a, a + (g[1] - g[0])*j(), g[2]*j()]; }) }; u = 0; was = 0; popAt = 0; len = api.len = q.crank + q.gas[q.gas.length - 1][1] + 1.25 + 0.5/q.down; }
       last = t; if (t < q.crank){ turn = (E.diesel ? 135 : E.rotors ? 190 : 165)*(1 - Math.exp(-t/0.12)); api.rpm = Math.max(60, turn); api.share = 0; api.thr = 0; return api; }

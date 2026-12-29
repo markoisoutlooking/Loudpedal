@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A hospital bill gets paid</title>
+<pre id="result">Running…</pre>
+<script>
+/* Pay in parts was a way out of paying: nothing came off, and most income skipped the bill (39a, 98u1, cashIn in 50). */
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html", result = document.getElementById("result");
+let html0 = ""; const frame = document.createElement("iframe"); frame.style.cssText = "width:870px;height:400px;border:0"; frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), assert = (ok, message) => { if (!ok) throw new Error(message); };
+  try {
+    for (let i = 0; i < 100; i++){ try { if (run("typeof S !== 'undefined' && !!window.__tune && !!window.HOSPITAL && !!window.REAL")) break; } catch (error) {} await new Promise(r => setTimeout(r, 50)); }
+    const res = JSON.parse(run(`(() => { const o = { bad:[] }, say = m => o.bad.push(m), H = HARM; S.assist = "sport"; S.insurance = false; __ui.start(); S.uiPaused = false; S.wreck = null;
+      const bill = owe => ({ owe, full:owe * 2, paid:0 }), weeks = n => { for (let i = 0; i < n * H.WEEK * H.DAY; i++){ S.wreck = null; S.speed = 25; H.step(1); } }, start = (cash, owe) => { H.me = H.fresh(); S.money = cash; H.pay(bill(owe), false); };
+      /* the way out they found: pay in parts and leave, and nothing was ever paid */
+      start(26000, 11000); if (S.money !== 26000 - 2200 || Math.round(H.me.debt) !== 8800) say("Pay in parts takes nothing now: " + S.money + " and " + H.me.debt); weeks(1.1); if (H.me.debt > 7400) say("A week went by and nothing was paid: " + H.me.debt); weeks(6); if (H.me.debt || H.me.plan) say("Six weeks later it is not paid: " + H.me.debt); if (S.money !== 15000) say("Paid the wrong sum in all: " + (26000 - S.money));
+      /* everything you really earn or sell for gives its part */
+      const gives = (n, f, get) => { start(500, 5000); const d = H.me.debt, m = S.money; f(); const got = (S.money - m) + (d - H.me.debt), part = d - H.me.debt; if (!(got > 0) || Math.abs(part - Math.round(got * .1)) > 1) say(n + ": " + got + " came in and " + part + " went to the bill"); };
+      gives("Driving", () => earnMoney(100)); gives("Police events", () => payEvent(700, "x")); gives("Selling a car", () => { const i = BODIES.findIndex((b, i) => b.price > 5000 && !bodyOwned(i)), k = BODIES.findIndex((b, i) => b.price > 5000 && !bodyOwned(i) && i !== S.bodyIdx); S.ownedBodies[k] = true; CARLOT.sell(k); });
+      /* a refund is your own money */
+      start(500, 5000); const d0 = H.me.debt; S.money += 300; refreshMoneyUI(); if (H.me.debt !== d0) say("A refund went to the hospital");
+      /* no money: a late fee, then the collectors, fees that end, and always a way out */
+      start(0, 3000); weeks(1.1); if (!H.me.plan.miss || H.me.debt <= 3000) say("A missed payment costs nothing"); weeks(1); if (!H.me.plan.col) say("Two missed payments and no collectors"); const was = S.loan; S.loan = 0; document.getElementById("loanBtn").click(); if (S.loan) say("The bank lends to someone with collectors"); S.loan = was; weeks(20); if (H.me.debt > 3000 * 1.2 + 1) say("Fees never stop: " + H.me.debt); const d1 = H.me.debt; cashIn(1000); if (Math.abs(d1 - H.me.debt - 250) > 1) say("Collectors take " + (d1 - H.me.debt) + " of 1000"); S.money = 20000; weeks(2.1); if (H.me.plan && H.me.plan.col) say("Two good weeks don't get rid of the collectors"); weeks(6); if (H.me.debt) say("Stuck with " + H.me.debt); if (S.money < 0) say("Money below zero");
+      /* a second bill, a death and closing the game don't clear it either */
+      start(9000, 4000); H.pay(bill(6000), false); if (Math.round(H.me.debt) !== 3200 + 4800) say("Two bills came to " + H.me.debt); const g = S.money; H.bury({ inj:[], gear:{} }, bill(1000)); if (g - S.money !== Math.min(9000, g - 1000)) say("The estate paid " + (g - S.money));
+      H.me = H.fresh(); S.money = 20000; H.hold({ icu:4, ward:9 }, bill(6000)); const back = H.fix(JSON.parse(JSON.stringify(H.me))); if (!back.open || back.open.owe !== 6000) say("Closing the game in the hospital loses the bill");
+      for (const j of [{ v:1, debt:900 }, { v:1, debt:900, plan:"x" }, { v:1, debt:900, plan:{ pay:"no", due:-4 }, open:5 }, { v:1, debt:0, plan:{ pay:5 } }]){ const f = H.fix(j); if (f.debt ? !(f.plan.pay > 0 && f.plan.due >= 0) : f.plan) say("Old save: " + JSON.stringify(f.plan)); }
+      return JSON.stringify(o); })()`));
+    /* whoever adds a new way to earn: money that is earned or sold for goes through cashIn(). These few are refunds, a trade-in and a loan */
+    const own = ["n", "12000", "back", "h.paid", "val", "RUN.paid", "g.h.paid"], extra = [...new Set([...html0.matchAll(/S\.money \+= ([^;]+);/g)].map(m => m[1]))].filter(x => !own.includes(x)); if (extra.length) res.bad.push("Money that skips the hospital bill: " + extra.join(", "));
+    assert(!res.bad.length, res.bad.join("; "));
+    result.textContent = "PASS: a hospital bill gets paid whichever way you leave, and nobody is ever stuck with it";
+  } catch (error) { result.textContent = "FAIL: " + error.message; }
+});
+fetch(gameSrc, { cache:"no-store" }).then(r => { if (!r.ok) throw new Error("Could not load the game"); return r.text(); }).then(html => { html0 = html;
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => { result.textContent = "FAIL: " + error.message; });
+</script>

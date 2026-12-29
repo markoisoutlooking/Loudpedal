@@ -22,7 +22,7 @@ const START_LEVEL = 0.62;      /* cranking against the idle that follows */
 /* what is wrong with it, when nobody says */
 function startKindOf(){
   const d = S.engDmg || 0;
-  return S.engBlown ? "blown" : batteryFlat() ? "flat" : S.fuel <= 0 ? "nofuel" : S.pistonBroken ? "dead" : S.beltBroken ? "belt" : S.battery < 11.9 ? "weak" : d > 25 ? "worn" : S.temp < 45 ? "cold" : S.temp > 105 ? "hot" : "ok";
+  return S.engBlown ? "blown" : batteryFlat() ? "flat" : S.fuel <= 0 ? "nofuel" : S.pistonBroken ? "dead" : S.beltBroken && !onBike() ? "belt" : S.battery < 11.9 ? "weak" : d > 25 ? "worn" : S.temp < 45 ? "cold" : S.temp > 105 ? "hot" : "ok";
 }
 
 /* ---- recordings of this engine starting, from the simulation in 21b. They are made ahead for the car you
@@ -56,7 +56,7 @@ function simPlay(name, at, gain, loop){
 
 /* one engine on the starter. P: parts, 0 new to 1 broken */
 function crankNew(E, kind, P, motor){
-  const n = E.rotors ? E.rotors : Math.max(2, E.cyl || 4), cyl = [];
+  const n = E.rotors ? E.rotors : E.cyl || 4, cyl = [];
   for (let i=0;i<n;i++) cyl.push((0.93 + Math.random()*0.12)*(1 - 0.42*(P.pistons || 0)));      /* worn rings leak on every cylinder */
   const bad = 1 % n;
   if (kind === "dead") cyl[bad] = 0.04;
@@ -104,7 +104,7 @@ function crankTick(c, rpm){
     if (c.kind === "belt" && rev) crankPlay(c, "crank_flap", at + gap*0.3, 0.9, 0.9 + Math.random()*0.2);
     if (c.kind === "blown"){ if (Math.random() < 0.6) crankPlay(c, "crank_clank", at + Math.random()*gap*0.4, 0.5 + Math.random()*0.5, 0.8 + Math.random()*0.5); if (rev) crankPlay(c, "crank_scrape", at, 0.9, 0.7 + Math.random()*0.3); }
     if ((c.kind === "weak" || heavy > 0.9) && !dsl && Math.random() < 0.10*heavy) crankPlay(c, "relay_click", at + gap*0.2, 0.4, 0.9);      /* the relay flutters when the voltage sags */
-    c.next = at + gap*(k < 0.4 ? 0.74 : 1)*(E.id === "vtwin" ? (j ? 1.125 : 0.875) : 1)*(0.985 + Math.random()*0.03);      /* nothing to push against: it skips ahead */
+    c.next = at + gap*(k < 0.4 ? 0.74 : 1)*(E.id === "vtwin" ? (j ? 1.125 : 0.875) : E.id === "mv4" ? (j & 1 ? 0.78 : 1.22) : E.id === "dt2" ? (j & 1 ? 1.17 : 0.83) : E.id === "mv6" ? (j & 1 ? 1.25 : 0.75) : 1)*(0.985 + Math.random()*0.03);      /* nothing to push against: it skips ahead */
   }
   while (c.beats.length > 2 && c.beats[2] <= now) c.beats.splice(0, 2);
 }

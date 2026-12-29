@@ -1,0 +1,39 @@
+/* the rear drive, seen from the left side of the bike. One picture a run: spk pul lnk0 lnk1 armS armC whS whC lube brush */
+#include "rt.h"
+static char K[16]; enum { STEEL=1, DARK, GOLD, ALU, BLACK, RUB, CHROME, RIMG, WHITE, RED, PLATE, PIN, LABEL, BRASS, WOOD, HAIR, BLUE };
+static int NT = 45; static float PR; 
+static float sprocket(V p, float R, int n, float th){ float r = hypotf(p.x, p.y); int i; V q = pol(p, n, 0, &i); float body = R - .30f; /* a tooth between two rollers */ float ax = fabsf(q.y), tip = R + .62f - ax*ax*3.2f; float d2 = r - tip; /* rollers sit at half a step */ float st = 6.2831853f/n; float bx = cosf(st*.5f)*R, by = sinf(st*.5f)*R; float cut = .535f - hypotf(q.x - bx, ax - by); float d = smax(d2, cut, .05f); d = mn(d, r - body); float z = fabsf(p.z) - th - mn(0, 0) + ss(R-.1f, R+.6f, r)*.10f; return smax(d*.8f, z, .04f); }
+static float adjust(V p, float s){ return s; }
+void setup(int c, char **a){ strcpy(K, a[0]); ORTHO = 26.25f; FOV = 20; CAM = v(0, 0, 60); AIM = v(0, 0, 0); FAR = 120; EXPO = 1.05f;
+  if (!strcmp(K, "spk") || !strcmp(K, "pul")){ W_ = H_ = 580; ORTHO = 580/22.4f/2; NT = K[0]=='s' ? 45 : 48; PR = K[0]=='s' ? 11.38f : 10.7f; }
+  if (!strncmp(K, "wh", 2)){ W_ = H_ = 720; ORTHO = 32.5f; }
+  if (!strncmp(K, "lnk", 3)){ W_ = 220; H_ = 110; ORTHO = 1.72f; }
+}
+H map(V p){ H h = { 1e9, 0 };
+  if (!strcmp(K, "spk")){ float d = sprocket(p, PR, NT, .29f), r = hypotf(p.x, p.y); int i;
+    /* lightening holes and the five nuts on the carrier */
+    V q = pol(p, 5, .3f, &i); float win = smin(cylz(sub(q, v(8.7f, 0, 0)), .95f, 9, .1f), cylz(sub(q, v(8.45f, 2.6f, 0)), .72f, 9, .1f), .25f); win = mn(win, cylz(sub(q, v(8.45f, -2.6f, 0)), .72f, 9, .1f)); d = smax(d, -win, .08f); d = smax(d, 6.1f - r, .05f); U(&h, d, STEEL);
+    V o = p; o.z += .5f; float ca = smax(cylz(o, 7.6f, .45f, .12f), -cylz(sub(q, v(5.4f, 1.9f, 0)), .95f, 9, .1f), .15f); ca = smax(ca, -cylz(sub(q, v(5.4f, -1.9f, 0)), .95f, 9, .1f), .15f); U(&h, ca, ALU); U(&h, cylz(o, 4.2f, 1.0f, .25f), ALU);
+    V n = sub(q, v(6.85f, 0, .42f)); U(&h, hexz(rz(n, .3f*i), .52f, .24f, .05f), CHROME); U(&h, cylz(n, .30f, .55f, .05f), STEEL); U(&h, cylz(sub(q, v(6.85f, 0, .24f)), .78f, .06f, .02f), CHROME); return h; }
+  if (!strcmp(K, "pul")){ float r = hypotf(p.x, p.y); int i; V q = pol(p, NT, 0, &i); float tooth = smax(box(sub(q, v(PR, 0, 0)), v(.30f, .33f, 1.3f), .12f), -1e3f, .01f), d = mn(ringz(p, PR - 1.3f, PR - .05f, 1.35f, .06f), tooth); U(&h, d, BLACK); V b = p; b.z -= 1.5f; U(&h, ringz(b, PR - 1.5f, PR + .55f, .12f, .05f), CHROME);
+    q = pol(p, 5, .2f, &i); float w = fabsf(q.y) - mixf(1.5f, 1.05f, cl((q.x-3)/6, 0, 1)); V o = p; o.z -= .55f; float sp = smax(smax(w, fabsf(o.z) - .45f, .2f), r - PR + .8f, .05f); U(&h, smin(sp, cylz(o, 5.0f, .55f, .2f), .6f), ALU); U(&h, hexz(sub(q, v(4.0f, 0, 1.25f)), .55f, .3f, .05f), CHROME); return h; }
+  if (!strncmp(K, "lnk", 3)){ int inner = K[3]=='0'; float P = 1.5875f*.5f; V q = p; q.x = fabsf(p.x); float r = .74f; float waist = .50f + .24f*ss(.25f, .78f, q.x); float pl = smax(mn(hypotf(q.x - P, q.y) - r, mx(q.x - P, fabsf(q.y) - waist)), fabsf(p.z - (inner ? .36f : .62f)) - .115f, .035f); if (inner){ U(&h, pl, PLATE); V o = sub(q, v(P, 0, 0)); U(&h, cylz(o, .52f, .36f, .03f), STEEL); U(&h, ringz(sub(o, v(0, 0, .48f)), .30f, .40f, .05f, .03f), RUB); }
+    else { U(&h, pl, GOLD); V o = sub(q, v(P, 0, .74f)); U(&h, cylz(o, .27f, .12f, .05f), PIN); } return h; }
+  if (!strncmp(K, "arm", 3)){ int s = K[3]=='S'; V o = sub(p, v(9.4f, .5f, 0)); /* the axle sits right of the middle */
+    if (s){ /* a braced aluminium arm that ends in an open fork with the axle block in it */
+      float top = o.x < -8 ? 3.6f + (-o.x - 8)*.05f : mixf(2.7f, 3.6f, ss(4, -8, o.x)), bot = -mixf(2.5f, 3.3f, ss(3, -9, o.x)); float d = mx(mx(o.y - top, bot - o.y), mx(o.x - 6.4f, -60 - o.x)); d = smax(d, fabsf(o.z - 2.2f) - 1.5f, .45f); float win = box(sub(o, v(-14.2f, .1f, 4.f)), v(4.6f, 1.7f, 1.1f), .6f); d = smax(d, -win, .25f); win = box(sub(o, v(-26.f, .3f, 4.f)), v(5.2f, 1.9f, 1.1f), .6f); d = smax(d, -win, .25f); d = smax(d, -box(sub(o, v(1.6f, 0, 3.6f)), v(6.2f, 1.75f, .8f), .15f), .05f); U(&h, d, ALU);
+      V b = sub(o, v(0, 0, 3.0f)); U(&h, box(b, v(2.5f, 1.66f, .75f), .14f), BLACK); U(&h, hexz(sub(o, v(0, 0, 4.1f)), 1.30f, .55f, .1f), CHROME); U(&h, cylz(sub(o, v(0, 0, 3.8f)), 1.62f, .10f, .04f), STEEL); U(&h, cylz(sub(o, v(0, 0, 4.2f)), .80f, .85f, .1f), STEEL);
+      /* the adjuster: a bolt through the end cap, with its lock nut */
+      U(&h, box(sub(o, v(6.9f, 0, 2.6f)), v(.35f, 2.2f, 1.5f), .15f), STEEL); V e = sub(o, v(5.0f, 0, 3.0f)); U(&h, cylx(e, .32f, 3.6f, .05f), STEEL); V z = v(e.z, e.y, e.x - 2.65f); U(&h, hexz(z, .62f, .28f, .05f), CHROME); z.z = e.x - 3.65f; U(&h, hexz(z, .58f, .30f, .06f), GOLD); 
+      /* marks */ for (int i = -4; i <= 4; i++){ V m = sub(o, v(i*.55f + .0f, 2.05f, 3.72f)); float g = box(m, v(.05f, i%2 ? .20f : .32f, .05f), .01f); if (g < .4f) U(&h, g, BLACK); }
+      U(&h, cylz(sub(o, v(-19.7f, 2.2f, 3.8f)), .45f, .2f, .06f), CHROME); U(&h, cylz(sub(o, v(-19.7f, -1.9f, 3.8f)), .45f, .2f, .06f), CHROME); }
+    else { V a = v(4.2f, 0, 2.2f), b = v(-60, 0, 2.2f); float d = cap(o, a, b, 2.35f); d = smax(d, -box(sub(o, v(0, 0, 5.0f)), v(3.6f, 1.45f, 1.2f), .3f), .12f); U(&h, d, BLACK); U(&h, hexz(sub(o, v(0, 0, 4.4f)), 1.35f, .5f, .1f), CHROME); U(&h, cylz(sub(o, v(0, 0, 4.0f)), 1.7f, .12f, .05f), CHROME); U(&h, cylz(sub(o, v(0, 0, 4.7f)), .9f, .5f, .2f), CHROME);
+      V e = sub(o, v(5.9f, 0, 2.6f)); U(&h, cylx(e, .32f, 2.6f, .05f), STEEL); V z = v(e.z, e.y, e.x - .95f); U(&h, hexz(z, .62f, .28f, .05f), CHROME); z.z = e.x - 1.7f; U(&h, hexz(z, .58f, .28f, .05f), CHROME); for (int i = -3; i <= 3; i++){ V m = sub(o, v(i*.6f, 1.72f, 3.95f)); float g = box(m, v(.05f, .22f, .05f), .01f); if (g < .4f) U(&h, g, WHITE); }
+      U(&h, cap(sub(o, v(0,0,1)), v(-13, 2, 0), v(-24, 17, 0), 1.5f), CHROME); }
+    return h; }
+  if (!strncmp(K, "wh", 2)){ int s = K[2]=='S'; float r = hypotf(p.x, p.y); V o = v(r - 27.0f, p.z, 0); float ty = hypotf((r - 26.5f)*.92f, p.z*.62f) - 5.4f; ty = smax(ty, 22.6f - r, .4f); if (s){ U(&h, ty, RUB); float rim = smax(fabsf(r - 21.8f) - .9f, fabsf(p.z - 5.f) - 2.8f, .3f); U(&h, rim, RIMG); U(&h, ringz(sub(p, v(0,0,2)), 19.5f, 21.5f, 5.f, .2f), RIMG); int i; V q = pol(p, 5, .55f, &i); V a = v(5, 0, 3), b1 = v(21, 2.6f, 5), b2 = v(21, -2.6f, 5); U(&h, smin(cap2(q, a, b1, 1.6f, .95f), cap2(q, a, b2, 1.6f, .95f), .8f), RIMG); U(&h, cylz(p, 7, 5, .5f), RIMG); }
+    else { U(&h, ty, RUB); float ww = smax(ty - .06f, fabsf(r - 25.6f) - 1.5f, .05f); U(&h, ww, WHITE); float rim = fabsf(r - 21.6f) - 1.1f; rim = smax(rim, fabsf(p.z - 4.f) - 3.f, .4f); U(&h, rim, CHROME); int i; V q = pol(p, 20, 0, &i); U(&h, cap(q, v(4, 1.2f, 4), v(21, 0, 3.4f), .17f), CHROME); q = pol(p, 20, .157f, &i); U(&h, cap(q, v(4, -1.2f, 2), v(21, 0, 3.4f), .17f), CHROME); U(&h, cylz(p, 5, 5, .5f), CHROME); }
+    return h; }
+  return h; }
+float bump(int m, V p){ if (m == ALU) return .010f*fbm(v(p.x*1.2f, p.y*22, p.z*22)); if (m == BLACK) return .006f*noi(mul(p, 26)); if (m == RUB) return .012f*noi(mul(p, 9)); if (m == STEEL) return .003f*noi(v(p.x*30, p.y*30, p.z*5)); return 0; }
+M look(int m, V p, V n){ switch (m){ case STEEL: return mat(.56f,.57f,.59f, 1, .30f, 0); case PLATE: return mat(.42f,.43f,.45f, 1, .32f, 0); case GOLD: return mat(.86f,.62f,.24f, 1, .26f, 0); case PIN: return mat(.72f,.70f,.66f, 1, .22f, 0); case ALU: return mat(.72f,.74f,.77f, 1, .36f, 0); case CHROME: return mat(.86f,.87f,.89f, 1, .07f, 0); case BLACK: return mat(.030f,.032f,.036f, 0, .4f, .7f); case RUB: return mat(.028f,.029f,.032f, 0, .7f, .1f); case RIMG: return mat(.80f,.50f,.10f, .75f, .30f, .6f); case WHITE: return mat(.72f,.70f,.64f, 0, .6f, .2f); case RED: return mat(.6f,.05f,.04f, 0, .4f, .8f); } return mat(.5f,.5f,.5f, 0, .5f, 0); }

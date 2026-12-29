@@ -1,0 +1,153 @@
+<style>
+/* the gas under your finger while the engine runs in the check */
+#uiCheck #kGas{ position:absolute; right:12px; bottom:calc(10px + var(--bo)); width:96px; height:118px; padding:0; display:none; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; } #uiCheck #kGas::before{ display:none; } #kGas canvas{ width:100%; height:100%; display:block; }
+</style>
+<script>
+/* =====================================================================
+   WARM IT UP, for real: the engine runs in the check of a car or a bike.
+   It sounds like itself (HEAR and the living engine, 45b), a finger gives
+   it gas, and it moves the way that engine does: chugs on the starter,
+   jumps as it catches, shakes at idle, leans on its mounts when you blip.
+     cold    idles high and rough, drops a beat now and then, breathes white
+     fire    EXF alone decides: nothing on a stock pipe, a diesel, a cold pipe
+     views   the engine, the pipe ends, the gauges, the whole car or bike
+   step() moves it, panel() is the page, draw() the car seen from outside,
+   over() the rev counter, mo the movement that the pictures use.
+   ===================================================================== */
+window.WARM_UP = (function(){
+"use strict";
+var X = REAL, A = CHECK_ART, TAU = Math.PI * 2, on = false, page = true, view = "bay", run = null, foot = false, seen = 0, OUT = {}, need = 0;
+var mo = { r:0, v:0, x:0, y:0, b:0, turn:0, share:0, rpm:0, thr:0, cold:0, ph:0, amp:1, crank:false };
+var $ = function(i){ return document.getElementById(i); }, snd = function(n, o){ if (window.sfx) try{ sfx(n, o); }catch(e){} }, bike = function(){ return onBike(); }, kit = function(){ return CAR_CHECK.kit; };
+/* how much each engine shakes itself: two big cylinders hop, a straight six and a V12 hardly stir */
+var SHAKE = { vtwin:2.1, mv4:.8, hf4:.7, mt3:1.1, mv6:.75, dt2:2.4, sm1:1.7, i3t:1.35, i4t:1, na4:.95, sb4:.7, i5t:.85, i6:.45, i6t:.45, v6:.75, v6t:.75, v8:1.15, fpv8:.8, bbv8:1.55, scv8:1.45, ttv8:.95, i8:.6, v10:.7, v12:.35, w16:.4, flat4t:.95, flat6:.55, rotary:.6, rot4:.6, dsl:1.7, dslv8:1.5 };
+var runs = function(){ return !!(X.R && (X.R.idling || S.engineOn)); }, cold = function(){ return clamp((55 - S.temp) / 45, 0, 1); };
+
+/* ---------- on and off ---------- */
+function start(warm){
+  var E = eng(); on = true; window.__warmOn = 1;      /* the smoke and fire are drawn here, not on the car in the scene behind */ run = { t0:performance.now(), ran:!!warm, heat:warm ? .35 : S.exhaustHeat || 0, next:2 }; if (!warm){ page = true; view = "bay"; } if (E.electric) return;
+  try{ initAudio(); }catch(e){} HEAR.hold = { thr:0, end:0, own:true, real:true, warm:!!warm, low:0 }; S.hearBodyIdx = null; S.hearEng = E.id; S.hearWarm = false; S.hearFix = null; S.hearRevAt = performance.now();
+  if (!warm && S.sound && window.TUNE_SND) try{ TUNE_SND.hit("pump_stock", .25); }catch(e){}
+}
+function stop(){ if (!on) return; on = foot = false; window.__warmOn = 0; if (run && run.ran && !eng().electric) mo.v += 26 * mo.amp; run = null; if (HEAR.hold && HEAR.hold.real){ HEAR.hold = null; S.hearRevAt = 0; S.hearEng = null; } clear(); pedal(); }
+function gas(v){ foot = !!v && on && run.ran && !eng().electric; if (HEAR.hold) HEAR.hold.thr = foot ? 1 : 0; pedal(); }
+/* away from the page, or the phone put away: silence. The engine itself idles on, and is there when you come back */
+function leave(){ stop(); }
+
+/* ---------- once a frame ---------- */
+var count = -1;
+function step(dt){
+  var R = X.R, E = eng(), ran = false, was = mo.share, now = performance.now(); if (!R) return; if (R.idling && !on && !document.hidden){ start(true); look("bay"); } if (!R.idling && on) stop();
+  mo.amp = SHAKE[E.id] || 1; mo.cold = E.electric ? 0 : cold(); mo.crank = false; mo.thr = 0;
+  if (on && !E.electric){
+    if (HEAR.hold && !HEAR.hold.real || !S.hearRevAt){ start(run.ran); }      /* something else made a sound in between */
+    var h = HEAR.hold; h.low = .012 + .075 * mo.cold + (now < run.dip ? -.06 : 0); if (h.low < 0) h.low = 0;
+    if (HEAR.count === count) HEAR.step((now - S.hearRevAt) / 1000, dt, E); count = HEAR.count;
+    mo.crank = HEAR.cranking(); mo.share = HEAR.share; mo.thr = HEAR.thr; mo.rpm = mo.crank ? HEAR.rpm : E.idle + (E.redline - E.idle) * Math.max(0, HEAR.share - .012); if (!mo.crank && !run.ran){ run.ran = true; mo.v += 52 * mo.amp; if (kit().tab === "hood") CAR_CHECK.paint(); pedal(); }
+    ran = run.ran; run.next -= dt;
+    /* cold, or with sooty plugs, it drops a beat: you hear the gap, the revs sag and it lurches */
+    var bad = Math.max(mo.cold * .8, clamp((S.plugFoul || 0) - .45, 0, .5) * 2, S.engDmg > 70 ? .5 : 0); if (ran && run.next < 0){ run.next = (.5 + 2.4 * Math.random()) / Math.max(.15, bad); if (bad > .12 && !foot && mo.share < .2){ run.dip = now + 170; if (window.engineCough) engineCough(.10 + .35 * bad * Math.random()); mo.v -= (14 + 22 * Math.random()) * mo.amp * (.4 + bad); } }
+    var n0 = EXF.log.length && EXF.log[EXF.log.length - 1]; EXF.stand(run, dt, mo.rpm, S.temp, ran); var n1 = EXF.log.length && EXF.log[EXF.log.length - 1]; if (n1 && n1 !== n0){ mo.v -= 20 * n1.g * mo.amp; run.pops = (run.pops || 0) + 1; }
+    /* high revs on thick oil wear it, here as on the road (96c2) */
+    if (S.oilTemp < 45 && mo.share > .62){ S.engDmg = Math.min(100, (S.engDmg || 0) + dt * .35); run.hurt = now; }
+  } else { ran = runs() && !E.electric; mo.share = ran ? Math.max(.012, (S.engineOn ? S.rpm : E.idle) / E.redline - .12) : 0; mo.rpm = ran ? S.engineOn ? S.rpm : E.idle : 0; }
+  /* the engine on its rubber mounts: a weight on springs, pushed over by its own torque */
+  var up = (mo.share - was) / Math.max(.004, dt), push = clamp(up * .55, -.7, 1.5) * mo.amp, idle = ran ? mo.amp * (1 + 1.5 * mo.cold) * Math.pow(1 - Math.min(1, mo.share), 3) : 0; if (Math.abs(up) > 12) push = 0;
+  var hz = ran ? clamp(mo.rpm / 120, 4, 13) : 0; mo.ph += (mo.crank ? 4.2 : hz) * TAU * dt; for (var i = 0, n = Math.ceil(dt / .006), d = dt / n; i < n; i++){ mo.v += ((push - mo.r) * 1150 - mo.v * 11) * d; mo.r += mo.v * d; } mo.r = clamp(mo.r, -3.2, 3.2);
+  var s = Math.sin(mo.ph), s2 = Math.sin(mo.ph * 1.93 + 1.3); mo.x = mo.crank ? .55 * mo.amp * s : idle * (.26 * s + .16 * s2); mo.y = mo.crank ? .4 * s2 : ran ? idle * .22 * s2 + .10 * mo.share * Math.sin(mo.ph * 3.1) : 0; mo.b += ((mo.r + mo.x) * .5 - mo.b) * (1 - Math.exp(-dt * 16)); mo.turn += (mo.crank ? 1.5 : ran ? 3.4 + 15 * mo.share : 0) * dt * (ran || mo.crank ? 1 : 0);
+}
+/* lean the picture of an engine: px, py where its crank is, u dots to a metre, cross: it lies across the car, so it nods in place of leaning */
+function sway(c, px, py, u, cross){ var a = mo.r + mo.x; if (cross){ c.translate(px + mo.x * u * .004, py + (a * .019 + mo.y * .010) * u); c.scale(1, 1 + a * .014); c.translate(-px, -py); } else { c.translate(px + a * .005 * u, py + mo.y * .012 * u); c.rotate(a * .027); c.translate(-px, -py); } }
+/* the whole car or bike on its springs */
+function rock(c, px, py, u){ c.translate(px, py + mo.b * .005 * u + mo.y * .003 * u); c.rotate(mo.b * .0065); c.translate(-px, -py); }
+
+/* ---------- smoke and fire at the real pipe ends. ex: [x, y, way x, way y] in the dots of the screen, u dots to a metre ---------- */
+/* breath of a cold engine, oil smoke and soot: soft puffs that spread, climb and thin out. A warm engine in good health shows nothing */
+var AIRY = [], PUFF = {};
+function sprite(col, n){ var k = col + n; if (PUFF[k]) return PUFF[k]; var q = document.createElement("canvas"), x = q.getContext("2d"), i; q.width = q.height = 96; for (i = 0; i < 9; i++){ var a = i * 2.4 + n * 1.7, d = 6 + (i * 7 + n * 5) % 20, r = 10 + (i * 5 + n * 3) % 14, px = 48 + Math.cos(a) * d, py = 48 + Math.sin(a) * d, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, "rgba(" + col + ",.30)"); g.addColorStop(.5, "rgba(" + col + ",.13)"); g.addColorStop(1, "rgba(" + col + ",0)"); x.fillStyle = g; x.fillRect(0, 0, 96, 96); } return PUFF[k] = q; }
+function airy(c, ex, u, dt){
+  var E = eng(), sh = mo.share, k = mo.cold, blue = (CARS.now().wPiston || 0) > 25, soot = E.diesel && mo.thr && sh < .9 || S.plugFoul > .6, R = Math.random, much = Math.max(k * .9, blue || soot ? .75 : 0), i, p;
+  if (run && run.ran && ex.length && much > .03 && (run.fume = (run.fume || 0) - dt) < 0){ run.fume = .055 - .025 * sh; ex.forEach(function(e){ var n = Math.hypot(e[2], e[3]) || 1, v = u * (.95 + 1.7 * sh) * (.45 + .9 * R()), w = (R() - .5) * .34, ax = e[2] / n, ay = e[3] / n, life = (1.0 + 1.7 * R()) * (soot || blue ? .9 : .5 + .6 * k); AIRY.push({ x:e[0], y:e[1], vx:(ax - ay * w) * v, vy:(ay + ax * w) * v, r:u * (.020 + .012 * R()), g:u * (.10 + .13 * R() + .08 * sh), t:0, life:life, a:(.34 + .22 * R()) * much / Math.sqrt(ex.length), c:soot ? "64,62,62" : blue ? "150,168,206" : "236,241,246", n:R() * 3 | 0, q:R() * TAU, w:(R() - .5) * .8 }); }); if (AIRY.length > 90) AIRY.splice(0, AIRY.length - 90); }
+  for (i = AIRY.length; i--;){ p = AIRY[i]; p.t += dt; if (p.t > p.life){ AIRY.splice(i, 1); continue; } var d = Math.exp(-dt * 2.4); p.vx = p.vx * d - u * .05 * dt; p.vy = p.vy * d - u * (.10 + .55 * p.t) * dt; p.x += (p.vx + Math.sin(p.t * 2.3 + p.q) * u * .03) * dt; p.y += p.vy * dt; p.r += p.g * dt; p.q += p.w * dt; var f = p.t / p.life; c.globalAlpha = p.a * Math.min(1, p.t * 9) * Math.pow(1 - f, 1.3); c.save(); c.translate(p.x, p.y); c.rotate(p.q); c.drawImage(sprite(p.c, p.n), -p.r * 1.6, -p.r * 1.6, p.r * 3.2, p.r * 3.2); c.restore(); } c.globalAlpha = 1;
+}
+function clear(){ AIRY.length = 0; if (window.PLUME) PLUME.clear(); }
+function plume(c, ex, u, dt, dark){
+  var E = eng(); if (!window.PLUME || E.electric) return;
+  var T = c.getTransform(), was = PX.fine; c.setTransform(1, 0, 0, 1, 0, 0); airy(c, ex, u, dt); PX.fine = 1; try{ PLUME.frame(c, { ex:ex }, u, dt, { spd:0, ppm:0, dark:dark || 0 }); }catch(e){} PX.fine = was;
+  var hot = PLUME.glow(); if (hot > .05 && ex[0]){ var r = u * .42 * hot, g = c.createRadialGradient(ex[0][0], ex[0][1], 0, ex[0][0], ex[0][1], r); g.addColorStop(0, "rgba(255,170,80," + (.55 * hot).toFixed(3) + ")"); g.addColorStop(1, "rgba(255,110,40,0)"); c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(ex[0][0] - r, ex[0][1] - r, r * 2, r * 2); c.globalCompositeOperation = "source-over"; } c.setTransform(T);
+}
+
+/* ---------- the car from outside, painted once: the body and, on its own, the wheels it rocks on ---------- */
+var STAND = { side:function(m, k){ return { a:-.42, p:.10, d:5.2 * k, t:[500, .52 * k, 0], w:1 }; }, pipe:function(m, k){ var q = tips(m)[0], z = q ? q.p[2] : 0, y = q ? q.p[1] : .35 * k, x = q ? q.p[0] : 0, back = x < 60; return { a:back ? -1.08 : -.62, p:.09, d:3.4 * k, t:[x + (back ? .12 : 0) * k, Math.max(y + .22 * k, .50 * k), back ? z * .35 : z * .8], w:1 }; } };
+function tips(m){ return m.R.tips && m.R.tips.length ? m.R.tips : m.C.eng.electric ? [] : p3Tips(m.C.s, m.C.kit); }
+function outside(id, W, H, D){
+  var key = [id, S.bodyIdx, eng().id, W, H, JSON.stringify(S.look), Math.round((S.dirtLevel || 0) * 5), JSON.stringify(S.hurt || 0)].join("|"), v = OUT[id]; if (v && v.key === key) return v; var m = REALBAY.model(); return OUT[id] = { key:key, m:m, D:D, w:Math.round(W * D), h:Math.round(H * D), step:0, n:0, st:{ hood:m.mid ? 0 : 1, trunk:m.mid ? 1 : 0 } };
+}
+function work(v, id, all){
+  if (v.step > 2) return; var m = v.m, k = 1000 / m.len, q = STAND[id](m, k); UPC.size(v.w, v.h); UPC.shade(null); UPC.scale(m.len / 1000); REALBAY.light(); UPC.camera(q.a, q.p, q.d, q.t, 900, 0, 0);
+  if (!v.f){ var C = m.C, b = [1e9, 1e9, -1e9, -1e9], far = id === "side"; (far ? [[-20, 0], [1010, 0], [500, 1]] : [[q.t[0], 2]]).forEach(function(p){ [-1, 1].forEach(function(d){ [0, 1].forEach(function(h){ var z = far ? d * P3.T(C.s, "hw", 500) : q.t[2] + d * .88 * k, y = far ? h * (p[1] ? P3.surf(C.s, 500) + 14 : 210) : h * (q.t[1] + .52 * k), a = UPC.spot(p[0], y, z); if (!a) return; b[0] = Math.min(b[0], a[0]); b[1] = Math.min(b[1], a[1]); b[2] = Math.max(b[2], a[0]); b[3] = Math.max(b[3], a[1]); }); }); }); var s = Math.min(v.w * .93 / (b[2] - b[0]), v.h * (far ? .70 : .86) / (b[3] - b[1])); v.f = 900 * s; v.ox = -((b[0] + b[2]) / 2 - v.w / 2) * s; v.oy = -((b[1] + b[3]) / 2 - v.h / 2) * s + v.h * (far ? .09 : .02); }
+  UPC.camera(q.a, q.p, q.d, q.t, v.f, v.ox, v.oy); var L = UPSCENE.list(m, v.st), B = L.filter(function(I){ return I.wheel === undefined; }), n = UPC.draw(v.step === 0 ? L : v.step === 1 ? B : L.filter(function(I){ return I.wheel !== undefined; }), { ms:all ? 900 : 16, glass:.5, noBg:1 }); if (n && v.n++ < 90){ if (v.step === 0) v.pic = REALBAY.copy(v.w, v.h); return; } v.n = 0;
+  if (v.step === 0){ v.Z = UPC.keep().Z; REALBAY.shade(UPC.cx, v.w, v.h); v.pic = REALBAY.copy(v.w, v.h); var X0 = v.st.X || [1,0,0,0, 0,1,0,m.C.stance, 0,0,1,0], to = function(p){ return UPC.spot(p[0] + X0[3], p[1] + X0[7], p[2]); }; v.ex = tips(m).map(function(t){ var a = to(t.p), b = to([t.p[0] + t.d[0] * 60, t.p[1] + t.d[1] * 60, t.p[2] + t.d[2] * 60]); return a && b && UPC.depth(a[0] + (b[0] - a[0]) * .2, a[1] + (b[1] - a[1]) * .2) < 1.03 / a[2] ? [a[0], a[1], b[0] - a[0], b[1] - a[1]] : null; }).filter(Boolean); var h = P3.T(m.C.s, "hw", 500), g = UPC.spot(500, 0, 0); v.u = v.f / g[2] * k; v.gx = g[0]; v.gy = g[1]; v.ground = [[10, h], [990, h], [990, -h], [10, -h]].map(function(p){ return UPC.spot(p[0], 1, p[1]); }).filter(Boolean); if (tips(m)[0]) v.u = to(tips(m)[0].p)[3] * k; }
+  else if (v.step === 1){ /* what stands in front of the body belongs to the wheels */ var Z = UPC.keep().Z, g2 = v.pic.getContext("2d"), im = g2.getImageData(0, 0, v.w, v.h), d = im.data, i; for (i = 0; i < Z.length; i++) if (v.Z[i] > Z[i] * 1.0004) d[i * 4 + 3] = 0; v.body = document.createElement("canvas"); v.body.width = v.w; v.body.height = v.h; v.body.getContext("2d").putImageData(im, 0, 0); v.Z = null; }
+  else { REALBAY.shade(UPC.cx, v.w, v.h); v.wheels = REALBAY.copy(v.w, v.h); }
+  v.step++;
+}
+var was = 0;
+function draw(c, W, H, t, R, o){
+  var T = c.getTransform(), D = Math.min(2, 1100 / W, T.a), v = outside(view, W, H, D), dt = clamp(t - was, 0, .1); was = t; do work(v, view, o.now); while (o.now && v.step < 3); A.lab.back(c, W, H, 6, .20); c.imageSmoothingEnabled = true; if (!v.pic){ A.lab.words(c, "Walking round it", W / 2, H / 2, 12, "#e8edf4", "center"); return []; }
+  if (v.ground){ var gx = 0, gy = 0; v.ground.forEach(function(p){ gx += p[0] / 4; gy += p[1] / 4; }); [1.10, 1.03, .96, .88].forEach(function(s){ c.fillStyle = "rgba(3,5,9,.26)"; c.beginPath(); v.ground.forEach(function(p, i){ c[i ? "lineTo" : "moveTo"]((gx + (p[0] - gx) * s) / D, (gy + (p[1] - gy) * s) / D); }); c.closePath(); c.fill(); }); }
+  if (v.step < 3) c.drawImage(v.pic, 0, 0, W, H); else { c.drawImage(v.wheels, 0, 0, W, H); c.save(); rock(c, v.gx / D, v.gy / D, v.u / D); c.drawImage(v.body, 0, 0, W, H); c.restore(); }
+  var q = T.a / D, dy = mo.b * .005 * v.u * q; plume(c, (v.ex || []).map(function(e){ return [e[0] * q, e[1] * q + dy, e[2] * q, e[3] * q]; }), (v.u || 100) * q, dt, .1); return [];
+}
+/* the gauges: the driver's own view, closer */
+var wc = null;
+function gauges(c, W, H, t, R, o){ var z = 1.75, f = wc || [W * .27, H * .62], fx = clamp(f[0], W / z / 2, W - W / z / 2), fy = clamp(f[1] - H * .19, H / z / 2, H - H / z / 2); c.save(); c.translate(W / 2 + mo.b * .9, H / 2 + mo.y * .8 + mo.x * .5); c.scale(z, z); c.translate(-fx, -fy); var l = A.inside(c, W, H, t, R, Object.assign({}, o, { start:false })) || []; c.restore(); var h = l.find(function(q){ return q.id === "in_horn"; }); if (h) wc = [h.x + h.w / 2, h.y + h.h / 2]; return []; }
+/* which picture the check shows now, or nothing for its own */
+function art(tab, th){ if (!shown(tab, th) || view === "bay" || bike()) return null; return view === "gauge" ? gauges : window.UPSCENE && window.REALBAY ? draw : null; }
+function shown(tab, th){ var k = kit(); return on && page && (tab || k.tab) === "hood" && !(th === undefined ? k.thing : th); }
+
+/* ---------- the rev counter in the corner ---------- */
+function over(c, W, H){
+  if (!shown() || eng().electric || view === "gauge" && !(bike() && !BIKE_CARE.sport())) return; var E = eng(), r = 27, x = W - 35, y = 35, top = Math.ceil(E.redline * 1.08 / 1000), a = function(v){ return -2.25 + 4.5 * clamp(v / top, 0, 1); }, i, q, rpm = mo.rpm / 1000, w = A.lab.words, red = E.redline * .93 / 1000; c.save();
+  c.fillStyle = "rgba(4,6,10,.45)"; c.beginPath(); c.arc(x, y + 1.5, r + 2.6, 0, TAU); c.fill(); var g = c.createLinearGradient(0, y - r, 0, y + r); g.addColorStop(0, "#c9d1da"); g.addColorStop(.5, "#6b7480"); g.addColorStop(1, "#2a3038"); c.fillStyle = g; c.beginPath(); c.arc(x, y, r + 1.6, 0, TAU); c.fill(); g = c.createRadialGradient(x, y - 8, 2, x, y, r); g.addColorStop(0, "#23282f"); g.addColorStop(1, "#0c0e12"); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  c.lineWidth = 2.6; c.strokeStyle = "#d8342b"; c.beginPath(); c.arc(x, y, r - 2.6, a(red) - Math.PI / 2, a(top) - Math.PI / 2); c.stroke(); var by = top > 9 ? 2 : 1; for (i = 0; i <= top * 2; i++){ q = a(i / 2); c.strokeStyle = i / 2 >= red ? "#ff8a7a" : "#e8edf4"; c.lineWidth = i % 2 ? .5 : 1.1; c.beginPath(); c.moveTo(x + Math.sin(q) * (r - (i % 2 ? 4.4 : 6)), y - Math.cos(q) * (r - (i % 2 ? 4.4 : 6))); c.lineTo(x + Math.sin(q) * (r - 1.6), y - Math.cos(q) * (r - 1.6)); c.stroke(); if (!(i % (2 * by))) w(c, i / 2, x + Math.sin(q) * (r - 10.6), y - Math.cos(q) * (r - 10.6), 6.4, i / 2 >= red ? "#ff8a7a" : "#e8edf4", "center", 700); }
+  w(c, "x1000", x, y - 7.5, 4.2, "#8b97a6", "center"); w(c, X.tempText(S.temp), x, y + 13.5, 6.6, S.temp < 40 ? "#7fc6ff" : S.temp > 108 ? "#ff5a4a" : "#e8edf4", "center", 800); q = a(rpm + (mo.crank ? 0 : .02 * Math.sin(mo.ph) * (1 + 3 * mo.cold))); c.strokeStyle = "#ff5a3a"; c.lineCap = "round"; c.lineWidth = 1.7; c.beginPath(); c.moveTo(x - Math.sin(q) * 5, y + Math.cos(q) * 5); c.lineTo(x + Math.sin(q) * (r - 5), y - Math.cos(q) * (r - 5)); c.stroke(); c.fillStyle = "#3a424d"; c.beginPath(); c.arc(x, y, 3.2, 0, TAU); c.fill(); c.fillStyle = "#8b97a6"; c.beginPath(); c.arc(x - .7, y - .8, 1.1, 0, TAU); c.fill(); c.restore();
+}
+
+/* ---------- what your finger is on: a pedal in a car, the grip on a bike ---------- */
+var sunk = 0, drawn = "";
+function pedal(){ var b = $("kGas"); if (!b) return; var ok = CAR_CHECK.isOpen() && on && run.ran && !eng().electric && shown(); b.style.display = ok ? "block" : "none"; if (!ok) foot = false; }
+function press(dt){
+  var b = $("kGas"); if (!b || b.style.display !== "block") return; sunk += ((foot ? 1 : 0) - sunk) * (1 - Math.exp(-dt * 20)); var key = Math.round(sunk * 14) + (bike() ? "b" : "c"); if (key === drawn) return; drawn = key; var cv = b.firstChild, c = cv.getContext("2d"), i, g; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.scale(cv.width / 96, cv.height / 118); c.lineJoin = "round";
+  if (bike()){ /* the right grip, seen from the seat. It rolls toward you */ c.fillStyle = "rgba(4,6,10,.5)"; c.beginPath(); c.roundRect(4, 34, 90, 56, 12); c.fill(); g = c.createLinearGradient(0, 30, 0, 82); g.addColorStop(0, "#f4f7fa"); g.addColorStop(.45, "#8c97a3"); g.addColorStop(1, "#3a424d"); c.fillStyle = g; c.beginPath(); c.roundRect(3, 40, 20, 32, 4); c.fill(); c.beginPath(); c.roundRect(84, 34, 10, 44, 5); c.fill(); c.strokeStyle = "#0b0d11"; c.lineWidth = 1.6; c.beginPath(); c.roundRect(3, 40, 20, 32, 4); c.stroke(); c.beginPath(); c.roundRect(84, 34, 10, 44, 5); c.stroke();
+    g = c.createLinearGradient(0, 28, 0, 84); g.addColorStop(0, "#5a636f"); g.addColorStop(.3, "#363d47"); g.addColorStop(.75, "#191d23"); g.addColorStop(1, "#0b0d11"); c.fillStyle = g; c.beginPath(); c.roundRect(20, 29, 66, 54, 9); c.fill(); c.stroke(); c.save(); c.beginPath(); c.roundRect(21, 30, 64, 52, 8); c.clip(); for (i = -1; i < 9; i++){ var u = (i + sunk * 2.6) / 8, y = 56 - 27 * Math.cos(clamp(u, 0, 1) * Math.PI), h = 5 * Math.sin(clamp(u, 0, 1) * Math.PI) + .4; if (u < 0 || u > 1) continue; for (var j = 0; j < 7; j++){ c.fillStyle = "rgba(0,0,0,.55)"; c.beginPath(); c.roundRect(24 + j * 8.8, y - h / 2, 7, h, 1.4); c.fill(); c.fillStyle = "rgba(255,255,255,.10)"; c.fillRect(24.6 + j * 8.8, y + h / 2, 5.8, .8); } } c.restore();
+    A.lab.words(c, "GAS", 53, 104, 15, sunk > .5 ? "#ffd21f" : "#f2f6fb", "center", 800); return; }
+  /* a pedal that stands on the floor: it leans away and gets shorter as it goes down */ var s = sunk, y0 = 6 + 15 * s, y1 = 92, w0 = 25 - 3 * s, w1 = 31; c.fillStyle = "rgba(4,6,10,.55)"; c.beginPath(); c.roundRect(10, y0 + 6, 78, 98 - y0, 12); c.fill(); var side = [[48 - w0, y0], [48 + w0, y0], [48 + w1, y1], [48 - w1, y1]], P = function(f, d){ c.beginPath(); side.forEach(function(p, i){ c[i ? "lineTo" : "moveTo"](p[0] + (p[0] < 48 ? d : -d), p[1] + (i < 2 ? d : -d)); }); c.closePath(); c.fillStyle = f; c.fill(); };
+  g = c.createLinearGradient(0, y1 - 2, 0, y1 + 8); g.addColorStop(0, "#59636f"); g.addColorStop(1, "#1b2027"); c.fillStyle = g; c.beginPath(); c.roundRect(14, y1 - 4, 68, 11, 4); c.fill(); g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, s > .4 ? "#aab4bf" : "#f1f5f8"); g.addColorStop(.35, "#aeb8c3"); g.addColorStop(1, s > .4 ? "#525c68" : "#76818d"); c.lineWidth = 5; c.strokeStyle = "#0b0d11"; P("#0b0d11", 0); c.stroke(); P(g, 0); P("rgba(255,255,255,.18)", 2.4); P(g, 3.6);
+  for (i = 0; i < 5; i++){ var f = .13 + i * .165, yy = y0 + (y1 - y0) * f, ww = (w0 + (w1 - w0) * f) * .70, hh = (y1 - y0) * .098; c.fillStyle = "#0e1115"; c.beginPath(); c.roundRect(48 - ww, yy, ww * 2, hh, 3); c.fill(); g = c.createLinearGradient(0, yy, 0, yy + hh); g.addColorStop(0, "#3f4752"); g.addColorStop(1, "#171b20"); c.fillStyle = g; c.beginPath(); c.roundRect(48 - ww + 1.2, yy + 1.4, ww * 2 - 2.4, hh - 2, 2.4); c.fill(); } [[-1, .055], [1, .055], [-1, .955], [1, .955]].forEach(function(q){ var yy = y0 + (y1 - y0) * q[1], xx = 48 + q[0] * (w0 + (w1 - w0) * q[1]) * .80; c.fillStyle = "#2a3038"; c.beginPath(); c.arc(xx, yy, 2.2, 0, TAU); c.fill(); c.fillStyle = "#cfd7df"; c.beginPath(); c.arc(xx - .4, yy - .5, 1.1, 0, TAU); c.fill(); });
+  A.lab.words(c, "GAS", 48, 110, 15, s > .5 ? "#ffd21f" : "#f2f6fb", "center", 800);
+}
+(function(){ var box = $("kStage"), b = document.createElement("button"), cv = document.createElement("canvas"); b.id = "kGas"; b.type = "button"; b.setAttribute("aria-label", "Gas. Hold to rev the engine"); cv.width = 288; cv.height = 354; b.appendChild(cv); box.appendChild(b); b.addEventListener("pointerdown", function(e){ e.preventDefault(); try{ b.setPointerCapture(e.pointerId); }catch(q){} gas(true); }); ["pointerup", "pointercancel", "lostpointercapture"].forEach(function(n){ b.addEventListener(n, function(){ gas(false); }); }); b.addEventListener("keydown", function(e){ if (e.key === " " || e.key === "Enter"){ e.preventDefault(); if (!e.repeat) gas(true); } }); b.addEventListener("keyup", function(){ gas(false); }); b.addEventListener("contextmenu", function(e){ e.preventDefault(); }); })();
+document.addEventListener("visibilitychange", function(){ if (document.hidden) leave(); }); addEventListener("pagehide", leave);
+
+/* ---------- the page beside it ---------- */
+var live = [];
+var VIEWS = function(){ var ev = eng().electric, b = bike(); return [["bay", ev ? "Motor" : "Engine"], ev ? null : ["pipe", b ? "Exhaust" : "Tailpipes"], ["gauge", b && !BIKE_CARE.sport() ? "Bars" : "Gauges"], ["side", b ? "Whole bike" : "Whole car"]].filter(Boolean); };
+function fire(){ var E = eng(), a = EXF.amount(); if (E.diesel) return "None, a diesel burns it all"; if (S.backfireMode === "off") return "Off in Settings"; if (a < .1) return "None on this pipe"; if (S.temp < 50) return "Not on a cold engine"; if (EXF.heat() < .12) return "Rev it, the pipe is cool"; return EXF.open() ? "Lift off at high revs" : "Small ones, stock pipe"; }
+function lines(){ var E = eng(), R = X.R; if (E.electric) return [["Battery pack", X.tempText(R.tPack), R.tPack < 12 ? "warn" : "good"], ["Cabin", X.tempText(R.tCabin), ""], ["Motor", "stands still in park", ""], ["Charge", Math.round(S.fuel) + "%", ""]];
+  return [["Engine", X.tempText(S.temp), S.temp < 45 ? "warn" : S.temp > 108 ? "bad" : "good"], ["Oil", X.tempText(S.oilTemp), S.oilTemp < 45 ? "warn" : "good"], ["Revs", mo.crank ? "cranking" : (Math.round(mo.rpm / 50) * 50).toLocaleString("en-US"), mo.share > .95 ? "bad" : ""], ["Backfires", fire(), ""]]; }
+function title(){ var E = eng(); if (E.electric) return ["Plugged in and warming", "No engine to warm, so nothing to hear or rev. A heater warms the battery, and a warm battery gives full power and charges faster."]; if (!run || !run.ran) return ["Starting", "The starter turns it over until it catches."]; if (run.hurt && performance.now() - run.hurt < 3500) return ["Too high for cold oil", "The oil is still thick and doesn't reach every bearing. High revs wear the engine now."]; if (S.temp < 38) return ["Cold and rough", "It idles high, shakes and drops a beat. Easy on the gas until the oil is warm."]; if (S.temp < 68) return ["Warming up", "The idle comes down and it smooths out."]; return ["Warm and smooth", (bike() ? "Twist" : "Press") + " the gas and let go. It revs as high as you like now."]; }
+function panel(R){
+  var k = kit(), T = title(), g = k.grid(VIEWS().map(function(v){ return { t:v[1], on:view === v[0], go:function(){ look(v[0]); } }; })), L = lines(); live = L.map(function(l){ return k.row(l[0], l[1], l[2]); }); var h = k.head(T[0], T[1]); live.head = h; k.body(h.concat([g], live)); k.foot([{ t:"Switch it off", go:off }, { t:"Check " + (bike() ? "the bike" : rideWord("the car")), s:"It runs on", go:function(){ page = false; snd("tick"); G(false); k.paint(); pedal(); } }]); pedal();
+}
+/* only the numbers, so nothing moves away from under a finger */
+function fresh(){ if (!shown()) return; var T = title(), L = lines(); if (!live.head || live.length !== L.length) return CAR_CHECK.paint(); if (live.head[0].textContent !== T[0]) live.head[0].textContent = T[0]; if (live.head[1].textContent !== T[1]) live.head[1].textContent = T[1]; L.forEach(function(l, i){ var b = live[i].lastChild; if (b.textContent !== l[1]) b.textContent = l[1]; b.className = l[2]; }); }
+function look(v){ view = v; clear(); G(v === "pipe"); }
+/* on a bike the pipe ends are seen from behind, on the solid one (97r8g) */
+function G(walk){ if (!bike() || !window.BIKE_BENCH) return; BIKE_BENCH.walk = walk; BIKE_BENCH.near = walk ? 1.35 : 1; if (walk) BIKE_BENCH.yaw = BIKE_CARE.sport() ? -1.10 : -.95; }
+function off(){ X.R.idling = 0; stop(); G(false); snd("relay_click"); CAR_CHECK.paint(); }
+function rev(){ clear(); page = true; view = "bay"; CAR_CHECK.paint(); }
+return { step:function(dt){ step(dt); press(dt); if ((seen += dt) > .18){ seen = 0; fresh(); } }, start:start, stop:stop, leave:leave, gas:gas, off:off, rev:rev, look:look, art:art, over:over, panel:panel, fresh:fresh, shown:shown, sway:sway, rock:rock, plume:plume, pedal:pedal, mo:mo, fire:fire, get on(){ return on; }, get view(){ return view; }, get page(){ return page; }, set page(v){ page = v; }, state:function(){ return run; }, free:function(){ OUT = {}; } };
+})();
+if (window.LPK) LPK.onLeave(["uiCheck"], function(){ WARM_UP.leave(); WARM_UP.free(); });
+</script>

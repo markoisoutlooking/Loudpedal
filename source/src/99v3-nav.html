@@ -32,7 +32,7 @@ window.NAV = (function(){
 "use strict";
 var $ = function(i){ return document.getElementById(i); }, N = { dest:"" }, body = document.body, SEE = 1000, BACK = 130;
 var PIC = { garage:"bay", store:"shelf", shop:"lift", toll:"toll", dealer:"tag", mine:"tools", auction:"gavel", crews:"flags" }, COL = { service:["#1d56a0","#3f86dc"], place:["#1f6b45","#3fa56d"], dest:["#ffd21f","#fff0a0"], job:["#c96a08","#f0a040"], alarm:["#b3170f","#f0564a"] };
-var icon = function(p){ return p.gas ? "gas" : PIC[p.id] || "map"; };
+var icon = function(p){ return p.gas ? eng().electric ? "ev" : "gas" : PIC[p.id] || "map"; };
 var far = function(m){ return roadFar(m); };
 /* ---------- the jobs and races that have a place to get to ---------- */
 var trip = function(){ return window.LP_ROADS && LP_ROADS.on; };
@@ -69,14 +69,14 @@ N.marks = function(){
 N.next = function(M){
   M = M || N.marks(); var j = M.filter(function(q){ return !q.ring; })[0]; if (j) return j;
   var A = M.filter(function(q){ return q.gap > -20; }); if (N.dest){ var g = RING.at(N.dest, S.distance - 25) - S.distance, p = RING.by[N.dest]; return { id:N.dest, icon:icon(p), name:p.name, gap:g, kind:"dest", side:1, ring:1 }; }
-  var low = S.fuel < 16, gas = A.filter(function(q){ return q.icon === "gas"; })[0]; if (low && gas) return Object.assign({}, gas, { kind:"alarm", name:"Gas, tank is low" });
+  var low = S.fuel < 16, gas = A.filter(function(q){ return q.icon === icon({ gas:1 }); })[0]; if (low && gas) return Object.assign({}, gas, { kind:"alarm", name:eng().electric ? "Charger, battery is low" : "Gas, tank is low" });
   if (S.engBlown || S.pistonBroken || S.boxBroken){ var w = RING.at("shop", S.distance - 7) - S.distance; return { id:"shop", icon:"lift", name:"Workshop", gap:w, kind:"alarm", side:1, ring:1 }; }
   return A[0] || null;
 };
 /* ---------- guiding: said early, said close, and what happens when you pass ---------- */
 var said = "", lastGap = 1e9;
 N.to = function(id){ N.dest = id && RING.by[id] ? id : ""; said = ""; lastGap = 1e9; };
-var word = function(p){ return p.gas ? "the gas station" : p.say || "the " + p.name.toLowerCase(); };
+var word = function(p){ return p.gas ? eng().electric ? "the charger" : "the gas station" : p.say || "the " + p.name.toLowerCase(); };
 function guide(){
   if (!N.dest || !RING.on() || S.uiPaused) return; var p = RING.by[N.dest], g = RING.at(N.dest, S.distance - 25) - S.distance;
   if (g > lastGap + 2000){ said = ""; say("You passed " + word(p) + ". It comes round again in " + far(g) + "."); }
@@ -90,7 +90,7 @@ function beep(n){ if (window.NAV_SND) NAV_SND(n); }
 var el = document.createElement("button"); el.id = "navBox"; el.type = "button"; el.setAttribute("aria-label", "Road ahead. Tap for the map"); el.innerHTML = "<canvas></canvas>"; document.querySelector(".stage").parentNode.appendChild(el);
 var cv = el.firstChild, c = cv.getContext("2d"), pics = {}, cur = null, old = null, turn = 1, shown = 0, W = 0, H = 0, D = 1, txt = "";
 /* a place whose picture has not arrived: a plain drawn one, so a marker is never an empty circle */
-var GL = { gas:["1111100","1000100","1000110","1111101","1111101","1111101","1111110","1111100"], home:["0001000","0011100","0111110","1111111","0111110","0100010","0100010","0100010"], tools:["0110110","0110110","0011100","0001000","0001000","0001000","0011100","0011100"], shelf:["1111111","1010101","1111111","1000001","1101011","1111111","1000001","1111111"], tag:["0001111","0011101","0111111","1111111","1111110","0111100","0011000","0000000"], coins:["0011100","0110110","1101011","1011001","1101011","0110110","0011100","0000000"], flag:["1111000","1111111","1001111","1111111","1000000","1000000","1000000","1000000"], go:["0001000","0011100","0111110","0011100","0011100","0011100","0011100","0000000"] };
+var GL = { ev:["0001100","0011000","0110000","1111110","0001100","0011000","0110000","1100000"], gas:["1111100","1000100","1000110","1111101","1111101","1111101","1111110","1111100"], home:["0001000","0011100","0111110","1111111","0111110","0100010","0100010","0100010"], tools:["0110110","0110110","0011100","0001000","0001000","0001000","0011100","0011100"], shelf:["1111111","1010101","1111111","1000001","1101011","1111111","1000001","1111111"], tag:["0001111","0011101","0111111","1111111","1111110","0111100","0011000","0000000"], coins:["0011100","0110110","1101011","1011001","1101011","0110110","0011100","0000000"], flag:["1111000","1111111","1001111","1111111","1000000","1000000","1000000","1000000"], go:["0001000","0011100","0111110","0011100","0011100","0011100","0011100","0000000"] };
 var LIKE = { lift:"tools", garage:"home", key:"tag", gavel:"coins", flags:"flag", helmet:"flag", train:"go", toll:"coins", drink:"shelf", home:"home", gas:"gas", tools:"tools" };
 function glyph(g, k, x, y, s, ink){ var b = GL[k] || GL[LIKE[k]] || GL.go, u = s * .72 / 8, X = x + (s - 7 * u) / 2, Y = y + (s - 8 * u) / 2; g.fillStyle = ink || "#fff"; b.forEach(function(r, j){ for (var i = 0; i < 7; i++) if (r[i] === "1") g.fillRect(X + i * u, Y + j * u, u + .3, u + .3); }); }
 function pic(k, x, y, s, a){ var P = window.SIGN_PICS || {}, q = pics[k]; if (!q){ if (!P[k]) return glyph(c, k, x, y, s); q = pics[k] = new Image(); q.src = P[k]; } if (!q.complete || !q.naturalWidth) return glyph(c, k, x, y, s); var n = q.naturalHeight, f = Math.floor((S.time || 0) * 10.7) % Math.round(q.naturalWidth / n); c.globalAlpha = a === undefined ? 1 : a; c.drawImage(q, f * n, 0, n, n, x, y, s, s); c.globalAlpha = 1; }
@@ -99,7 +99,7 @@ function rr(x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y,
 function fit(t, w, size, f){ c.font = f(size); while (size > 10 && c.measureText(t).width > w){ size -= .5; c.font = f(size); } }
 /* one face of the sign: colour of what it leads to, its picture, how far, its name */
 function face(q, a, dy, sc){
-  var h = 39, col = COL[q.kind] || COL.place, dark = q.kind === "dest", ink = dark ? "#15130a" : "#fff", going = OUT.busy ? OUT.place === q.id : !!(S.pull && S.pull.ph === "in" && q.icon === "gas"), near = q.gap < 75 && q.gap > -7 && q.side && Math.abs(S.speed) > .5; c.save(); c.globalAlpha = a; c.translate(0, dy);
+  var h = 39, col = COL[q.kind] || COL.place, dark = q.kind === "dest", ink = dark ? "#15130a" : "#fff", going = OUT.busy ? OUT.place === q.id : !!(S.pull && S.pull.ph === "in" && q.icon === icon({ gas:1 })), near = q.gap < 75 && q.gap > -7 && q.side && Math.abs(S.speed) > .5; c.save(); c.globalAlpha = a; c.translate(0, dy);
   c.fillStyle = "#0a0d12"; rr(0, 0, W, h, 5); c.fill(); c.fillStyle = col[0]; rr(1, 1, W - 2, h - 2, 4.5); c.fill(); c.fillStyle = col[1]; c.fillRect(5, 1.6, W - 10, 1); c.strokeStyle = dark ? "rgba(20,18,8,.55)" : "rgba(255,255,255,.80)"; c.lineWidth = 1; rr(3, 3, W - 6, h - 6, 3); c.stroke();
   pic(q.icon, 6, 3.5, 32, a); c.globalAlpha = a; var x = 44, sw = 0, right = W - 34;
   if (sc){ c.font = "italic 800 13.5px " + F1; sw = c.measureText(sc).width; }
@@ -124,7 +124,7 @@ function strip(M){
   c.restore();
 }
 /* your car: the only one with a white plate under it and an arrow in front */
-function you(g, x, y, L, dpr){ var h = L * .27; g.fillStyle = "rgba(255,255,255,.95)"; g.beginPath(); g.moveTo(x - L * .57, y - h); g.lineTo(x + L * .54, y - h); g.lineTo(x + L * .78, y); g.lineTo(x + L * .54, y + h); g.lineTo(x - L * .57, y + h); g.closePath(); g.fill(); AROUND.top(g, AROUND.me(), x, y, L, dpr); }
+function you(g, x, y, L, dpr){ var h = L * .27; g.fillStyle = "rgba(255,255,255,.95)"; g.beginPath(); g.moveTo(x - L * .57, y - h); g.lineTo(x + L * .54, y - h); g.lineTo(x + L * .78, y); g.lineTo(x + L * .54, y + h); g.lineTo(x - L * .57, y + h); g.closePath(); g.fill(); g.strokeStyle = "rgba(10,12,16,.75)"; g.lineWidth = 1; g.stroke(); AROUND.top(g, AROUND.me(), x, y, L, dpr); }
 N.paint = function(){ var p = S.look && S.look.paint; return typeof p === "string" && p[0] === "#" ? p : "#e8352b"; };
 function on(){ if (body.classList.contains("ui-home") || S.mode === "dyno" || S.mode === "mechanic") return false; if (S.career_run && !job()) return false; if (window.PASS && PASS.on || window.STRIP && STRIP.on || window.CREWS && CREWS.run) return false; return trip() ? !!(LP_ROADS.next && LP_ROADS.next()) : RING.on() || !!job(); }
 var tk = 0, t0 = 0;
@@ -151,12 +151,6 @@ N.xy = function(m){ G = G || geo(); var f = RING.pos(m) / RING.L * NP, i = Math.
 function theme(){ var m = { highway:"highway", weave:"highway", city:"city", taxi:"city", delivery:"city", rushhour:"rushhour", mountain:"mountain", coast:"coast", desert:"desert" }[S.mode] || "drive"; return m + (WEA.night() ? "_n" : ""); }
 function rows(){ list.innerHTML = ""; RING.ahead(RING.L).forEach(function(q){ if (list.querySelector('[data-id="' + q.p.id + '"]')) return; var b = document.createElement("button"), k = document.createElement("canvas"); b.type = "button"; b.className = "mr"; b.dataset.id = q.p.id; b.dataset.sg = ""; k.width = k.height = 108; b.appendChild(k); var s = document.createElement("span"), i = document.createElement("i"); s.textContent = q.p.name; i.textContent = far(q.gap); b.appendChild(s); b.appendChild(i); b.addEventListener("click", function(){ pick = pick === q.p.id ? "" : q.p.id; mark(); }); list.appendChild(b); var tr = 0, im = function(){ var g = k.getContext("2d"); g.clearRect(0, 0, 108, 108); if (SIGNS.draw(k, icon(q.p), 0)) return; glyph(g, icon(q.p), 6, 6, 96); if (tr++ < 40) setTimeout(im, 250); }; im(); }); }
 function mark(){ list.querySelectorAll(".mr").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.id === pick)); }); var same = pick && pick === N.dest; go.disabled = !pick; go.classList.toggle("stop", !!same); go.textContent = same ? "Stop guiding" : "Guide me there"; var r = pick && list.querySelector('[data-id="' + pick + '"]'); if (r){ var y = r.offsetTop - list.offsetTop; if (y < list.scrollTop || y + 48 > list.scrollTop + list.clientHeight) list.scrollTop = Math.max(0, y - 60); } }
-/* from up here a car is a dot, so the road round you is drawn larger in the middle of the ring: 45 m behind, 105 m ahead */
-function near(g, s, X, d, z, pt){
-  if (!window.AROUND) return; var a = X([172, 112]), w = 312 * s, h = 34 * s, x = a[0], y = a[1], m = w / 150, cx = x + 45 * m, L = 4.6 * m * 1.6, ed = tarmacEdge(), LN = lanesForMode(), off = ((d % 12) + 12) % 12, i, n, u;
-  g.strokeStyle = "rgba(10,13,18,.8)"; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, y); g.lineTo(pt[0], pt[1]); g.stroke(); g.fillStyle = "#0a0d12"; g.fillRect(x - 3, y - 3, w + 6, h + 6); g.fillStyle = "#30353d"; g.fillRect(x, y, w, h); g.fillStyle = "#c9c6b8"; g.fillRect(x, y + 2, w, 1); g.fillRect(x, y + h - 3, w, 1);
-  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = "rgba(236,232,214,.6)"; for (n = 0; n < LN.length - 1; n++){ u = y + 4 + ((LN[n] + LN[n + 1]) / 2 + ed) / (2 * ed) * (h - 8); for (i = -5; i < 11; i++) g.fillRect(cx + (i * 12 - off) * m, u - .5, 5 * m, 1); }
-  you(g, cx, AROUND.lanes(g, { y:y + 4, h:h - 8 }, function(q){ return cx + q * m; }, function(){ return L; }, x, x + w, z)(S.lat || 0), L, z); g.restore(); }
 var view = null; function draw(t){
   if (!live) return; requestAnimationFrame(draw); if (t - (draw.t || 0) < 33) return; draw.t = t; var w = mv.clientWidth, h = mv.clientHeight, z = Math.min(3, devicePixelRatio || 1); if (!w) return; if (mc.width !== Math.round(w * z) || mc.height !== Math.round(h * z)){ mc.width = Math.round(w * z); mc.height = Math.round(h * z); }
   var s = Math.min(w / 640, h / 300), big = Math.max(w / 640, h / 300); if (big / s < 1.16) s = big; var ox = (w - 640 * s) / 2, oy = (h - 300 * s) / 2, g = m2; view = { s:s, ox:ox, oy:oy }; g.setTransform(z, 0, 0, z, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = "#17202b"; g.fillRect(0, 0, w, h); if (map && map.complete && map.naturalWidth) g.drawImage(map, ox, oy, 640 * s, 300 * s); else {      /* the land is still coming: the road ring on plain ground */
@@ -166,8 +160,9 @@ var view = null; function draw(t){
   if (sel){ var g1 = RING.at(sel, d - 25) - d, st = 14, q, k; for (var pass = 0; pass < 2; pass++){ g.beginPath(); for (k = 0; k <= g1; k += st){ q = X(N.xy(d + k)); k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); } g.lineCap = g.lineJoin = "round"; g.lineWidth = pass ? 4.4 : 7.4; g.strokeStyle = pass ? "#ffd21f" : "rgba(10,12,16,.75)"; g.stroke(); } g.setLineDash([3, 13]); g.lineDashOffset = -now * 26; g.lineWidth = 2.4; g.strokeStyle = "#fff"; g.stroke(); g.setLineDash([]); }
   RING.P.forEach(function(p){ if (!RING.shown(p)) return; var a = N.xy(p.at), n = [Math.sin(a[2]), -Math.cos(a[2])], u = X([a[0] + n[0] * (p.toll ? 0 : 19), a[1] + n[1] * (p.toll ? 0 : 17) - (p.toll ? 6 : 14)]), on = p.id === sel, r = on ? 16 + Math.sin(now * 5) * 1.2 : 13; u[0] = Math.max(16, Math.min(w - 16, u[0])); u[1] = Math.max(18, u[1]); p._xy = u;
     g.fillStyle = on ? "#ffd21f" : "#0d1118"; g.beginPath(); g.moveTo(u[0] - 5, u[1] + r - 3); g.lineTo(u[0], u[1] + r + 6); g.lineTo(u[0] + 5, u[1] + r - 3); g.fill(); g.beginPath(); g.arc(u[0], u[1], r, 0, 7); g.fill(); g.lineWidth = 1.6; g.strokeStyle = on ? "#15130a" : "#fff"; g.stroke(); var I = pics[icon(p)]; if (!I && window.SIGN_PICS){ I = pics[icon(p)] = new Image(); I.src = SIGN_PICS[icon(p)]; } if (I && I.complete && I.naturalWidth){ g.imageSmoothingEnabled = true; g.drawImage(I, 0, 0, I.naturalHeight, I.naturalHeight, u[0] - r * .8, u[1] - r * .8, r * 1.6, r * 1.6); g.imageSmoothingEnabled = false; } else glyph(g, icon(p), u[0] - r * .75, u[1] - r * .75, r * 1.5, on ? "#15130a" : "#fff");
-    if (on){ g.font = "800 14px " + F2; g.textAlign = "center"; var L = p.name, lw = g.measureText(L).width + 14, lx = Math.max(lw / 2 + 4, Math.min(w - lw / 2 - 4, u[0])), ly = u[1] - r - 13 < 4 ? u[1] + r + 18 : u[1] - r - 13; g.fillStyle = "#ffd21f"; g.fillRect(lx - lw / 2, ly - 10, lw, 20); g.fillStyle = "#15130a"; g.textBaseline = "middle"; g.fillText(L, lx, ly + 1); } });
-  var me = N.xy(d), pt = X(me), pu = (now * .8) % 1; near(g, s, X, d, z, pt); g.strokeStyle = "rgba(255,255,255," + (.8 * (1 - pu)) + ")"; g.lineWidth = 2; g.beginPath(); g.arc(pt[0], pt[1], 9 + pu * 15, 0, 7); g.stroke(); g.save(); g.translate(pt[0], pt[1]); g.rotate(me[2]); you(g, 0, 0, 22, z); g.restore();
+    if (on){ g.font = "800 14px " + F2; g.textAlign = "center"; var L = p.name, lw = g.measureText(L).width + 14, lx = Math.max(lw / 2 + 4, Math.min(w - lw / 2 - 4, u[0])), ly = u[1] - r - 13 < 14 ? u[1] + r + 18 : u[1] - r - 13; g.fillStyle = "#ffd21f"; g.fillRect(lx - lw / 2, ly - 10, lw, 20); g.fillStyle = "#15130a"; g.textBaseline = "middle"; g.fillText(L, lx, ly + 1); } });
+  /* you, in the lane you drive in: the far lane is the one on the shops' side */
+  var me = N.xy(d), side = clamp(S.lat || 0, -1, 1) * (S.mode === "highway" ? 5 : 3.5), pt = X([me[0] - Math.sin(me[2]) * side, me[1] + Math.cos(me[2]) * side]), pu = (now * .8) % 1; g.strokeStyle = "rgba(255,255,255," + (.8 * (1 - pu)) + ")"; g.lineWidth = 2; g.beginPath(); g.arc(pt[0], pt[1], 9 + pu * 15, 0, 7); g.stroke(); g.save(); g.translate(pt[0], pt[1]); g.rotate(me[2]); you(g, 0, 0, 22, z); g.restore();
 }
 N.open = function(){
   if (!RING.on() || trip() || S.career_run || body.classList.contains("ui-home") || window.OUT && OUT.busy) return; if (S.chase){ say("No time for the map. Lose the police first."); return; } if (S.speed > 1.5 && S.wreck) return;

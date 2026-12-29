@@ -66,7 +66,7 @@ var MODE_DESC = {
   runway:"Airport drag strip",
   stunt:"Big ramps, big air", meet:"Rev battle at the meet",
   mechanic:"Work on the car", offroad:"Dirt, mud, sliding",
-  rally:"Co-driver calls the corners", autocross:"Weave the cones",
+  rally:"Pace notes call the corners", autocross:"Weave the cones",
   airace:"Race 3 rivals", championship:"3 rounds, one winner",
   tandem:"Drift with a partner", touge:"Mountain duel",
   pinkslip:"Drag for cash", taxi:"Pick up, drop off, get paid",

@@ -17,7 +17,7 @@ function carHurt(){ try{ const h = P3D.car(CARS.now()); return h ? { hurt:h } : 
 S.trunk = { can:0, spare:1, coolant:0, oil:0 };          /* every car comes with one spare */
 S.help = null; S.pull = null;
 const TRUNK = {
-  can:     { name:"Gas can",     price:18, max:2, gas:1, does:"Gets you 3 gallons down the road when you run dry." },
+  can:     { name:"Gas can",     price:18, max:2, gas:1, get does(){ return onBike() ? "One gallon in your bag, for when you run dry." : "Gets you 3 gallons down the road when you run dry."; } },
   spare:   { name:"Spare tire",  price:90, max:2,        does:"Change a flat yourself, anywhere." },
   coolant: { name:"Coolant",     price:16, max:2, gas:1, does:"Tops up a leaking radiator for a few miles." },
   oil:     { name:"Motor oil",   price:28, max:2, gas:1, does:"One jug brings low oil back up by half." }
@@ -30,12 +30,12 @@ const farLane = () => Math.min(...lanesForMode()), nearLane = () => Math.max(...
 
 const GAS = {
   MODES:["drive","highway","city","coast","taxi","rushhour","weave","mountain","desert","delivery"],
-  TANK:14, KWH:70, CAN:21,                                /* gallons in a full tank, battery size, percent in a can */
+  TANK:14, BIKE:4.5, KWH:70, CAN:21,                      /* gallons in a full tank, a bike's tank, battery size, percent in a can (one gallon on a bike) */
   on:() => GAS.MODES.includes(S.mode) && !S.chase && !S.career_run && S.fuelStationAt > 0,
   gap:() => S.fuelStationAt - 3 - S.distance,             /* metres to the pumps */
   /* dollars per gallon (or kWh). Each station has its own price */
   price(){ const r = pxHash(Math.round(S.fuelStationAt) * 0.37); return eng().electric ? Math.round(34 + r * 22) / 100 : (Math.round(339 + r * 110) + 0.9) / 100; },
-  units:() => eng().electric ? GAS.KWH : GAS.TANK,
+  units:() => eng().electric ? GAS.KWH : onBike() ? GAS.BIKE : GAS.TANK,
   near:() => GAS.on() && !S.pull && !S.help && canPull(GAS.gap()),
   pullIn(){ if (!GAS.near()) return; const g = GAS.gap(); S.pull = { ph:"in", to:S.fuelStationAt - 3, from:S.fuelStationAt - 3 - (g > 5 && g < 9 && S.speed < 4.5 ? g : 9), lat:farLane() - 0.5 }; TAKE.letGo(); },
   /* back on the road: the car starts, slides over to the first lane and is yours again */
@@ -80,7 +80,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
   const CALLOUT = 80, hurtParts = () => gas() && !S.engBlown ? (S.beltBroken ? [{ id:"belt", name:"Drive belt", bad:1, cost:120, sign:"Snapped", fix(){ S.beltBroken = false; if (S.engDmg <= 4) S.engDmg = 0; } }] : []).concat(ENGINE_PARTS.due().filter(p => p.bad > .2)) : [];
   const LIST = [
     { id:"train", dead:1, test(){ if (S.trainAt === S.bodyIdx + 1 && S.damage < 60) S.trainAt = 0; return S.trainAt === S.bodyIdx + 1; }, title:"Hit by a train", text:"The frame is bent and the engine is off its mounts. Only a tow truck moves it now.", job:"front" },
-    { id:"fuel", dead:1, test:() => S.fuel <= 0, title:() => gas() ? "Out of gas" : "Battery empty", text:() => gas() ? "The tank is dry." : "The car has no charge left.",
+    { id:"fuel", dead:1, test:() => S.fuel <= 0, title:() => gas() ? "Out of gas" : "Battery empty", text:() => gas() ? "The tank is dry." : rideWord("The car has no charge left."),
       own:{ item:"can", name:"Pour in your gas can", does:"3 gallons from the trunk", on:gas }, call:{ name:() => gas() ? "Call the gas truck" : "Call the charging van", does:() => gas() ? "Brings you 4 gallons" : "Gives you a 30% charge", cost:45 },
       fix:how => { S.fuel = Math.min(100, S.fuel + (how === "own" ? GAS.CAN : 30)); S.stalled = false; }, done:() => gas() ? "That gets you going. Find a gas station soon." : "That gets you going. Find a charger soon.", at:-0.40, prop:"can" },
     { id:"battery", dead:1, test:() => batteryFlat() && !S.engineOn && !(S.cranking > 0), title:"Battery is flat", text:"It only clicks when you turn the key.",
@@ -89,13 +89,13 @@ const ROADSIDE = window.ROADSIDE = (() => {
     { id:"engine", dead:1, test:() => S.engDmg >= 100, title:"Engine is finished", text:"Nothing here can fix that. It needs the workshop.", job:"engine" },
     { id:"parts", test:() => hurtParts().length > 0, title:() => { const p = hurtParts()[0]; return p.id === "belt" ? "Belt snapped" : p.broken ? "Broken: " + p.name.toLowerCase() : p.name + " worn"; }, text:() => { const l = hurtParts(); return l[0].id === "belt" ? "No charging and no cooling. It will overheat if you drive on." : l[0].sign + "." + (l.length > 1 ? " " + (l.length - 1) + " more to fix." : ""); },
       many:hurtParts, own:{ name:"" }, call:{ name:"" }, done:() => { const l = hurtParts(); return l.length ? "Fixed. Still wrong: " + l.map(p => p.name.toLowerCase()).join(", ") + "." : "Fixed. The engine is healthy again."; }, at:0.40, prop:"box", tool:"ratchet", job:"engine" },
-    { id:"flat", test:() => S.flatTire || S.spikeDamage > 0, title:"Flat tire", text:() => onBike() ? "It wobbles and slides until it's changed." : "The car pulls and slides until it's changed.",
-      own:{ item:"spare", name:"Fit your spare", does:"From the trunk" }, call:{ name:"Call the tire van", does:"Brings a tire and fits it", cost:140 },
-      fix:() => { S.flatTire = false; S.spikeDamage = 0; S.flatFix = 0; }, done:"The new wheel is on.", at:-0.28, prop:"tire", job:"tires", tool:"impact_gun" },
+    { id:"flat", test:() => S.flatTire || S.spikeDamage > 0, title:() => { const t = SMASH.tire(); return t && !t.soft ? SMASH.needRim() ? "Tire gone, rim bent" : "Blown tire" : "Flat tire"; }, text:() => SMASH.needRim() ? "The bare rim is beaten out of shape. It needs a rim and a tire." : SMASH.bare() ? "It runs on the bare rim. Every mile bends it more." : "The car pulls and slides until it's changed.",
+      own:{ item:"spare", name:"Fit your spare", does:"From the trunk" }, call:{ name:"Call the tire van", does:() => SMASH.needRim() ? "Brings a new rim with a new tire" : "Brings a tire and fits it", get cost(){ return 140 + SMASH.rimCost(); } },
+      fix:() => { S.flatTire = false; S.softFlat = S.rimWear = 0; S.spikeDamage = 0; S.flatFix = 0; }, done:"The new wheel is on.", at:-0.28, prop:"tire", job:"tires", tool:"impact_gun" },
     { id:"brakes", test:() => S.brakesOut, title:"The brakes failed", text:"The pedal does nothing. Only the handbrake still works.",
       call:{ name:"Call a mechanic", does:"Fits new pads and fluid here", cost:380 },
       fix:() => { S.pads = 0; S.brakesOut = false; }, done:"You have brakes again. Have the discs looked at in the workshop.", at:0.30, prop:"box", job:"pads", tool:"ratchet" },
-    { id:"body", test:() => S.damage >= 99.5, title:"The car is wrecked", text:"Bent metal rubs on the wheels. It can only crawl.",
+    { id:"body", test:() => S.damage >= 99.5, get title(){ return rideWord("The car is wrecked"); }, text:"Bent metal rubs on the wheels. It can only crawl.",
       call:{ name:"Call a mechanic", does:"Pulls the metal off the wheels", cost:220 },
       fix:() => { S.damage = 72; }, done:"The wheels turn freely again. The rest is for the workshop.", at:0.40, prop:"box", job:"front", tool:"ratchet" },
     { id:"leak", test:() => S.coolantLow, title:"Radiator is leaking", text:"The engine gets hotter the longer you drive.",
@@ -106,7 +106,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
       fix:how => { S.oilLevel = how === "own" ? Math.min(1, S.oilLevel + 0.5) : 1; }, done:"The oil is back up.", at:0.40, prop:"jug", job:"oil" }
   ];
   const TOW = 150, say2 = v => typeof v === "function" ? v() : v || "";
-  const active = () => LIST.filter(c => c.test());
+  const list = () => onBike() && window.BIKE_TROUBLE ? BIKE_TROUBLE.LIST : LIST, active = () => list().filter(c => c.test());      /* a bike breaks in its own ways: 58a */
   const cause = () => { const l = active(); return l.find(c => c.dead) || l[0] || null; };
   let still = 0, shut = "", told = 0;
   const free = () => !S.chase && !S.wreck && !S.pull && !S.replayActive && !["dyno","mechanic","meet","drag","pinkslip"].includes(S.mode);
@@ -120,8 +120,8 @@ const ROADSIDE = window.ROADSIDE = (() => {
     else {
     if (c.own && (!c.own.on || c.own.on())){ const n = c.own.item ? trunkN(c.own.item) : c.own.has() ? 1 : 0;
       if (n) o.push({ id:"own", name:say2(c.own.name), does:say2(c.own.does), cost:0 }); }
-    if (c.call) o.push({ id:"call", name:say2(c.call.name), does:say2(c.call.does), cost:short(c.call.cost), was:c.call.cost }); }
-    if (!S.career_run) { const again = paidTow && paidTow.b === S.bodyIdx && S.odometer - paidTow.d < .04; o.push({ id:"tow", name:"Call a tow truck", does:again ? "Already paid, on to the workshop" : "Takes you to the workshop", cost:again || S.insurance ? 0 : short(TOW), was:again ? 0 : TOW }); }
+    if (c.call && (!c.call.on || c.call.on())) o.push({ id:"call", name:say2(c.call.name), does:say2(c.call.does), cost:short(c.call.cost), was:c.call.cost }); }
+    if (!S.career_run && !c.notow) { const again = paidTow && paidTow.b === S.bodyIdx && S.odometer - paidTow.d < .04; o.push({ id:"tow", name:onBike() ? "Call the bike trailer" : "Call a tow truck", does:again ? "Already paid, on to the workshop" : "Takes you to the workshop", cost:again || S.insurance ? 0 : short(TOW), was:again ? 0 : TOW }); }
     return o;
   }
   function start(id){
@@ -139,7 +139,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
   const spot = c => S.distance + (c.at || 0) * carLen();
   const walk = (m, to, dt) => { const d = to - m.dist; m.dir = Math.sign(d) || m.dir; m.walk = Math.abs(d) > 0.05; m.dist += clamp(d, -dt * 2.0, dt * 2.0); return !m.walk; };
   const next = (h, ph) => { h.ph = ph; h.t = 0; };
-  function fixed(h){ if (h.part) h.part.fix(); else h.c.fix(h.how); say(say2(h.c.done), true); if (window.sfx) sfx("ok"); if (window.__saveGame) __saveGame(); }
+  function fixed(h){ if (h.part) h.part.fix(); else h.c.fix(h.how); say(typeof h.c.done === "function" ? h.c.done(h.how) : h.c.done, true); if (window.sfx) sfx("ok"); if (window.__saveGame) __saveGame(); }
 
   /* traffic coming up behind changes lane in time; what is still out of sight in this lane does not come at all */
   function around(h, dt){
@@ -177,7 +177,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
     const v = S.speed, k = S.brakesOut ? 2.4 : 4.6; S.hazard = true; S.throttle = 0; S.speed = Math.sign(v) * Math.max(0, Math.abs(v) - k * dt); S.brake = Math.max(S.brake, S.brakesOut ? 0 : .35); S.lat += clamp(nearLane() - S.lat, -dt * .34, dt * .34) * Math.min(1, Math.abs(v) / 4); S.latVel = 0; S.yaw = 0;
     if (Math.abs(S.speed) < .6){ S.speed = 0; S.brake = 0; halt = 0; api.open(); }
   }
-  function towed(job){ paidTow = { d:S.odometer, b:S.bodyIdx }; S.help = null; S.hazard = false; S.speed = 0; S.lat = nearLane(); still = -3; shut = (cause() || {}).id || ""; say("Towed to the workshop."); if (window.__saveGame) __saveGame(); if (window.AWAY) AWAY.leave("shop"); window.LEAVE ? LEAVE.free(() => WORKSHOP.open(job)) : WORKSHOP.open(job); }
+  function towed(job){ paidTow = { d:S.odometer, b:S.bodyIdx }; S.help = null; S.hazard = false; S.speed = 0; S.lat = nearLane(); still = -3; if (onBike()) BIKE_TROUBLE.hauled(); shut = (cause() || {}).id || ""; say(onBike() ? "Brought to the workshop." : "Towed to the workshop."); if (window.__saveGame) __saveGame(); if (window.AWAY) AWAY.leave("shop"); window.LEAVE ? LEAVE.free(() => WORKSHOP.open(job)) : WORKSHOP.open(job); }
   function step(dt){
     if (halt) slow(dt);
     const l = S.leaver; if (l){ l.brake = false; l.speed = Math.min(20, l.speed + dt * 5); l.dist += l.speed * dt; l.lat += clamp(S.lat - 0.62 - l.lat, -dt * 0.6, dt * 0.6); if (Math.abs(l.dist - S.distance) > 90) S.leaver = null; }
@@ -211,7 +211,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
     p.t += dt; const k = clamp((p.t - 0.3) / 1.6, 0, 1), e = k * k * (3 - 2 * k); S.lat = p.l0 + (p.lat - p.l0) * e; if (p.t < 1.9) S.speed = Math.min(S.speed + dt * 4, 4.5 * e + 0.2); nose(p, l0, dt);
     if (p.t > 1.9){ S.yaw = 0; S.steer = 0; S.pull = null; S.signal = 0; if (S.auto && S.engineOn) requestGear(1); if (!S.auto && S.fuel > 0) inFirst(); }
   }
-  const api = { nose, LIST, fixed, towed, stopping:() => halt > 0, left(){ still = -2; S.hazard = false; }, add(c){ if (c.id === "piston" || c.id === "belt" && c.job === "belt") return; LIST.unshift(Object.assign({ dead:1 }, c)); }, cause, needed:() => free() && !S.help && !!cause(), options, start, cancel, step, say2,
+  const api = { nose, LIST, list, fixed, towed, stopping:() => halt > 0, left(){ still = -2; S.hazard = false; }, add(c){ if (c.id === "piston" || c.id === "belt" && c.job === "belt") return; LIST.unshift(Object.assign({ dead:1 }, c)); }, cause, needed:() => free() && !S.help && !!cause(), options, start, cancel, step, say2,
     open(){ if (!api.needed()) return; if (Math.abs(S.speed) > 1.2){ if (!halt){ halt = .001; TAKE.letGo(); if (!S.auto) neutral(); } return; } halt = 0; if (window.ROADCALL && ROADCALL.open()) return; if (window.HELPUI) HELPUI.open(); },
     label(){ const c = cause(); return c ? say2(c.title) + " · Get help" : ""; } };
   return api;

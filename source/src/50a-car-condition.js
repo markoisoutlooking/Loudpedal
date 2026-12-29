@@ -17,7 +17,7 @@
    ================================================================ */
 const CARS = (() => {
   const NEW = { damage:0, gearboxDmg:0, clutchWear:0, tireWear:0, fuel:100, oilLevel:1, plugFoul:0, battery:12.6,
-    coolantLow:false, headlightOut:false, flatTire:false, blownWheel:"", rimWear:0, spikeDamage:0, engineFire:false, burnt:0, carKm:0,
+    coolantLow:false, headlightOut:false, flatTire:false, blownWheel:"", softFlat:0, rimWear:0, rimSeed:0, spikeDamage:0, engineFire:false, burnt:0, carKm:0,
     engDmg:0, wPiston:0, wGasket:0, wValve:0, wBearing:0, wTurbo:0, pads:0, discs:0, brakesOut:false, align:0, hurtSide:0, hurtRear:0, hurtRoof:0,
     beltBroken:false, pistonBroken:false, engBlown:false, boxBroken:false, handBuilt:0, build:"", ran:0, fail:"", failCyl:0 };      /* set by the engine and gearbox code when something gives way */
   const ENGINE_OWN = ["engDmg","wPiston","wGasket","wValve","wBearing","wTurbo","plugFoul","oilLevel","coolantLow","beltBroken","pistonBroken","engBlown","handBuilt","build","ran","fail","failCyl"], BOX_OWN = ["gearboxDmg","clutchWear","boxBroken"];
@@ -63,7 +63,7 @@ const CARS = (() => {
   /* one part made new. A blown engine runs again once its pistons and its bearings are both new */
   function fixInner(k){ const c = settleParts(); c[k] = 0; if (window.ENGINE_BUILD) ENGINE_BUILD.mended(k); if (k === "wPiston") c.pistonBroken = false;
     if (c.engBlown){ if (c.wPiston > 0 || c.wBearing > 0){ c.opened = true; return; } c.engBlown = false; }
-    c.opened = false; if (sum(c) < 1){ INNER.forEach(q => { c[q] = 0; }); if (c.beltBroken) c.wBearing = 1; } c.engDmg = Math.min(100, sum(c)); }
+    c.opened = false; if (sum(c) < 1){ INNER.forEach(q => { c[q] = 0; }); if (c.beltBroken && !onBike()) c.wBearing = 1; } c.engDmg = Math.min(100, sum(c)); }
   /* bodywork: what is added goes to the place that was hit, a repair of the total shrinks every place alike */
   let zone = "", last = "front";
   Object.defineProperty(S, "damage", { enumerable:true, configurable:true,

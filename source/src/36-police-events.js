@@ -37,7 +37,7 @@ function chaseEnd(result){
   const stars = Math.max(1, Math.ceil(S.wanted - 0.001)); S.chase = false; S.chaseResult = { result, stars, time:S.chaseT, takedowns:S.takedowns };
   S.things = S.things.filter(t => t.kind !== "spikes" && t.kind !== "block");
   if (result === "escaped"){
-    const pay = 100 * stars; S.money += pay; S.earned += pay; refreshMoneyUI(); S.score += 500 * stars;
+    const pay = 100 * stars; cashIn(pay); S.earned += pay; S.score += 500 * stars;
     say("You lost them! +" + fmtMoney(pay), true); if (typeof chirp === "function") chirp(2);
     for (const c of S.cops) c.quit = true; S.waveT = 7;
   } else {
@@ -175,7 +175,7 @@ const ROAD_EVENTS = [
   { kind:"spill", w:2, start(at){ const lanes = lanesForMode(); let last = -1; for (let i = 0; i < 7; i++){ let k = Math.floor(Math.random() * lanes.length); if (k === last) k = (k + 1) % lanes.length; last = k; addThing({ kind:Math.random() < 0.6 ? "crate" : "tyre", dist:at + i * 24, lat:lanes[k], len:1.1, w:0.24 }); } say("A truck lost its load. Watch out!"); } },
   { kind:"sheep", w:2, need:() => ["drive","freeroam","mountain","coast"].includes(S.mode), start(at){ for (let i = 0; i < 6; i++) addThing({ kind:"sheep", dist:at + rnd(-6, 7), lat:-1.5 - i * 0.42, len:1.3, w:0.2, solid:true, walk:0.26 + Math.random() * 0.06, phase:Math.random() * 9 }); say("Sheep crossing! Slow down or honk."); } }
 ];
-function payEvent(n, msg){ S.money += n; S.earned += n; refreshMoneyUI(); say(msg + " +" + fmtMoney(n), true); }
+function payEvent(n, msg){ cashIn(n); S.earned += n; say(msg + " +" + fmtMoney(n), true); }
 function endEvent(){ const e = S.evt; if (!e) return; S.evt = null; S.evtT = rnd(24, 46); }
 function startEvent(kind){
   const list = ROAD_EVENTS.filter(e => kind ? e.kind === kind : e.kind !== S.evtLast && (!e.need || e.need())); if (!list.length) return;

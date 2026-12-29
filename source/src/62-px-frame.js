@@ -69,8 +69,9 @@ function drawPixelRoad(){
     cond = ph < 0.38 ? "day" : ph < 0.52 ? "sunset" : ph < 0.86 ? "night" : "sunset"; }
   if (cond === "desert" && (light === "sunset" || light === "cycle" && (PX.sunT || 0) >= 0.38)) cond = "sunset";   /* deserts get dusk too */
   cond = WEA.scene(cond);                                     /* the weather passing through: 36e */
-  const pal = PX_PAL[cond];
-  const night = cond === "night" || cond === "nrain" || S.mode === "tunnel";
+  let tint = cond; if (window.TRAVEL){ cond = TRAVEL.sky(cond); tint = TRAVEL.tint(cond); }      /* on a ride the light you left turns into the light of the place: 99w */
+  const pal = PX_PAL[tint];
+  const night = tint === "night" || tint === "nrain" || S.mode === "tunnel";
   const indoor = ["tunnel","dyno","mechanic","meet"].includes(S.mode);
   const onDyno = S.mode === "dyno" && !document.body.classList.contains("ui-home"), dynoUp = onDyno && ch > cw;   /* car on the rollers, beside the dyno screen (96g) */
   const dynoAt = onDyno ? dynoFrame(VW, VH, dynoUp, Math.min(VW, RW / fitScale)) : null;   /* the room and where the car stands in it: 61m */
@@ -124,8 +125,8 @@ function drawPixelRoad(){
   const roadBotOff = (maxLat + ROAD_EDGE) * lanePx;
   const elevHere = pxElev(dist);
   const groundAt = (wx) => roadY0 - (pxElev(wx) - elevHere) * ppm * 0.55;
-  const shake = ((S.shake || 0) + (isHome || onDyno ? 0 : FEEL.cam())) * 3;
-  PX.shakeX = (Math.sin(now * 39.7) + Math.sin(now * 61.3) * 0.6) / 1.6 * shake * 0.5 + RUSH.st.x;
-  PX.shakeY = (Math.cos(now * 47.9) + Math.sin(now * 71.7) * 0.6) / 1.6 * shake * 0.35 + RUSH.st.y;
+  const calm = isHome || !!S.uiPaused || !!S.photoMode, shake = calm ? 0 : ((S.shake || 0) + (onDyno ? 0 : FEEL.cam())) * 3;      /* nothing shakes on the start screen, in a menu or in a photo */
+  PX.shakeX = (Math.sin(now * 39.7) + Math.sin(now * 61.3) * 0.6) / 1.6 * shake * 0.5 + (calm ? 0 : RUSH.st.x);
+  PX.shakeY = (Math.cos(now * 47.9) + Math.sin(now * 71.7) * 0.6) / 1.6 * shake * 0.35 + (calm ? 0 : RUSH.st.y);
   c.save();
   c.translate(Math.round(PX.shakeX), Math.round(PX.shakeY));

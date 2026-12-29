@@ -20,8 +20,8 @@ body.rot #mgCount{ z-index:4; left:46%; top:auto; bottom:calc(11px + var(--bo));
 @media (max-width:760px) and (orientation:landscape){ #mgTop{ width:318px; } #mgClose{ padding:0 11px; } #mgBar button{ padding:0 14px; font-size:18px; } #mgGo{ padding:0 24px !important; } }
 </style>
 <div class="ui-overlay" id="uiMyGarage" role="dialog" aria-label="Your garage">
-  <canvas id="mgCanvas" aria-label="Your cars. Tap one to bring it to the front."></canvas>
-  <div id="mgCount"><b>Your garage</b><span id="mgCash"></span></div><button id="mgSign" aria-label="Change the name on the sign"></button><button id="mgFree">Free space<small>Find a car</small></button>
+  <canvas id="mgCanvas" aria-label="What you own. Tap one to bring it to the front."></canvas>
+  <div id="mgCount"><b>Your garage</b><span id="mgCash"></span></div><button id="mgSign" aria-label="Change the name on the sign"></button><button id="mgFree">Free space<small>Find a ride</small></button>
   <div id="mgTop"><div id="mgStrip"></div><button id="mgClose">Done</button></div>
   <button class="mga" id="mgPrev" aria-label="Previous car"><i></i></button><button class="mga" id="mgNext" aria-label="Next car"><i></i></button>
   <div id="mgBar"><div id="mgCar"><b></b><span></span></div><button id="mgFix"></button><button id="mgGo">DRIVE</button></div>
@@ -199,7 +199,7 @@ function step(d){ if (order.length < 2) return; if (Math.abs(at) > .6){ queued =
 function put(e, t){ if (e.textContent !== t) e.textContent = t; }
 function render(){
   if (!isOpen()) return; looks = {}; order = cars(); var b = BODIES[S.bodyIdx], n = faults(), eng = ENGINES[S.engIdx], st = MENUS.strip("cars"); st.id = "mgStrip"; $("mgStrip").replaceWith(st); $("mgCash").textContent = fmtMoney(S.money);
-  put($("mgCount").firstChild, order.length > 1 ? "Your garage, " + order.length + " cars" : "Your garage"); $("mgCar").firstChild.innerHTML = brandLogo(b.brand, 22) + "<span></span>"; var nm = $("mgCar").firstChild.lastChild; nm.textContent = b.name; nm.style.cssText = "font:inherit;color:inherit"; put($("mgCar").lastChild, b.year + ", " + __tune.hp() + " hp" + (n ? "" : ", in good shape"));
+  put($("mgCount").firstChild, order.length > 1 ? "Your garage, " + order.length + " vehicles" : "Your garage"); $("mgCar").firstChild.innerHTML = brandLogo(b.brand, 22) + "<span></span>"; var nm = $("mgCar").firstChild.lastChild; nm.textContent = b.name; nm.style.cssText = "font:inherit;color:inherit"; put($("mgCar").lastChild, b.year + ", " + __tune.hp() + " hp" + (n ? "" : ", in good shape"));
   $("mgFix").hidden = !n; $("mgFix").style.display = n ? "" : "none"; put($("mgFix"), n === 1 ? "1 thing to fix" : n + " things to fix"); $("mgGo").style.display = document.body.classList.contains("ui-home") ? "" : "none"; ["mgPrev", "mgNext"].forEach(function(k){ $(k).style.display = order.length > 1 ? "" : "none"; });
 }
 /* where a bay is on the picture: middle and feet. A long car is longer than a short one */
@@ -247,7 +247,7 @@ function car(c, q, o, s, t, d){
     c.globalAlpha = (.18 + dark * .32) * on; var tl = e.at.tail; gr = L * .05; c.drawImage(HOME_ROOM.spot("255,40,26"), l + tl[0] * z - gr, top + tl[1] * z - gr, gr * 2, gr * 2); c.restore();
   }
   /* what comes out of the pipes: thin, warm, thicker when it is cold outside and just after the start */
-  if (fuel){ var pipe = e.at.ex[0], cold = /snow|night|rain|storm|fog/.test(RM.sky()) ? 1.5 : 1, px = pipe ? l + pipe[0] * z : l + W * .06, py = pipe ? top + pipe[1] * z : y - r * .5; for (var i = 0; i < 9; i++){ var b = (t * .62 + i / 9) % 1, pr = (3 + b * 17) * s * 1.7; c.globalAlpha = .34 * cold * Math.sin(Math.min(1, b * 3) * 1.5708) * (1 - b) * (awake < 2 ? 1.8 : 1); c.drawImage(HOME_ROOM.spot("206,212,220"), px - b * 62 * s - Math.sin(b * 5 + i) * 5 * s - pr, py - b * b * 46 * s - pr * .8, pr * 2, pr * 1.6); } c.globalAlpha = 1; }
+  if (fuel){ var pipe = e.at.ex[0], /* it has just been started cold, and that passes; after that only cold air shows its breath */ cold = Math.max(clamp(1 - (awake - .55) / 7, 0, 1) * 1.6, window.REAL && REAL.R && REAL.start ? REAL.start.fog(0) * 2 : 0), px = pipe ? l + pipe[0] * z : l + W * .06, py = pipe ? top + pipe[1] * z : y - r * .5; for (var i = 0; i < 9; i++){ var b = (t * .62 + i / 9) % 1, pr = (3 + b * 17) * s * 1.7; c.globalAlpha = .34 * cold * Math.sin(Math.min(1, b * 3) * 1.5708) * (1 - b); c.drawImage(HOME_ROOM.spot("206,212,220"), px - b * 62 * s - Math.sin(b * 5 + i) * 5 * s - pr, py - b * b * 46 * s - pr * .8, pr * 2, pr * 1.6); } c.globalAlpha = 1; }
   if (!own && G2.dark < .1){ c.save(); c.globalAlpha = .26; c.drawImage(had.dim || (had.dim = shade(e.cv)), l, top, W, H); c.restore(); }      /* the others stand a little in the shade */
   hits.push({ x0:x - L / 2, x1:x + L / 2, y0:top - L * .06, y1:y + 6 * s, p:q.p, i:q.i });
 }
