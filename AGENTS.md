@@ -75,7 +75,7 @@ Can't open pull requests? Give the changed files and the same notes to the owner
 - A short settings list, the rest under Advanced.
 - Low usage and good work: short runs, no extra helpers.
 - A bug hunt before each publish, unless the owner says to skip it.
-- Gone for good: UFO event, underglow, tire smoke, nitrous. Dropped plans: endurance race, winter trip, tow truck job.
+- Gone for good: UFO event, underglow, nitrous. White smoke when a wheel locks stays (the owner, Dec 29). Dropped plans: endurance race, winter trip, tow truck job.
 
 ## Don't break
 - This repo is public. Never put a key, an email address or a private link in a file, an issue or a pull request.
