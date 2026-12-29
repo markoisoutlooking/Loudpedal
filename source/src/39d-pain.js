@@ -11,6 +11,7 @@
      right leg     the brake isn't pushed as hard and not as fast, so it takes longer to stop
      left leg      the clutch is slow
      PAIN.step(dt) from 10, right after the pedals have moved   PAIN.free() from 35, at the start of the next step
+     PAIN.of(i)    what one injury does to their driving, in words
      PAIN.list()   [[part, words, how bad 0..1]] for the dash and the health page      PAIN.now  what was done last */
 const PAIN = (() => {
   const H = HARM, RE = H.RE, now = { late:0, wander:0, grip:0, rate:0, brake:1, twinge:0, vmax:0, on:false }; let q = [], t = 0, was = null, raw = null, load = 0, rest = 0, twinge = 0, st = null, at = -9, said = 0;
@@ -41,10 +42,18 @@ const PAIN = (() => {
   /* at the start of a step the wheel and the pedals go back to what they were really doing, so what hurts isn't taken off twice */
   function free(){ if (!raw) return; for (const k in raw.mine) if (S[k] === raw.gave[k]) S[k] = raw.mine[k]; raw = null; }
   /* in plain words: which part, and what it does to them here and now */
+  const lot = v => v > 2.2 ? "very " : v > 1.1 ? "" : "a little ", WORDS = {
+    head:v => "You react " + lot(v) + "late and drift in your lane",
+    handL:(v, bike) => bike ? "Slow clutch hand" + (v > 1.4 ? ", weak grip on the bars" : "") : "One good hand: " + lot(v) + "slow steering",
+    handR:(v, bike) => bike ? "Weak front brake, slow gas" + (v > 1.4 ? ", weak grip on the bars" : "") : "One good hand: " + lot(v) + "slow steering" + (S.auto ? "" : " and gear changes"),
+    ribs:() => "Hard corners hurt, you ease off",
+    footL:(v, bike) => bike ? "Slow gear changes" : S.auto ? "" : "Slow clutch",
+    footR:(v, bike) => bike ? "Weak back brake" : "You can't brake as hard, stopping takes longer" };
   function list(){
-    const s = read(), bike = onBike(), l = [], add = (k, v, words) => { if (v > .4) l.push([k, words, clamp(v / 4, 0, 1)]); }, lot = v => v > 2.2 ? "very " : v > 1.1 ? "" : "a little ";
-    add("head", s.head, "You react " + lot(s.head) + "late and drift in your lane"); add("handL", s.L, bike ? "Slow clutch hand" + (s.L > 1.4 ? ", weak grip on the bars" : "") : "One good hand: " + lot(s.L) + "slow steering"); add("handR", s.R, bike ? "Weak front brake, slow gas" + (s.R > 1.4 ? ", weak grip on the bars" : "") : "One good hand: " + lot(s.R) + "slow steering" + (S.auto ? "" : " and gear changes"));
-    add("ribs", s.ribs, "Hard corners hurt, you ease off"); if (bike){ add("footL", s.FL, "Slow gear changes"); add("footR", s.FR, "Weak back brake"); } else { add("footR", Math.max(s.FR, s.hips * .6), "You can't brake as hard, stopping takes longer"); if (!S.auto) add("footL", Math.max(s.FL, s.hips * .5), "Slow clutch"); }
+    const s = read(), bike = onBike(), l = [], add = (k, v) => { const w = v > .4 && WORDS[k](v, bike); if (w) l.push([k, w, clamp(v / 4, 0, 1)]); };
+    add("head", s.head); add("handL", s.L); add("handR", s.R); add("ribs", s.ribs); add("footR", bike ? s.FR : Math.max(s.FR, s.hips * .6)); add("footL", bike ? s.FL : Math.max(s.FL, s.hips * .5));
     return l.sort((a, b) => b[2] - a[2]); }
-  return { step, free, list, now, read, drop, get out(){ return out; }, set out(v){ out = v; } };
+  /* the same for one injury alone, as it is once a doctor has seen to it. "" when it does nothing */
+  function of(i){ if (H.off()) return ""; const k = H.kindOf(i.a), v = i.lv * .55 * (H.soft() ? .5 : 1), s = /L$/.test(i.a), key = k === "head" ? k : k === "arm" || k === "hand" ? s ? "handL" : "handR" : k === "leg" || k === "foot" ? s ? "footL" : "footR" : k === "skin" || k === "belly" ? "" : "ribs"; return key && v * (key === "ribs" && k !== "chest" ? .7 : 1) > .4 ? WORDS[key](v, onBike()) : ""; }
+  return { step, free, list, of, now, read, drop, get out(){ return out; }, set out(v){ out = v; } };
 })();
