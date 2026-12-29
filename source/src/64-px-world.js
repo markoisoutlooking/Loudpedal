@@ -139,7 +139,7 @@
     for (let i = 0; i < 5; i++) for (const s of [-5, 5]){ const on = st === "green" ? i === 3 : st === "foul" ? i === 4 : i < tk, y = wRoadTop + (-66 + i * 10) * wz, col = i < 3 ? "#ffb52e" : i === 3 ? "#3ee076" : "#ff4a3c"; pxDisc(c, Math.round(x + s * wz), Math.round(y), Math.max(2, Math.round(3 * wz)), on ? col : "#3a3f44"); } } }
   /* yellow arrow boards along the outside of each bend, pointing the way to steer */
   if (BEND_MODES[M]) for (let m = (V.off - 60) / ppm, b = nextBend(Math.max(0, m)), n = 0; b && n < 3 && b.start * ppm - V.off < VW + 60; b = nextBend(b.end + 1), n++)
-    for (let d = b.start; d <= b.end; d += 12){ const x = atX(d); if (!onScr(x, 40) || (GAS.MODES.includes(M) && S.fuelStationAt && Math.abs(d - S.fuelStationAt) < 18)) continue;   /* none across the pumps */
+    for (let d = b.start; d <= b.end; d += 12){ const x = atX(d); if (!onScr(x, 40) || window.SITE && SITE.taken(d) || (GAS.MODES.includes(M) && S.fuelStationAt && Math.abs(d - S.fuelStationAt) < 18)) continue;   /* none across the pumps */
       const y = wRoadTop + dyAt(d) - E.rail, u = Math.max(1, Math.round(1.5 * wz)), w = 16 * u, h = 11 * u, red = b.name === "Hairpin";
       box(x - 5 * u, y - 9 * u, u, 9 * u, "#5b6470"); box(x + 4 * u, y - 9 * u, u, 9 * u, "#5b6470");
       box(x - w / 2 - u, y - 9 * u - h - u, w + 2 * u, h + 2 * u, "#16191d"); box(x - w / 2, y - 9 * u - h, w, h, red ? "#e23b2e" : "#ffc72e");

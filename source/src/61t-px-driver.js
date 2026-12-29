@@ -70,6 +70,6 @@ function thrown(c, r, s, px, py, a, id, as, free){
   const m = r.cabin; if (!rag) rag = pxCanvas(m.w, m.h); if (rag.width < m.w || rag.height < m.h){ rag.width = Math.max(rag.width, m.w); rag.height = Math.max(rag.height, m.h); } const x = rag.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.globalAlpha = 1; x.clearRect(0, 0, rag.width, rag.height); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.save(); x.beginPath(); x.rect(0, 0, m.w, m.h); x.clip(); x.translate(-m.x, -m.y); sit(x, id, s, r.at, r.sa || 0, r.sq, { nod:0, side:0, turn:Math.round(H.turn / .15) * .15, as:as === "race" ? "race" : "car", free }, !seat(s).open); x.restore();
   x.globalCompositeOperation = "destination-in"; x.drawImage(m.cv, 0, 0); x.globalCompositeOperation = "source-over"; const ga = c.globalAlpha; if (a) c.globalAlpha = ga * a; c.drawImage(rag, 0, 0, m.w, m.h, px + m.x, py + m.y, m.w, m.h); c.globalAlpha = ga; }
 /* is the player in the car just now? */
-const inside = () => !!window.DRIVER && !(S.help && S.help.ph === "haul") && !(window.BURN && BURN.outside);
+const inside = () => !!window.DRIVER && !(S.help && S.help.ph === "haul") && !(window.BURN && BURN.outside) && !(window.SITE && SITE.out);
 return { mask:cabinMask, draw, sit, seat, inside, OWN, kept:() => KEEP.size };
 })();
