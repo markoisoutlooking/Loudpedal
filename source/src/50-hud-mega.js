@@ -306,9 +306,10 @@ const ENGINE_SHOP = {
   mv4:{ price:6900, lic:"A" }, hf4:{ price:8600, lic:"S" }, mt3:{ price:12500, lic:"S" }, mv6:{ price:17500, lic:"S" }, dt2:{ price:26000, lic:"S" }, sm1:{ price:2900, lic:"C" }
 };
 function fmtMoney(n){ return "$" + Math.round(n).toLocaleString(); }
-/* lineup economy: jobs pay toward real cars. Messages must show payOf(n),
+/* ONE MONEY SCALE, in real dollars, the same as repairs and used cars: a trick is pocket money ($15 to $60), a job is
+   $100 to $500, a race win about $1,000. About $250 for a minute of good driving. Messages must show payOf(n),
    the amount that really lands in the wallet. */
-const payOf = n => Math.round(n * 4);
+const payOf = n => Math.round(n);
 /* every dollar that is really earned or sold for comes in here, so a hospital bill gets its part. Refunds, loans and the debug menu go straight to S.money */
 function cashIn(n){ S.money += n; HARM.owe(n); refreshMoneyUI(); }
 function earnMoney(n, why){
@@ -1648,7 +1649,7 @@ function megaPhysics(dt){
       o.lat = clamp(Math.sin(o.dist*0.01)*0.55,-0.8,0.8);
       if (rel < -6 && !S.raceDone){
         S.raceDone = true; earnMoney(650,"touge"); S.score += 500;
-        say("You passed the touge rival! +" + fmtMoney(payOf(650)) + ". Tap Restart run to go again.", true);
+        RACE_END({ name:"Mountain duel", place:1, text:"You passed your rival", cash:650 });
       }
     }
     if (S.mode === "pinkslip"){
@@ -1657,8 +1658,8 @@ function megaPhysics(dt){
       o.dist += o.speed*dt;
       if (S.distance >= 402 && !S.raceDone){
         S.raceDone = true;
-        if (S.distance >= o.dist){ earnMoney(S.pinkBet,"pink slip"); say("PINK SLIP WON! +" + fmtMoney(payOf(S.pinkBet)) + " — their cash is yours.", true); }
-        else { S.money = Math.max(0,S.money-S.pinkBet); refreshMoneyUI(); say("Pink slip lost — " + fmtMoney(S.pinkBet) + " gone. Reset for revenge.", true); }
+        if (S.distance >= o.dist){ earnMoney(S.pinkBet,"pink slip"); RACE_END({ name:"Pink slip drag", place:1, text:"Their cash is yours", cash:S.pinkBet }); }
+        else { S.money = Math.max(0,S.money-S.pinkBet); refreshMoneyUI(); RACE_END({ name:"Pink slip drag", place:2, text:"They were faster", cash:-S.pinkBet }); }
       }
       continue;
     }
@@ -1681,15 +1682,14 @@ function megaPhysics(dt){
     if (S.distance >= (S.raceFinish||1200) && !S.raceDone){
       S.raceDone = true;
       const pts = [500,320,200,120][S.racePos-1] || 100;
-      const cash = [900,550,350,200][S.racePos-1] || 150;
+      const cash = [1000,550,350,200][S.racePos-1] || 150, name = S.mode === "championship" ? "Championship, round " + S.champRound + " of 3" : "Circuit race";
       S.score += pts; earnMoney(cash,"race");
       if (S.mode === "championship"){
         S.champPoints += [25,18,15,12][S.racePos-1] || 10;
-        say("Round " + S.champRound + " finished P" + S.racePos + " · championship " + S.champPoints + " pts · +" + fmtMoney(payOf(cash)) +
-          (S.champRound<3 ? ". Tap Restart run for round " + (S.champRound+1) + "." : ". Season done. Tap Restart run to start over."), true);
+        RACE_END({ name, place:S.racePos, of:4, text:S.champPoints + " points" + (S.champRound < 3 ? " so far" : ", season over"), cash, again:S.champRound < 3 ? "Round " + (S.champRound + 1) : "New season" });
         S.champRound = S.champRound >= 3 ? 1 : S.champRound+1;
         if (S.champRound === 1) S.champPoints = 0;
-      } else say("Finished P" + S.racePos + " of 4 · +" + fmtMoney(payOf(cash)) + ". Tap Restart run to race again.", true);
+      } else RACE_END({ name, place:S.racePos, of:4, text:"", cash });
       }
   }
   /* meet rev battle */
@@ -1724,8 +1724,8 @@ function megaPhysics(dt){
     if (S.distance > 900 && !S.raceDone){
       S.raceDone = true;
       const won = S.distance > S.planeDist;
-      if (won){ earnMoney(700,"runway"); say("You outran a plane down the runway! +" + fmtMoney(payOf(700)), true); }
-      else say("The plane took off first. Reset and launch harder.", true);
+      if (won) earnMoney(500,"runway");
+      RACE_END({ name:"Runway", place:won ? 1 : 2, text:won ? "You outran the plane" : "The plane took off first", cash:won ? 500 : 0 });
     }
   }
   /* autocross */
@@ -1739,7 +1739,7 @@ function megaPhysics(dt){
       else if (Math.abs(S.lat-lat) > 0.36){          /* the cones stand 0.34 either side of the gate */
         S.cleanGates = 0; S.speed *= 0.88; S.conesHit++; S.autocrossTime += 2; audioClunk(1, "cone"); say("Cone! +2 s. Slalom through the gates.");
       } else if (++S.cleanGates % 8 === 0){
-        earnMoney(90,"autocross"); say("Clean section +" + fmtMoney(payOf(90)) + " · " + S.autocrossTime.toFixed(1) + " s");
+        earnMoney(60,"autocross"); say("Clean section +" + fmtMoney(payOf(60)) + " · " + S.autocrossTime.toFixed(1) + " s");
       }
     }
   }
@@ -1761,12 +1761,12 @@ function megaPhysics(dt){
     S.trainTimer -= dt;
     if (S.trainTimer <= 0 && S.trainPassing <= 0){ S.trainPassing = 7; S.trainTimer = 26; say("Train coming — barriers down!", true); }
     if (S.trainPassing > 0){
-      S.trainPassing -= dt;
+      S.trainPassing -= dt; const there = 7 - S.trainPassing > 1.7;          /* before that only the barriers are down (64: the train needs 1.8 s to the road) */
       const crossDist = Math.floor(S.distance/640)*640+320;
-      if (Math.abs(S.distance-crossDist) < 7 && Math.abs(S.speed) > 3 && !S.trainHit){
-        S.trainHit = true; S.speed = 0; S.damage = Math.min(100,S.damage+38); S.shake = 1;
-        onCrash(30,false); say("You hit the crossing! Trains always win. Damage " + Math.round(S.damage) + "%.", true);
-        }
+      const nose = S.distance + carLen()/2 - crossDist, tail = nose - carLen(), fits = nose > -1.6 && tail < 1.6 && !DBG.god;
+      if (there && fits && !S.trainAt && !S.wreck) trainWreck(crossDist, nose);
+      else if (!there && !S.trainHit && !S.trainAt && nose > -4.6 && nose < 3 && S.speed > 3){       /* through the barrier, just ahead of the train */
+        S.trainHit = true; S.speed *= 0.9; S.shake = Math.max(S.shake, 0.5); CARS.hit("front"); S.damage = Math.min(100, S.damage + 5); if (window.sfx) sfx("crunch", { gain:.5 }); say("You broke the barrier! The train is coming.", true); }
       if (Math.random() < dt*0.8) honk(0.9,true);
     } else S.trainHit = false;
   }
@@ -1777,8 +1777,8 @@ function megaPhysics(dt){
     const lat = [-0.5,0.25,0.75][Math.abs(idx)%3];
     if (Math.abs(S.distance-cz) < 4.5 && Math.abs(S.lat-lat) < 0.55 && !S.crushed.has(idx)){
       if (BODIES[S.bodyIdx].style === "monster"){
-        S.crushed.add(idx); S.score += 300; earnMoney(140,"crush");
-        S.shake = Math.max(S.shake,0.6); audioClunk(1.5); say("CRUSHED! +300 · +" + fmtMoney(payOf(140)) + " · total " + S.crushed.size);
+        S.crushed.add(idx); S.score += 300; earnMoney(40,"crush");
+        S.shake = Math.max(S.shake,0.6); audioClunk(1.5); say("CRUSHED! +300 · +" + fmtMoney(payOf(40)) + " · total " + S.crushed.size);
         S.speed *= 0.82;
       } else if (Math.abs(S.speed) > 3){
         S.speed *= 0.4; S.damage = Math.min(100,S.damage+9); S.shake = 0.9;
@@ -1815,6 +1815,13 @@ function megaPhysics(dt){
   const wrong = S.revM > 40 && ["airace","championship","highway","weave"].includes(S.mode);
   if (wrong && !S.wrongWay) say("WRONG WAY!");
   S.wrongWay = wrong;
+}
+/* hundreds of tons don't stop for a car: it is thrown back off the track and nothing on it works any more. Only a tow truck moves it */
+function trainWreck(at, nose){
+  S.trainAt = S.bodyIdx + 1; S.airborne = false; S.wreck = null; S.engineFire = false; if (nose < 6) S.distance -= Math.max(0, nose + 1.6);
+  SMASH.wreck(Math.abs(S.speed) > 12 ? "roll" : "spin", 16, 1, true); if (S.wreck){ S.wreck.turns = 1; S.wreck.v0 = nose < 6 ? -5 : 9; S.wreck.side = 1.6; }
+  for (const w of ["front", "side", "front", "side", "rear"]) CARS.hit(w); S.damage = 100; S.shake = 1; S.engineOn = false; S.stalled = true; S.headlightOut = true; if (!S.flatTire) SMASH.blow("f", "crash", true); refreshStartUI();
+  if (window.sfx){ sfx("crunch", { gain:1 }); sfx("metal_drop", { gain:1 }); } say("The train hit you. The car is finished.", true);
 }
 /* near-miss tiers for weave (called from traffic pass via score hook) */
 const _earnMoney = earnMoney;
