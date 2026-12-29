@@ -85,7 +85,7 @@ function places(){
   D.D.forEach(function(q, n){ var X = D.at(q[0], 150) - .10 * k; add("d" + (n ? 4 : 2), X, hw + .42 * k, into, n ? "rear door" : "door"); add("d" + (n ? 5 : 3), X, -hw - .42 * k, away, n ? "far rear door" : "far door"); });
   if (!out.d2) add("d2", A.st0 ? 980 : (s.seat || 500), hw + .40 * k, into, "door");
   if (H.hood) H.hood.p[0] > 900 ? add("hood", 760, hw + .36 * k, into, "hood") : add("hood", 1000 + .34 * k, hw * .30, f + PI, "hood");
-  if (H.trunk) add("trunk", A.m.C.cut.trunk === "doors" ? -.95 * k : -.42 * k, A.m.C.cut.trunk === "doors" ? hw * .5 : hw * .35, f, A.m.C.cut.trunk === "gate" ? "tailgate" : A.m.C.cut.trunk === "hatch" ? "hatch" : A.m.C.cut.trunk === "doors" ? "back doors" : A.m.mid ? "engine lid" : "trunk");
+  if (H.trunk) add("trunk", A.m.C.cut.trunk === "doors" || A.m.C.st === "bus" ? -.95 * k : -.42 * k, A.m.C.cut.trunk === "doors" ? hw * .5 : hw * .35, f, A.m.C.cut.trunk === "gate" ? "tailgate" : A.m.C.cut.trunk === "hatch" ? "hatch" : A.m.C.cut.trunk === "doors" ? "back doors" : A.m.mid ? "engine lid" : "trunk");
   add("tail", -.52 * k, 0, f, "tail"); return A.places = out; }
 /* the four corners of the ground the car covers in the picture */
 function base(pad){ var g = geo(), k = g.k, a = pad * k, hw = g.hw; return [[-10 - a, hw + a], [1010 + a, hw + a], [1010 + a, -hw - a], [-10 - a, -hw - a]].map(function(q){ return spot(q[0], q[1]); }); }
