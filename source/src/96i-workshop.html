@@ -226,11 +226,11 @@ function layout(){
 /* ---------- doing up the garage. see: the level you look at; wipe: how much of the room still is the old one ---------- */
 var see = 2, wipe = .5, redo = null;
 function doUp(){
-  var R = $("wRoom"), B = mk("div"), L = BRICK.LV, now = BRICK.level, own = BRICK.own; R.innerHTML = ""; B.id = "wLv"; sized = ""; $("wTitle").textContent = own < 4 ? "Upgrade the garage" : "Garage looks"; $("wClose").textContent = "Back"; BRICK.bring(see);
+  var R = $("wRoom"), B = mk("div"), L = BRICK.LV, now = BRICK.level, own = BRICK.own; R.innerHTML = ""; B.id = "wLv"; sized = ""; B.addEventListener("pointerdown", function(e){ e.stopPropagation(); }); $("wTitle").textContent = (own < 4 ? "Upgrade the garage" : "Garage looks") + ". You have " + fmtMoney(S.money); $("wClose").textContent = "Back"; BRICK.bring(see);
   [1, 2, 3, 4].forEach(function(n){ var b = mk("button", "lv"), i = mk("img"); i.alt = ""; if (window.BRICK_MORE) i.src = BRICK_MORE.thumb[n - 1]; b.dataset.lv = n; b.setAttribute("aria-pressed", String(n === see)); b.appendChild(i); b.appendChild(document.createTextNode(L[n].name)); b.appendChild(mk("small", "", n === now ? "In use" : n <= own ? "Yours" : fmtMoney(L[n].cost))); b.addEventListener("click", function(){ if (redo || see === n) return; see = n; wipe = .5; snd("jack", { gain:.4 }); render(); }); B.appendChild(b); });
-  var d = mk("div", "do"), c = BRICK.cost(see); d.appendChild(mk("p", "", L[see].say + (see - own > 1 ? " The price includes the " + (see - own > 2 ? "levels" : "level") + " before it." : ""))); B.appendChild(d); R.appendChild(B);
+  var d = mk("div", "do"), c = BRICK.cost(see); d.appendChild(mk("p", "", L[see].say)); B.appendChild(d); R.appendChild(B);
   if (see === now){ go("", "This is your garage now", "", null, function(){}); $("wFoot").lastChild.disabled = true; $("wFoot").lastChild.style.opacity = .6; }
-  else go("hot", see <= own ? "Use this look" : "Upgrade", "", see <= own ? null : c, function(){ if (redo || !BRICK.has(see)) return; var from = BRICK.level, paid = see > own; if (paid ? !BRICK.buy(see) : !BRICK.use(see)){ snd("no"); return; } snd(paid ? "buy" : "tick"); if (window.__saveGame) __saveGame(); $("wCash").textContent = fmtMoney(S.money); redo = { from:from, to:see, t:0, paid:paid, hit:0 }; }); d.appendChild($("wFoot").lastChild);
+  else go("hot", see <= own ? "Use this look" : "Upgrade", see - own > 1 ? "With the " + (see - own > 2 ? "levels" : "level") + " before it" : "", see <= own ? null : c, function(){ if (redo || !BRICK.has(see)) return; var from = BRICK.level, paid = see > own; if (paid ? !BRICK.buy(see) : !BRICK.use(see)){ snd("no"); return; } snd(paid ? "buy" : "tick"); if (window.__saveGame) __saveGame(); $("wCash").textContent = fmtMoney(S.money); redo = { from:from, to:see, t:0, paid:paid, hit:0 }; }); d.appendChild($("wFoot").lastChild);
 }
 function garageShot(c, w, h, t, dt, px){
   var bar = ($("wLv") ? $("wLv").offsetHeight : 80) / px, gy = Math.round(h - bar - Math.max(16 / px, (h - bar) * .09)), up = h > w, x0 = up ? 770 : 0, x1 = up ? 1400 : 1920, a = BRICK.level, b = see, x, one = function(n, l, r){ if (r - l < 1) return; c.save(); c.beginPath(); c.rect(l, 0, r - l, h); c.clip(); RM.back(c, w, h, gy, 0, x0, x1, t, n); RM.live(c, w, h, gy, t, 1, n); onLift(c, RM.fit(w, gy, x0, x1), BRICK.LOW, n); c.restore(); };
@@ -372,6 +372,7 @@ $("wStage").addEventListener("pointerdown", function(e){
   if (playing()){ var g = playing(), q = toGame(e); if (!g.end && g.t > .3){ finger = e.pointerId; try{ $("wStage").setPointerCapture(e.pointerId); }catch(x3){} g.down(q[0], q[1]); } return; }
   if (RUN){ if (spot && Math.hypot(x - spot.x, y - spot.y) < 44) hitTap(); return; }
   if (tab !== "fit" && !pick && view === "up"){ if (!redo){ finger = e.pointerId; try{ $("wStage").setPointerCapture(e.pointerId); }catch(x4){} wipe = clamp(x / (cv.width / dots), .02, .98); } return; }
+  if (tab !== "fit" && !pick && view === "stand" && e.target.closest && e.target.closest("button")) return;
   if (tab !== "fit" && !pick && view === "stand" && SHOP_ART.grab(e.offsetX, e.offsetY)){ finger = e.pointerId; tapAt = [e.offsetX, e.offsetY]; try{ $("wStage").setPointerCapture(e.pointerId); }catch(x5){} return; }
   if (tab !== "fit" && !pick && view === "stand") return pickOn(e.offsetX, e.offsetY);
   if (tab !== "fit" && !pick && view === "room") return; if (tab !== "fit" && !pick && view === "bench") return practice(bsel);

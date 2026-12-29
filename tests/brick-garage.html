@@ -30,7 +30,7 @@ frame.addEventListener("load", async function(){
     /* every view, with a car, a truck, an electric car and a bike, by day and by night */
     for (const i of [0, 7, 30, 64]) for (const sky of ["day", "night"]){
       run(`S.cond = "${sky}"; S.ownedBodies[${i}] = true; equipBody(${i}, true); WORKSHOP.open()`); await until('document.getElementById("uiWorkshop").classList.contains("open") && BRICK.has()', "the shop"); shots(); is(run("WORKSHOP.view") === "room", "body " + i + " in the room, " + sky);
-      run('WORKSHOP.open("repair")'); run("WORKSHOP.lift = 1.5"); shots(8); if (i === 0) is(run("WORKSHOP.lift") > .9, "the lift stays where you leave it");
+      run('WORKSHOP.open("repair")'); run("WORKSHOP.lift = 1.5"); shots(8); if (i === 0){ run("WORKSHOP.lift = .35"); shots(12); is(Math.abs(run("WORKSHOP.lift") - .35) < .06, "the lift stays where you leave it"); }
       run('WORKSHOP.open("engine")'); shots(); run("WORKSHOP.doUp(2)"); shots(); is(run("WORKSHOP.view") === "up", "body " + i + " on the upgrade page, " + sky); run("WORKSHOP.close()");
     }
     /* the engine comes apart by finger, and nothing about the car changes */

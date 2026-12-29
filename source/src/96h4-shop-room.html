@@ -32,9 +32,10 @@ function indoor(){ return ["uiWorkshop", "uiBiz"].some(function(i){ var e = docu
 function thing(){ return indoor() ? BRICK.thing(sky()) : LIGHT[sky()].thing; }
 
 /* ---------- what is outside, 1536 x 512 ---------- */
-var out = null, outKey = "", street = null, streetKey = "";
+var out = null, outKey = "", street = null, streetKey = "", dim = null;
 /* the street in front of the brick garage, on the same dots as its room (BRICK.OUT) */
-function road(){ var k = sky(), im = BRICK.more(k === "night" ? "night" : "day"); if (!im) return null; if (streetKey === k) return street; streetKey = k; street = weathered(street || mk(BRICK.OUT[2], BRICK.OUT[3]), im, k); return street; }
+function road(){ var k = sky(), im = BRICK.more(k === "night" ? "night" : "day"); if (!im) return null; if (streetKey === k) return street; streetKey = k; street = weathered(street || mk(BRICK.OUT[2], BRICK.OUT[3]), im, k); dim = BRICK.HOLES.map(function(q, n){ var W = q[2] / 4, H = q[3] / 4, a = mk(W / 2, H / 2), v = dim && dim[n] || mk(W + 10, H), c = v.getContext("2d"), g; a.getContext("2d").drawImage(street, q[0] - BRICK.OUT[0], q[1] - BRICK.OUT[1], q[2], q[3], 0, 0, a.width, a.height); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "copy"; c.imageSmoothingEnabled = true; c.save(); c.translate(0, v.height); c.scale(1, -1); c.drawImage(a, 0, 0, v.width, v.height); c.restore(); c.globalCompositeOperation = "destination-in";
+    [[v.width, 0, .09, .91], [0, v.height, .22, .55]].forEach(function(e){ g = c.createLinearGradient(0, 0, e[0], e[1]); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(e[2], "#000"); g.addColorStop(e[3], "#000"); g.addColorStop(1, "rgba(0,0,0," + (e[1] ? .45 : 0) + ")"); c.fillStyle = g; c.fillRect(0, 0, v.width, v.height); }); c.globalCompositeOperation = "source-over"; return v; }); return street; }
 function outside(){
   var k = sky(), im = img(k === "night" ? "night" : "day"); if (!im) return null; if (outKey === k) return out; outKey = k; out = weathered(mk(1536, 512), im, k); return out;
 }
@@ -101,7 +102,9 @@ function fit(w, gy, x0, x1){ x0 = x0 || 0; x1 = x1 || IW; var s = w / (x1 - x0),
 function back(c, w, h, gy, dark, x0, x1, t, n){
   V = fit(w, gy, x0, x1); var s = V.s, k = sky(), O = BRICK.OUT; c.fillStyle = "#101216"; c.fillRect(0, 0, w, h); var o = road(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
   if (o) BRICK.HOLES.forEach(function(q, i){ var X = V.x(q[0]), Y = V.y(q[1]), W = q[2] * s, H = q[3] * s; if (X > w || X + W < 0) return; c.save(); c.beginPath(); c.rect(X, Y, W, H); c.clip(); c.drawImage(o, q[0] - O[0], q[1] - O[1], q[2], q[3], X, Y, W, H); weather(c, X, Y, W, H, k, t || 0, i ? 2 : 0); c.restore(); });
-  BRICK.behind(c, V, w, h, k, n); if (dark){ c.fillStyle = "rgba(8,11,17," + dark + ")"; c.fillRect(0, 0, w, h); } return V;
+  /* a polished floor shows the street upside down and soft, where the picture has only bright sky */
+  var gloss = BRICK.behind(c, V, w, h, k, n) && o ? [0, 0, .42, .50, .62][n || BRICK.level] * (k === "night" ? .25 : 1) : 0; if (gloss) BRICK.HOLES.forEach(function(q, i){ var X = V.x(q[0] - 20), W = (q[2] + 40) * s; if (X > w || X + W < 0) return; c.save(); c.globalCompositeOperation = "multiply"; c.globalAlpha = gloss * (i ? 1 : .7); c.drawImage(dim[i], X, V.y(i ? 418 : 430), W, 330 * s); c.restore(); });
+  if (dark){ c.fillStyle = "rgba(8,11,17," + dark + ")"; c.fillRect(0, 0, w, h); } return V;
 }
 /* rain, snow, stars, lightning and the cars that pass by the door */
 function weather(c, X, Y, W, H, k, t, i){

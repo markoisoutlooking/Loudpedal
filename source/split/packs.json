@@ -44,7 +44,7 @@
  },
  "leave": [
   {"file": "96h7-people*", "before": "function tidy(keep){", "places": ["uiMyGarage", "uiDriver", "uiWorkshop", "uiStore", "uiYard", "uiBiz", "uiCrews", "uiAuction", "uiGas", "drive"], "do": "store={};lit={};"},
-  {"file": "96h4-shop-room*", "before": "function outside(){", "places": ["uiMyGarage", "uiWorkshop", "uiStore", "uiYard", "uiBiz", "uiCrews", "uiAuction"], "do": "out=street=tint=null;outKey=streetKey=tintKey='';"},
+  {"file": "96h4-shop-room*", "before": "function outside(){", "places": ["uiMyGarage", "uiWorkshop", "uiStore", "uiYard", "uiBiz", "uiCrews", "uiAuction"], "do": "out=street=dim=tint=null;outKey=streetKey=tintKey='';"},
   {"file": "96j3-gas-scene*", "before": "function ground(im, k, n){", "places": ["uiGas"], "do": "big=null;bigKey='';"},
   {"file": "96h5-my-garage*", "before": "function scaled(r, z){", "places": ["uiMyGarage"], "do": "lit=plate=null;key=plateKey='';"}
  ]

@@ -18,10 +18,10 @@
 window.BRICK = (function(){
 "use strict";
 var KEY = "carsim.garage.v1", IW = 1920, FLOOR = 455, PM = 104, MID = 1115, own = 1, look = 1, lamps = true, LV = [null,
-  { name:"Old brick garage", cost:0, say:"Bare bulbs, worn wood and a stove. It works." },
-  { name:"Cleaned up", cost:4500, say:"Fresh green paint, a sealed floor, new lamps and a tidy parts wall." },
-  { name:"Full workshop", cost:18000, say:"White tiles, red cabinets, bright tubes and air and oil on reels." },
-  { name:"Showpiece", cost:60000, say:"Checkered floor, black steel, a neon sign, trophies and a sofa." } ];
+  { name:"Old brick garage", cost:0, say:"Tin lamps, worn wood and a stove. It works." },
+  { name:"Cleaned up", cost:4500, say:"Fresh green paint, a sealed floor and new lamps." },
+  { name:"Full workshop", cost:18000, say:"White tiles, red cabinets, air and oil on reels." },
+  { name:"Showpiece", cost:60000, say:"Checkered floor, neon, trophies and a sofa." } ];
 /* erased together with the game's own save */
 try{ var d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && localStorage.getItem("carsim.save.v1")){ own = Math.max(1, Math.min(4, d.own | 0 || 1)); look = Math.max(1, Math.min(own, d.look | 0 || 1)); lamps = d.lamps !== false; } }catch(e){}
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify({ own:own, look:look, lamps:lamps })); }catch(e){} }
