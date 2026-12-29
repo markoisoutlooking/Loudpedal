@@ -294,7 +294,7 @@ function move(B, o, style){
     const seat = -(m.cr * .72 + m.cf * .28); spring(m, "ride", seat, 12, .38, h); m.hy = clamp(m.ride - seat, -.035, .035) - Math.abs(m.lean) * .05; spring(m, "look", m.ln + m.tuck * .5, 7, .40, h); }
   /* a tire takes the weight: the front one under the brakes, the rear one under power, both when the springs hit the end */
   if (B.ride){ ease("tf", clamp(.004 + Math.max(0, -a) * B.ride.tire + Math.max(0, m.cfV || 0) * .02, 0, .020), 18); ease("tr", clamp(.004 + Math.max(0, a) * B.ride.tire * 1.3 + Math.max(0, m.crV || 0) * .02, 0, .020), 18); }
-  ease("down", v < .7 || v < 3 && gas < .15 ? 1 : 0, v < 3 ? 6 : 9); const slow = clamp(1 - v, 0, 1), buffet = clamp((v - 12) / 30, 0, 1);
+  ease("down", v < (o.heading === undefined ? .7 : 1) || o.heading === undefined && v < 3 && gas < .15 ? 1 : 0, v < 3 ? 6 : 9); const slow = clamp(1 - v, 0, 1), buffet = clamp((v - 12) / 30, 0, 1);
   ease("peek", peek * (T && T.at === "f" ? .42 : -.34), 7); m.hd = m.peek + clamp(m.look - m.ln - m.tuck * .5, -.25, .25) * .9 + hum(m.t * .55) * .20 * slow * m.down + hum(m.t * 9) * .055 * buffet; m.breath = Math.sin(m.t * 1.9) * (.35 + .5 * slow); m.shiver = hum(m.t * 7 + 40) * .024 * buffet + hum(m.t * 13) * .05 * limp;
   /* the beat of the engine: a twin rocks in its frame, a four only hums */
   const on = me ? S.engineOn && !(S.engBlown) : 1, rpm = me ? S.rpm : 1100, beat = m.t * 6.2832 * clamp(rpm / 170, 6, 12.5), big = on ? (race ? .0035 : .0105) * clamp(1.25 - v / 14, .3, 1) : 0; m.sx = (Math.sin(beat) + .4 * Math.sin(beat * 2.03 + 1)) * big * .7; m.sy = Math.sin(beat + 1.1) * big;
@@ -538,10 +538,10 @@ function live(c, x, gy, L, style, color, o, still){
   m.was = yaw; m.side = want && !!P; m.part = clamp(first ? m.side ? 1 : 0 : (m.part || 0) + (m.side ? 1 : -1) * (m.dt || 0) / .08, 0, 1); if (!P) m.part = 0; m.dt = 0;
   const f = ez(m.part), a = o.ground === undefined ? 1 : o.ground; let r; if (f < 1) r = road(c, x, gy, L, style, color, f > 0 ? Object.assign({}, o, { ground:a * (1 - f) }) : o, m); if (f > 0){ const q = turned(c, x, gy, L, style, color, o, m, P, f); if (f > .5) r = q; } return r;
 }
-/* out of a place or into one, for the player's own bike: same call and same answer as smWreckRaw (61o) */
+/* out of a place or into one, for the player's own bike: same call and same answer as smWreckRaw (61o). own: a picture beside the road keeps its own springs (97t2) */
 function out(c, cx, gy, L, w){
   const D = PX.fine || 1, b = BODIES[S.bodyIdx], l = L * D; c.save(); c.scale(1 / D, 1 / D);
-  const r = live(c, cx * D - l / 2, gy * D, l, b.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), { spin:S, live:1, px:D, yaw:w.dir === undefined ? w.yaw || 0 : w.dir, wheelRot:w.rot || 0, speed:w.v || 0, heading:w.dir || 0, time:S.time, damage:S.damage || 0, dirt:S.dirtLevel || 0, flat:SMASH.tire(), signal:S.signal || 0, hazard:!!S.hazard, blink:BLINK.me(), brake:(S.brake || 0) > .08, plume:true }), true); c.restore();
+  const r = live(c, cx * D - l / 2, gy * D, l, b.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), { spin:w.own || S, live:1, px:D, yaw:w.dir === undefined ? w.yaw || 0 : w.dir, wheelRot:w.rot || 0, speed:w.v || 0, heading:w.dir || 0, time:S.time, damage:S.damage || 0, dirt:S.dirtLevel || 0, flat:SMASH.tire(), signal:S.signal || 0, hazard:!!S.hazard, blink:BLINK.me(), brake:w.own ? !!w.brake : (S.brake || 0) > .08, plume:true }), true); c.restore();
   const f = v => Array.isArray(v) ? typeof v[0] === "number" ? [v[0] / D, v[1] / D, ...v.slice(2)] : v.map(f) : v; for (const k in r) r[k] = typeof r[k] === "number" ? k === "front" ? r[k] : r[k] / D : k === "ind" ? { right:f(r[k].right), left:[] } : f(r[k]);
   r.ex = [];      /* no exhaust cloud between you and the bike */ if (r.front === undefined) Object.assign(r, { front:Math.sin(w.dir || 0), heads:r.lamps, tails:[r.tail] }); return r;
 }
