@@ -76,7 +76,7 @@ function Build(dirt){
   return g;
 }
 function* make(style, paint, finish, D, dirt){
-  var B = BIKES.of(style), g = Build(dirt || 0), P = BIKES.ramp(paint, finish || ""); B.wheel(g, 0, .4, 0); yield; B.wheel(B.hit(g, D), 1, .4, D & 3); yield; B.body(g, P, D); yield; var r = g.done(); r.mid = B.B[0] / 2; return r;
+  var B = BIKES.of(style), g = Build(dirt || 0), P = BIKES.ramp(paint, finish || ""); B.wheel(g, 0, .4, BIKES.wheelAs(D, 0)); yield; B.wheel(B.hit(g, D), 1, .4, BIKES.wheelAs(D, 1)); yield; B.body(g, P, D); yield; var r = g.done(); r.mid = B.B[0] / 2; return r;
 }
 
 /* ---------- a picture ---------- */

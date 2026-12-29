@@ -114,7 +114,8 @@ function drawBrakeView(v){
   /* your wheel, on the car's own rim, with the disc glowing behind it */
   const r = 37, wk = look.wheelKind && sh.wheel ? look.wheelKind : sh.wheel || "five", wx = 46; c.fillStyle = rad(wx, by + r, 30, ["rgba(0,0,0,.6)", "rgba(0,0,0,0)"]); c.fillRect(0, by + r - 6, 92, 14);
   if (h > .05) add(() => { c.globalAlpha = Math.min(.7, h); c.fillStyle = rad(wx, by, r * 1.5, ["#ff6a1e", "rgba(255,70,0,.35)", "rgba(255,60,0,0)"]); c.fillRect(0, by - r * 1.5, wx + r * 1.5, r * 3); });
-  dev(k1 => { pxDrawWheel(c, Math.round(wx * k1), Math.round(by * k1), Math.round(r * k1), BRK_ART.spin, wk, look.rim || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), cal, sp > 22 ? 3 : sp > 13 ? 2 : sp > 6 ? 1 : 0, h, 1, 1, look.rimSize, kit); });
+  const dead = SMASH.tire(), mine = dead && dead.at === (F ? "f" : "r") && !dead.soft ? dead : 0;
+  dev(k1 => { PX_BARE = smDead(mine, BRK_ART.spin); pxDrawWheel(c, Math.round(wx * k1), Math.round(by * k1), Math.round(r * k1), BRK_ART.spin, wk, look.rim || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), cal, sp > 22 ? 3 : sp > 13 ? 2 : sp > 6 ? 1 : 0, h, 1, 1, look.rimSize, kit); PX_BARE = 0; });
   /* the caliper, cut open: fluid pushes the pistons, the pistons push the pads onto the disc */
   const cx = clamp(W - 100, 130, 150) + (W - 246) * .15, n = 1 + (F.cal || 0), hh = 28 + (F.cal || 0) * 5, y0 = by - hh / 2 - 3, press = BRK_ART.sq, gap = 3.2 * (1 - press), dw = 7 + (F.disc ? 3 : 0), w2 = dw / 2, C = S.look.calStyle === "chrome" ? "#c3ccd6" : S.look.calStyle === "carbon" ? "#3a3f48" : /^#[0-9a-f]{6}$/i.test(cal) ? cal : "#b3231b";
   const dtop = by - 38, dh = 74, steel = F.disc === 3 ? "#5c6068" : "#aab4bf"; barH(cx - 26, by + 24, 52, 7, "#8b95a1", .6); box(cx - 12, by + 20, 24, 14, 6, "#59636f", 1);
