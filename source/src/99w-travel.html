@@ -44,7 +44,7 @@ function long(k, stop){ var n = T.n[k] = (T.n[k] || 0) + 1; return stop ? n > 1 
 function keep(){ was = {}; KEEP.forEach(function(k){ if (S[k] !== undefined) was[k] = S[k]; }); was.dragState = S.dragState; var R = (S.records || {})[eng().id]; best = R ? [R, R.top] : null; }
 T.out = function(place, lead){
   var m = key(), town = TOWN[m] && !lead, ring = RING.on() && !lead, came = !window.AWAY || !AWAY.where || AWAY.where === "home", again = last === m && !came; last = m;
-  if (NOT[m] || ring && (town || again)) return 0;
+  light(); if (NOT[m] || ring && (town || again)) return 0;
   var stop = stops(), to = S.distance, L = trip() && !S.career_run ? 0 : TOWN[m] ? 48 : long(m, stop), at = ring ? to : L ? to - L : to, q = RING.by[place];
   if (!ring) PLACE_ROAD.guest = { q:q, at:at }; T.stop = stop; T.k = m;
   if (TOWN[m]) lay(null, at, 0, 0); else lay(home(), at, at + (L ? L * .60 : 96), at + (L ? L * .36 : 60));
@@ -87,7 +87,7 @@ function arrive(){
 }
 /* the clocks of the run start here */
 T.there = function(){ T.on = false; if (!S.career_run && RING.on()) S.d0 = S.distance; S.topSpeed = 0; S.runStart = null; if (window.PASS && PASS.on && PASS.st) PASS.st.t0 = -1; };
-T.skip = function(stay){ if (!st) return; if (!T.riding) T.ride(); var D = OUT.dom().dark, d = st.to - S.distance; D.className = "on"; S.distance = st.d = st.to; S.speed = st.v = st.stop || stay ? 0 : st.top; if (st.lat !== undefined) S.lat = st.lat; if (stay) st.stop = true; S.traffic = (S.traffic || []).filter(function(t){ return Math.abs(t.dist - S.distance) > 46; }); arrive(); requestAnimationFrame(function(){ requestAnimationFrame(function(){ D.className = "fade"; }); }); return d; };
+T.skip = function(stay){ turn = null; PWS.PW.prev = null; if (!st) return; if (!T.riding) T.ride(); var D = OUT.dom().dark, d = st.to - S.distance; D.className = "on"; S.distance = st.d = st.to; S.speed = st.v = st.stop || stay ? 0 : st.top; if (st.lat !== undefined) S.lat = st.lat; if (stay) st.stop = true; S.traffic = (S.traffic || []).filter(function(t){ return Math.abs(t.dist - S.distance) > 46; }); arrive(); requestAnimationFrame(function(){ requestAnimationFrame(function(){ D.className = "fade"; }); }); return d; };
 T.after = function(f){ if (T.on || T.riding) todo.push(f); else f(); };
 /* ---------- on the road: another place, or the next race ---------- */
 T.wrap = function(run){
@@ -95,7 +95,7 @@ T.wrap = function(run){
   var k0 = key(), ring0 = RING.on(), d0 = S.distance, b = null, e0 = S.career_run, away = /^(dyno|mechanic|tunnel|meet)$/.test(S.mode); if (!away && PWS.PW.cur) b = PWS.biome(PWS.PW.cur, d0 + 4); if (away || !b) b = home();
   var was0 = cover(), r = run(), k = key(); if (k === k0 && !(S.career_run && S.career_run !== e0) || NOT[k] || window.AWAY && AWAY.on || body.classList.contains("ui-home") || dead() || S.chase) return r;
   var stop = stops(), ring = RING.on() && !S.career_run && !(window.CREWS && CREWS.run), L = long(k, stop), to = S.distance, at = ring ? ring0 ? d0 : 2 * RING.B : trip() && !S.career_run ? to : to - L, by = at - to; T.clear(); veil = was0; last = k;
-  T.k = k; T.stop = stop; lay(b, at, at + L * .52, at + L * .30); S.distance = at; if (by) (S.traffic || []).forEach(function(t){ t.dist += by; }); if (ring) RING.sync();
+  T.k = k; T.stop = stop; lay(b, at, at + L * .52, at + L * .30); light(); S.distance = at; if (by) (S.traffic || []).forEach(function(t){ t.dist += by; }); if (ring) RING.sync();
   st = { to:at + L, L:L, lat:S.lat, stop:stop, fresh:1 }; keep(); if (!ring && !trip() || S.career_run) st.to = to; if (!stop && MODE_INFO[k]) todo.push(function(){ say(MODE_INFO[k], true); }); var lat = S.lat; S.lat = farLane(); S.speed = runs() ? 13 : 0; T.ride(); st.lat = stop ? lat : farLane(); if (runs() && !S.auto && !eng().electric) S.gear = 3; if (runs() && S.auto && !eng().electric){ S.autoSel = 1; S.gear = 3; } refreshGearUI(); var D = OUT.dom(); D.skip.classList.toggle("on", (T.seen = (T.seen || 0) + 1) < 5); return r; };
 /* every step: the car goes where the ride takes it, and nothing is used up */
 var phys0 = physics; physics = function(dt){
@@ -107,15 +107,38 @@ var phys0 = physics; physics = function(dt){
 /* the picture you saw (the main menu, or the road you were on) stays until the new road is painted, then it melts into it. Nobody sees half a road */
 var veil = null, menu = false, busy = function(){ return T.riding || OUT.busy; }, ground = function(E){ return !!E.job || E.q.some(function(j){ return j[0] > 0; }); };
 /* from the menu: true when the menu's picture is there to melt from */
-T.from0 = function(){ if (!menu) return false; veil = cover(); return !!veil; };
+T.from0 = function(){ if (!menu) return false; veil = cover(); if (veil) grass(veil.cv); return !!veil; };
+/* the menu stands in front of the lowest part of its picture, so nothing is painted there: the verge goes on down to the edge */
+function grass(o){ var E = PWS.PW.cur; if (!E) return; var g = o.getContext("2d"), k = o.height / E.VH, a = Math.ceil((E.bot + (E.by[6] - E.bot) * .4) * k), b = Math.floor((E.by[6] - 1) * k), h = b - a, y = b, n = 0; if (h < 4) return; for (; y < o.height; y += h, n++){ g.save(); if (n % 2 === 0){ g.translate(0, 2 * y); g.scale(1, -1); g.drawImage(o, 0, a, o.width, h, 0, y - h, o.width, h); } else g.drawImage(o, 0, a, o.width, h, 0, y, o.width, h); g.restore(); g.fillStyle = "rgba(10,14,20," + Math.min(.34, .10 + n * .10) + ")"; g.fillRect(0, y, o.width, h); } }
+/* ---------- the light and the weather ----------
+   A race or a map can have another time of day than the menu or the road you left. The ride begins in the light you were in;
+   the place's own light is painted meanwhile and comes up slowly on the way (the last of it after you arrive, if the way was short).
+     T.sky(c)   62: the light to draw. T.tint(c): the one the cars and lamps are in. T.dawn: paints the coming one
+     T.mix(a,b) a value on its way from the old light to the new one. T.sees(q): the weather you left, while it turns (36e) */
+var turn = null, shown = "", sameSky = function(a, b){ return (a === "desert" ? "day" : a) === (b === "desert" ? "day" : b); };
+function light(){ if (shown && !NOT[S.mode] && !/^(tunnel|meet)$/.test(S.mode)) turn = { from:shown, go:0, long:0, t0:performance.now(), ready:false, q:WEA.snap() }; }
+T.sky = function(c){
+  if (!turn) return shown = c; var q = turn, now = performance.now(), P = PWS.PW; if (body.classList.contains("ui-home")){ turn = null; return shown = c; }
+  if (q.go){ if (now - q.go > q.long * 1000) turn = null; return shown = c; }
+  if (sameSky(q.from, c)){ q.to = ""; if (!veil && !OUT.busy) turn = null; return shown = c; }
+  q.to = c; if (S.mode === "desert" && q.from === "day") q.from = "desert"; else if (S.mode !== "desert" && q.from === "desert") q.from = "day";
+  if (!OUT.busy && !T.veiled() && (q.ready || now - q.t0 > 9e3)){ q.go = now; q.long = st ? clamp1((st.to - S.distance) / 13, 3, 7) : 4; return shown = c; }
+  return shown = q.from; };
+T.tint = function(c){ return turn && turn.go && T.k01() < .5 ? turn.from : c; };
+T.k01 = function(){ return !turn || !turn.to && (turn.to === "" || performance.now() - turn.t0 > 1500) ? 1 : turn.go ? sm((performance.now() - turn.go) / 1000 / turn.long) : 0; };
+T.mix = function(a, b){ var k = T.k01(); return (a || 0) + ((b || 0) - (a || 0)) * k; }; T.was = function(){ return turn ? turn.from : ""; }; T.turning = function(){ return turn && turn.go ? turn.long : 0; }; T.sees = function(){ return turn && (turn.to || turn.to === undefined && performance.now() - turn.t0 < 1500) ? turn.q : null; };
+T.dawn = function(E, V, d){ if (!turn || !turn.to || turn.go || T.veiled()) return; var E2 = PWS.env(turn.to, V, S.mode); if (E2 === E) return; if (!E2.dawn){ E2.dawn = 1; E2.qb = -1; PWS.ahead(E2, PWS.biome(E2, d)); } else T.paint(E2, d); PWS.drain(E2, OUT.busy ? 9 : 6); turn.ready = laid(E2, d); };      /* what stands on it is painted while it is still faint */
+/* where on the way the ground is another one: after the land changes, in between, and where the ride ends */
+function legs(d){ if (!T.cut) return []; var e = st ? Math.max(st.to, T.cut) : T.cut + 40; return [T.cut + 8, (T.cut + e) / 2, e - 10, e + 12].map(Math.round).filter(function(m, i, l){ return m > d && l.indexOf(m) === i; }); }
+var laid = function(E, d){ return !ground(E) && legs(d).every(function(m){ return E.tc && E.tc[m]; }); };
 /* first the road and the ground of here, then those of where the land changes, then everything that stands on them */
 T.paint = function(E, d){
-  var W = PWS, q = E.q; if (ground(E)) return; if (T.cut && d < T.cut && E.tc !== T.cut){ E.tc = T.cut; var rest = q.slice(); W.ahead(E, W.biome(E, T.cut + 8)); var add = q.slice(); q.length = 0; add.filter(function(j){ return j[0] > 0; }).concat(rest, add.filter(function(j){ return !j[0]; })).forEach(function(j){ q.push(j); }); return; }
+  var W = PWS, q = E.q; if (ground(E)) return; var todo = legs(d).filter(function(m){ return !E.tc || !E.tc[m]; }); if (todo.length){ (E.tc = E.tc || {})[todo[0]] = 1; var rest = q.slice(); W.ahead(E, W.biome(E, todo[0])); var add = q.slice(); q.length = 0; add.filter(function(j){ return j[0] > 0; }).concat(rest, add.filter(function(j){ return !j[0]; })).forEach(function(j){ q.push(j); }); return; }
   if (!q.length) W.ahead(E, W.biome(E, d + 190)); }; T.veiled = function(){ return !!veil && !veil.go; };
 function cover(){ var c = $("roadCanvas"); if (!c || !c.width) return null; var o = document.createElement("canvas"); o.width = c.width; o.height = c.height; o.getContext("2d").drawImage(c, 0, 0); return { cv:o, t:0, n:0, go:0 }; }
 var draw0 = drawRoad; drawRoad = function(){
   var r = draw0.apply(this, arguments); if (!veil){ menu = body.classList.contains("ui-home"); return r; } if (!busy() && !veil.go || body.classList.contains("ui-home")){ veil = null; return r; } var P = PWS.PW, c = $("roadCanvas"), g = c.getContext("2d"), now = performance.now(), k;
-  if (!veil.go && ++veil.n > 1 && P.left > 0 && P.cur && !ground(P.cur) && (!T.world || !T.cut || P.cur.tc === T.cut)) veil.go = now;
+  if (!veil.go && ++veil.n > 1 && P.left > 0 && P.cur && (T.world ? laid(P.cur, S.distance) : !ground(P.cur))) veil.go = now;
   k = veil.go ? 1 - (now - veil.go) / 340 : 1; if (k <= 0){ veil = null; return r; }
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = k; g.drawImage(veil.cv, 0, 0, c.width, c.height); g.restore(); return r; };
 var reset0 = resetMode; resetMode = function(){ if (!OUT.busy || T.world) T.clear(); return reset0.apply(this, arguments); };

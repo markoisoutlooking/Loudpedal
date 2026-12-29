@@ -21,7 +21,7 @@
   const E = W3.env(cond, V, S.mode);
   {
     const PWs = W3.PW, jump = PWs.cur !== E || Math.abs(dist - (PWs.ld || 0)) > 40;
-    if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; PWs.long = WEA.fade(); }
+    if (PWs.cur && PWs.cur !== E && PWs.cur.th === E.th && PWs.cur.VW === VW && PWs.cur.H0 === horizon && PWs.cur.ppm === ppm){ PWs.prev = PWs.cur; PWs.fade = now; PWs.long = window.TRAVEL && TRAVEL.turning() || WEA.fade(); }
     PWs.cur = E; PWs.ld = dist; /* a new place: paint one of everything first, then let variety trickle in */
     if (jump){ PWs.hurry = 45; const b0 = W3.biome(E, dist - 11), b1 = W3.biome(E, dist + 20); E.qb = -1; W3.ahead(E, b0); W3.drain(E, (b0 === b1 ? 90 : 45) * (window.TRAVEL && TRAVEL.world && OUT.busy ? 2 : 1));      /* behind the garage door there is time to paint more */ if (b0 !== b1){ W3.ahead(E, b1); W3.drain(E, 55); } }
     else if (PWs.hurry > 0) PWs.hurry--;
@@ -37,7 +37,8 @@
         c.globalAlpha = 1 - t; c.drawImage(fc, 0, 0); c.globalAlpha = 1;
       }
     }
-    if (!jump){ if (window.TRAVEL && TRAVEL.world) TRAVEL.paint(E, dist); else if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, window.TRAVEL && TRAVEL.veiled() ? 30 : PWs.hurry ? 7 : PWs.slow ? 1.2 : window.TRAVEL && TRAVEL.on ? E.q.length && E.q[0][0] ? 7 : 4 : 2); }
+    if (!jump){ if (window.TRAVEL && TRAVEL.world) TRAVEL.paint(E, dist); else if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, window.TRAVEL && TRAVEL.veiled() ? 30 : PWs.hurry ? 7 : PWs.slow ? 1.2 : window.TRAVEL && (TRAVEL.on || TRAVEL.turning()) ? E.q.length && E.q[0][0] || TRAVEL.turning() ? 7 : TRAVEL.was() ? 2 : 4 : 2); }
+    if (window.TRAVEL) TRAVEL.dawn(E, V, dist);
     { const nx = WEA.soon(cond), E2 = nx && W3.env(nx, V, S.mode); if (E2 && E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, PWs.slow ? 1 : 2); } }      /* and the world of the weather that is coming */
     if (light === "cycle" && !WEA.front){                     /* paint the next light before it arrives */
       const ph = PX.sunT || 0, nx = ph > 0.30 && ph < 0.38 ? "sunset" : ph > 0.44 && ph < 0.52 ? "night" : ph > 0.78 && ph < 0.86 ? "sunset" : ph > 0.92 ? "day" : null;

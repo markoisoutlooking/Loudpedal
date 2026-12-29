@@ -69,8 +69,9 @@ function drawPixelRoad(){
     cond = ph < 0.38 ? "day" : ph < 0.52 ? "sunset" : ph < 0.86 ? "night" : "sunset"; }
   if (cond === "desert" && (light === "sunset" || light === "cycle" && (PX.sunT || 0) >= 0.38)) cond = "sunset";   /* deserts get dusk too */
   cond = WEA.scene(cond);                                     /* the weather passing through: 36e */
-  const pal = PX_PAL[cond];
-  const night = cond === "night" || cond === "nrain" || S.mode === "tunnel";
+  let tint = cond; if (window.TRAVEL){ cond = TRAVEL.sky(cond); tint = TRAVEL.tint(cond); }      /* on a ride the light you left turns into the light of the place: 99w */
+  const pal = PX_PAL[tint];
+  const night = tint === "night" || tint === "nrain" || S.mode === "tunnel";
   const indoor = ["tunnel","dyno","mechanic","meet"].includes(S.mode);
   const onDyno = S.mode === "dyno" && !document.body.classList.contains("ui-home"), dynoUp = onDyno && ch > cw;   /* car on the rollers, beside the dyno screen (96g) */
   const dynoAt = onDyno ? dynoFrame(VW, VH, dynoUp, Math.min(VW, RW / fitScale)) : null;   /* the room and where the car stands in it: 61m */
