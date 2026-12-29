@@ -288,11 +288,14 @@ function paintCar(m, st, L, turn, tilt, pers, s, ms){      /* answers how much o
   var Z = SK && SK.Z && SK.Z.length === n ? SK.Z : new Float32Array(n); for (var y = 0, i = 0; y < H; y++) for (var x = 0; x < W; x++, i++){ var q = G.depth(x, y); Z[i] = q > 0 ? d - 1 / q : -1e9; }
   SK = { cv:cv, Z:Z, W:W, H:H, x0:o[0], y0:o[1], L:L, tilt:tilt }; return more; }
 /* what of the car stands in front of the body: only those spots again, over it. deep: how near to you the body is, in car units */
-var over = null; function front(c, X0, Y0, X1, Y1, deep){
+var over = null, kept = null; function front(c, X0, Y0, X1, Y1, deep){
   if (!SK || !(A.fade > .5) || SK.X === undefined) return; var D = PX.fine || 1, T = SK.T, ox = T.e + (SK.ox || 0), oy = T.f + (SK.oy || 0), kx = Math.round(SK.X), ky = Math.round(SK.Y), x0 = Math.max(0, Math.floor((X0 * D - ox) / T.a - kx)), y0 = Math.max(0, Math.floor((Y0 * D - oy - AB(T.b) * SK.W) / T.d - ky)), x1 = Math.min(SK.W, Math.ceil((X1 * D - ox) / T.a - kx)), y1 = Math.min(SK.H, Math.ceil((Y1 * D - oy + AB(T.b) * SK.W) / T.d - ky)), w = x1 - x0, h = y1 - y0; if (w < 2 || h < 2) return;
   var im = SK.cv.getContext("2d", { willReadFrequently:true }).getImageData(x0, y0, w, h), d = im.data, st = Math.sin(SK.tilt), k = 1000 / SK.L; for (var y = 0, i = 0; y < h; y++){ var up = (SK.y0 - y0 - y) * k * st; for (var x = 0; x < w; x++, i += 4){ var z = SK.Z[(y + y0) * SK.W + x + x0]; if (z < -1e8 || z - up < deep) d[i + 3] = 0; } }
-  if (!over || over.width < w || over.height < h){ over = document.createElement("canvas"); over.width = Math.max(w, 64); over.height = Math.max(h, 64); } var g = over.getContext("2d"); g.clearRect(0, 0, over.width, over.height); g.putImageData(im, 0, 0); c.save(); var N = c.getTransform(); c.setTransform(T.a, T.b, T.c, T.d, ox + N.e, oy + N.f); c.imageSmoothingEnabled = AB(T.a - 1) > .001; pxNight(c, over, w, h, kx + x0, ky + y0); c.restore(); }
-function pxNight(c, cv, w, h, x, y){ c.drawImage(cv, 0, 0, w, h, Math.round(x), Math.round(y), w, h); }
+  if (!over || over.width < w || over.height < h){ over = document.createElement("canvas"); over.width = Math.max(w, 64); over.height = Math.max(h, 64); } var g = over.getContext("2d"); g.clearRect(0, 0, over.width, over.height); g.putImageData(im, 0, 0);
+  /* the spots are taken from the picture as it stands, with its night, its lamps and its rain, before the body goes in */
+  var N = c.getTransform(), X = Math.max(0, Math.floor(T.a * (kx + x0) + ox + N.e) - 1), Y = Math.max(0, Math.floor(T.d * (ky + y0) + oy + N.f - AB(T.b) * SK.W) - 1), W = Math.min(c.canvas.width - X, Math.ceil(T.a * w) + 3), Hh = Math.min(c.canvas.height - Y, Math.ceil(T.d * h + 2 * AB(T.b) * SK.W) + 3); if (W < 2 || Hh < 2) return; if (!kept || kept.width < W || kept.height < Hh){ kept = document.createElement("canvas"); kept.width = Math.max(W, 64); kept.height = Math.max(Hh, 64); }
+  var q = kept.getContext("2d"); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = "source-over"; q.clearRect(0, 0, kept.width, kept.height); q.drawImage(c.canvas, X, Y, W, Hh, 0, 0, W, Hh); q.globalCompositeOperation = "destination-in"; q.setTransform(T.a, T.b, T.c, T.d, ox + N.e - X, oy + N.f - Y); q.imageSmoothingEnabled = AB(T.a - 1) > .001; q.drawImage(over, 0, 0, over.width, over.height, kx + x0, ky + y0, over.width, over.height); return [X, Y, W, Hh]; }
+function back2(c, r){ if (!r) return; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.drawImage(kept, 0, 0, r[2], r[3], r[0], r[1], r[2], r[3]); c.restore(); }
 /* a bike on its side stand, leaning away from you, or upright while somebody holds it */
 function bikeAt(c, x, gy, L, e){
   var D = PX.fine || 1, lean = .172 * A.stand * (A.ph === "push" ? 0 : 1); A.lean = (A.lean || 0) + (lean - (A.lean || 0)) * (1 - Math.exp(-e.dt * 9)); var st = BODIES[A.i].style, BK = BIKES.of(st), rider = false;
@@ -304,11 +307,11 @@ function bikeAt(c, x, gy, L, e){
 /* the person, and what lies about: where 65 has its own car */
 var insideCar = function(){ return !!A && !A.bike && A.sink > .9 && (A.fade || 0) < .5; };      /* still behind the wheel of the closed car, as while driving */
 api.person = function(c, e){
-  if (!A) return; goodsDraw(c, e); if (insideCar()) return; var car = A.car, m = A.man, riding = A.bike && A.el > .02;
-  if (riding){ man(c, e, 0); } else man(c, e, 0);
-  speech(c); if (A.bike || !A.m || S.lat < A.car.lat - .5) return; var k = e.ppm * (1 + S.lat * .10), x = e.onX(S.distance), y = e.yOf(S.distance, S.lat) - (A.sink ? A.lift * A.sink * e.ppm : 0), g = geo(); if (AB(S.distance - car.dist) > g.len) return;
-  /* how near to you the body is, next to the car: from the place on the ground under it */
-  var deep = depthOf(); front(c, x - 1.1 * k, y - 2.1 * k, x + 1.1 * k, y + .3 * k, deep); };
+  if (!A) return; goodsDraw(c, e); if (insideCar()) return; var car = A.car;
+  var kp = null; if (!A.bike && A.m && !(S.lat < A.car.lat - .5) && AB(S.distance - car.dist) <= geo().len){ var k = e.ppm * (1 + S.lat * .10), x = e.onX(S.distance), y = e.yOf(S.distance, S.lat) - (A.sink ? A.lift * A.sink * e.ppm : 0); if (A.ph !== "hit") place();
+    /* how near to you the body is, next to the car: from the place on the ground under it */
+    kp = front(c, x - 1.1 * k, y - 2.1 * k, x + 1.1 * k, y + .3 * k, depthOf()); }
+  man(c, e, 0); back2(c, kp); speech(c); };
 function depthOf(){ var g = geo(), T = g.V, ca = Math.cos(g.turn), sa = Math.sin(g.turn), ct = Math.cos(g.s.tilt || P3_VIEW.tilt), z = (S.lat - A.car.lat) * U * tz(), D0 = 500 * sa; if (A.sink > 0){ var R = A.m.R.cab, X = R ? R.x : 480, Z = R ? AB(R.z || g.hw * .45) : g.hw * .45, a = X * sa + Z * ca - D0, b = deepAt() ; return (a + 40) * A.sink + b * (1 - A.sink); } return deepAt(); }
 /* a place on the ground z metres nearer to you than the line of the wheels, and how near that is in car units */
 function deepAt(){ var g = geo(), sa = Math.sin(g.turn), ca = Math.cos(g.turn), st = Math.sin(g.s.tilt || P3_VIEW.tilt), X = (S.distance - A.car.dist) / g.m, up = -(S.lat - A.car.lat) * U * tz() / g.m; /* y' = -D st + X' k, with X' along the picture */ var k = sa * st / Math.max(ca, .6), x1 = X + 500 * ca, w = g.V.p(g.s.ax[0], 0, g.hw), my = w[1]; var D = (x1 * k - (up + my)) / st; return D - 500 * sa; }
