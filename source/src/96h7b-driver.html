@@ -13,6 +13,10 @@
      DRIVER.dress(as)   the same as a FOLK description
      DRIVER.lid(as)     what is on the head there: "full", "open" or ""
      DRIVER.now()       which of these it is at this moment for the vehicle being driven
+     DRIVER.wounds()    what a doctor has put on them, by area: painted on the parts here (mend), so a cast shows
+                        wherever the player is drawn. id(as, true) is the same person looking the other way: left stays left
+     DRIVER.treated(w)  the hospital's own scenes say what is on them there; it wears off when they stop asking
+     DRIVER.limp(q, held)  how they stand and walk with it: an arm in a sling, a foot off the ground, crutches (96h4 asks)
    ===================================================================== */
 window.DRIVER = (function(){
 "use strict";
@@ -45,11 +49,17 @@ function dress(as, who){
   if (as === "superbike") Object.assign(o, { top:"race", c1:me.ride.c1, c2:me.ride.c2, legs:"pants", c3:me.ride.c1, shoe:me.ride.shoe, sole:0 });
   if (as === "cruiser") Object.assign(o, { top:"leather", c1:me.ride.c1, c2:me.c1 === me.ride.c1 ? me.c2 : me.c1, legs:me.legs === "shorts" || me.legs === "skirt" ? "jeans" : me.legs, shoe:me.ride.shoe, sole:0, buckle:1 });
   if (o.legs === "shorts" && o.top === "race") o.legs = "pants";
-  var gl = bike ? me.gloves || "#17181c" : me.gloves, lk = { c:me.lid.c, c2:me.lid.c2, visor:me.lid.visor };
-  o.over = function(v, n, far){ if (n === "head" && L) helmet(v, L, lk); else if (n === "head" && tail) ponytail(v, FOLK.hair(tail)); else if ((n === "fore" || n === "fist") && gl) glove(v, n, gl); if (o.top === "race") race(v, n, o, far); };
+  if (as === "ward") Object.assign(o, { top:"tee", c1:"#a9c9d6", c2:"#8fb2c2", print:"", legs:"shorts", c3:"#a9c9d6", shoe:FOLK.skins[me.skin] || me.skin, sole:0, eyes:"", hat:"" }); var W = as === "ward" || !who ? wounds() : {}, flip = turned;
+  var gl = as === "ward" ? "" : bike ? me.gloves || "#17181c" : me.gloves, lk = { c:me.lid.c, c2:me.lid.c2, visor:me.lid.visor };
+  o.over = function(v, n, far){ if (n === "head" && L) helmet(v, L, lk); else if (n === "head" && tail) ponytail(v, FOLK.hair(tail)); else if ((n === "fore" || n === "fist") && gl) glove(v, n, gl); if (o.top === "race") race(v, n, o, far); mend(v, n, !!far, !far === !flip ? "R" : "L", W, L, bike || as === "race"); };
   return o; }
-var KIND = ["foot", "car", "race", "superbike", "cruiser"], first = 95000;
-function id(as){ var n = KIND.indexOf(as); if (n < 0) n = 0; if (made[n]) return made[n]; if (!window.FOLK || !window.SHOP_ROOM || !SHOP_ROOM.atlas || !SHOP_ROOM.atlas()) return null; var k = "folk" + (first + rev * KIND.length + n); FOLK.add(k, dress(KIND[n])); FOLK.tidy(k); return made[n] = k; }
+var KIND = ["foot", "car", "race", "superbike", "cruiser", "ward"], first = 95000, turned = false, worn = "", heal = {}, asked = -9, told = null;
+/* what is on them: only what a doctor has seen to, and only until it has healed. Looked at now and then, not for every part */
+function wounds(){ return heal; }
+function treated(w){ if (!w){ told = null; asked = -9; return; } told = performance.now(); wear(w); }
+function look(){ var t = performance.now(); if (told !== null){ if (t - told < 400) return; told = null; } if (t - asked < 250) return; asked = t; var w = {}, l = window.HARM && HARM.me ? HARM.me.inj : []; l.forEach(function(i){ if (i.seen && i.left > 0) w[i.a] = Math.max(w[i.a] || 0, i.lv); }); wear(w); }
+function wear(w){ var k = JSON.stringify(w); if (k === worn) return; worn = k; heal = w; rev++; made = {}; busts = {}; }
+function id(as, flip){ look(); var n = KIND.indexOf(as); if (n < 0) n = 0; if (flip && /[LR]"/.test(worn)) n += KIND.length; if (made[n]) return made[n]; if (!window.FOLK || !window.SHOP_ROOM || !SHOP_ROOM.atlas || !SHOP_ROOM.atlas()) return null; var k = "folk" + (first * 10 + rev * KIND.length * 2 + n); turned = n >= KIND.length; FOLK.add(k, dress(KIND[n % KIND.length])); turned = false; FOLK.tidy(k); return made[n] = k; }
 var RACES = /^(airace|autocross|championship|drag|drift|hill|pinkslip|rally|runway|stunt|tandem|topspeed)$/;
 /* show: the screen of 96h8 says for a moment how to dress */
 function now(){ if (api.show) return api.show; var b = BODIES[S.bodyIdx]; return onBike(S.bodyIdx) ? BIKES.of(b.style).dress : RACES.test(S.mode) ? "race" : "car"; }
@@ -131,7 +141,37 @@ function bust(as, back){
     shape(c, back || L === "full" ? out : out.concat([[25, -22], [27, -60, 19, -66], [0, -72, -19, -66], [-27, -60, -25, -22]]), K.c, paint);
     if (L === "full" && !back){ c.save(); path(c, face); c.clip(); c.globalAlpha = 1; var g2 = c.createLinearGradient(-26, -72, 18, -32); g2.addColorStop(0, V[0]); g2.addColorStop(.55, V[1]); g2.addColorStop(1, V[1]); c.fillStyle = K.visor === "clear" ? "#7f949f" : g2; c.fillRect(-60, -100, 120, 90); c.fillStyle = "rgba(255,255,255,.4)"; c.beginPath(); c.moveTo(-18, -70); c.lineTo(-9, -72); c.lineTo(-16, -34); c.lineTo(-23, -36); c.fill(); c.restore(); path(c, face); c.strokeStyle = "#0e1014"; c.lineWidth = 2.6; c.stroke(); } }
   return busts[key] = { cv:cv, ox:ox * Z, oy:oy * Z, Z:Z, head:L ? 102 : hat === "cowboy" || st === "afro" || st === "mohawk" ? 106 : 92 }; }
-var api = { me:me, show:"", fill:fill, BASE:BASE, FACES:FACES, BUILDS:BUILDS, KIND:KIND, set:set, id:id, dress:dress, lid:lid, now:now, bust:bust, ON:ON, get rev(){ return rev; } };
+/* ---------- what the doctors put on: plaster, a walking boot, a knee brace, bandages, a collar ---------- */
+var CREAM = "#f1ede1", GREY = "#4b525c";
+function sleeve(c, x0, y0, x1, y1, col, far, straps){ shape(c, [[x0, y0], [(x0 + x1) / 2, y0 - 4, x1, y0], [x1 + 1, (y0 + y1) / 2, x1 - 1, y1], [(x0 + x1) / 2, y1 + 4, x0 + 1, y1], [x0 - 1, (y0 + y1) / 2, x0, y0]], col, function(c){
+  var g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, "rgba(0,0,0,.34)"); g.addColorStop(.3, "rgba(0,0,0,.04)"); g.addColorStop(.62, "rgba(255,255,255,.22)"); g.addColorStop(1, "rgba(0,0,0,.30)"); c.fillStyle = g; c.fillRect(x0 - 6, y0 - 8, x1 - x0 + 12, y1 - y0 + 16);
+  if (straps){ for (var i = 0; i < straps; i++){ var y = y0 + (y1 - y0) * (i + .5) / straps; c.fillStyle = "#1c2026"; c.fillRect(x0 - 4, y - 4, x1 - x0 + 8, 8); c.fillStyle = "#8d96a2"; c.fillRect(x1 - 12, y - 4, 6, 8); c.fillStyle = "rgba(255,255,255,.14)"; c.fillRect(x0 - 4, y - 4, x1 - x0 + 8, 1.4); } }
+  else { c.strokeStyle = "rgba(120,108,84,.42)"; c.lineWidth = 1.3; for (var y2 = y0 + 6; y2 < y1 + 8; y2 += 9){ c.beginPath(); c.moveTo(x0 - 4, y2 - 5); c.quadraticCurveTo((x0 + x1) / 2, y2 + 2, x1 + 4, y2 - 2); c.stroke(); } } if (far){ c.fillStyle = "rgba(8,10,16,.36)"; c.fillRect(x0 - 8, y0 - 8, x1 - x0 + 16, y1 - y0 + 16); } }, 2.4); }
+function mend(v, n, far, side, W, lid, suit){
+  var c = v.c, w = v.w, h = v.h, a = W["arm" + side] || 0, d = W["hand" + side] || 0, l = W["leg" + side] || 0, f = W["foot" + side] || 0, i; c.save(); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+  if ((n === "fore" || n === "fist") && d) d > 1 ? sleeve(c, 2, h * .10, w - 3, h * .80, CREAM, far) : sleeve(c, 5, h * .50, w - 7, h * .72, "#d9c4a0", far);
+  else if ((n === "fore" || n === "fist") && a > 3) sleeve(c, 2, -2, w - 3, h * .62, CREAM, far);
+  if ((n === "fore" || n === "fist") && d > 1 && !far){ c.strokeStyle = "rgba(40,80,160,.8)"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(w * .36, h * .34); c.quadraticCurveTo(w * .5, h * .28, w * .6, h * .36); c.quadraticCurveTo(w * .5, h * .42, w * .42, h * .40); c.stroke(); c.strokeStyle = "rgba(200,60,50,.8)"; c.beginPath(); c.moveTo(w * .4, h * .54); c.lineTo(w * .62, h * .50); c.stroke(); }      /* somebody signed it */
+  if (n === "upper" && a > 2) sleeve(c, 1, h * .16, w - 1, h + 3, CREAM, far);
+  if (n === "thigh" && l > 1) sleeve(c, 6, h * .56, w - 12, h + 4, "#23272e", far, 2); if (n === "shin" && l > 1) sleeve(c, 0, -4, w, h * .30, "#23272e", far, 1);
+  if (n === "shin" && f) f > 1 ? sleeve(c, -3, h * (f > 2 ? .10 : .34), w + 2, h + 2, GREY, far, f > 2 ? 4 : 3) : sleeve(c, 2, h * .74, w - 4, h, "#d9c4a0", far);
+  if (n === "boot" && f > 1){ c.globalCompositeOperation = "source-atop"; c.fillStyle = far ? "#30353c" : GREY; c.fillRect(-20, -20, 160, 100); c.fillStyle = "#15181d"; c.fillRect(-20, h - 9, 160, 20); c.fillStyle = "rgba(255,255,255,.16)"; c.fillRect(-20, h * .30, 160, 2); c.fillStyle = "#1c2026"; c.fillRect(w * .46, 0, 9, h - 9); }
+  if (n === "head"){ if ((W.head || 0) > 1 && !lid){ c.globalCompositeOperation = "source-atop"; c.fillStyle = "#f3f0e8"; c.beginPath(); c.moveTo(-30, 20); c.lineTo(90, 2); c.lineTo(90, 17); c.lineTo(-30, 36); c.fill(); c.strokeStyle = "rgba(110,104,92,.5)"; c.lineWidth = 1.2; for (i = 0; i < 3; i++){ c.beginPath(); c.moveTo(-30, 25 + i * 4); c.lineTo(90, 6 + i * 4); c.stroke(); } c.globalCompositeOperation = "source-over"; }
+    if ((W.neck || 0) > 1) shape(c, [[8, 60], [28, 66, 52, 68], [58, 72, 55, 84], [30, 92, 6, 84], [3, 72, 8, 60]], "#e9e4d6", function(c){ var g = c.createLinearGradient(4, 0, 58, 0); g.addColorStop(0, "rgba(0,0,0,.32)"); g.addColorStop(.5, "rgba(255,255,255,.2)"); g.addColorStop(1, "rgba(0,0,0,.2)"); c.fillStyle = g; c.fillRect(-10, 50, 90, 60); c.fillStyle = "#5f8fb0"; c.fillRect(-10, 76, 90, 3.4); }, 2.2); }
+  if (n === "torso" && !suit && ((W.back || 0) > 1 || (W.chest || 0) > 2 || (W.hips || 0) > 2)){ c.globalCompositeOperation = "source-atop"; c.fillStyle = "#dcd8cc"; c.fillRect(-30, h * .52, 200, h * .40); c.fillStyle = "rgba(0,0,0,.24)"; for (i = 0; i < 4; i++) c.fillRect(-30, h * (.56 + i * .095), 200, 1.6); c.fillStyle = "#6d757f"; c.fillRect(w * .52, h * .52, 13, h * .40); c.fillStyle = "rgba(0,0,0,.30)"; c.fillRect(-30, h * .52, w * .22 + 30, h * .4); }
+  if ((W.skin || 0) > 1 && !far && (n === "fore" || n === "upper")){ c.globalCompositeOperation = "source-atop"; c.fillStyle = "#ece6d6"; c.fillRect(w * .28, h * .34, w * .46, h * .20); c.fillStyle = "rgba(120,110,90,.5)"; c.fillRect(w * .28, h * .43, w * .46, 1.2); }
+  c.restore(); }
+/* q: the pose 96h4 is about to draw. held: something is in the near hand, so both hands are needed. Gives how to draw what they lean on */
+function limp(q, held, flip){
+  look(); if (worn === "{}" || q.flat || !q.T) return null; var W = heal, N = flip ? "L" : "R", F = flip ? "R" : "L", arm = function(s){ return Math.max((W["arm" + s] || 0) > 1 ? 2 : 0, (W["hand" + s] || 0) > 2 ? 2 : 0); }, leg = function(s){ return Math.max((W["leg" + s] || 0) > 2 ? 2 : 0, (W["foot" + s] || 0) > 1 ? 2 : 0); }, busy = held || q.fistN || q.fistF, T = q.T, r = { slingN:!busy && arm(N), slingF:!busy && arm(F) }, g = q.gait, low = Math.max(leg(N), leg(F), (W.hips || 0) > 1 ? 2 : 0);
+  if (r.slingN) q.near = T([11.5, 13.5]); if (r.slingF) q.far = T([14.5, 14.5]);
+  if (low && !busy){ var tip = g === undefined ? 7 : 5 + 15 * Math.sin(g * 6.2832); if (leg(N) && !leg(F)) q.fN = [-5, 9, .42]; else if (leg(F) && !leg(N)) q.fF = [0, 9, .42]; if (!r.slingN){ r.crutchN = [T([-2.4, 21.6]), [tip - 1, 1]]; q.near = [r.crutchN[0][0] * .48 + tip * .5 + 1, 46.5]; } if (!r.slingF){ r.crutchF = [T([2.6, 21.4]), [tip + 4, 2.4]]; q.far = [r.crutchF[0][0] * .48 + (tip + 4) * .5 + 1, 46.5]; } }
+  return r; }
+/* a crutch from under the arm to the floor, and the cloth of a sling, in hundredths of the height with y down */
+function crutch(c, k, far){ var a = k[0], b = k[1], m = function(u, o){ return [a[0] + (b[0] - a[0]) * u + (o || 0), -(a[1] + (b[1] - a[1]) * u)]; }, P = [[m(0, -1.5), m(.62, -.2), m(1)], [m(0, 1.7), m(.62, .3), m(1)]]; c.save(); c.lineCap = c.lineJoin = "round"; [["#0e0f12", 2.1], [far ? "#8a929b" : "#cfd6dd", 1.1]].forEach(function(s){ c.strokeStyle = s[0]; c.lineWidth = s[1]; P.forEach(function(l){ c.beginPath(); l.forEach(function(p, i){ i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); c.stroke(); }); var g0 = m(.40, -2), g1 = m(.40, 2.4); c.beginPath(); c.moveTo(g0[0], g0[1]); c.lineTo(g1[0], g1[1]); c.stroke(); }); [["#0e0f12", 3.6], ["#3a3f47", 2.4]].forEach(function(s){ var p = m(0, -2.6), q = m(0, 2.8), e = m(.985); c.strokeStyle = s[0]; c.lineWidth = s[1]; c.beginPath(); c.moveTo(p[0], p[1]); c.quadraticCurveTo((p[0] + q[0]) / 2, p[1] - 1.4, q[0], q[1]); c.moveTo(e[0], e[1]); c.lineTo(b[0], -b[1]); c.stroke(); }); c.restore(); }
+function sling(c, q, A, far){ var nk = q.T([1.5, 27.5]), e = A[0], w = A[1], bk = q.T([-3.5, 26]); c.save(); c.lineCap = c.lineJoin = "round"; [["#0e0f12", 3], ["#3f6d96", 1.9]].forEach(function(s){ c.strokeStyle = s[0]; c.lineWidth = s[1]; c.beginPath(); c.moveTo(w[0] - .6, -w[1] - 1); c.lineTo(nk[0] + 1.4, -nk[1]); c.moveTo(e[0] - .4, -e[1] - 1); c.lineTo(bk[0], -bk[1]); c.stroke(); });
+  c.beginPath(); c.moveTo(e[0] - 2.8, -e[1] - 3.4); c.lineTo(w[0] - .5, -w[1] - 3.2); c.quadraticCurveTo(w[0] + 1.4, -w[1], w[0] - .4, -w[1] + 3); c.quadraticCurveTo((e[0] + w[0]) / 2, -(e[1] + w[1]) / 2 + 5, e[0] - 1.6, -e[1] + 3.2); c.quadraticCurveTo(e[0] - 4.2, -e[1], e[0] - 2.8, -e[1] - 3.4); c.closePath(); c.lineWidth = .8; c.strokeStyle = "#0e0f12"; c.stroke(); var g = c.createLinearGradient(0, -e[1] - 4, 0, -e[1] + 5); g.addColorStop(0, "#6f9fc8"); g.addColorStop(.5, "#4b7dab"); g.addColorStop(1, "#2c5177"); c.fillStyle = g; c.fill(); if (far){ c.fillStyle = "rgba(8,10,16,.25)"; c.fill(); } c.restore(); }
+var api = { wounds:wounds, treated:treated, limp:limp, crutch:crutch, sling:sling, me:me, show:"", fill:fill, BASE:BASE, FACES:FACES, BUILDS:BUILDS, KIND:KIND, set:set, id:id, dress:dress, lid:lid, now:now, bust:bust, ON:ON, get rev(){ look(); return rev; } };
 return api;
 })();
 </script>
