@@ -33,7 +33,8 @@
       if (t >= 1 || PWs.prev.VW !== VW || PWs.prev.H0 !== horizon) PWs.prev = null;
       else {
         const fc = PWs.fadeCv || (PWs.fadeCv = document.createElement("canvas")); if (fc.width !== VW || fc.height !== VH){ fc.width = VW; fc.height = VH; }
-        const keep = PWs.left, gl = V.glow; PWs.left = 0; PWs.sync = false; V.glow = null; scene(fc.getContext("2d"), PWs.prev); PWs.left = keep; V.glow = gl;
+        const keep = PWs.left, gl = V.glow; PWs.left = window.TRAVEL && TRAVEL.turning() ? 6 : 0; PWs.sync = false;      /* on a ride new things come into view: they are painted in both lights, so none of them is see-through */
+        V.glow = null; scene(fc.getContext("2d"), PWs.prev); PWs.left = keep; V.glow = gl;
         c.globalAlpha = 1 - t; c.drawImage(fc, 0, 0); c.globalAlpha = 1;
       }
     }

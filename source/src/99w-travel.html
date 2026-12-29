@@ -34,7 +34,7 @@ var runs = function(){ return (S.engineOn || eng().electric && S.fuel > 0) && !(
 var home = function(){ PWS.PW.land = null; return PWS.at("drive", 0); };
 /* ---------- the road there ---------- */
 function forget(){ PWS.PW.envs.forEach(function(E){ E.tl.forEach(function(o, k){ if (k > 2.9e7 && k < 4e7) E.tl.delete(k); }); }); }      /* the hills far away are painted in pairs: this place and the next one */
-function lay(b, from, cut, sign){ var P = PWS.PW; if (b && trip()) b = Object.assign({}, b, { lm:null }); T.world = true; T.from = from; T.cut = cut; T.sign = sign; P.lots = b ? b.lots : null; P.land = b ? function(m){ return m < cut && m > from - 500 ? b : null; } : null; forget(); }
+function lay(b, from, cut, sign){ var P = PWS.PW; if (b && trip()) b = Object.assign({}, b, { lm:null }); T.world = true; T.legs = null; T.from = from; T.cut = cut; T.sign = sign; P.lots = b ? b.lots : null; P.land = b ? function(m){ return m < cut && m > from - 500 ? b : null; } : null; forget(); }
 T.near = function(m){ var g = PLACE_ROAD.guest; return !!(g && Math.abs(m - g.at) < 4.6 || T.sign && Math.abs(m - T.sign) < 3.4); };
 T.paved = function(m){ return T.world && !!PWS.PW.land && m < T.cut; };
 T.clear = function(){ if (T.riding){ body.classList.remove("out-on"); OUT.dom().skip.classList.remove("on"); } if (T.world){ PWS.PW.land = PWS.PW.lots = null; forget(); } T.world = T.on = T.riding = false; T.sign = 0; PLACE_ROAD.guest = null; st = was = fix = null; todo = []; };
@@ -129,7 +129,9 @@ T.k01 = function(){ return !turn || !turn.to && (turn.to === "" || performance.n
 T.mix = function(a, b){ var k = T.k01(); return (a || 0) + ((b || 0) - (a || 0)) * k; }; T.was = function(){ return turn ? turn.from : ""; }; T.turning = function(){ return turn && turn.go ? turn.long : 0; }; T.sees = function(){ return turn && (turn.to || turn.to === undefined && performance.now() - turn.t0 < 1500) ? turn.q : null; };
 T.dawn = function(E, V, d){ if (!turn || !turn.to || turn.go || T.veiled()) return; var E2 = PWS.env(turn.to, V, S.mode); if (E2 === E) return; if (!E2.dawn){ E2.dawn = 1; E2.qb = -1; PWS.ahead(E2, PWS.biome(E2, d)); } else T.paint(E2, d); PWS.drain(E2, OUT.busy ? 9 : 6); turn.ready = laid(E2, d); };      /* what stands on it is painted while it is still faint */
 /* where on the way the ground is another one: after the land changes, in between, and where the ride ends */
-function legs(d){ if (!T.cut) return []; var e = st ? Math.max(st.to, T.cut) : T.cut + 40; return [T.cut + 8, (T.cut + e) / 2, e - 10, e + 12].map(Math.round).filter(function(m, i, l){ return m > d && l.indexOf(m) === i; }); }
+function legs(d){
+  if (!T.cut || !PWS.PW.cur) return []; if (T.legs && T.legs.cut === T.cut) return T.legs.l.filter(function(m){ return m > d; }); var e = st ? Math.max(st.to, T.cut) : T.cut + 40, l = [], was = null, m, b;
+  for (m = Math.round(T.cut) + 8; m < e + 45; m += 6){ b = PWS.biome(PWS.PW.cur, m); if (b !== was) l.push(m); was = b; } T.legs = { cut:T.cut, l:l }; return legs(d); }
 var laid = function(E, d){ return !ground(E) && legs(d).every(function(m){ return E.tc && E.tc[m]; }); };
 /* first the road and the ground of here, then those of where the land changes, then everything that stands on them */
 T.paint = function(E, d){

@@ -1153,8 +1153,9 @@ function pwSlices(c, o, x, y, V, k){           /* follow the hill in whole-pixel
 function pwRoad(c, E, V){
   const W = 20 * E.ppm, off = V.off, fm = 1 / E.ppm;
   for (let i = Math.floor(off / W); i * W - off < E.VW + 4; i++){
-    const b = pwBiome(E, (i + 0.5) * W * fm), pb = pwBiome(E, (i - 0.5) * W * fm), lead = pb !== b ? 1 : 0, v = lead ? 0 : pwH(i, 66) * PW_RV | 0, x = Math.round(i * W) - off, o = pwAny(E, pwRK(b, v, lead), pwRK(b, 0, lead ? 1 : 0), 2, lead ? 1 : PW_RV) || (lead && pwAny(E, 0, pwRK(b, 0, 0), 2, PW_RV)) || pwTile(E, pwRK(b, v, lead), () => pwRoadTile(E, b, v, lead));
-    if (!o){ c.fillStyle = E.T[4].c(b.road.c); c.fillRect(x, E.top, E.tw[4], E.roadH); c.fillStyle = E.T[4].gc(b.near.c); c.fillRect(x, E.bot, E.tw[4], E.nearH); continue; }
+    const b = pwBiome(E, (i + 0.5) * W * fm), pb = pwBiome(E, (i - 0.5) * W * fm), lead = pb !== b ? 1 : 0, v = lead ? 0 : pwH(i, 66) * PW_RV | 0, x = Math.round(i * W) - off; let o = pwAny(E, pwRK(b, v, lead), pwRK(b, 0, lead ? 1 : 0), 2, lead ? 1 : PW_RV) || (lead && pwAny(E, 0, pwRK(b, 0, 0), 2, PW_RV)) || pwTile(E, pwRK(b, v, lead), () => pwRoadTile(E, b, v, lead));
+    if (o) E.lastRoad = { o, k:b.road }; else if (E.lastRoad && E.lastRoad.k === b.road) o = E.lastRoad.o;      /* not painted yet: the same road from the stretch before it */
+    if (!o){ const dy = V.hilly ? Math.round(V.ground((i + .5) * 20) - E.Y0) : 0; c.fillStyle = E.T[4].c(b.road.c); c.fillRect(x, E.top + dy, E.tw[4], E.roadH); c.fillStyle = E.T[4].gc(b.near.c); c.fillRect(x, E.bot + dy, E.tw[4], E.nearH); continue; }
     if (V.hilly) pwSlices(c, o, x - o.ax, E.top - o.ay, V, 1); else c.drawImage(o.cv, x - o.ax, E.top - o.ay);
   }
   if (PW.land) for (let i = Math.floor(off / W); i * W - off < E.VW + W; i++){ const a = pwBiome(E, (i - 0.5) * W * fm), b = pwBiome(E, (i + 0.5) * W * fm); if (a === b) continue; const x = Math.round(i * W) - off, dy = V.hilly ? Math.round(V.ground(i * 20) - E.Y0) : 0, loose = r => r === RD.dirt || r === RD.mud; pwFray(c, x, E.top - E.verge + dy, E.verge - 3, 1.1 * E.ppm, 3); pwFray(c, x, E.bot + 3 + dy, E.nearH - 3, 1.3 * E.ppm, 5); if (loose(a.road) !== loose(b.road)) pwFray(c, x, E.top + dy, E.roadH, 0.8 * E.ppm, 7); }
