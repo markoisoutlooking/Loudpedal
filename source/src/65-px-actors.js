@@ -18,7 +18,7 @@
       const Lc = COP_LEN * ppm * (1 + o.lat * 0.10), xc = onX(o.dist) - Lc / 2; if (xc + Lc < -30 || xc > VW + 30) continue;
       const yc = yOf(o.dist, o.lat), w = o.wreck, A = PXA.of(o, COP_LEN);
       const un = COP_UNITS[o.unit] || COP_UNITS.patrol, cr = pxCarFine(c, xc, yc, Lc, un.style, un.color, { fade:A.fade, grow:A.grow, spin:o.ref || o, wheelRot:o.dist / 0.33, brake:o.brake, time:(S.time || now) + o.phase, night, lights:!w, speed:o.speed, seed:5, lenM:COP_LEN, police:w ? 0 : 1,
-        yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100, hurt:(o.ref || o)._burnt ? [4, 1, 0, 0, 1, 3] : (o.ref || o)._burn ? BURN.soon(o.ref || o, Lc, un.style, un.color, { yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100 }, [4, 1, 0, 0, 1, 3]) : window.DENT ? DENT.by(o.ref || o, 100 - o.hp / (o.hpMax || 100) * 100) : undefined, wheelKind:"steelie", rim:"#8b95a2" });
+        yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100, hurt:(o.ref || o)._burnt ? BURN.look(o.ref || o, 4) : (o.ref || o)._burn ? BURN.soon(o.ref || o, Lc, un.style, un.color, { yaw:Math.sin(o.yaw) * (w ? 1.1 : 1), damage:100 - o.hp / (o.hpMax || 100) * 100 }, BURN.look(o.ref || o, 4)) : window.DENT ? DENT.by(o.ref || o, 100 - o.hp / (o.hpMax || 100) * 100) : undefined, wheelKind:"steelie", rim:"#8b95a2" });
       if (un.style !== "police" && A.fade > .6) rlLightbar(c, cr, Lc, now + o.phase, !w, un.style === "muscle");
       if (!w && S.chase && A.fade > .6){ const fl = Math.floor(now * 5 + o.phase) % 2; c.globalAlpha = night ? 0.20 : 0.10; pxDisc(c, xc + Lc * 0.41, yc - Lc * 0.30, Math.round(15 * zoom), fl ? "#ff3a30" : "#3c78ff"); c.globalAlpha = 1; }
       if (w && !(window.BURN && (o.ref || o)._burn) && Math.random() < 0.4) PX.parts.push({ x:xc + Lc * 0.8, y:yc - Lc * 0.2, vx:-6, vy:-22, life:1.1, max:1.1, col:"rgba(70,72,80,", size:5 });
@@ -88,7 +88,7 @@
       signal: t.signal || 0, hazard: !!t.hazard, blink: BLINK.car(t), time: blinkT, night,
       lights: night || cond === "storm" || cond === "fog" || cond === "sunset" || Math.max(WEA.gloom, WEA.dust * 1.6) > .35 + pxHash((t.phase || 0) * 7) * .5,      /* one driver after the other */
       finish: t.finish, dirt: t.dirt, spoiler: t.spoiler, roofCargo: t.roofCargo,
-      yaw: (t.yaw || 0) * 1.1, lenM, hurt: (t.ref || t)._burnt ? [3, 0, 0, 0, 1, 3] : (t.ref || t)._burn ? BURN.soon(t.ref || t, L, t.style || "sedan", t.color || "#94a3b8", Object.assign({ yaw:(t.yaw || 0) * 1.1 }, look), [3, 0, 0, 0, 1, 3]) : (t.ref || t)._hurt, speed: t.speed, seed: (t.phase || 0) * 10, wet: WEA.wet > .35,
+      yaw: (t.yaw || 0) * 1.1, lenM, hurt: (t.ref || t)._burnt ? BURN.look(t.ref || t, 3) : (t.ref || t)._burn ? BURN.soon(t.ref || t, L, t.style || "sedan", t.color || "#94a3b8", Object.assign({ yaw:(t.yaw || 0) * 1.1 }, look), BURN.look(t.ref || t, 3)) : (t.ref || t)._hurt, speed: t.speed, seed: (t.phase || 0) * 10, wet: WEA.wet > .35,
       brakeHeat: pxCarHeat(t.ref || t, !!t.brakeLight, Math.abs(t.speed || 0))
     });
   }
@@ -142,6 +142,8 @@
   smFx.draw(c, rlEnv, false);
   if (!isHome && !onDyno) wetFx.draw(c, rlEnv, false);
   if (window.PLACE_ROAD && !isHome && !onDyno) PLACE_ROAD.draw(c, rlEnv, false);
+  const tilt = isHome || onDyno || S.wreck ? 0 : JUMP.rot, tc = Math.cos(tilt), ts = -Math.sin(tilt), turned = (x, y) => [playerX + (x - playerX) * tc - (y - heroGY) * ts, heroGY + (x - playerX) * ts + (y - heroGY) * tc];      /* nose up on a ramp, nose down on the way back (35b) */
+  if (tilt){ c.save(); c.translate(playerX, heroGY); c.rotate(-tilt); c.translate(-playerX, -heroGY); c.imageSmoothingEnabled = true; }
   const heroBig = !S.wreck && !isHome && !onDyno && S.pull && S.pull.big;                 /* nose or tail towards you: driving out of a place, or in */
   const hero = S.wreck || heroBig ? smWreck(c, heroX, heroGY, heroBig ? heroL : body.len * ppm, S.wreck || heroBig, rlEnv) : pxCarFine(c, Math.round(heroX - heroL * (isHome ? (homeBox.l + homeBox.r) / 2 : 0.5)), heroGY, heroL,
     body.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), { ground:(S.airY || 0) > .05 && !isHome ? 0 : undefined,
@@ -154,11 +156,12 @@
       plume: true, flame: (S.flameUntil || 0) > (S.time || 0) && !!BACKFIRE[eng().id],
       damage: S.damage || 0, dirt: S.dirtLevel || 0,
       pitch: accelPitch + (HF ? HF.hero.pitch : 0) + (window.BURN && !isHome ? BURN.kick() : 0), slopePitch: -slope * 0.5,
-      bounce: heave + feel.y + jolt.y + (S.hop || 0) * ppm + (window.LIFE && !isHome ? LIFE.dip : 0) + (window.BURN && !isHome ? BURN.hop(ppm) : 0) - lowBounce + lean * 0.9 + (onDyno ? Math.sin(now * 43) * DYR.load * 0.5 : 0), yaw: S.airborne ? 0 : (S.yaw || 0) + (S.burnSwing || 0), steer: S.steer || 0, lenM: body.len, brakeHeat: [pxHeatOf(S.brakeTempR || 0), pxHeatOf(S.brakeTemp || 0)]
+      bounce: heave + (isHome || onDyno ? 0 : JUMP.sink * ppm) + feel.y + jolt.y + (S.hop || 0) * ppm + (window.LIFE && !isHome ? LIFE.dip : 0) + (window.BURN && !isHome ? BURN.hop(ppm) : 0) - lowBounce + lean * 0.9 + (onDyno ? Math.sin(now * 43) * DYR.load * 0.5 : 0), yaw: S.airborne ? 0 : (S.yaw || 0) + (S.burnSwing || 0), steer: S.steer || 0, lenM: body.len, brakeHeat: [pxHeatOf(S.brakeTempR || 0), pxHeatOf(S.brakeTemp || 0)]
     }));
   if ((S.workCar === "ambulance" || S.workCar === "fire") && !S.wreck && !isHome && !onDyno) workMarks(c, hero, heroL, S.workCar, now, S.airborne ? 0 : (S.yaw || 0));
   if (window.LIFE && !isHome && !onDyno && !S.wreck) LIFE.road(c, rlEnv, "car", hero);
   if (window.BURN){ if (!isHome) BURN.hero(c, hero, heroL, now, onDyno ? 0 : S.speed, rlEnv, heroGY); if (onDyno) BURN.near(c, rlEnv, true); } else if (S.engineFire && !S.wreck && !isHome) PXFIRE.engine(c, hero, heroL, now, onDyno ? 0 : S.speed);      /* 61o2, 99h2 */
+  if (tilt){ c.restore(); if (hero.ex) hero.ex = hero.ex.map(q => { const p = turned(q[0], q[1]); return [p[0], p[1], q[2] * tc - q[3] * ts, q[2] * ts + q[3] * tc]; }); }
   if (S.mode === "fire" && S.incidentDist && S.spraying && S.sprayLeft > 0 && Math.abs(S.speed) < 1.2 && Math.abs(S.distance - S.incidentDist) < 40){ const fx = onX(S.incidentDist), fy = yOf(S.incidentDist, 0) - roadTopOff, hk = Math.min(ppm * 11 / 132, (yOf(S.incidentDist, 0) - roadTopOff) / 116); PXFIRE.jet(c, hero.tailX + (hero.noseX - hero.tailX) * (fx > heroX ? .60 : .22), hero.roofY - heroL * .035, fx, fy - 38 * hk, now, Math.max(1, Math.round(heroL / 190))); }
   if (window.PLACE_ROAD && !isHome && !onDyno) PLACE_ROAD.draw(c, rlEnv, true);
   if (onDyno) dynoFront(c, dynoAt, hero);
@@ -169,7 +172,7 @@
   const beamYaw = S.wreck ? S.wreck.yaw || 0 : heroBig ? heroBig.dir : S.yaw || 0;
   if (beams && lampsOn && !((S.wreck || heroBig) && ((S.wreck || heroBig).kind === "roll" || Math.cos(beamYaw) < .5)) && !(S.pull && S.pull.dark) && (night || cond === "fog" || WEA.gloom > 1.2 || WEA.dust > .4)){
     const bw = Math.round(92 * zoom + 40), cone = pxBeam(bw, Math.round(26 * zoom + 12), cond === "fog");
-    c.save(); c.translate(Math.round(hero.noseX), Math.round(heroGY - (heroGY - hero.beltY) * 0.72));
+    const nose = turned(hero.noseX, heroGY - (heroGY - hero.beltY) * 0.72); c.save(); c.translate(Math.round(nose[0]), Math.round(nose[1])); if (tilt) c.rotate(-tilt);
     if (beamYaw) c.transform(Math.cos(beamYaw), Math.sin(beamYaw) * 0.17, 0, 1, 0, 0);
     c.globalAlpha = (cond === "fog" ? 0.8 : 0.30) * lampsOn / 2; c.drawImage(cone, 0, -Math.round(cone.height * 0.36)); c.restore();   /* only the haze in the air; the road is lit in 61j */
   }
