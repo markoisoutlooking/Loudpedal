@@ -116,7 +116,7 @@ function step(dt){
     ill += 2.2 * clamp((CARS.now().wValve || 0) / 60 - .2, 0, 1) * clamp((n - .5) / .4, 0, 1) * S.throttle;      /* a bent valve misses at high revs */
     if (ill && S.time > (S.missUntil || 0) && hit(ill, dt)) misfire(clamp(Math.max(bad, S.hot) * (.6 + .5 * Math.random()), .1, 1));
     if (S.pistonBroken ? S.time - (S.pistonAt || 0) > 8 : S.oilLevel < .35) warn("blue", 90, S.pistonBroken ? "Blue smoke: oil is getting past the broken piston." : "Blue smoke: the engine is burning its last oil.");
-    else if (partBad("gasket") > .4) warn("white", 90, "White smoke: coolant is leaking past the head gasket.");
+    else if (partBad("gasket") > .4 && !ENGINE_BUILD.air(E)) warn("white", 90, E.rotors ? "White smoke: coolant is leaking past a rotor seal." : "White smoke: coolant is leaking past the head gasket.");
     else if (S.coolantLow) warn("white", 90, "Thick white smoke: the engine is losing coolant.");
     else if (S.plugFoul > .6) warn("black", 90, "Black smoke: the spark plugs are fouled.");
     if (S.revHeat > .3 && S.temp > 100 && n > .84 * lim) warn("rev", 9, S.temp > 112 ? "It's about to blow! Lift off!" : "You're cooking it. Ease off the revs.", S.temp > 112);
@@ -127,7 +127,7 @@ function step(dt){
     /* worn parts get worse in their own way: rings burn the oil, a leaking gasket loses the coolant, dry bearings go fast */
     var worn = CARS.now(), wear = function(k){ return clamp((worn[k] || 0) / 60, 0, 1); };
     if (wear("wPiston") > .15) S.oilLevel = clamp(S.oilLevel - dt * .0009 * wear("wPiston") * (.3 + n), .1, 1);
-    if (wear("wGasket") > .4 && S.temp > 102 && !S.coolantLow && hit(.02 * wear("wGasket"), dt)){ S.coolantLow = true; say("The head gasket is leaking coolant. Watch the temperature."); }
+    if (wear("wGasket") > .4 && S.temp > 102 && !S.coolantLow && !ENGINE_BUILD.air(E) && hit(.02 * wear("wGasket"), dt)){ S.coolantLow = true; say((E.rotors ? "A rotor seal" : "The head gasket") + " is leaking coolant. Watch the temperature."); }
     if (S.oilPressure < .8 && n > .45){ S.engDmg = Math.min(100, S.engDmg + dt * .9); warn("dry", 25, "Almost no oil pressure! Take the revs down now."); }
     /* high revs on cold oil scrape the metal */
     if (S.oilTemp < 45 && n > .68){ S.engDmg = Math.min(100, S.engDmg + dt * .35); warn("cold", 9, "The oil is still cold. High revs wear the engine now."); }

@@ -42,6 +42,7 @@ function pxlTick(cond, now){
   const m = S.mode, hall = m === "dyno" || m === "mechanic";
   let want = hall ? 0 : PXL_DARK[cond] || 0;
   if (WEA.light() === "cycle" && cond !== "rain" && cond !== "nrain" && !hall){ const p = PX.sunT || 0; want = p < .34 ? 0 : p < .52 ? (p - .34) / .18 * .8 : p < .56 ? .8 + (p - .52) * 5 : p < .82 ? 1 : p < .97 ? 1 - (p - .82) / .15 : 0; }
+  if (window.TRAVEL && !hall) want = TRAVEL.mix(PXL_DARK[TRAVEL.was()] || 0, want);
   if (!hall) want = Math.max(want, Math.min(.62, WEA.gloom * .40), WEA.dust * .34);      /* a black cloud brings the lamps on before the first drop */
   const key = m + S.cond, dt = Math.min(.1, Math.max(0, now - PXL.last)); PXL.last = now;
   if (PXL.key !== key && PXL.key.slice(0, m.length) !== m) PXL.n = want; PXL.key = key;

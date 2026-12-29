@@ -37,7 +37,7 @@ var D = { v:1, nights:0, titles:0, wins:0, best:{} }; try{ var o0 = JSON.parse(l
 var save = function(){ try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){} }, money = function(n){ return (n < 0 ? "-$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US"); }, mk = function(t, c, x){ var e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, snd = function(n, o){ try{ sfx(n, o); }catch(e){} };
 ["crowd_roar:.75", "crowd_ooh:.60", "air_horn:.42", "pa_talk:.30", "launch_hit:.85", "chute:.75", "printer:.42"].forEach(function(q){ q = q.split(":"); SFX[q[0]] = [+q[1]]; });
 var T = { phase:"", night:null, foe:null, hype:.15, flash:[], marks:0, chute:0, x:BOX }, now = function(){ return performance.now() / 1000; }, R = Math.random, G = function(){ return (R() + R() + R() + R() - 2) / 1.15; };
-var inDrag = function(){ return S.mode === "drag"; }, live = function(){ return inDrag() && T.phase && T.phase !== "classic"; }, shown = function(){ return S.mode === "drag" || S.mode === "pinkslip"; };
+var inDrag = function(){ return S.mode === "drag"; }, live = function(){ return inDrag() && T.phase && T.phase !== "classic" && !(window.TRAVEL && TRAVEL.on); }, shown = function(){ return S.mode === "drag" || S.mode === "pinkslip"; };
 
 /* ---------- how fast is a car: from its power and weight, then from what it really ran ---------- */
 function guess(kg, hp){ return .87 * 5.825 * Math.cbrt(kg * 2.2046 / Math.max(40, hp)) + 2.9; }
