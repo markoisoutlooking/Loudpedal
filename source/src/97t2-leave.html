@@ -29,7 +29,7 @@ var WAIT = "The car goes with you. When you're done, you drive off from there.",
   mine:["Leave the drive?", "You stop driving and open your repair shop.", ENDS, "Go to my shop"], home:["Leave the drive?", "You stop driving and go back to the start screen.", ENDS, "Go home"], place:["Leave this place?", "", ENDS, "Go there"] };
 function ask(where, go, name){
   if (pass || !onRoad()) return go(); if (box.classList.contains("open")) return; var t = TO[where] || TO.garage, p = txt.querySelectorAll("p"); act = go; kind = where; from = $("uiPause").classList.contains("open") || $("uiModes").classList.contains("open") ? "menu" : "road";
-  $("lvH").textContent = t[0]; p[0].textContent = where === "place" ? "You stop driving here and go to " + name + "." : t[1]; p[1].textContent = window.__career && __career.RUN && __career.RUN.e && t[2] === ENDS ? "The event you're in ends and doesn't count." : t[2]; $("lvGo").textContent = t[3];
+  $("lvH").textContent = t[0]; p[0].textContent = where === "place" ? "You stop driving here and go to " + name + "." : rideWord(t[1]); p[1].textContent = window.__career && __career.RUN && __career.RUN.e && t[2] === ENDS ? "The event you're in ends and doesn't count." : rideWord(t[2]); $("lvGo").textContent = rideWord(t[3]);
   grab(); U.open("uiLeave"); T = 0; rot = 0; last = now(); if (window.sfx) sfx("popup", { gain:.5 }); if (!raf) raf = requestAnimationFrame(loop);
 }
 function free(go){ pass++; try{ return go(); } finally { pass--; } }

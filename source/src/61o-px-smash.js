@@ -51,6 +51,8 @@ const smFx = window.smFx = (() => {
   function puff(at, h, lat, vx, vh, r0, r1, life, a, dust, front){ if (smoke.length >= most()) smoke.shift(); smoke.push({ at, h, lat, vx, vh, r0, r1, t:0, life, a, k:(dust ? 3 : 0) + Math.floor(R() * 3), front }); }
   /* solid pieces: they fly, bounce and lie on the road */
   function bit(at, h, lat, vx, vh, w, l, col, o){ if (bits.length > 150) bits.shift(); bits.push(Object.assign({ at, h, lat, vx, vh, vl:rnd(-.5, .5), w, l, col, rot:R() * 6, vr:rnd(-16, 16), t:0, life:9, rest:0 }, o)); }
+  /* a part you can recognize (61o0) */
+  const part = (at, h, lat, vx, vh, col, shape, life) => bit(at, h, lat, vx, vh, .1, .4, col, { shape, life:life || 20, tw:R() * 6, tr:rnd(3, 13) * (R() < .5 ? -1 : 1) / (1 + smPieces.LONG[shape] * 2), vr:rnd(-9, 9) / (1 + smPieces.LONG[shape] * 2), size:rnd(.9, 1.1) });
   const spark = (at, h, lat, vx, vh) => bit(at, h, lat, vx, vh, .05, .05, "", { spark:1, life:rnd(.18, .55), t0:R() });
   const paint = () => (S.look && S.look.paint) || "#8a939e", half = () => heroLenNow() / 2;
 
@@ -74,7 +76,7 @@ const smFx = window.smFx = (() => {
       const roof = k.q === 2; for (let i = 0; i < 14 * k.n; i++) puff(S.distance + rnd(-1, 1) * half(), .1, lat, v * .45, rnd(.3, 1.4), .2, rnd(.5, 1), rnd(.6, 1.2), .5, 1, R() < .25);
       for (let i = 0; i < (roof ? 26 : 14) * k.n; i++) spark(S.distance + rnd(-.8, .8) * half(), .06, lat, v * rnd(.3, .9), rnd(.5, 4));
       const q = P3D.car(CARS.now()); if (q[0] > 2 || q[1] > 2 || q[2] > 2 || q[3]) for (let i = 0; i < 12 * k.n; i++) bit(S.distance + rnd(-.6, .4) * half(), rnd(.3, 1), lat, v * rnd(.4, 1) + rnd(-2, 2), rnd(1, 5), .035, .035, R() < .5 ? "#dcecf4" : "#8fb2c4", { life:7, glass:1 });
-      if (R() < .8) bit(S.distance + rnd(-.8, .8) * half(), .6, lat, v * .8 + rnd(-2, 2), rnd(2.5, 6), rnd(.06, .12), rnd(.12, .34), R() < .5 ? paint() : "#23272f", { edge:"#0d0f14", life:20 });
+      if (R() < .8) part(S.distance + rnd(-.8, .8) * half(), .6, lat, v * .8 + rnd(-2, 2), rnd(2.5, 6), paint(), smPieces.pick(half() < 1.5 ? "bike" : "car", roof ? 3 : 1));
     }
   }
   /* what came off a car just now: was and h are its hurt before and after (61d2). Lamps and windows throw glass when the picture shows them broken, paint chips where a panel bends,
@@ -82,8 +84,8 @@ const smFx = window.smFx = (() => {
   function scrap(at, lat, v, col, was, h, len){
     let g = 0; [[0, .46], [1, 0], [2, -.46], [3, 0]].forEach(([e, x]) => { if (!(h[e] > was[e])) return; const X = at + x * len, m = e === 3 ? 22 : h[e] > 2 ? 8 + 5 * h[e] : e === 0 && h[0] === 2 ? 6 : 0; g = Math.max(g, m / 28);
       for (let i = 0; i < m; i++) bit(X + (e === 1 || e === 3 ? rnd(-.9, .9) : rnd(-.2, .2)), e === 3 ? rnd(.8, 1.3) : rnd(.5, 1.0), lat, v * rnd(.5, 1.1) + rnd(-3, 3), rnd(.5, 5), .035, .035, R() < .5 ? "#dcecf4" : "#8fb2c4", { life:7, glass:1 });
-      if (h[e] > 1 && e < 3) for (let i = 0; i < 2 * h[e]; i++) bit(X + rnd(-.35, .35), rnd(.15, .95), lat, v * rnd(.5, 1.0) + rnd(-3, 3), rnd(1.5, 5), rnd(.05, .11), rnd(.08, .26), i % 3 ? col : "#23272f", { edge:"#0d0f14", life:16 });
-      if (h[e] > 3 && e !== 1 && e < 3) bit(X, len < 3 ? .6 : .35, lat, v * .8, rnd(2, 4), len < 3 ? .16 : .13, len < 3 ? rnd(.3, .45) : rnd(1.0, 1.4), R() < .5 ? "#23272f" : col, { edge:"#0d0f14", life:20 }); });
+      const kind = len < 3 ? "bike" : "car"; let had = ""; if (h[e] > 1 && e < 3) for (let i = 0; i < 1 + h[e]; i++) part(X + rnd(-.35, .35), rnd(.25, .95), lat, v * rnd(.5, 1.0) + rnd(-3, 3), rnd(1.5, 5), col, had = smPieces.pick(kind, e, 0, had), 16);
+      if (h[e] > 3) for (let i = 0; i < (kind === "bike" ? 2 : 1); i++) part(X, kind === "bike" ? rnd(.4, .8) : .35, lat, v * rnd(.6, .9), rnd(1.6, 4), col, had = smPieces.pick(kind, e, 1, had), 22); });
     if (h[4] & 1 && !(was[4] & 1) && !(h[0] > was[0])){ g = Math.max(g, .4); for (let i = 0; i < 8; i++) bit(at + len * .46, rnd(.5, .8), lat, v * rnd(.5, 1.1) + rnd(-2, 2), rnd(.5, 4), .035, .035, "#dcecf4", { life:7, glass:1 }); }
     if (g && window.sfx) sfx("glass", { gain:clamp(g, .3, 1) * clamp(1.15 - Math.abs(at - S.distance) / 70, 0, 1), delay:.03 }); }
   let seen = null, steam = 0, cost = 14, paid = 0;      /* cost: milliseconds a quick picture of the car takes on this phone */
@@ -131,8 +133,8 @@ const smFx = window.smFx = (() => {
   function move(dt){
     for (let i = smoke.length - 1; i >= 0; i--){ const p = smoke[i]; p.t += dt; if (p.t > p.life || p.at < S.distance - 45){ smoke.splice(i, 1); continue; } p.at += p.vx * dt; p.h += p.vh * dt; p.vx += (-.35 - p.vx) * (1 - Math.exp(-dt * 1.7)); p.vh += (.42 - p.vh) * (1 - Math.exp(-dt * 1.2)); }
     for (let i = bits.length - 1; i >= 0; i--){ const p = bits[i]; p.t += dt; if (p.t > p.life || p.at < S.distance - 45){ bits.splice(i, 1); continue; } if (p.rest) continue;
-      p.at += p.vx * dt; p.h += p.vh * dt; p.lat += p.vl * dt * .24; p.rot += p.vr * dt; p.vh -= (p.spark ? 7 : G) * dt;
-      if (p.h <= 0 && p.vh < 0){ p.h = 0; if (p.spark){ p.vh *= -.35; p.vx *= .7; } else { p.vh *= -.38; p.vx *= .62; p.vr *= .5; p.vl *= .5; if (Math.abs(p.vh) < .5 && Math.abs(p.vx) < 1.2){ p.rest = 1; p.vh = 0; p.flat = 1; } } } }
+      p.at += p.vx * dt; p.h += p.vh * dt; p.lat += p.vl * dt * .24; p.rot += p.vr * dt; if (p.tr) p.tw += p.tr * dt; p.vh -= (p.spark ? 7 : G) * dt;
+      if (p.h <= 0 && p.vh < 0){ p.h = 0; if (p.spark){ p.vh *= -.35; p.vx *= .7; } else { p.vh *= -.38; p.vx *= .62; p.vr *= .5; p.vl *= .5; if (p.tr) p.tr *= .55; if (Math.abs(p.vh) < .5 && Math.abs(p.vx) < 1.2){ p.rest = 1; p.vh = 0; p.flat = 1; } } } }
   }
   const G = 9.81;
   /* near = false: behind the car, true: in front of it */
@@ -144,6 +146,7 @@ const smFx = window.smFx = (() => {
       /* the first instant: air tearing out of the tire, a white jagged core for a few frames */
       if (p.spark){ const k = p.t / p.life; c.fillStyle = k < .35 ? "#fff6cf" : k < .7 ? "#ffbe3a" : "#e2641e"; const l = Math.max(1, Math.round(Math.hypot(p.vx - S.speed, p.vh) * .022 * e.ppm * D / 3)), a = Math.atan2(-p.vh, p.vx - S.speed); for (let i = 0; i < l; i++) c.fillRect(Math.round(x * D - Math.cos(a) * i), Math.round(y * D - Math.sin(a) * i), k < .5 ? 2 : 1, k < .5 ? 2 : 1); continue; }
       if (p.glass){ if (!p.rest && (Math.floor(p.t * 22 + p.rot) & 1)) continue; c.fillStyle = p.col; const m = Math.max(1, Math.round(p.w * e.ppm * D)); c.fillRect(Math.round(x * D), Math.round(y * D) - m, m, m); continue; }
+      if (p.shape){ smPieces.draw(c, p, Math.round(x * D), Math.round(y * D), e.ppm * D, D); continue; }
       const L = p.l * e.ppm * D, H = Math.max(D, p.w * e.ppm * D), a = p.flat ? 0 : Math.round(p.rot * 2.546) / 2.546, ca = Math.cos(a), sa = Math.sin(a), n = Math.max(1, Math.ceil(L / D)), m = Math.max(D, Math.round(p.flat ? H * .5 : H));
       for (const [col, dy] of p.edge ? [[p.edge, -D], [p.col, 0]] : [[p.col, 0]]){ c.fillStyle = col; for (let i = 0; i <= n; i++){ const u = i / n - .5, z = u * L, b = (p.bow || 0) * L * (u * u * 4 - .5) * (p.flat ? .3 : 1), mm = p.bow ? Math.max(D, Math.round(m * (1 - Math.abs(u) * .8))) : m; c.fillRect(Math.round(x * D + ca * z - sa * b - mm / 2), Math.round(y * D + sa * z + ca * b - mm) + dy, mm, mm); } } }
     for (const p of smoke){ if (!!p.front !== near) continue; const k = p.t / p.life, rad = lerp(p.r0, p.r1, 1 - Math.pow(1 - k, 2.2)) * e.ppm, x = e.onX(p.at); if (x + rad < 0 || x - rad > e.VW) continue;

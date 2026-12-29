@@ -77,6 +77,8 @@ const BIKE_TROUBLE = window.BIKE_TROUBLE = (() => {
     const l = kind === "tip" ? Math.random() < .4 ? 1 : 0 : front > 1 ? 3 : v > 24 || side > 1 || kind === "over" ? 2 : v > 4 ? 1 : 0;
     c.fall = Math.max(c.fall || 0, l); c.lie = c.fall ? 1 : 0; if (l > 2) S.align = clamp((S.align || 0) + .35, -1, 1); if (c.fall && S.engineOn){ S.engineOn = false; S.stalled = true; refreshStartUI(); } save(); return c.fall;
   }
+  /* before anybody has picked it up: can it be ridden away at all. For the phone after a crash (98u1b) */
+  const wrecked = () => !DBG.god && (S.damage >= 99.5 || rec().fall > 1 || S.engDmg >= 100 || S.boxBroken || S.beltBroken || (BIKES.state({ damage:S.damage }, bodyDef().style, S.look.paint) & 3) > 1);
   let down = null;
   const STILL = ["dyno", "mechanic", "meet", "parking"], RACE = /^(airace|autocross|championship|drag|drift|hill|pinkslip|rally|runway|stunt|tandem|topspeed)$/;
   function step(dt){
@@ -97,5 +99,5 @@ const BIKE_TROUBLE = window.BIKE_TROUBLE = (() => {
   const reset = resetRoadLife; resetRoadLife = function(){ reset(); down = null; const c = rec(); if (c.fall){ if (c.fall > 1) S.align = clamp((S.align || 0) + .25, -1, 1); c.fall = 0; } c.lie = 0; };
   const phys = megaPhysics; megaPhysics = function(dt){ step(dt); phys(dt); };
   const start = toggleEngine; toggleEngine = function(){ if (onBike() && !S.engineOn && rec().fall > 1){ say(rec().fall > 2 ? "The fork is bent. It can't be ridden." : "It has to be fixed first.", true); if (Math.abs(S.speed) < 1 && ROADSIDE.needed()) ROADSIDE.open(); return; } return start.apply(this, arguments); };
-  return { LIST, sport, plugs, drive, nail, fell, step, belt:() => S.beltBroken && onBike(), hauled(){ rec().fall = rec().lie = 0; } };
+  return { LIST, sport, plugs, drive, nail, fell, wrecked, step, belt:() => S.beltBroken && onBike(), hauled(){ rec().fall = rec().lie = 0; } };
 })();
