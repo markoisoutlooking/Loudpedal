@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dashboard checks</title>
+<pre id="result">Running…</pre>
+<script>
+/* every car gets a dash of its own kind, its buttons stay apart and big enough, and motorcycles keep theirs */
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.style.cssText = "width:870px;height:302px;border:0;position:absolute;left:0;top:60px";
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), wait = ms => new Promise(done => setTimeout(done, ms));
+  try {
+    let ready = false; for (let i = 0; i < 200 && !ready; i++){ await wait(50); try { ready = run("typeof S !== 'undefined' && !!window.CARDASH && !!window.__ui"); } catch (error) {} }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = [], ok = (v, t) => { if (!v) bad.push(t); };
+    run("S.ownedBodies = BODIES.map(() => true); __ui.home(); setMode('freeroam'); __ui.start(); S.camera = 'chase'");
+    const looks = new Set();
+    for (let i = 0; i < run("BODIES.length"); i++) for (const auto of [true, false]){
+      run(`equipBody(${i}, true); S.auto = ${auto}`); const name = run(`BODIES[${i}].name`) + (auto ? "" : ", manual"), bike = run("!!onBike()");
+      let on = false; for (let k = 0; k < 120; k++){ await wait(25); on = run("CARDASH.on() && document.body.classList.contains('cd-pic')"); if (bike ? k > 20 : on && k > 14) break; }
+      if (bike){ ok(!on, name + " has the dash of a car"); continue; }
+      ok(on, name + " did not get its dash"); if (!on) continue; looks.add(run("CARDASH.now().n"));
+      const kind = run("CARKIND.of(BODIES[S.bodyIdx].style).kind"), n = run("CARDASH.now().n"); ok(kind !== "simple" || n === "si", name + " is a simple car with a fancy dash"); ok(kind !== "work" || n === "wo", name + " is a work car with a fancy dash");
+      const box = id => { const e = run(`document.getElementById("${id}")`), r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).display !== "none" ? [r.left, r.top, r.right, r.bottom] : null; };
+      const ids = ["steerLeft", "steerRight", "pedalClutch", "sigLeftBtn", "hazardPadBtn", "sigRightBtn", "hudLights", "hudWipe", "uiCameraBtn", "uiSoundBtn", "uiMenuBtn", "startBtn", "stageBrake", "rlShift", "pedalBrake", "pedalGas", "hudHorn"], B = ids.map(id => [id, box(id)]).filter(q => q[1]);
+      /* a running engine shakes the dash by up to 2 pixels */
+      for (const [id, a] of B){ ok(a[0] > -1 && a[2] < 871 && a[3] < 306, name + ": " + id + " hangs off the screen"); ok(a[2] - a[0] > 34 && a[3] - a[1] > 33, name + ": " + id + " is too small");
+        for (const [other, b] of B) if (id < other && !(/hudHorn/.test(id + other) && /steer/.test(id + other)) && Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 3 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 3) bad.push(name + ": " + id + " lies over " + other); }
+      ok(B.length === (auto || !box("pedalClutch") ? 16 : 17), name + " misses a button: " + B.length);
+    }
+    ok(looks.size === 13, "Only " + looks.size + " of 13 looks were used");
+    show(bad.length ? "FAIL\n" + [...new Set(bad)].join("\n") : "PASS"); document.title = bad.length ? "FAIL" : "PASS";
+  } catch (error) { show("FAIL\n" + error.message); document.title = "FAIL"; }
+});
+frame.src = gameSrc; document.body.append(frame);
+</script>
