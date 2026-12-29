@@ -142,6 +142,8 @@
   smFx.draw(c, rlEnv, false);
   if (!isHome && !onDyno) wetFx.draw(c, rlEnv, false);
   if (window.PLACE_ROAD && !isHome && !onDyno) PLACE_ROAD.draw(c, rlEnv, false);
+  const tilt = isHome || onDyno || S.wreck ? 0 : JUMP.rot, tc = Math.cos(tilt), ts = -Math.sin(tilt), turned = (x, y) => [playerX + (x - playerX) * tc - (y - heroGY) * ts, heroGY + (x - playerX) * ts + (y - heroGY) * tc];      /* nose up on a ramp, nose down on the way back (35b) */
+  if (tilt){ c.save(); c.translate(playerX, heroGY); c.rotate(-tilt); c.translate(-playerX, -heroGY); c.imageSmoothingEnabled = true; }
   const heroBig = !S.wreck && !isHome && !onDyno && S.pull && S.pull.big;                 /* nose or tail towards you: driving out of a place, or in */
   const hero = S.wreck || heroBig ? smWreck(c, heroX, heroGY, heroBig ? heroL : body.len * ppm, S.wreck || heroBig, rlEnv) : pxCarFine(c, Math.round(heroX - heroL * (isHome ? (homeBox.l + homeBox.r) / 2 : 0.5)), heroGY, heroL,
     body.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), { ground:(S.airY || 0) > .05 && !isHome ? 0 : undefined,
@@ -154,11 +156,12 @@
       plume: true, flame: (S.flameUntil || 0) > (S.time || 0) && !!BACKFIRE[eng().id],
       damage: S.damage || 0, dirt: S.dirtLevel || 0,
       pitch: accelPitch + (HF ? HF.hero.pitch : 0) + (window.BURN && !isHome ? BURN.kick() : 0), slopePitch: -slope * 0.5,
-      bounce: heave + feel.y + jolt.y + (S.hop || 0) * ppm + (window.LIFE && !isHome ? LIFE.dip : 0) + (window.BURN && !isHome ? BURN.hop(ppm) : 0) - lowBounce + lean * 0.9 + (onDyno ? Math.sin(now * 43) * DYR.load * 0.5 : 0), yaw: S.airborne ? 0 : (S.yaw || 0) + (S.burnSwing || 0), steer: S.steer || 0, lenM: body.len, brakeHeat: [pxHeatOf(S.brakeTempR || 0), pxHeatOf(S.brakeTemp || 0)]
+      bounce: heave + (isHome || onDyno ? 0 : JUMP.sink * ppm) + feel.y + jolt.y + (S.hop || 0) * ppm + (window.LIFE && !isHome ? LIFE.dip : 0) + (window.BURN && !isHome ? BURN.hop(ppm) : 0) - lowBounce + lean * 0.9 + (onDyno ? Math.sin(now * 43) * DYR.load * 0.5 : 0), yaw: S.airborne ? 0 : (S.yaw || 0) + (S.burnSwing || 0), steer: S.steer || 0, lenM: body.len, brakeHeat: [pxHeatOf(S.brakeTempR || 0), pxHeatOf(S.brakeTemp || 0)]
     }));
   if ((S.workCar === "ambulance" || S.workCar === "fire") && !S.wreck && !isHome && !onDyno) workMarks(c, hero, heroL, S.workCar, now, S.airborne ? 0 : (S.yaw || 0));
   if (window.LIFE && !isHome && !onDyno && !S.wreck) LIFE.road(c, rlEnv, "car", hero);
   if (window.BURN){ if (!isHome) BURN.hero(c, hero, heroL, now, onDyno ? 0 : S.speed, rlEnv, heroGY); if (onDyno) BURN.near(c, rlEnv, true); } else if (S.engineFire && !S.wreck && !isHome) PXFIRE.engine(c, hero, heroL, now, onDyno ? 0 : S.speed);      /* 61o2, 99h2 */
+  if (tilt){ c.restore(); if (hero.ex) hero.ex = hero.ex.map(q => { const p = turned(q[0], q[1]); return [p[0], p[1], q[2] * tc - q[3] * ts, q[2] * ts + q[3] * tc]; }); }
   if (S.mode === "fire" && S.incidentDist && S.spraying && S.sprayLeft > 0 && Math.abs(S.speed) < 1.2 && Math.abs(S.distance - S.incidentDist) < 40){ const fx = onX(S.incidentDist), fy = yOf(S.incidentDist, 0) - roadTopOff, hk = Math.min(ppm * 11 / 132, (yOf(S.incidentDist, 0) - roadTopOff) / 116); PXFIRE.jet(c, hero.tailX + (hero.noseX - hero.tailX) * (fx > heroX ? .60 : .22), hero.roofY - heroL * .035, fx, fy - 38 * hk, now, Math.max(1, Math.round(heroL / 190))); }
   if (window.PLACE_ROAD && !isHome && !onDyno) PLACE_ROAD.draw(c, rlEnv, true);
   if (onDyno) dynoFront(c, dynoAt, hero);
@@ -169,7 +172,7 @@
   const beamYaw = S.wreck ? S.wreck.yaw || 0 : heroBig ? heroBig.dir : S.yaw || 0;
   if (beams && lampsOn && !((S.wreck || heroBig) && ((S.wreck || heroBig).kind === "roll" || Math.cos(beamYaw) < .5)) && !(S.pull && S.pull.dark) && (night || cond === "fog" || WEA.gloom > 1.2 || WEA.dust > .4)){
     const bw = Math.round(92 * zoom + 40), cone = pxBeam(bw, Math.round(26 * zoom + 12), cond === "fog");
-    c.save(); c.translate(Math.round(hero.noseX), Math.round(heroGY - (heroGY - hero.beltY) * 0.72));
+    const nose = turned(hero.noseX, heroGY - (heroGY - hero.beltY) * 0.72); c.save(); c.translate(Math.round(nose[0]), Math.round(nose[1])); if (tilt) c.rotate(-tilt);
     if (beamYaw) c.transform(Math.cos(beamYaw), Math.sin(beamYaw) * 0.17, 0, 1, 0, 0);
     c.globalAlpha = (cond === "fog" ? 0.8 : 0.30) * lampsOn / 2; c.drawImage(cone, 0, -Math.round(cone.height * 0.36)); c.restore();   /* only the haze in the air; the road is lit in 61j */
   }
