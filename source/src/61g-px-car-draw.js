@@ -37,11 +37,11 @@ function pxSolidTick(){
 }
 /* light that stays put while the wheel turns: shade from the arch, a deep barrel and a glint on the lip */
 const P3_WHEEL = new Map();
-function pxWheelDepth(c, r, rr){
-  const key = r + "|" + rr; let v = P3_WHEEL.get(key);
+function pxWheelDepth(c, r, rr, loose){
+  const key = r + "|" + rr + (loose ? "|off" : ""); let v = P3_WHEEL.get(key);
   if (!v){ const R = r + 1, W = R * 2 + 1, q = (v = pxCanvas(W, W)).getContext("2d"), im = q.createImageData(W, W), D = im.data, e = r * Math.min(.88, rr);
     for (let y = 0; y < W; y++) for (let x = 0; x < W; x++){ const dx = x - R, dy = y - R, d = Math.hypot(dx, dy), j = (y * W + x) * 4; if (d > r) continue; let col = 0, a = 0; const n = (dx * -.5 + dy * .86) / (d || 1);
-      if (d < e * .86){ const b = Math.hypot(dx - e * .10, dy - e * .16); if (b > e * .80) a = .62; else if (b > e * .70) a = .34; else if (dy < -e * .2) a = .16; }
+      if (loose && d < e * .84) continue; if (d < e * .86){ const b = Math.hypot(dx - e * .10, dy - e * .16); if (b > e * .80) a = .62; else if (b > e * .70) a = .34; else if (dy < -e * .2) a = .16; }
       else if (d < e){ if (n > .90) { col = 255; a = .85; } else if (n < -.93){ col = 255; a = .55; } else if (n < -.2 && n > -.75) a = .30; }
       else { if (dy < -r * .10) a = Math.min(.55, (-dy / r - .10) * .9); else if (d > r * .93) a = .25; else if (n > .55 && d > r * .86){ col = 170; a = .22; } }
       D[j] = D[j+1] = D[j+2] = col; D[j+3] = a * 255; }

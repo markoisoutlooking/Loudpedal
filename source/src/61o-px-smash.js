@@ -6,18 +6,22 @@
    ================================================================ */
 let PX_BARE = 0;                                          /* the dead wheel being drawn right now (61, 61g): { soft, step, rot } from smDead(), 0 for a wheel that is fine */
 /* ---- a bare rim as it gets worse ----
-   The edge of the rim is a circle with flat spots ground and beaten into it. SPOTS: where, and half as wide as they get. f(a): how far out the metal still
-   reaches at an angle of the wheel, foot(rot): how high the axle stands over the road when the wheel has turned that far. Both in parts of the rim. Cars and bikes share it */
+   A rim that was driven on stays round for most of its edge. It gets one flat spot and later a second, each of its own length, a lip that is folded over and ground bright, chips, and at the end
+   a crack beside a spoke. Where they are is different for every tire that blows (S.rimSeed, 39). f(a): how far out the metal still reaches at an angle of the wheel. foot(rot): how high the axle
+   stands over the road when the wheel has turned that far. fold(a): how much of the lip lies folded there, 0 to 1. spots: [middle, half its length]. cracks: [angle, how deep]. off: how far out of
+   round it is, without the chips. All in parts of the rim. Cars and bikes share it */
 const smRim = (() => {
-  const SPOTS = [[.35, .46], [3.75, .40], [2.05, .54], [5.15, .50], [1.15, .34]], HOW = [[0, 0, 0], [0, 0, .008], [2, .84, .014], [4, 1.02, .022], [5, 1.24, .036]], T = [];
-  const wrap = a => Math.abs(((a + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI);
-  return step => { if (T[step]) return T[step]; const [n, w, rough] = HOW[step], N = 128, E = new Float32Array(N), F = new Float32Array(N);
-    for (let i = 0; i < N; i++){ const a = i / N * 6.2832; let v = 1; for (let j = 0; j < n; j++){ const h = SPOTS[j][1] * w, d = wrap(a - SPOTS[j][0]); if (d < h) v = Math.min(v, Math.cos(h) / Math.cos(d)); }
-      /* the lip breaks away in two places at the end */
-      if (step > 3) for (const g of [2.75, 5.9]) if (wrap(a - g) < .17) v = Math.min(v, .86); E[i] = v - rough * pxHash(i * 3.7 + step); }
-    for (let i = 0; i < N; i++) for (let j = -20; j <= 20; j++) F[i] = Math.max(F[i], E[((24 + i + j) % N + N) % N] * Math.cos(j / N * 6.2832));      /* i: which place of the edge is at the bottom, counted from there */
-    const at = (L, a) => { const x = ((a / 6.2832 * N) % N + N) % N, i = Math.floor(x), k = x - i; return L[i] * (1 - k) + L[(i + 1) % N] * k; };
-    return T[step] = { step, off:1 - Math.min(...E), f:a => at(E, a), foot:rot => at(F, Math.PI / 2 - rot - 24 / N * 6.2832) }; };
+  /* half the length of each flat spot, how deep the ground edge is, chips, cracks */
+  const HOW = [[[], 0, 0, []], [[], .006, 1, []], [[.38], .009, 2, []], [[.50, .28], .012, 3, [.20]], [[.62, .40], .017, 5, [.46, .22]]], T = new Map();
+  const wrap = a => ((a + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI;
+  return step => { const seed = S.rimSeed | 0, key = seed * 8 + step; let v = T.get(key); if (v) return v; const [size, rough, chips, deep] = HOW[step], rnd = n => pxHash(seed * 17.3 + n * 5.9 + 2), N = 256, E = new Float32Array(N), F = new Float32Array(N), L = new Float32Array(N);
+    const p0 = rnd(1) * 6.2832, spots = size.map((h, i) => [i ? p0 + 2.2 + rnd(2) * 1.9 : p0, h * (.90 + .20 * rnd(3 + i))]), cracks = deep.map((d, i) => { const q = spots[i ? 1 : 0]; return [q[0] + q[1] * (rnd(6 + i) < .5 ? -.55 : .55), d]; }), bits = Array.from({ length:chips }, (_, i) => [rnd(10 + i) * 6.2832, .035 + rnd(20 + i) * .04, .025 + rnd(30 + i) * .035]);
+    const noise = (x, k) => { const i = Math.floor(x), u = x - i, w = u * u * (3 - 2 * u); return pxHash(((i % k) + k) % k * 3.7 + seed + step) * (1 - w) + pxHash((((i + 1) % k) + k) % k * 3.7 + seed + step) * w; }; let low = 1;
+    for (let i = 0; i < N; i++){ const a = i / N * 6.2832; let e = 1 - rough * noise(i / N * 40, 40); for (const [m, h] of spots){ const d = Math.abs(wrap(a - m)), g = h * 1.25; if (d < h) e = Math.min(e, Math.cos(h) / Math.cos(d) - rough * .7 * noise(i / N * 70, 70)); L[i] = Math.max(L[i], clamp((g - d) / (g * .45), 0, 1)); }
+      low = Math.min(low, e); for (const [m, h, d] of bits) if (Math.abs(wrap(a - m)) < h) e -= d * step / 4; E[i] = e; }
+    for (let i = 0; i < N; i++) for (let j = -40; j <= 40; j++) F[i] = Math.max(F[i], E[((i + j) % N + N) % N] * Math.cos(j / N * 6.2832));      /* i: which place of the edge is at the bottom */
+    const at = (Q, a) => { const x = ((a / 6.2832 * N) % N + N) % N, i = Math.floor(x), k = x - i; return Q[i] * (1 - k) + Q[(i + 1) % N] * k; };
+    T.set(key, v = { step, seed, spots, cracks, off:1 - low, f:a => at(E, a), fold:a => at(L, a), foot:rot => at(F, Math.PI / 2 - rot) }); return v; };
 })();
 /* millimetres out of round, for the words in the check-up. Half a normal rim is 23 cm */
 const smOff = step => Math.round(smRim(step).off * 230);
@@ -31,7 +35,7 @@ const smDrop = (t, rr, rot) => !t ? 0 : t.soft ? (1 - rr) * SM_SOFT : 1 - rr * s
    A map says for each dot where it comes from, so the wheel and the shade on it (pxWheelDepth) and every size go through the same thing */
 const SM_MAPS = new Map(), SM_SRC = new WeakMap();
 function smMap(W, R, r, rad, d){
-  const turns = d.step > 0 && !d.soft ? 40 : 1, b = turns > 1 ? ((Math.round(d.rot / 6.2832 * turns) % turns) + turns) % turns : 0, key = [W, r.toFixed(1), rad.toFixed(1), d.soft, d.step, b].join("|"); let m = SM_MAPS.get(key); if (m) return m;
+  const turns = d.step > 0 && !d.soft ? 40 : 1, b = turns > 1 ? ((Math.round(d.rot / 6.2832 * turns) % turns) + turns) % turns : 0, key = [W, r.toFixed(1), rad.toFixed(1), d.soft, d.step, b, d.soft || !d.step ? 0 : S.rimSeed | 0, d.n || 0].join("|"); let m = SM_MAPS.get(key); if (m) return m;
   m = new Int32Array(W * W).fill(-1); m.id = key; const rot = b / turns * 6.2832, E = smRim(d.step), G = r - (r - rad) * SM_SOFT, thin = Math.max(1, rad * .035), pick = (x, y) => { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= W || y >= W ? -1 : y * W + x; };
   for (let y = 0; y < W; y++) for (let x = 0; x < W; x++){ const dx = x - R, dy = y - R, q = Math.hypot(dx, dy), i = y * W + x;
     if (d.soft){ if (dy > G + .4 || q > r * 1.35) continue; if (q <= rad + .5){ m[i] = i; continue; }
@@ -41,8 +45,12 @@ function smMap(W, R, r, rad, d){
       /* the folded side: a dark crease above the bulge, a lit roll below it, black where it lies on the road */
       if (dy > G - thin * 1.3) m[i] = -5; else if (Math.abs(dx) < rad * .86 && dy > 0){ const u = (dy - Math.sqrt(rad * rad - dx * dx)) / Math.max(1, G - Math.sqrt(rad * rad - dx * dx)); if (u > .10 && u < .30) m[i] = -6; else if (u > .42 && u < .60) m[i] = -7; } continue; }
     const a = Math.atan2(dy, dx), v = E.f(a - rot), lim = rad * v; if (q > lim + .9) continue; if (q > lim + .1){ m[i] = -2; continue; }
-    if (d.step > 2 && q > rad * .50 && q < lim){ let c = 0; for (const [g, l] of [[2.05, 0], [.35, .3], [5.15, .1]].slice(0, d.step - 1)) if (q > rad * (.55 + l)){ const w = ((a - rot - g - .10 * Math.sin(q / rad * 17) + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI; if (Math.abs(w) * q < Math.max(.55, rad * .014)) c = 1; } if (c){ m[i] = -4; continue; } }
-    if (d.step > 0 && q > lim - thin * (v < .985 ? 1.7 : 1)){ m[i] = v < .985 || pxHash(Math.floor((a - rot + 9) * 14)) < .30 + d.step * .16 ? -3 : -8; if (m[i] !== -8) continue; }
+    if (d.step > 0){
+      /* a crack runs in from the edge beside the nearest spoke */
+      let c = 0; for (const [g0, l] of E.cracks){ const sp = d.n ? 6.2832 / d.n : 0, g = sp ? (Math.round(g0 / sp - .5) + .5) * sp + sp * .17 : g0; if (q > rad * (1 - l)){ const w = ((a - rot - g - (.05 * Math.sin(q / rad * 23) + .03 * Math.sin(q / rad * 51)) + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI; if (Math.abs(w) * q < Math.max(.55, rad * .017 * (.35 + (q / rad - 1 + l) / l))) c = 1; } } if (c){ m[i] = -4; continue; }
+      /* the lip: ground bright where it ran on the road, folded over a flat spot with a dark line under the fold */
+      const z = E.fold(a - rot), wave = .5 + .5 * Math.sin((a - rot) * 7 + E.seed) * Math.sin((a - rot) * 13), g = lim - q, wide = thin * (1.1 + d.step * .12 + z * (1.2 + 1.2 * wave));
+      if (g < wide){ const run = Math.sin((a - rot) * 5 + E.seed) + Math.sin((a - rot) * 11 + E.seed * 2) * .7; m[i] = z > .25 || g < wide * (run + d.step * .40 - .5) ? -3 : -8; if (m[i] === -3) continue; } else if (z > .30 && rad > 14 && g < wide + Math.max(1, rad * .018 * Math.min(1, z * 1.4))){ m[i] = -5; continue; } }
     const s = q > rad * .5 ? 1 + (1 / v - 1) * Math.pow((q - rad * .5) / Math.max(1, lim - rad * .5), 1.5) : 1; m[i] = pick(dx * s + R, dy * s + R); }
   if (SM_MAPS.size > 160) SM_MAPS.delete(SM_MAPS.keys().next().value); SM_MAPS.set(key, m); return m;
 }
@@ -53,7 +61,7 @@ function pxDeadOf(p, R, r, rad, d, shade){
   for (let i = 0; i < m.length; i++){ const s = m[i], j = i * 4; if (s === -1) continue;
     if (s >= 0){ const q = s * 4; A[j] = S0[q]; A[j+1] = S0[q+1]; A[j+2] = S0[q+2]; A[j+3] = S0[q+3]; continue; } if (shade) continue;
     /* metal ground bright on the road, where the light from the top left finds it */
-    const x = i % W - R, y = (i - i % W) / W - R; let k = INKS[-s]; if (s === -3 || s === -8){ const l = (x * -.45 + y * .55) / rad * .5 + .5, h = pxHash(i * 1.7); k = s === -8 ? [70 + 90 * l, 76 + 94 * l, 86 + 98 * l] : [150 + 96 * l - 40 * h, 156 + 95 * l - 40 * h, 164 + 91 * l - 40 * h]; }
+    const x = i % W - R, y = (i - i % W) / W - R; let k = INKS[-s]; if (s === -3 || s === -8){ const l = (x * -.45 + y * .55) / rad * .5 + .5, h = rad < 40 ? pxHash(i * 1.7) : pxHash(Math.round(Math.hypot(x, y) / rad * 90) * 3.1 + Math.floor(Math.atan2(y, x) * 9) * 7.7) * .8; k = s === -8 ? [70 + 90 * l, 76 + 94 * l, 86 + 98 * l] : [150 + 96 * l - 40 * h, 156 + 95 * l - 40 * h, 164 + 91 * l - 40 * h]; }
     A[j] = k[0]; A[j+1] = k[1]; A[j+2] = k[2]; A[j+3] = 255; }
   c.putImageData(im, 0, 0); if (v.k.size > 48) v.k.delete(v.k.keys().next().value); v.k.set(m.id, o); return o;
 }

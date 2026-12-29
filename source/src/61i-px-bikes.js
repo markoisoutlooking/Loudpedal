@@ -132,10 +132,10 @@ function state(o, style, color){
   const d = o.damage || 0, me = own(style, color), l = o.hurt ? o.hurt.slice(0, 3).map(v => [0, 1, 1, 2, 3][v] || 0) : me && Math.abs(d - (S.damage || 0)) < 1 ? [d - (S.hurtSide || 0) - (S.hurtRear || 0), S.hurtSide || 0, S.hurtRear || 0].map(grade) : [d * .72, d * .36, d * .18].map(grade);
   const all = d > 72 ? 3 : d > 45 ? 2 : d > 14 ? 1 : 0; if (all && Math.max(...l) < all) l[l.indexOf(Math.max(...l))] = all; if (all > 1) for (let i = 0; i < 3; i++) l[i] = Math.max(l[i], all - 1);      /* many small ones add up */
   const E = me && window.BIKE_SWAP ? Object.keys(BIKE_SWAP.ENG).indexOf(eng().id) + 1 : 0, was = KIND[style].eng; const T = o.flat !== undefined ? o.flat : me && Math.abs(d - (S.damage || 0)) < 1 ? SMASH.tire() : null, Z = T ? 1 + (T.at === "r" ? 0 : 8) + (T.soft ? 7 : T.step === undefined ? SMASH.stepOf(T.wear || 0) : T.step) : 0;
-  return l[0] + l[1] * 4 + l[2] * 16 + (E && eng().id !== was ? E * 64 : 0) + Z * 4096;
+  return l[0] + l[1] * 4 + l[2] * 16 + (E && eng().id !== was ? E * 64 : 0) + (Z ? Z + (S.rimSeed & 7) * 32 : 0) * 4096;
 }
 /* a wheel as wheel() in 61j wants it, from that number. 0 fine, 3 bent by a crash, 10 to 14 a bare rim and how bad it is, 17 a whole tire without air */
-const wheelAs = (D, i) => { const Z = D >> 12; return Z && (Z > 8 ? 1 : 0) === i ? 10 + (Z - 1 & 7) : i && (D & 3) > 2 ? 3 : 0; };
+const wheelAs = (D, i) => { const Z = D >> 12 & 31; return Z && (Z > 8 ? 1 : 0) === i ? 10 + (Z - 1 & 7) : i && (D & 3) > 2 ? 3 : 0; };
 /* how far that wheel's axle comes down, in metres, when it has turned by rot */
 const sink = (B, D, i, rot) => { const a = wheelAs(D, i); return a < 10 ? 0 : (i ? B.B : B.A)[1] * smDrop({ soft:a === 17, step:a - 10 }, rimOf(B, i), rot); };
 /* the same for a picture of the whole bike: it dips about the wheel that still has its tire. dip(): a point, dipped(): the three axes of flat() */

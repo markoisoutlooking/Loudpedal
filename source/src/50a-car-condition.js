@@ -17,7 +17,7 @@
    ================================================================ */
 const CARS = (() => {
   const NEW = { damage:0, gearboxDmg:0, clutchWear:0, tireWear:0, fuel:100, oilLevel:1, plugFoul:0, battery:12.6,
-    coolantLow:false, headlightOut:false, flatTire:false, blownWheel:"", softFlat:0, rimWear:0, spikeDamage:0, engineFire:false, burnt:0, carKm:0,
+    coolantLow:false, headlightOut:false, flatTire:false, blownWheel:"", softFlat:0, rimWear:0, rimSeed:0, spikeDamage:0, engineFire:false, burnt:0, carKm:0,
     engDmg:0, wPiston:0, wGasket:0, wValve:0, wBearing:0, wTurbo:0, pads:0, discs:0, brakesOut:false, align:0, hurtSide:0, hurtRear:0, hurtRoof:0,
     beltBroken:false, pistonBroken:false, engBlown:false, boxBroken:false, handBuilt:0, build:"", ran:0, fail:"", failCyl:0 };      /* set by the engine and gearbox code when something gives way */
   const ENGINE_OWN = ["engDmg","wPiston","wGasket","wValve","wBearing","wTurbo","plugFoul","oilLevel","coolantLow","beltBroken","pistonBroken","engBlown","handBuilt","build","ran","fail","failCyl"], BOX_OWN = ["gearboxDmg","clutchWear","boxBroken"];

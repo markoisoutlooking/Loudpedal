@@ -418,7 +418,7 @@ function pxWheelSprite(r, kind, rimCol, caliper, frame, smear, front, size, brk)
   /* rim finishes: chrome mirrors sky and ground, black chrome is the same in the dark, two-tone has a machined face, neo turns through the colors */
   const RF = brk.f || "", TL = RF === "two" || RF === "lip" ? ["#ffffff","#e3e9f0","#b9c3cf","#8e99a7"].map(pxRGB) : null, neo = RF === "neo" ? (x, y, f) => pxHsl(Math.atan2(y, x) * 57.3 * 2 + Math.hypot(x, y) / r * 160, .72, [.86, .72, .56, .42, .30][f]) : null;
   if (RF === "chrome" || RF === "black"){ const n = pxRGB(rim), m = Math.max(n[0], n[1], n[2], 1); T = (RF === "chrome" ? [[255,255,255],[206,222,238],[126,148,174],[232,226,214],[44,48,58]] : [[214,224,236],[96,108,124],[42,48,58],[74,80,92],[14,16,21]]).map(q => q.map((v, i) => Math.round(v * (.55 + .45 * n[i] / m)))); }
-  const disc = brk.t === "carbon" ? [[58, 57, 60], [40, 39, 43]] : [[78, 85, 97], [52, 58, 69]], dR = rr * (.66 + .032 * brk.d), cMid = dR - rr * .02, cTh = rr * (.10 + .012 * brk.c), cLen = cMid * (.30 + .045 * brk.c), cIn = cMid - cTh, cOut = Math.min(rr * .90, cMid + cTh), cA0 = -.42, cRad = Math.max(1, cTh * .62), cW = cLen / cMid, sgn = front ? -1 : 1, hot = v.hot = new Uint8Array(W * W), cal = caliper ? pxRGB(caliper) : null;
+  const disc = brk.t === "carbon" ? [[58, 57, 60], [40, 39, 43]] : [[78, 85, 97], [52, 58, 69]], dR = rr * (.66 + .032 * brk.d), cMid = dR - rr * .02, cTh = rr * (.10 + .012 * brk.c), cLen = cMid * (.30 + .045 * brk.c), cIn = cMid - cTh, cOut = Math.min(rr * .90, cMid + cTh), cA0 = -.42, cRad = Math.max(1, cTh * .62), cW = cLen / cMid, sgn = front ? -1 : 1, hot = v.hot = new Uint8Array(W * W), loose = caliper === "off", cal = caliper && !loose ? pxRGB(caliper) : null;
   const lipW = Math.max(1, r * (K.dish ? .17 : .10)), hub = rr * .20, arc = PX_SMEAR[smear] * step, fine = r > 18, taps = smear ? fine ? 5 : 7 : 1, sub = fine ? [-.25, .25] : [-1/3, 0, 1/3], ss = sub.length * sub.length;
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   for (let y = 0; y < W; y++) for (let x = 0; x < W; x++){
@@ -439,7 +439,7 @@ function pxWheelSprite(r, kind, rimCol, caliper, frame, smear, front, size, brk)
     }
     if (on < ss * .55) continue;
     metal *= 9 / ss;
-    let col;
+    let col, thru = 0;
     if (d >= rr){                                                                 /* tyre */
       const tireW = Math.max(1, r - rr), tt = clamp((d - rr) / tireW, 0, 1), tn = clamp((dx * -.44 + dy * -.80) / Math.max(1, d) * .62 + .48, 0, 1), rimShade = clamp((dx * -.5 + dy * -.86) / Math.max(1, d), -1, 1);
       col = mix([14, 16, 21], [46, 51, 61], tn);
@@ -471,7 +471,7 @@ function pxWheelSprite(r, kind, rimCol, caliper, frame, smear, front, size, brk)
     } else if (fine && d < hub) col = d < hub * .34 ? [190, 40, 34] : d < hub * .72 ? T[dy < 0 ? 2 : 3] : d < hub * .84 ? [34, 39, 48] : T[dy > 0 ? 1 : 2];
     else if (d < hub) col = d < hub * .5 || rr < 6 ? T[3] : T[1];
     else {
-      const isDisc = d < dR && d > rr * .30, ca = Math.atan2(dy, dx * sgn);
+      const isDisc = !loose && d < dR && d > rr * .30, ca = Math.atan2(dy, dx * sgn);
       let calDist = 9, ax = 0, ay = 0; if (cal && d > cIn - 1 && d < cOut + 1 && Math.abs(ca - cA0) < cW + 2 / Math.max(1, d)){ ax = (ca - cA0) * cMid; ay = d - cMid; const qx = Math.abs(ax) - (cLen - cRad), qy = Math.abs(ay) - (cTh - cRad); calDist = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - cRad; }
       const isCal = calDist < 0;
       let back = isDisc ? disc[(dx + dy < 0) ? 1 : 0] : [24, 28, 35];
@@ -514,6 +514,8 @@ function pxWheelSprite(r, kind, rimCol, caliper, frame, smear, front, size, brk)
         hot[y * W + x] = Math.round(255 * clamp(1 - metal / 9 * .88, .12, 1) * (d > dR - 1.4 ? .75 : 1));
       }
       if ((K.holes || K.wall) && !isCal){ back = [26, 29, 36]; hot[y * W + x] >>= 1; }
+      /* off the car: the brake stayed behind, so you see the inside of the barrel and then straight through between the spokes */
+      if (loose){ const in_ = Math.hypot(dx - rr * .05, dy - rr * .03); if (in_ < rr * .74 && metal < 4.5) thru = 1; back = in_ > rr * .83 ? (dy > rr * .2 ? [98, 106, 118] : [58, 65, 76]) : dy > rr * .2 ? [70, 77, 89] : [38, 43, 52]; }
       let lit = K.dish ? T[dy > 0 ? 1 : 2] : dy < -rr * .35 ? T[3] : dy < rr * .25 ? T[2] : T[1];   /* concave face: darker at the top */
       if (neo) lit = neo(dx, dy, dy < -rr * .35 ? 3 : dy < rr * .25 ? 2 : 1);
       if (fine && !smear && !K.holes){ const a = Math.atan2(dy, dx) - rot + (K.bend || 0) * d / rr, g = ((a / step) % 1 + 1) % 1 - .5, w = Math.abs(g) * 2, wd = K.duty * (.72 + .3 * (1 - d / rr) * (rr / Math.max(d, rr * .3)));
@@ -521,7 +523,7 @@ function pxWheelSprite(r, kind, rimCol, caliper, frame, smear, front, size, brk)
       if (fine && !smear && d > hub * 1.25 && d < hub * 1.7){ const a = (Math.atan2(dy, dx) - rot) / step, g = Math.abs(a - Math.round(a - .5) - .5); if (g * step * d < 1.3 && Math.abs(d - hub * 1.48) < 1.3) lit = [44, 50, 60]; }
       col = mix(back, lit, smear ? Math.round(metal / 9 * (fine ? 12 : 5)) / (fine ? 12 : 5) * .92 : fine ? Math.round(metal / 9 * 4) / 4 : metal < 3 ? 0 : metal < 5.5 ? .45 : 1);
     }
-    const j = (y * W + x) * 4; D[j] = col[0]; D[j+1] = col[1]; D[j+2] = col[2]; D[j+3] = 255;
+    const j = (y * W + x) * 4; D[j] = col[0]; D[j+1] = col[1]; D[j+2] = col[2]; D[j+3] = thru ? 0 : 255;
   }
   q.putImageData(im, 0, 0);
   if (PX_WHEEL_CACHE.size >= 1400) PX_WHEEL_CACHE.delete(PX_WHEEL_CACHE.keys().next().value);
@@ -543,14 +545,14 @@ function pxCarHeat(ref, on, v){
   const now = performance.now(), dt = Math.min(.1, (now - q.t) / 1000); q.t = now; q.h = clamp(q.h + (on && v > 9 ? v * .020 : -.16) * dt, 0, .6);
   return q.h > .15 ? [q.h * .4 - .06, q.h - .15] : undefined;
 }
-/* rot = wheel angle (rad, + = rolling forward), smear 0..3, heat 0..1 (pxHeatOf) */
+/* caliper "off": the wheel is not on a car, so neither disc nor caliper shows. rot = wheel angle (rad, + = rolling forward), smear 0..3, heat 0..1 (pxHeatOf) */
 function pxDrawWheel(c, cx, cy, r, rot, kind, rimCol, caliper, smear, heat, squeeze, front, size, brk){
   size = Math.round((size || 1) * 20) / 20;
   const K = PX_RIMS[kind] || PX_RIMS.five, step = Math.PI * 2 / K.n; r = Math.max(2, Math.round(r - .4) + .4);
   const f = Math.floor((((rot % step) + step) % step) / step * PX_WF) % PX_WF;
   const w = pxWheelSprite(r, kind, rimCol, caliper, f, smear, front ? 1 : 0, size, brk || PX_BRK), R = w.R;
   const sq = squeeze && squeeze < .98 ? squeeze : 1, X = Math.round(cx), Y = Math.round(cy);
-  const put = p => { if (PX_BARE) p = pxDeadOf(p, R, r, r * Math.min(.88, K.rr * size), PX_BARE); if (sq < 1){ const sw = Math.max(3, Math.round(w.width * sq)); c.drawImage(p, Math.round(cx - sw / 2), Y - R, sw, w.height); } else c.drawImage(p, X - R, Y - R); };
+  const put = p => { if (PX_BARE) p = pxDeadOf(p, R, r, r * Math.min(.88, K.rr * size), Object.assign({ n:K.holes ? 0 : K.n }, PX_BARE)); if (sq < 1){ const sw = Math.max(3, Math.round(w.width * sq)); c.drawImage(p, Math.round(cx - sw / 2), Y - R, sw, w.height); } else c.drawImage(p, X - R, Y - R); };
   put(w);
   heat = heat === true ? .3 : +heat || 0;
   if (heat > 0){ const was = c.globalAlpha; [clamp(heat * 3.2, 0, 1), clamp((heat - .26) * 2.4, 0, .95), clamp((heat - .62) * 2.4, 0, .9)].forEach((a, n) => { a = Math.round(a * 12) / 12; if (a > 0){ c.globalAlpha = was * a; put(pxHotWheel(w, n)); } }); c.globalAlpha = was; }

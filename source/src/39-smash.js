@@ -53,7 +53,7 @@ var SMASH = (() => {
   function blow(at, why, quiet){
     if (bare() || DBG.god) return false;
     const v = Math.abs(S.speed);
-    S.flatTire = true; S.blownWheel = at === "f" ? "f" : "r"; S.softFlat = 0; S.rimWear = 0; S.blowAtTime = S.time; S.blowV = v; S.blowJudged = false; S.burnHeat = 0;
+    S.flatTire = true; S.blownWheel = at === "f" ? "f" : "r"; S.softFlat = 0; S.rimWear = 0; S.rimSeed = 1 + Math.floor(Math.random() * 7); S.blowAtTime = S.time; S.blowV = v; S.blowJudged = false; S.burnHeat = 0;
     S.shake = Math.max(S.shake, clamp(0.45 + v / 60, 0.45, 1)); play("tire_pop");
     if (window.smFx) smFx.blow(S.blownWheel, v);
     if (v > 6){ if (at === "f") S.latVel += 0.6 * clamp(v / 25, 0, 1.4); else { S.yawVel = (S.yawVel || 0) + 1.3 * clamp(v / 25, 0, 1.4); S.looseUntil = S.time + 0.35; } }

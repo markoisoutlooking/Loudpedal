@@ -54,7 +54,7 @@ function tire(K, x, y, rot, o){
   var c = K.c, r = rim(), bare = o.flat && !o.flat.soft && o.flat, rr = Math.min(.88, (PX_RIMS[r.kind] || PX_RIMS.five).rr * (r.size || 1)), i, a; c.save(); c.translate(x, y + (bare ? (o.down || 0) * R0 * smDrop(bare, rr, rot) : 0));
   /* tread blocks standing out of the edge; a worn tire is round and smooth */
   var deep = o.worn > .85 ? 0 : 4.2 * (1 - o.worn); if (deep > .3 && !bare) for (i = 0; i < 48; i++){ a = rot + i * Math.PI / 24; c.save(); c.rotate(a); c.fillStyle = i & 1 ? "#23272e" : "#2d323b"; c.fillRect(R0 - 2.5, -4, deep + 1.2, 6.4); c.restore(); }
-  PX_BARE = smDead(bare, rot); pxDrawWheel(c, 0, 0, R0, rot, r.kind, r.rim, r.cal, 0, 0, 1, 0, r.size); PX_BARE = 0;
+  PX_BARE = smDead(bare, rot); pxDrawWheel(c, 0, 0, R0, rot, r.kind, r.rim, "off", 0, 0, 1, 0, r.size); PX_BARE = 0;      /* the disc and the caliper are drawn behind it and stay on the car */
   if (o.worn > .6 && !bare){ c.strokeStyle = "rgba(196,180,150," + (o.worn - .5) + ")"; c.lineWidth = 1.6; c.setLineDash([7, 5, 3, 9]); c.beginPath(); c.arc(0, 0, R0 - 1.5, rot, rot + 6.28); c.stroke(); c.setLineDash([]); }
   if (o.flat && !bare){ c.save(); c.rotate(rot + 1.2); K.barH(R0 - 9, -2, 15, 4, "#dfe6ee", .8); c.restore(); }
   if (o.nuts) for (i = 0; i < 5; i++){ a = i * Math.PI * .4 - Math.PI / 2; bolt(K, Math.cos(a) * 17, Math.sin(a) * 17, 5.4, o.nuts(i)); }
