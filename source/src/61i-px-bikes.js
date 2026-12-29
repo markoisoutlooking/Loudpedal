@@ -93,6 +93,8 @@ function mans(g, style, J){
   M.list.forEach(([side, half, l]) => { const cv = pxCanvas(g.w, g.h), c = cv.getContext("2d", { willReadFrequently:true }); c.setTransform(q, 0, 0, q, O[0], O[1]); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; for (const [a, p, r] of l) bit(c, id, a, p, r, side < 0); g.stamp(cv); });
   return M;
 }
+/* arms are only so long: the body leans until the hands are on the bars. The flat rider and the turned one both do it, or they would sit differently and show side by side while one view grows into the other */
+const reach = J => { for (let i = 0; i < 9; i++){ const u = Math.sin(J.lean), q = Math.cos(J.lean), sx = J.hip[0] + (25.6 * u - 3.6 * q) * MAN, sy = J.hip[1] + (25.6 * q + 3.6 * u) * MAN; if (Math.hypot(J.hand[0] - sx, J.hand[1] - sy) < 28 * MAN) break; J.lean += .03; } return J; };
 const lp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], turnBy = (p, c, a) => { const s = Math.sin(a), q = Math.cos(a), x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * q - y * s, c[1] + x * s + y * q]; };
 function limb(g, a, b, t0, t1, r){ const dx = b[0]-a[0], dy = b[1]-a[1], l = Math.hypot(dx, dy) || 1, nx = -dy/l, ny = dx/l; g.poly([[a[0]+nx*t0/2,a[1]+ny*t0/2],[b[0]+nx*t1/2,b[1]+ny*t1/2],[b[0]-nx*t1/2,b[1]-ny*t1/2],[a[0]-nx*t0/2,a[1]-ny*t0/2]], r); }
 function rotor(g, c, r, f){ g.ring(c, r * .62, r, ["#dfe6ec","#a7b1bc","#717c89"]); g.skin(); for (let i = 0; i < 15; i++){ const a = i / 15 * 6.2832 + f; g.disc([c[0] + Math.cos(a) * r * .82, c[1] + Math.sin(a) * r * .82], .006, ["#4a525d"]); } }
@@ -234,7 +236,7 @@ function road(c, x, gy, L, style, color, o, now){
   if (a > .04){ const sh = (x0, x1, h, z) => { c.fillStyle = "rgba(5,7,11," + (z * a).toFixed(3) + ")"; c.beginPath(); c.ellipse((x0 + x1) / 2, gy + h * .1, (x1 - x0) / 2, Math.max(1, h / 2), 0, 0, 6.2832); c.fill(); }, w0 = X0 - .28 * k, w1 = X0 + (B.B[0] + .28) * k; sh(w0 - .06 * k, w1 + .06 * k, .10 * k, .14); sh(w0, w1, .06 * k, .20); axles.forEach((p, i) => { const up = clamp((p[1] - (i ? B.B : B.A)[1]) / .12, 0, 1); if (up < 1) sh(X0 + (p[0] - .11) * k, X0 + (p[0] + .11) * k, .045 * k, .55 * (1 - up)); }); }
   /* the rider, in the bike's own metres: hands and feet stay on it, the body comes after it */
   const id = has ? who(B.dress) : null, W = [], M = id && (() => { const J = B.pose(m), y = put(H.main, J.hip); J.hip = [y[0] + m.hx, y[1] + m.hy]; J.near = lp(put(H.main, J.near), J.near, ez(m.down)); J.far = put(H.main, J.far); J.farHand = put(H.cap, J.hand); J.hand = put(H.cap, [J.hand[0] - .012 * m.gas + .01 * Math.abs(m.kick), J.hand[1] - .012 * m.gas]); J.farToe = -.12 - Math.max(0, m.kick) * .3; J.toe += m.brk * .20 * (1 - m.down); J.breath = m.breath;
-    J.lean += m.ln + (m.shiver || 0); for (let i = 0; i < 9; i++){ const u = Math.sin(J.lean), q = Math.cos(J.lean), sx = J.hip[0] + (25.6 * u - 3.6 * q) * MAN, sy = J.hip[1] + (25.6 * q + 3.6 * u) * MAN; if (Math.hypot(J.hand[0] - sx, J.hand[1] - sy) < 28 * MAN) break; J.lean += .03; }      /* arms are only so long */
+    J.lean += m.ln + (m.shiver || 0); reach(J);
     J.tip += m.hd + m.kick * .10 - Math.max(0, m.tip) * .5; W.push(J); return puppet(J); })();
   const hung = (M, far) => M.list.filter(l => l[0] < 0 === far).flatMap(l => l[2].map(([n, p, r]) => [limbPic(id, n, l[0] < 0, K, os), rot([0, 0], -r, [p[0] * MAN, p[1] * MAN])]));
   if (M) group([id, "far", K, os], hung(M, true), () => [0, 1].map(d => hung(puppet(B.pose({ tuck:.4 * (1 - d), down:d })), true)));
@@ -265,7 +267,7 @@ const SOLID = new Map(), FINE = 260;      /* the rider: dots to a metre at most 
 /* every dot of a bike, or of its rider in one pose, with its place in space. t: the dots that go round with the wheels */
 function* dots(style, k, color, fin, d, pose){
   const id = [style, k.toFixed(2), color, fin, pose ? [pose.tuck, pose.down, man()] : d].join("|"), pack = v => ({ p:new Float32Array(v.p), c:new Uint8ClampedArray(v.c) }); let v = SOLID.get(id); if (v){ SOLID.delete(id); SOLID.set(id, v); return v; }
-  const B = KIND[style], keep = v => { if (SOLID.size > 9) SOLID.delete(SOLID.keys().next().value); SOLID.set(id, v); return v; }; if (pose){ const J = B.pose(pose); v = pack(yield* RIDER.dots(B.dress, puppet(J), J, k)); v.fine = k; return keep(v); }
+  const B = KIND[style], keep = v => { if (SOLID.size > 9) SOLID.delete(SOLID.keys().next().value); SOLID.set(id, v); return v; }; if (pose){ const J = reach(B.pose(pose)); v = pack(yield* RIDER.dots(B.dress, puppet(J), J, k)); v.fine = k; return keep(v); }
   const w = Math.ceil((B.B[0] + 1.6) * k), h = Math.ceil(1.85 * k), g = Sheet(w, h, k, Math.round(.85 * k), h - Math.ceil(.10 * k), null, 1), P = ramp(color, fin);
   B.wheel(g, 0, .4, 0); yield; B.wheel(B.hit(g, d), 1, .4, d & 3); yield; B.body(g, P, d); yield;
   v = pack(g.V); v.t = pack(g.V.t); return keep(v);
@@ -345,7 +347,7 @@ function turned(c, x, gy, L, style, color, o, m, P, fade){
   const cx = x + L / 2, f = p => [cx + (p[0] - cx) * fit, gy + (p[1] - gy) * fit, ...p.slice(2)], [A, E] = [B.A, B.B].map(w => f(pt(w[0], w[1], 0))), h = f(H), t = f(T);
   return { noseX:h[0], tailX:t[0], roofY:f(pt(.6, o.rider === false ? 1 : B.tall, 0))[1], beltY:h[1], exY:f(tips[0].p)[1], wxF:E[0], wxR:A[0], wy:gy - B.B[1] * k, lamps:dead || sa < -.55 ? [] : [h], ex:tips.map(p => f(p.p).concat(p.u)), stops:[t], cab:f(pt(B.seat[0], B.seat[1], 0)), ind:{ right:I.map(f), left:[] }, rev:t, tail:t, bar:[], front:sa, heads:dead ? [] : [h], tails:[t] };
 }
-/* a bike that rides: the side view, or turned. The change takes an eighth of a second, one view growing in over the other */
+/* a bike that rides: the side view, or turned. The change takes a twelfth of a second (any longer and two riders show through each other), one view growing in over the other */
 function live(c, x, gy, L, style, color, o, still){
   const B = KIND[style], m = move(B, o, style), yaw = o.yaw || 0, big = Math.abs(yaw), k = L / B.len, d = state(o, style, color), dirt = Math.min(6, Math.round((o.dirt || 0) * 6)) / 6, fin = o.finish || "", want = big > (m.side ? .36 : .44), first = m.side === undefined;
   if (!(m.K > k * 1.6 && m.K < k * 2.6)) m.K = Math.round(k * 2.15);
@@ -353,7 +355,7 @@ function live(c, x, gy, L, style, color, o, still){
   const n = Math.round(yaw / TURN), get = (n, p, now) => ask(style, m.K, color, fin, d, dirt, p, n, now); let P = null;
   if (want || m.part > 0){ P = get(n, m.pose, want && (first || still || big > 1)); if (m.was !== undefined && Math.abs(yaw - m.was) > .001) get(n + Math.sign(yaw - m.was), m.pose); if (o.heading > 1 && m.v < .2){ for (let j = n - 2; j > 5; j -= 3) get(j, 0); if (!m.warm && m.t > .4){ m.warm = 1; road(pxCanvas(8, 8).getContext("2d"), 0, 0, L, style, color, o, m); } } work(2.5); }      /* in the door, where a pause doesn't show: some of the turn ahead, and the side view */
   else if (o.spin === S && m.v > 4 && m.t > 1.5 && !S.uiPaused){ if (get(6, 1)) get(-6, 1); work(1.5); }      /* a slide comes without warning: its first picture is ready before it */
-  m.was = yaw; m.side = want && !!P; m.part = clamp(first ? m.side ? 1 : 0 : (m.part || 0) + (m.side ? 1 : -1) * (m.dt || 0) / .13, 0, 1); if (!P) m.part = 0; m.dt = 0;
+  m.was = yaw; m.side = want && !!P; m.part = clamp(first ? m.side ? 1 : 0 : (m.part || 0) + (m.side ? 1 : -1) * (m.dt || 0) / .08, 0, 1); if (!P) m.part = 0; m.dt = 0;
   const f = ez(m.part), a = o.ground === undefined ? 1 : o.ground; let r; if (f < 1) r = road(c, x, gy, L, style, color, f > 0 ? Object.assign({}, o, { ground:a * (1 - f) }) : o, m); if (f > 0){ const q = turned(c, x, gy, L, style, color, o, m, P, f); if (f > .5) r = q; } return r;
 }
 /* out of a place or into one, for the player's own bike: same call and same answer as smWreckRaw (61o) */
