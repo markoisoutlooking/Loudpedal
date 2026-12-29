@@ -26,7 +26,7 @@
     if (jump){ PWs.hurry = 45; const b0 = W3.biome(E, dist - 11), b1 = W3.biome(E, dist + 20); E.qb = -1; W3.ahead(E, b0); W3.drain(E, (b0 === b1 ? 90 : 45) * (window.TRAVEL && TRAVEL.world && OUT.busy ? 2 : 1));      /* behind the garage door there is time to paint more */ if (b0 !== b1){ W3.ahead(E, b1); W3.drain(E, 55); } }
     else if (PWs.hurry > 0) PWs.hurry--;
     PWs.sync = false; PWs.left = window.TRAVEL && TRAVEL.veiled() ? 45 : jump ? window.TRAVEL && TRAVEL.world && OUT.busy ? 110 : 45 : 4;             /* ms of painting allowed this frame */
-    const scene = (c, E) => { if (!isHome || !window.HOMESCENE || !HOMESCENE.draw(c, E, V, W3)) W3.scene(c, E, V); };      /* the main menu has its own view: 98q */
+    const seated = DSEAT.check(), scene = (c, E) => { if (seated) return; if (!isHome || !window.HOMESCENE || !HOMESCENE.draw(c, E, V, W3)) W3.scene(c, E, V); };      /* the main menu has its own view: 98q */
     V.glow = []; if (!onDyno) scene(c, E);
     if (PWs.prev && PWs.prev !== E){                          /* light changes melt into each other */
       const t = PWs.mix = smooth(clamp((now - PWs.fade) / (PWs.long || 1.4), 0, 1));
@@ -45,6 +45,13 @@
       const ph = PX.sunT || 0, nx = ph > 0.30 && ph < 0.38 ? "sunset" : ph > 0.44 && ph < 0.52 ? "night" : ph > 0.78 && ph < 0.86 ? "sunset" : ph > 0.92 ? "day" : null;
       if (nx){ const E2 = W3.env(S.mode === "desert" && nx === "day" ? "desert" : nx, V, S.mode); if (E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, 2.2); } }
     }
+  }
+  if (DSEAT.on()){                                             /* from behind the wheel the same land is seen along the road: 61u */
+    PX.dark = night || cond === "storm" || cond === "fog" || cond === "sunset" || Math.max(WEA.gloom, WEA.dust * 1.6) > .55; pxlTick(cond, now); c.restore(); const wc = PX.cv.getContext("2d"), old = W3.PW.prev, fc = W3.PW.fadeCv;
+    if (old && fc && W3.PW.mix < 1) DSEAT.world(fc.getContext("2d"), old, V, { now, dt }); DSEAT.world(wc, E, V, { now, dt }); if (old && fc && W3.PW.mix < 1){ wc.globalAlpha = 1 - W3.PW.mix; wc.drawImage(fc, 0, 0); wc.globalAlpha = 1; }      /* the weather melts here too */
+    const r = road.getContext("2d"); r.setTransform(1, 0, 0, 1, 0, 0); r.imageSmoothingEnabled = false; r.drawImage(PX.cv, 0, 0, RW, RH);
+    const l = DSEAT.lean; if (Math.abs(l) > 0.004){ const z = 1 + Math.abs(l) * 1.2; r.imageSmoothingEnabled = true; r.translate(RW * 0.45, RH * 0.6); r.rotate(-l); r.scale(z, z); r.drawImage(PX.cv, -RW * 0.45, -RH * 0.6, RW, RH); r.setTransform(1, 0, 0, 1, 0, 0); }      /* a motorcycle leans */
+    DSEAT.cabin(dt, now, E); return;
   }
   c = RUSH.layered(c);                                        /* signs, lights and gates stand beside the road too: 61t */
   const wT = E.T[4], wz = E.z, wRoadTop = E.top, wRoadBot = E.bot;
@@ -104,7 +111,7 @@
         for (let y = 0; y < h + 2; y++){ const k = Math.round(sk * (1 - y / h)); box(cx - hw + k, y0 + y, hw * 2 - k * 2, 1, tar); box(cx - hw + k - 1, y0 + y, 2, 1, wT.c("#dcdcd4")); box(cx + hw - k - 1, y0 + y, 2, 1, wT.c("#dcdcd4")); }
         box(cx - hw + sk - 1, y0 - 2, (hw - sk) * 2 + 2, 2, wT.c("#b3b1a8")); box(cx - hw + sk - 1, y0, (hw - sk) * 2 + 2, 1, "rgba(8,10,14,.35)"); }
       const o = W3.car(E, (((idx % 6) + 6) % 6) * 3 + ["sedan","hatch","crossover"].indexOf(pk.style), pk.style, pk.color, L2), q = window.DENT && DENT.park[idx], o1 = q && W3.car(E, 1000 + q.n, pk.style, pk.color, L2, { hurt:q.hurt }) || o;      /* bent where it was hit: 99a1 */
-      if (o1) PX.late.push([o1.cv, atX(pk.dist) - Math.round(L2 / 2), latY(pk.lat), o1.ax, o1.ay]); });
+      if (o1) PX.late.push([o1.cv, atX(pk.dist) - Math.round(L2 / 2), latY(pk.lat), o1.ax, o1.ay, pk.lat]); });
   }
 
   /* ---- fast-road structures ---- */
@@ -147,8 +154,7 @@
   if (M === "autocross" && !window.STUFF) every(34, 0, 30, (x, k) => { if (k < 1) return; const lat = k % 2 === 0 ? -0.55 : 0.55; for (const s of [-0.34, 0.34]){ box(x - 7, latY(lat + s) - 1, 14, 2, "rgba(10,12,16,.3)"); put(WP.cone, x, latY(lat + s), 0); } });
   if (M === "freeroam") every(190, 120, 200, (x, k) => { box(x - JUMP.LEN / 2 * ppm, latY([-0.8, 0.2, 0.9][Math.abs(k) % 3]) + 6, JUMP.LEN * ppm, 4, "rgba(10,12,16,.3)"); put(WX.ramp, x, latY([-0.8, 0.2, 0.9][Math.abs(k) % 3]), 0); });
   if (M === "stunt") every(170, 110, 200, (x, k) => { box(x - JUMP.LEN / 2 * ppm, latY([-0.7, 0.15, 0.8][Math.abs(k) % 3]) + 6, JUMP.LEN * ppm, 4, "rgba(10,12,16,.3)"); put(WX.ramp, x, latY([-0.7, 0.15, 0.8][Math.abs(k) % 3]), 1); });
-  if (M === "monster") every(85, 55, 120, (x, k) => { const L2 = Math.round(4.2 * ppm), i = ((k % 3) + 3) % 3, o = W3.car(E, 30 + i, "hatch", ["#8a929a","#7f3a34","#3f5a78"][i], L2), y = latY([-0.5, 0.25, 0.75][Math.abs(k) % 3]); if (!o) return;
-    if (S.crushed && S.crushed.has(k)){ const h = Math.round(o.h * 0.5); c.drawImage(o.cv, x - o.ax - (L2 >> 1), y - Math.round(o.ay * 0.5), o.w, h); } else c.drawImage(o.cv, x - o.ax - (L2 >> 1), y - o.ay); });
+  if (M === "monster") every(85, 55, 120, (x, k) => { const L2 = Math.round(4.2 * ppm), i = ((k % 3) + 3) % 3, o = W3.car(E, 30 + i, "hatch", ["#8a929a","#7f3a34","#3f5a78"][i], L2), lat = [-0.5, 0.25, 0.75][Math.abs(k) % 3]; if (o) PX.late.push([o.cv, x - (L2 >> 1), latY(lat), o.ax, o.ay, lat - 0.3, S.crushed && S.crushed.has(k) ? 0.5 : 1]); });      /* - 0.3: the truck climbs over the one in its own lane */
   if (M === "runway"){ const x = playerX + ((S.planeDist || 0) - dist) * ppm, o = W3.get(E, WX.plane, 4, 0); if (o && x > -o.w && x < VW + o.w) W3.put(c, o, Math.round(x), Math.round(wRoadTop - 6 - (S.planeAlt || 0) * 1.8 * wz)); }
 
   /* ---- jobs and hazards ---- */
@@ -175,16 +181,16 @@
   if (M === "drawbridge" && S.bridgeGapAt) for (const at of [S.bridgeWas, S.bridgeGapAt]){ if (!at) continue; const x = atX(at + 1.5);      /* the one you just flew stays behind you */ if (onScr(x, 420)){ put(WX.btower, x - 40, wRoadTop - 2); put(WX.btower, x + 7 * ppm + 40, wRoadTop - 2); put(WX.gap, x, wRoadTop); }
     const sx = atX(at - 45); if (onScr(sx, 80)) put(WX.work, sx, sideY); }
   if (M === "taxi" && S.taxiDist && !(window.RIDE && RIDE.scene())){ const x = atX(S.taxiDist), pk = S.taxiState === "pickup"; if (onScr(x, 60)){ const y = pk ? wRoadBot + 10 : wRoadTop - 4, b = Math.round(Math.sin(now * 4) * 3); put(WP.people, x, y, 2); for (let q = 0; q < 8; q++) box(x - 8 + q, y - 52 * wz + b + q, 16 - q * 2, 1, "#58e08a"); box(x - 3, y - 60 * wz + b, 6, 8 * wz, "#58e08a"); } }
-  if ((M === "ambulance" || M === "fire") && S.incidentDist){ const resc = M === "ambulance" && window.RESCUE && RESCUE.scene(), wk = resc ? RESCUE.wreck() : null, x = resc && !wk ? -9999 : atX(wk ? wk.d : S.incidentDist); if (onScr(x, 200)){
-    for (let i = 0; i < 5; i++) put(WP.cone, x - 90 + i * 45, latY(0.66) + 12, 0);
-    if (M === "ambulance"){ const L2 = Math.round(4.3 * ppm), o = wk ? W3.car(E, 41 + wk.i, wk.style, wk.col, L2, { damage:wk.dmg }) : W3.car(E, 41, "hatch", "#94a3b8", L2, { damage:70 }); if (o) PX.late.push([o.cv, x - (L2 >> 1), latY(0.75), o.ax, o.ay]); if (Math.floor(now * 2) % 2){ box(x - L2 * 0.48, latY(0.75) - 14, 5, 3, "#ffb52e"); box(x + L2 * 0.44, latY(0.75) - 14, 5, 3, "#ffb52e"); } if (!resc) put(WP.people, x + 90, wRoadTop - 4, 1); }
+  if ((M === "ambulance" || M === "fire") && S.incidentDist){ const resc = M === "ambulance" && window.RESCUE && RESCUE.scene(), wk = resc ? RESCUE.wreck() : null, x = resc && !wk ? -9999 : atX(wk ? wk.dist : S.incidentDist); if (onScr(x, 200)){
+    if (M === "fire") for (let i = 0; i < 5; i++) put(WP.cone, x - 90 + i * 45, wRoadTop - 2, 0);      /* on the sidewalk: the truck stands on the road */
+    else if (!resc) put(WP.people, x + 90, wRoadTop - 4, 1);      /* the wreck is drawn with the traffic, in its lane: 65. Its cones are S.things: 98t6 */
   } }      /* the burning house itself is drawn in 65, by PXFIRE.house (61o2) */
   if (M === "parking"){ const pk = PARK_AT(), x0 = atX(pk - 5), x1 = atX(pk + 5), y0 = latY(0.45) - 2, y1 = latY(1.25), ok = S.parkHold > 0 || S.parkDone, col = ok ? "#7affa8" : "#46d880";
     for (let k = -4; k < 6; k++){ const x = atX(pk + 5 + k * 10); box(x, y0, 2, y1 - y0, wT.c("#d8d8d0")); } box(atX(pk - 36), y1, 100 * ppm, 2, wT.c("#d8d8d0"));
     c.globalAlpha = 0.16 + 0.08 * Math.sin(now * 3); box(x0, y0, x1 - x0, y1 - y0, col); c.globalAlpha = 1; box(x0, y0, x1 - x0, 2, col); box(x0, y1 - 1, x1 - x0, 2, col); box(x0, y0, 2, y1 - y0, col); box(x1, y0, 2, y1 - y0, col); W3.text({ g:c, ax:0, ay:0 }, "P", (x0 + x1) / 2 - 6, y0 + 4, col, 3);
-    const L2 = Math.round(4.4 * ppm); [[-34, "sedan", "#5b6470"], [6, "hatch", "#7f3a34"], [22, "crossover", "#3f5a78"]].forEach((q, i) => { const o = W3.car(E, 50 + i, q[1], q[2], L2), x = atX(q[0] + pk + 14); if (o && onScr(x, 160)) PX.late.push([o.cv, x - (L2 >> 1), latY(-1.05), o.ax, o.ay]); }); }
+    const L2 = Math.round(4.4 * ppm); [[-34, "sedan", "#5b6470"], [6, "hatch", "#7f3a34"], [22, "crossover", "#3f5a78"]].forEach((q, i) => { const o = W3.car(E, 50 + i, q[1], q[2], L2), x = atX(q[0] + pk + 14); if (o && onScr(x, 160)) PX.late.push([o.cv, x - (L2 >> 1), latY(-1.05), o.ax, o.ay, -1.05]); }); }
   if (M === "meet"){ const st = ["jdm","muscle","supercar","coupe","hatch","pickup"], cl = ["#3f64a8","#a83a34","#c8a03c","#6a4a98","#3a8a80","#c8ccd0"], L2 = Math.round(4.5 * ppm * 0.9);
-    every(7.4, 2, 160, (x, k) => { const i = ((k % 6) + 6) % 6; if (((k % 7) + 7) % 7 === 3){ put(WP.tents, x, wRoadTop - 8, i % 4, 3); return; } const o = W3.car(E, 60 + i, st[i], cl[i], L2, { spoiler:i % 2 === 0 }); if (o) PX.late.push([o.cv, x - (L2 >> 1), wRoadTop - 4, o.ax, o.ay]); });
+    every(7.4, 2, 160, (x, k) => { const i = ((k % 6) + 6) % 6; if (((k % 7) + 7) % 7 === 3){ put(WP.tents, x, wRoadTop - 8, i % 4, 3); return; } const o = W3.car(E, 60 + i, st[i], cl[i], L2, { spoiler:i % 2 === 0 }); if (o) PX.late.push([o.cv, x - (L2 >> 1), wRoadTop - 4, o.ax, o.ay, -1.3]); });
     if (!(window.LIFE && LIFE.has("f4_film"))) every(6.1, 1, 60, (x, k) => put(WP.crowd, x, wRoadTop - 1 + Math.round(Math.sin(now * 3 + k) * (S.hype || 0) / 60), ((k % 6) + 6) % 6));
     const y = horizon * 0.62; for (let x = -((V.off % 24) + 24) % 24; x < VW; x += 12){ const m = x + V.off, sag = Math.abs(((m % 192) + 192) % 192 - 96) / 96; box(x, y + (1 - sag * sag) * 18, 12, 1, "rgba(20,24,30,.6)"); box(x + 4, y + (1 - sag * sag) * 18 + 1, 3, 3, ["#ffd98a","#ff9a8a","#9ad8e8","#b0e89a"][Math.abs(Math.round(m / 12)) % 4]); } }
 

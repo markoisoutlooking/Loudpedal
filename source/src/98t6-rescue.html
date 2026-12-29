@@ -16,16 +16,20 @@ var WRECK = [["hatch","#94a3b8"],["sedan","#7f3a34"],["pickup","#3f5a78"],["wago
 var clamp01 = function(v){ return v < 0 ? 0 : v > 1 ? 1 : v; }, ez = function(v){ v = clamp01(v); return v * v * (3 - 2 * v); }, mix = function(a, b, u){ return a + (b - a) * u; }, pick = function(a){ return a[Math.floor(Math.random() * a.length)]; };
 var SAY = {
   go:["Kit and stretcher! Go!","One hurt. Let's move!","I see them. Bring the bed!"], treat:["Can you hear me? You're safe now.","Good pulse. Keep still for me.","Breathe with me. In, and out."], cpr:["Starting compressions!","Stay with us!"], lift:["On three. One, two, three!","Ready? Lift!"],
-  drive:["Stable. Drive gently, please.","Loaded. Smooth and quick!"], brake:["Careful! We're standing back here!","Easy! The drip came loose!"], turn:["Hold on, big turn!","Gently round the corners!"], crash:["What did we hit?! Checking the patient!"], bump:["Mind the holes, please."],
+  drive:["Loaded. Go round the wreck, then gently, please.","Stable. Round the wreck, smooth and quick!"], brake:["Careful! We're standing back here!","Easy! The drip came loose!"], turn:["Hold on, big turn!","Gently round the corners!"], crash:["What did we hit?! Checking the patient!"], bump:["Mind the holes, please."],
   calm:["Heart rate is coming down.","Doing well. Keep it like this.","You're a smooth driver."], pat:["Thank you for coming so fast.","Is my car OK?","Can someone call my family?","My leg hurts a little less now."], near:["Hospital just ahead. They're waiting."],
   end:["Great work, team.","We'll take it from here.","Right on time. Thank you!"], rough:["That was a rough ride. We'll look after them."] };
+/* the stop is this far before the wreck. In its lane the driver holds the van back at HOLD, clear of the people; beside it in another lane is fine */
+var BEHIND = 14, HOLD = 11;
 var beds = document.createElement("canvas");
 function fresh(){
   var h = Math.floor(S.incidentDist * 7.3) % 9973, p = PAT[h % PAT.length], w = WRECK[(h >> 3) % WRECK.length], b = BY.slice().sort(function(a, c){ return (a.charCodeAt(2) * 7 + h) % 11 - (c.charCodeAt(2) * 7 + h) % 11 || (a < c ? -1 : 1); });
-  J = { at:S.incidentDist, p:p, w:{ d:S.incidentDist, i:h % 7, style:w[0], col:w[1], dmg:70 + h % 26 }, by:b.slice(0, 3), lie:h % 3 !== 0, cpr:h % 5 === 1, st:"wait", t:0, calm:86, v:0, dv:0, dmg:0, bpm:96, talk:0, lip:0, off:h % 9, px:S.incidentDist - 4.3 };
+  J = { at:S.incidentDist, p:p, w:{ kind:"crash", len:4.5, hazard:true, phase:h, dist:S.incidentDist + BEHIND, lat:.92, speed:0, i:h % 7, style:w[0], color:w[1], dmg:70 + h % 26 }, by:b.slice(0, 3), lie:h % 3 !== 0, cpr:h % 5 === 1, st:"wait", t:0, calm:86, v:0, dv:0, dmg:0, bpm:96, talk:0, lip:0, off:h % 9, px:S.incidentDist + BEHIND - 5.2 };
+  [[-2.9, .84], [-2.7, .62], [2.8, .62], [3, .84]].forEach(function(q){ addThing({ kind:"cone", dist:J.w.dist + q[0], lat:q[1], len:.4, w:.1 }); });      /* they lead you round the wreck */
   L.want(p[0] + "_lie", p[0] + "_hurt", "medic1_idle", "bed"); b.slice(0, 3).forEach(function(k, i){ L.want(k + "_" + ["wavein","phone","groan"][i]); }); }
 api.scene = function(){ if (S.mode !== "ambulance" || S.replayActive) return false; if (!J) fresh(); return !!(L.has("medic1_run") && J && L.ready(J.p[0] + "_lie")); };
-api.wreck = function(){ return J ? J.w && { d:J.w.d, i:J.w.i, style:J.w.style, col:J.w.col, dmg:J.w.dmg } : null; };
+api.wreck = function(){ return S.mode === "ambulance" && J && J.w || null; };
+var ph0 = physics; physics = function(dt){ var r = ph0.apply(this, arguments), w = api.wreck(); if (w && !api.carry && S.lat > w.lat - .5){ var g = w.dist - HOLD - S.distance; if (g > -.6) S.speed = Math.min(S.speed, Math.sqrt(16 * Math.max(0, g))); } return r; };
 function speak(who, txt, tone, secs){ say.innerHTML = ""; var b = document.createElement("b"); b.textContent = who; say.appendChild(b); say.appendChild(document.createTextNode(txt)); say.className = "on" + (tone ? " " + tone : ""); J.talk = secs || 3; J.lip = Math.min(2.2, .5 + txt.length * .045); J.who = who; J.quiet = 0; }
 function thump(){ burst({ type:"lowpass", freq:360, freqEnd:80, gain:.36, dur:.16 }); burst({ type:"bandpass", freq:1500, gain:.07, dur:.05, delay:.01 }); }
 function rattle(){ burst({ type:"bandpass", freq:2400 + Math.random() * 900, q:5, gain:.045, dur:.05 }); }
@@ -42,7 +46,7 @@ api.reset = function(){ done(); J = null; gone = null; api.carry = false; api.ap
 /* where the pieces are */
 function tail(v){ return { x:H.tailX, y:H.wy + v.ppm * .06 }; }
 function patY(v){ return v.yOf(J.px, 0) + v.bot + v.ppm * .22; }
-function runT(v, to){ return Math.max(.9, Math.min(2.7, Math.abs(to - H.tailX) / v.ppm / 4.4)); }
+function runT(v, to){ return Math.max(.9, Math.min(3.8, Math.abs(to - H.tailX) / v.ppm / 4.4)); }
 function tick(v){
   var f = api.busy ? api.fast : 1, dt = L.dt * f; J.t += dt; if (J.talk > 0 && (J.talk -= L.dt) <= 0) say.className = ""; if (J.lip > 0) J.lip -= L.dt;
   if (api.busy){ L.hold = performance.now() + 260; if ((S.throttle || 0) > .5) api.fast = 2.6; if (!H || S.wreck){ finish(); return; }
@@ -112,13 +116,13 @@ L.on(function(layer, c, v, hero){
   if (layer === "back"){ if (!J) fresh(); if (gone && (gone.t += L.dt) > 7) gone = null; if (!api.scene()) return; tick(v); if (!J) return;
     if (api.carry) drawHospital(c, v, S.incidentDist); if (gone && Math.abs(v.onX(gone.d)) < v.VW * 2) drawHospital(c, v, gone.d);
     if (api.carry && J.st === "out" && H) handover(c, v, false);
-    if (J.w && !api.carry){ var x = v.onX(J.w.d); if (x > -200 && x < v.VW + 200){ var g = v.yOf(J.w.d, 0) - v.top - 2; if (L.has("cop_idle")) L.draw(c, "cop_idle", L.at("cop_idle", L.t), x + 3.2 * v.ppm, g, v.ppm, { night:v.night }); L.draw(c, J.by[2] + "_groan", L.at(J.by[2] + "_groan", L.t), x + 1.2 * v.ppm, g + 1, v.ppm, { night:v.night }); } } return; }
+    if (J.w && !api.carry){ var x = v.onX(J.w.dist); if (x > -200 && x < v.VW + 200){ var g = v.yOf(J.w.dist, 0) - v.top - 2; if (L.has("cop_idle")) L.draw(c, "cop_idle", L.at("cop_idle", L.t), x + 3.2 * v.ppm, g, v.ppm, { night:v.night }); L.draw(c, J.by[2] + "_groan", L.at(J.by[2] + "_groan", L.t), x + 1.2 * v.ppm, g + 1, v.ppm, { night:v.night }); } } return; }
   if (layer === "car"){ H = hero; if (!J || !hero) return; return; }
   if (!J || !api.scene()) return; var o = { night:v.night }, t = J.t, st = J.st, y;
   /* everybody at the crash */
-  if (J.w){ x = v.onX(J.w.d); if (x < -260) { if (api.carry) J.w = null; }
-    else if (x < v.VW + 240){ y = patY(v); var P = v.onX(J.px), kb = J.by, busy = st !== "wait"; if (S.uiPaused !== true && Math.random() < L.dt * 9) PX.parts.push({ x:x + 1.5 * v.ppm, y:v.yOf(J.w.d, .75) - 1.0 * v.ppm, vx:-3, vy:-20, life:1.3, max:1.3, col:"rgba(210,214,220,", size:3 });
-      var k0 = kb[0] + (busy ? (api.carry ? "_clap" : "_groan") : "_wavein"); L.draw(c, k0, L.at(k0, L.t), P - 2.2 * v.ppm, y - v.ppm * .30, v.ppm, o); var k1 = kb[1] + (api.carry ? "_clap" : "_phone"); L.draw(c, k1, L.at(k1, L.t + 1), P + 1.9 * v.ppm, y - v.ppm * .22, v.ppm, o);
+  if (J.w){ x = v.onX(J.w.dist); if (x < -260) { if (api.carry) J.w = null; }
+    else if (x < v.VW + 240){ y = patY(v); var P = v.onX(J.px), kb = J.by, busy = st !== "wait"; if (S.uiPaused !== true && Math.random() < L.dt * 9) PX.parts.push({ x:x + 1.5 * v.ppm, y:v.yOf(J.w.dist, .75) - 1.0 * v.ppm, vx:-3, vy:-20, life:1.3, max:1.3, col:"rgba(210,214,220,", size:3 });
+      var k0 = kb[0] + (busy ? (api.carry ? "_clap" : "_groan") : "_wavein"); L.draw(c, k0, L.at(k0, L.t), P - 2.2 * v.ppm, y - v.ppm * .30, v.ppm, o); var k1 = kb[1] + (api.carry ? "_clap" : "_phone"); L.draw(c, k1, L.at(k1, L.t + 1), P + 1.6 * v.ppm, y - v.ppm * .22, v.ppm, o);
       if (st === "wait" || st === "go" || st === "treat" || (st === "lift" && t < .35)){
         if (st === "treat" || (st === "go" && t > J.len)){ var q1 = J.cpr && J.lie ? "medic1_cpr" : "medic1_kneel"; bed(c, v, P + .15 * v.ppm, y - v.ppm * .52, 0, "", undefined); L.draw(c, "medic2_kneel", L.at("medic2_kneel", t + .4), P - (J.lie ? .62 : -.75) * v.ppm, y - v.ppm * .16, v.ppm, o); L.draw(c, q1, L.at(q1, t), P + (J.lie ? .38 : -.62) * v.ppm, y - v.ppm * .16, v.ppm, o); }
         var pk = J.p[0] + (J.lie ? "_lie" : "_hurt"); if (st !== "lift") L.draw(c, pk, L.at(pk, L.t), P, y, v.ppm, { night:v.night, noShade:J.lie }); } } }

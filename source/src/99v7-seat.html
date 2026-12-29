@@ -1,0 +1,77 @@
+<style>
+/* ---- the car around you in the driver's seat view. The road ahead: 61u ---- */
+#seatX{ position:absolute; z-index:12; display:none; pointer-events:none; will-change:transform; transform-origin:43% 60%; }
+body.seat-on:not(.ui-home) #seatX{ display:block; }
+#seatX>*{ position:absolute; } #seatCab{ left:0; top:0; width:100%; height:100%; }
+#seatWheel{ will-change:transform; z-index:5; } #seatCab{ z-index:3; } #seatMir2{ display:none; } #seatScr{ z-index:4; image-rendering:pixelated; display:none; } #seatX.scr #seatScr{ display:block; }
+/* on a motorcycle: bars behind the dials, a mirror on each side */
+#seatX.bike #seatWheel{ z-index:1; } #seatX.bike #seatMir,#seatX.bike #seatMir2{ display:block; z-index:2; } #seatX.round #seatMir,#seatX.round #seatMir2{ border-radius:50%; }
+body.seat-on #seatX #rlDash,body.seat-on #seatX #rlWarn{ position:absolute !important; left:var(--dl) !important; top:var(--dt) !important; width:var(--dw) !important; height:var(--dh) !important; bottom:auto !important; transform:none !important; z-index:4; }
+/* messages stand left of the mirror, so it stays free */
+body.seat-on{ --rl-h:0px; } body.seat-on:not(.ui-home) #warnX{ left:27% !important; top:calc(6px + var(--st)) !important; } body.seat-on .stage .stage-msg{ left:27% !important; top:calc(6px + var(--st)) !important; max-width:min(300px,40vw) !important; } body.seat-on:has(#warnX.on) .stage .stage-msg{ visibility:hidden; } body.seat-on .stage .objective{ top:calc(6px + var(--st)) !important; }
+</style>
+<script>
+(function(){
+"use strict";
+/* sizes in parts of the cabin picture, 960 x 440 units. Its zero is 21 left and 110 above that of 61u */
+var W = 960, H = 440, OX = 21, OY = 110, WX = 366, WY = 482, WR = 212, bc = document.body.classList, box = document.createElement("div"), mk = function(id, w, h){ var c = document.createElement("canvas"); c.id = id; c.width = w; c.height = h; box.appendChild(c); return c; };
+box.id = "seatX"; box.setAttribute("aria-hidden", "true");
+var mir = mk("seatMir", 240, 48), mir2 = mk("seatMir2", 240, 48), cab = mk("seatCab", 1440, 660), scr = mk("seatScr", 132, 64), wheel = mk("seatWheel", 1000, 1000), road = document.getElementById("roadCanvas"); road.parentElement.appendChild(box);
+/* which cabin, wheel and hands a car has */
+var WHEELS = { 0:0, 1:1, 2:2, 3:3, 4:4, 5:7, 6:2, 7:2, 8:1, 9:4, 10:2, 11:7, 12:1, 15:6, 16:5, 17:7, 18:0, 19:0, 20:2, 21:4, 23:2 }, GRIP = 57, HAND = 164;
+/* what a car is made of comes from CARKIND (31c), like in the dash: simple ones hard plastic, leather and carbon only in sports cars, wood and chrome in luxury ones */
+function kind(){ var b = BODIES[S.bodyIdx] || {}, s = b.style || "", c, y; if (onBike()) return /^(cruiser|bagger|chopper|bobber)$/.test(s) ? 14 : /^(fighter|adventure|supermoto)$/.test(s) ? 22 : 13;
+  c = CARKIND.of(s); y = c.year; var own = { police:11, buggy:19, monster:21, hatch_cabrio:18, roadster:12, gt_cabrio:12, muscle_drop:20, supercar_aperta:20, vintage:1, muscle_long:1, muscle:8, driftpickup:8, truck:9, van:9, van2:9, bus:9, foodtruck:9 }[s]; if (own) return own;
+  if (/^ev|volt|elettra/.test(s)) return c.kind === "sport" ? 16 : 5; if (c.race) return 10;
+  return c.kind === "simple" ? (y < 2008 ? 0 : 17) : c.kind === "work" ? 4 : c.kind === "luxury" ? (y < 1975 ? 15 : 3) : /^(supercar|vanta|hyperion)/.test(s) ? 7 : s === "drift" ? 23 : /^jdm/.test(s) ? 6 : 2; }
+var im = {}; function pic(set, n){ var P = window[set], q = im[n]; if (!P || !P[n]) return null; if (!q){ q = im[n] = new Image(); q.src = P[n]; } return q.complete && q.naturalWidth ? q : null; }
+/* bare hands, unless your driver wears gloves. Racing gloves with the race suit in a car made for it, work gloves in the big trucks */
+function parts(){ var k = kind(), D = window.DRIVER, c = CARKIND.of((BODIES[S.bodyIdx] || {}).style), bike = !!onBike(), h = D && D.now() === "race" && c.kind === "sport" ? 2 : D && D.me.gloves ? 1 : k === 9 && /^(truck|van2)$/.test(BODIES[S.bodyIdx].style) ? 3 : 0; return { k:k, bike:bike, cab:pic("SEAT_PICS", "cab" + k), mask:pic("SEAT_PICS", "cab" + k + "_m"), hand:pic("SEAT_PICS", "hand" + h), h:h, wheel:pic("SEAT_PICS", bike ? "bars" + k : "wheel" + WHEELS[k]), wm:bike && pic("SEAT_PICS", "bars" + k + "_m") }; }
+DSEAT.lean = 0; var keep = 9, was = "", seen = null;
+DSEAT.ready = function(){ var q = parts(); if (keep++ > 300 || !seen){ keep = 0; if (window.LPK && LPK.need) LPK.need("view:seat"); } if (!q.cab || !q.mask || !q.hand || !q.wheel || q.bike && !q.wm) return !!seen; seen = q; return true; };
+/* the dials of the game sit in the hollow behind the wheel, so they move in here and out again */
+DSEAT.dress = function(on){ ["rlDash", "rlWarn"].forEach(function(n){ var e = document.getElementById(n); if (e) on ? box.insertBefore(e, wheel) : document.body.appendChild(e); }); was = ""; };
+DSEAT.place = function(f){ var k = f.k; box.style.width = W * k + "px"; box.style.height = H * k + "px"; box.style.left = f.x - OX * k + "px"; box.style.top = f.y - OY * k + "px"; };
+var pct = function(e, x, y, w, h){ e.style.left = x / W * 100 + "%"; e.style.top = y / H * 100 + "%"; e.style.width = w / W * 100 + "%"; e.style.height = h / H * 100 + "%"; };
+/* the hands take after your driver (96h7b): their skin, their gloves and the sleeve of what they wear. The pictures are painted in one color each */
+var SKIN = { pale:"#f0c3a2", rose:"#e6aa84", tan:"#d4925f", olive:"#c08a58", brown:"#9a6238", deep:"#744628", dark:"#54321f" };
+function dressed(im, h, me){ var c = document.createElement("canvas"), g = c.getContext("2d"), a, d, i, l, t = pxRGB(SKIN[me.skin] || SKIN.tan), k = [t[0] / 240, t[1] / 184, t[2] / 138], up = function(q){ return pxRGB(q).map(function(v){ return 14 + v * .94; }); }, top = up(me.c1 || "#24272e"), gl = up(me.gloves || "#24272e"), put = function(q, f){ d[i] = q[0] * f; d[i + 1] = q[1] * f; d[i + 2] = q[2] * f; };
+  c.width = c.height = im.naturalWidth; g.drawImage(im, 0, 0); a = g.getImageData(0, 0, c.width, c.height); d = a.data;
+  for (i = 0; i < d.length; i += 4){ l = (d[i] + d[i + 1] + d[i + 2]) / 3; if (h) l < 122 ? put(gl, l / 83) : put(top, l / 176); else if (d[i] > d[i + 2] * 1.12 + 6){ d[i] *= k[0]; d[i + 1] *= k[1]; d[i + 2] *= k[2]; } else if (d[i + 2] > d[i] + 26) put(top, l / 126); }
+  g.putImageData(a, 0, 0); return c; }
+function paint(q, E){
+  var A = (window.SEAT_AT || {})["cab" + q.k] || {}, m0 = A.m0 || [.4643, .2986], m1 = A.m1 || [.6511, .3806], g = cab.getContext("2d"), dark = E.night ? .62 : S.mode === "tunnel" ? .42 : Math.min(.30, Math.round(WEA.gloom * 4) * .05), w = cab.width, h = cab.height, at = function(e, a, b){ pct(e, a[0] * W, a[1] * H, (b[0] - a[0]) * W, (b[1] - a[1]) * H); };
+  box.classList.toggle("bike", q.bike); box.classList.toggle("scr", !!A.s0 && !/^(1|8|12|15)$/.test(q.k)); if (A.s0){ var sw = (A.s1[0] - A.s0[0]) * W, sh = (A.s1[1] - A.s0[1]) * H; scr.height = Math.round(132 * sh / sw); pct(scr, A.s0[0] * W + sw * .05, A.s0[1] * H + sh * .07, sw * .9, sh * .86); } box.classList.toggle("round", q.k === 14); [["dl", q.bike ? 30.7 : 24.3], ["dt", q.bike ? 72.2 : 74], ["dw", q.bike ? 25.2 : 27.7], ["dh", q.bike ? 16.4 : 18.05]].forEach(function(v){ box.style.setProperty("--" + v[0], v[1] + "%"); });
+  if (q.bike) bars(q, dark, at); else { pct(wheel, WX - 350, WY - 350, 700, 700); wheel.style.transformOrigin = "50% 50%"; mir.height = 48; at(mir, m0, m1); }
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0, 0, w, h); g.drawImage(CHECK_TINT(q.cab, q.mask, S.look.paint), 0, 0, w, h);
+  if (dark){ g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(5,8,20," + dark + ")"; g.fillRect(0, 0, w, h); if (dark > .3){ var r = g.createRadialGradient(w * .38, h * .80, 10, w * .38, h * .80, w * .30); r.addColorStop(0, "rgba(255,170,90,.20)"); r.addColorStop(1, "rgba(255,170,90,0)"); g.fillStyle = r; g.fillRect(0, 0, w, h); } }
+  if (E.cond === "sunset"){ g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(255,130,60,.13)"; g.fillRect(0, 0, w, h); }
+  if (q.bike) return;
+  g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000"; g.fillRect(m0[0] * w, m0[1] * h, (m1[0] - m0[0]) * w, (m1[1] - m0[1]) * h);      /* the mirror's glass: its picture shows through from behind */
+  /* the wheel with both hands, drawn once and then only turned */
+  if (wheel.height !== 1000) wheel.width = wheel.height = 1000; g = wheel.getContext("2d"); var u = wheel.width / 700, z = WR / .186 * .24; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, wheel.width, wheel.height); g.setTransform(u, 0, 0, u, wheel.width / 2, wheel.height / 2); g.imageSmoothingEnabled = true; var hand = q.h > 1 || !window.DRIVER ? q.hand : dressed(q.hand, q.h, DRIVER.me); g.drawImage(q.wheel, -z, -z, z * 2, z * 2);
+  for (var d = -1; d < 2; d += 2){ var a = GRIP * Math.PI / 180, s = HAND; g.save(); g.scale(-d, 1); g.translate(-Math.sin(a) * WR, -Math.cos(a) * WR); g.rotate(.32); g.drawImage(hand, -.6923 * s, -.3846 * s, s, s); g.restore(); }
+  if (dark){ g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(5,8,20," + dark * .86 + ")"; g.fillRect(-350, -350, 700, 700); }
+}
+/* handlebars and gloves lie over the same picture as the dials, and turn round the steering head */
+function bars(q, dark, at){ var A = SEAT_AT["bars" + q.k], g; pct(wheel, 0, 0, W, H); wheel.style.transformOrigin = "43.3% 88%"; wheel.width = 1440; wheel.height = 660; g = wheel.getContext("2d"); g.drawImage(CHECK_TINT(q.wheel, q.wm, S.look.paint), 0, 0); if (dark){ g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(5,8,20," + dark + ")"; g.fillRect(0, 0, 1440, 660); }
+  mir.height = mir2.height = Math.round(240 * (A.a1[1] - A.a0[1]) * H / ((A.a1[0] - A.a0[0]) * W)); at(mir, A.a0, A.a1); at(mir2, A.b0, A.b1); }
+/* the screen in the dash: the streets around you, as you pass them, and the clock */
+function screen(){ var g = scr.getContext("2d"), w = scr.width, h = scr.height, on = S.engineOn || (S.keyPos || 0) > 0, d = S.distance || 0, X = w * .42, i, y, bend = function(y){ return Math.sin((d * .4 + (h - y)) * .021) * 7; }; g.fillStyle = on ? "#17222c" : "#0b0d10"; g.fillRect(0, 0, w, h); if (!on) return;
+  g.fillStyle = "#22343a"; for (i = Math.floor(d / 90) - 1; i < d / 90 + 4; i++){ y = h * .72 - (i * 90 - d) * .4; g.fillRect(PWS.H(i, 5) * w * .3, y - 16, 14 + PWS.H(i, 6) * 18, 10); g.fillRect(w * .6 + PWS.H(i, 7) * 20, y - 10, 12 + PWS.H(i, 8) * 16, 12); g.fillStyle = "#41525e"; g.fillRect(0, y, w, 2); g.fillStyle = "#22343a"; }
+  for (y = 0; y < h; y += 2){ g.fillStyle = "#6d7f8c"; g.fillRect(X + bend(y) - 4, y, 9, 2); g.fillStyle = y < h * .72 ? "#4fa3ff" : "#6d7f8c"; g.fillRect(X + bend(y) - 1, y, 3, 2); }
+  y = h * .72; g.fillStyle = "#fff"; g.beginPath(); g.moveTo(X + bend(y) + .5, y - 7); g.lineTo(X + bend(y) + 6, y + 5); g.lineTo(X + bend(y) + .5, y + 2); g.lineTo(X + bend(y) - 5, y + 5); g.fill();
+  var t = new Date(); g.fillStyle = "rgba(10,14,18,.78)"; g.fillRect(w - 42, 0, 42, 15); g.fillStyle = "#eef2f4"; g.font = "700 13px 'Barlow Game',sans-serif"; g.textAlign = "right"; g.textBaseline = "middle"; g.fillText((t.getHours() % 12 || 12) + ":" + ("0" + t.getMinutes()).slice(-2), w - 4, 8.5); }
+var st = 0, turn = 0, roll = 0, mt = 0, tf = "";
+/* every frame, after the road (61u, called in 64) */
+DSEAT.cabin = function(dt, now, E){
+  var q = seen, k = [q.k, q.h, S.look.paint, E.night, E.cond, Math.round(WEA.gloom * 4), S.mode, WHEELS[q.k], window.DRIVER && [DRIVER.me.skin, DRIVER.me.c1, DRIVER.me.gloves]].join(); if (k !== was){ was = k; paint(q, E); }
+  var want = clamp(S.steer || 0, -1, 1) * (1 - .45 * clamp(Math.abs(S.speed) / 60, 0, 1)) * (q.bike ? 5 : 92) + (S.yaw || 0) * -40; turn += (want - turn) * Math.min(1, dt * 12); roll += (clamp((S.latVel || 0) * Math.abs(S.speed) * .012, -1, 1) - roll) * Math.min(1, dt * 5);
+  wheel.style.transform = "rotate(" + turn.toFixed(2) + "deg)"; var b = DSEAT.fit().k, t = "translate(" + (RUSH.st.x * .5).toFixed(2) + "px," + (RUSH.st.y * .7 * b).toFixed(2) + "px) rotate(" + (roll * .7).toFixed(3) + "deg)"; if (t !== tf) box.style.transform = tf = t;
+  /* a motorcycle leans into the bend, and the rider sees the world tip the other way */
+  var v = Math.abs(S.speed || 0), lean = q.bike ? clamp((S.steer || 0) * Math.min(1, v / 14) * .13 + bendAt(S.distance || 0) * .10 * Math.min(1, v / 14), -.17, .17) : 0; DSEAT.lean += (lean - DSEAT.lean) * Math.min(1, dt * 4);
+  if ((st -= dt) < 0 && box.classList.contains("scr")){ st = .2; screen(); }
+  if ((mt -= dt) < 0){ mt = .08; AROUND.rear(mir); if (q.bike) mir2.getContext("2d").drawImage(mir, 0, 0); }
+};
+})();
+</script>

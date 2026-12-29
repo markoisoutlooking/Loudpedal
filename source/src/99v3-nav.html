@@ -36,12 +36,14 @@ var icon = function(p){ return p.gas ? eng().electric ? "ev" : "gas" : PIC[p.id]
 var far = function(m){ return roadFar(m); };
 /* ---------- the jobs and races that have a place to get to ---------- */
 var trip = function(){ return window.LP_ROADS && LP_ROADS.on; };
+/* as long as you can still do the job from where you stand, you have not passed it */
+var here = function(g, w){ return g < 0 && g > -w ? 0 : g; };
 function job(){
   var d = S.distance, m = S.mode, g; if (trip()) return null;
-  if (m === "taxi" && isFinite(S.taxiDist)) return { id:"job" + S.taxiState, icon:S.taxiState === "pickup" ? "taxiup" : "taxidrop", name:S.taxiState === "pickup" ? "Passenger" : "Drop off here", gap:S.taxiDist - d, kind:"job", side:1 };
+  if (m === "taxi" && isFinite(S.taxiDist)) return { id:"job" + S.taxiState, icon:S.taxiState === "pickup" ? "taxiup" : "taxidrop", name:S.taxiState === "pickup" ? "Passenger" : "Drop off here", gap:here(S.taxiDist - d, 16), kind:"job", side:2 };
   if (m === "delivery") return S.deliveryLeft > 0 ? { id:"job", icon:"parcel", name:"Deliver here", gap:S.deliveryLeft, kind:"job", side:1 } : null;
-  if (m === "ambulance") return { id:"job" + !!(window.RESCUE && RESCUE.carry), icon:window.RESCUE && RESCUE.carry ? "hosp" : "medic", name:window.RESCUE && RESCUE.carry ? "Hospital" : "Accident", gap:S.incidentDist - d, kind:"alarm", side:1 };
-  if (m === "fire") return { id:"job", icon:"hose", name:"House on fire", gap:S.incidentDist - d, kind:"alarm", side:1 };
+  if (m === "ambulance") return { id:"job" + !!(window.RESCUE && RESCUE.carry), icon:window.RESCUE && RESCUE.carry ? "hosp" : "medic", name:window.RESCUE && RESCUE.carry ? "Hospital" : "Accident", gap:here(S.incidentDist - d, 22), kind:"alarm", side:window.RESCUE && RESCUE.carry ? 1 : 2 };
+  if (m === "fire") return { id:"job", icon:"hose", name:"House on fire", gap:here(S.incidentDist - d, 22), kind:"alarm", side:1 };
   if (m === "drawbridge" && S.bridgeGapAt > d) return { id:"br", icon:"bridge", name:"Drawbridge", gap:S.bridgeGapAt - d, kind:"service" };
   if (m === "airace" || m === "championship") return { id:"fin", icon:"flags", name:"Finish", gap:Math.max(0, (S.raceFinish || 1200) - d), kind:"dest" };
   if (m === "touge" && S.opponents && S.opponents[0]){ g = S.opponents[0].dist - d; return { id:"riv", icon:"helmet", name:g < 0 ? "Rival behind you" : "Rival", gap:g, kind:"job" }; }
@@ -103,9 +105,9 @@ function face(q, a, dy, sc){
   c.fillStyle = "#0a0d12"; rr(0, 0, W, h, 5); c.fill(); c.fillStyle = col[0]; rr(1, 1, W - 2, h - 2, 4.5); c.fill(); c.fillStyle = col[1]; c.fillRect(5, 1.6, W - 10, 1); c.strokeStyle = dark ? "rgba(20,18,8,.55)" : "rgba(255,255,255,.80)"; c.lineWidth = 1; rr(3, 3, W - 6, h - 6, 3); c.stroke();
   pic(q.icon, 6, 3.5, 32, a); c.globalAlpha = a; var x = 44, sw = 0, right = W - 34;
   if (sc){ c.font = "italic 800 13.5px " + F1; sw = c.measureText(sc).width; }
-  c.textBaseline = "alphabetic"; c.fillStyle = ink; c.textAlign = "left"; var t = going ? "Pulling in" : q.side && q.gap < -5 ? "Just passed" : near ? "Now, left" : q.gap < 0 ? far(-q.gap) : far(q.gap); if (near && (S.time * 3 | 0) % 2) c.globalAlpha = a * .45; c.font = "italic 800 20px " + F1; c.fillText(t, x, 20); var tw = c.measureText(t).width; c.globalAlpha = a;
+  c.textBaseline = "alphabetic"; c.fillStyle = ink; c.textAlign = "left"; var t = going ? "Pulling in" : q.side && q.gap < -5 ? "Just passed" : near ? q.side === 2 ? "Now, right" : "Now, left" : q.gap < 0 ? far(-q.gap) : far(q.gap); if (near && (S.time * 3 | 0) % 2) c.globalAlpha = a * .45; c.font = "italic 800 20px " + F1; c.fillText(t, x, 20); var tw = c.measureText(t).width; c.globalAlpha = a;
   if (sc && x + tw + 8 + sw < right){ c.font = "italic 800 13.5px " + F1; c.textAlign = "right"; c.fillStyle = dark ? "#4a3d00" : "#ffe27a"; c.fillText(sc, right - 2, 19); c.textAlign = "left"; }
-  c.fillStyle = ink; fit(q.name + (q.side && q.gap > 0 && !near && !going ? ", on the left" : ""), right - x - 2, 13.5, function(s){ return "700 " + s + "px " + F2; }); c.fillText(q.name + (q.side && q.gap > 0 && !near && !going ? ", on the left" : ""), x, 33.5);
+  c.fillStyle = ink; fit(q.name + (q.side && q.gap > 0 && !near && !going ? q.side === 2 ? ", on the right" : ", on the left" : ""), right - x - 2, 13.5, function(s){ return "700 " + s + "px " + F2; }); c.fillText(q.name + (q.side && q.gap > 0 && !near && !going ? q.side === 2 ? ", on the right" : ", on the left" : ""), x, 33.5);
   c.restore();
 }
 /* the little folded map: this can be tapped */
