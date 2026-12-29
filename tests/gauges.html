@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Gauges by the car's year</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.GAUGES && !!window.LAMPS && !!window.__realism"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = run(`(() => {
+      /*TEST*/
+      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }, seen = {};
+      const st = (b, o) => Object.assign({ style:b.style, like:b.like, electric:false, mph:true, vMax:140, revMax:8, red:7, gears:5, speed:0, rev:0, gear:"N", word:"", aid:"", mode:"", kw:"", fuel:.6, heat:[.5, .5], boost:null, oil:.6, charge:.4, volt:14, key:true, run:true, crank:false, cut:false, rough:.2, damage:0, cold:false, lit:false, sweeps:false, km:100, lamps:{}, left:0, right:0 }, o);
+      const play = (G, s, sec) => { for (let t = 0; t < sec; t += .05) G.draw(s, .05); return G.m; };
+      for (const b of BODIES){
+        const n = b.name; ok(GAUGES.CAR[b.style] || GAUGES.CAR[b.like], n + " has no gauges of its own");
+        const G = GAUGES.make(); let m = play(G, st(b, { speed:70, rev:3.5, gear:"3" }), 3); seen[G.kind] = 1;
+        ok(Math.abs(m.v - 70 / G.scale.v.max) < .03, n + ": the speed needle stands at " + (m.v * G.scale.v.max).toFixed(0) + " at 70");
+        m = play(G, st(b, { key:false, run:false }), 3); ok(m.r < .01 && m.v < .01, n + ": the needles do not come to rest with the key off");
+        for (const o of [{ damage:95, lit:true, speed:50, rev:3 }, { volt:8, crank:true, run:false }, { electric:true, rev:50, gear:"D", kw:"80 kW" }, { word:"READY" }, { cold:true, lit:true, left:1, right:1 }]){ m = play(G, st(b, o), 1); ok(isFinite(m.v) && isFinite(m.r) && isFinite(m.f), n + ": a gauge lost its value"); }
+      }
+      ok(Object.keys(seen).length >= 15, "Only " + Object.keys(seen).length + " kinds of gauges");
+      return bad;
+      /*END*/
+    })()`);
+    show(bad.length ? "FAIL\n" + bad.join("\n") : "PASS: every vehicle has gauges that follow it");
+  } catch (error) { show("FAIL\n" + error.message); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.__raf = []; window.requestAnimationFrame = f => window.__raf.push(f);';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>

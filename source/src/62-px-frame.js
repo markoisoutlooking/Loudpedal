@@ -58,7 +58,7 @@ function drawPixelRoad(){
   const straight = fine === fitScale;
   if (!PX.hi) PX.hi = document.createElement("canvas");
   if (!straight && (PX.hi.width !== VW * fine || PX.hi.height !== VH * fine)){ PX.hi.width = VW * fine; PX.hi.height = VH * fine; }
-  PX.late = [];
+  PX.late = [];      /* cars that stand still: [picture, x, y, its foot x, y, lat, height]. 65 draws them with the traffic, so the nearer lane is in front */
   let c = PX.cv.getContext("2d");
   c.imageSmoothingEnabled = false;
   const now = performance.now() / 1000;

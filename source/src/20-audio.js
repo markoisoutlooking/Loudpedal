@@ -539,7 +539,7 @@ function updateOscVoice(E, c, use){
 }
 
 const CAM_MIX = { /* exhaust, intake, wind, brightness */
-  chase:[1.0,0.85,0.9,1.05], chasefar:[0.78,0.7,0.85,0.92], cockpit:[0.50,1.55,0.35,0.48],
+  chase:[1.0,0.85,0.9,1.05], chasefar:[0.78,0.7,0.85,0.92], cockpit:[0.50,1.55,0.35,0.48], seat:[0.52,1.50,0.38,0.50],
   hood:[0.66,1.95,1.05,0.95], roof:[0.74,0.72,1.25,0.85], bumper:[0.78,0.9,1.5,0.98], _:[1,1,1,1] };
 const HEAR_LEN = 4.6;
 function updateAudioCore(){
@@ -664,7 +664,7 @@ function updateAudioCore(){
   if (gAbs > 0) setP(A.gearOsc.frequency, clamp(spd/WHEEL_R/(2*Math.PI)*Math.abs(effRatio(gearNow))*teeth, 60, 2600), 0.03);
   setP(A.gearGain.gain, gAbs > 0 && spd > 0.8 && !shifting && !E.electric && quietAmb
     ? softCap(clamp(spd/5, 0, 1)*(0.0035 + load*0.010 + engBrake*0.008)*(gearNow < 0 ? 5.5 : gAbs === 1 ? 2.0 : 0.8)
-      *(straightCut ? 2.4 : 1)*(S.camera === "cockpit" ? 1.7 : 1), 0.050) : 0, 0.05);
+      *(straightCut ? 2.4 : 1)*(/cockpit|seat/.test(S.camera) ? 1.7 : 1), 0.050) : 0, 0.05);
   setP(A.clatterFilter.frequency, 1250 + rpm*0.28, 0.08);
   setP(A.clatterGain.gain, live && E.diesel ? 0.045*(0.6 + load)*clamp(1.25 - rpmNorm, 0.25, 1)*camExh : 0, 0.07);
   setP(A.intakeFilter.frequency, clamp(SAMPLE_VOICES[E.id].inHz*1.5 + rpm*0.16 + (S.vtecOn ? 350 : 0), 300, 3200), 0.06);
@@ -718,7 +718,7 @@ function updateAmbience(E, body, sm, dtA, now, amb, camWind){
   setP(A.rainGain.gain, amb*0.16*Math.pow(WEA.rain, 1.1), 0.4);
   if (WEA.rain > .02){       /* single drops hitting the car, faster with speed */
     if (!A.drops) A.drops = bankLoop("raindrops", A.ambBus);
-    if (A.drops){ setP(A.drops.g.gain, amb*0.62*(window.WEA_SND && WEA_SND.full ? .3 : 1)*Math.pow(WEA.rain, .9)*(S.camera === "cockpit" ? 1.5 : 1), 0.3); setP(A.drops.s.playbackRate, 1 + clamp(kmh/200, 0, 0.6), 0.3); }
+    if (A.drops){ setP(A.drops.g.gain, amb*0.62*(window.WEA_SND && WEA_SND.full ? .3 : 1)*Math.pow(WEA.rain, .9)*(/cockpit|seat/.test(S.camera) ? 1.5 : 1), 0.3); setP(A.drops.s.playbackRate, 1 + clamp(kmh/200, 0, 0.6), 0.3); }
   } else if (A.drops){ bankStop(A.drops, 0.5); A.drops = null; }
   if (amb){
     if (S.offroad && spd > 5 && Math.random() < dtA*3.2){ thump(84 + Math.random()*40, 0.07 + Math.random()*0.05, 0.11); haptic("bump", Math.random()); }
@@ -875,7 +875,7 @@ function audioGrind(){
 function audioBOV(strength){
   if (!AC || !A) return;
   /* pressure dump: a breathy sweep, then two or three flutters as it closes */
-  const k = clamp(strength, 0.3, 1.1)*clamp(SND.turbo, 0, 1.6)*(S.camera === "cockpit" ? 0.7 : 1);
+  const k = clamp(strength, 0.3, 1.1)*clamp(SND.turbo, 0, 1.6)*(/cockpit|seat/.test(S.camera) ? 0.7 : 1);
   /* a big turbo pushes back through its own wheel and flutters; a small one just sneezes */
   const E = eng(), big = S.turboSize === 2 || (E.turbo && (E.turbo.kit ? S.engFit.kit === 2 : E.turbo.maxBoost > 1.4));
   if (sfx(big && Math.random() < 0.75 ? "flutter" : Math.random() < 0.5 ? "bov1" : "bov2", { gain:k, rate:(big ? 0.9 : 1.05) + Math.random()*0.12 })) return;

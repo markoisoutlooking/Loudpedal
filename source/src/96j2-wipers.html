@@ -43,7 +43,7 @@ function pic(kind, r, v, dark){
 }
 function land(x, y, r, kind, hit){ if (drops.length > 420) drops.shift(); drops.push({ x:x, y:y, r:r, kind:kind, v:R() * 4 | 0, vy:0, t:0, life:kind === "mud" ? 7 + R() * 6 : (r < 3 ? 1.8 : 4) + R() * (r < 3 ? 3.4 : 5), fresh:0 }); if (hit && hits.length < 40) hits.push([x, y, r, 0, kind]); }
 /* the part of the screen where the car is stays clearer, so it is always easy to see */
-function atCar(x, y){ return x > W * .24 && x < W * .47 && y > py * .60; }
+function atCar(x, y){ return !DSEAT.on() && x > W * .24 && x < W * .47 && y > py * .60; }
 function splash(n, kind){
   if (!W || bc.contains("ui-home") || S.mode === "dyno") return; kind = kind || "water";
   for (var i = 0; i < n; i++){ var x = R() * W, y = py * (.25 + .72 * Math.sqrt(R())), r = kind === "mud" ? 2 + R() * R() * 8 : 2 + R() * R() * 7; if (atCar(x, y)){ if (R() < .8) continue; r = 2; }
@@ -53,23 +53,23 @@ function splash(n, kind){
 
 function frame(now){
   requestAnimationFrame(frame); var dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (bc.contains("ui-home") || S.uiPaused) return;
-  var dash = window.DASH && DASH.on() && !bc.contains("cd-clear") || bc.contains("rl-cock"), glass = dash && !onBike(), indoor = ["tunnel", "dyno", "mechanic", "meet"].indexOf(S.mode) >= 0, rain = indoor || WEA.rain < .04 ? 0 : WEA.rain * 1.9, snow = !indoor && S.cond === "snow", fall = rain || (snow ? .5 : 0), go = S.wipe && power();
+  var seat = DSEAT.on() && DSEAT.fit(), dash = seat || window.DASH && DASH.on() && !bc.contains("cd-clear") || bc.contains("rl-cock"), glass = dash && !onBike(), indoor = ["tunnel", "dyno", "mechanic", "meet"].indexOf(S.mode) >= 0, rain = indoor || WEA.rain < .04 ? 0 : WEA.rain * 1.9, snow = !indoor && S.cond === "snow", fall = rain || (snow ? .5 : 0), go = S.wipe && power();
   /* the motor: slow waits between strokes, and a switched-off wiper finishes its stroke and parks */
   if (u > 0 || go && (wait -= dt) <= 0){ var u0 = u; u += dt / (S.wipe === 2 ? .85 : 1.35); if (Math.floor(u0 * 2) !== Math.floor(u * 2) || !u0) dispatchEvent(new CustomEvent("wiper", { detail:{ back:u >= .5, dry:!fall && !drops.length, fast:S.wipe === 2 } })); if (u >= 1){ u = go && S.wipe === 2 ? u - 1 : 0; wait = S.wipe === 2 ? 0 : fall > 1 ? .35 : 1.1; } }
   var show = fall > 0 || drops.length > 0 || glass && (u > 0 || S.wipe > 0); if (show !== bc.contains("glass-on")) bc.toggle("glass-on", show);
   if (fall && glass && !S.wipe && !told && Math.abs(S.speed) > 3){ told = true; say(snow ? "Snow on the glass. The wipers are on the dash." : "Rain on the glass. The wipers are on the dash."); }
   if (!show){ if (S.mode === "dyno") drops = []; if (W && cv.offsetWidth) return; }
   var w = cv.offsetWidth, h = cv.offsetHeight; if (!w) return; if (w !== W || h !== H){ W = w; H = h; cv.width = w; cv.height = h; drops = []; }
-  var i, j, p, k = window.DASH && DASH.scale() || 1, v = Math.abs(S.speed || 0), dark = PX.dark && S.cond !== "rain" || S.cond === "storm"; py = dash ? H - (bc.contains("rl-cock") ? 112 : 84 * k) : H;
-  var L = Math.min(py * .98, W * .24), P = [W * .27, W * .55], a = angle();
+  var i, j, p, k = window.DASH && DASH.scale() || 1, v = Math.abs(S.speed || 0), dark = PX.dark && S.cond !== "rain" || S.cond === "storm"; py = dash ? H - (bc.contains("rl-cock") ? 112 : 84 * k) : H; if (seat) py = seat.y + 206 * seat.k;      /* the foot of the glass seen from the seat: 61u */
+  var L = Math.min(py * .98, W * .24), P = [W * .27, W * .55], a = angle(); if (seat){ L = 250 * seat.k; P = [seat.x + 150 * seat.k, seat.x + 500 * seat.k]; }
   /* rain lands: harder in a storm and the faster you drive into it */
   if (fall){ due = Math.min(12, due + dt * W / 915 * (snow ? 16 : 26 * rain) * (1 + Math.min(1, v / 30))); while (due >= 1){ due--; var x = R() * W, y = R() * py, q = R(), r = snow ? 1 + (R() * 3 | 0) : q < .55 ? 1 : q < .82 ? 2 : q < .95 ? 3 : 4 + (R() * 3 | 0); if (atCar(x, y)){ if (R() < .55) continue; r = Math.min(r, 2); } land(x, y, r, snow ? "snow" : "water", !snow && r > 1); } }
   for (i = drops.length; i--;){ p = drops[i]; p.t += dt; p.fresh += dt;
-    if (p.t > p.life || p.y > py + 8 || p.x < -10){ drops.splice(i, 1); continue; }
+    if (p.t > p.life || p.y > py + 8 || p.y < -12 || p.x < -10){ drops.splice(i, 1); continue; }
     if (p.kind === "snow"){ if (p.t > p.life * .6 && p.r > 1 && R() < dt * 3) p.r--; continue; }
     if (p.kind === "mud"){ if (rain) p.t += dt * rain; if (p.r > 4) p.y += dt * 2; continue; }
     /* heavy drops let go in fits and starts and leave small beads behind; the wind leans them back */
-    if (p.r >= 4 || p.vy > 0){ if (R() < dt * 2.2) p.vy = p.r >= 4 ? 14 + R() * 30 * (p.r - 2) : p.vy * .3; p.vy = Math.max(0, p.vy - dt * 16); var s = p.vy * dt; p.y += s; p.x -= s * Math.min(1.4, v * .032); p.run = (p.run || 0) + s;
+    if (p.r >= 4 || p.vy > 0){ if (R() < dt * 2.2) p.vy = p.r >= 4 ? 14 + R() * 30 * (p.r - 2) : p.vy * .3; p.vy = Math.max(0, p.vy - dt * 16); var s = p.vy * dt; if (seat){ p.y += s * (1 - v / 24); p.x += s * v * .10 * (p.x / W - .43); } else { p.y += s; p.x -= s * Math.min(1.4, v * .032); } p.run = (p.run || 0) + s;
       if (p.run > 7){ p.run = 0; if (drops.length < 380) land(p.x + (R() - .5) * 2, p.y - p.r - 2, R() < .3 ? 2 : 1, "water"); drops[drops.length - 1].life = 1.2 + R() * 1.4; if (p.r > 3 && R() < .16) p.r--; }
       if (s > 0) for (j = drops.length; j--;){ var o = drops[j]; if (o === p || o.kind !== "water" || o.r > p.r || o.fresh < .35) continue; if (Math.abs(o.x - p.x) < p.r + o.r && o.y > p.y - p.r && o.y - p.y < p.r + o.r + 1){ o.t = 1e9; p.t = Math.max(0, p.t - 1); if (o.r > 1 && p.r < 7 && R() < .5) p.r++; } } } }
   /* the blade takes the water with it */

@@ -130,8 +130,8 @@ function initExpansionUI(){
       : e.target.value === "night" ? "Night drive — headlights on."
       : "Conditions: " + e.target.value + ".");
   });
-  const cams = ["chase","chasefar","cockpit","hood","roof","bumper"];
-  const camNames = { chase:"Side", chasefar:"Side Far", cockpit:"Dash", hood:"Close", roof:"High", bumper:"Low" };
+  const cams = ["chase","seat","chasefar","cockpit","hood","roof","bumper"];
+  const camNames = { chase:"Side", seat:"Driver's seat", chasefar:"Side Far", cockpit:"Dash", hood:"Close", roof:"High", bumper:"Low" };
   $("cameraBtn").addEventListener("click", ()=>{
     S.camera = cams[(cams.indexOf(S.camera)+1)%cams.length];
     document.body.classList.toggle("cam-cockpit", S.camera === "cockpit");
@@ -1527,7 +1527,7 @@ function megaPhysics(dt){
   } else if (S.mode === "fire" && Math.abs(S.distance-S.incidentDist) < 34 && stopped && S.sprayLeft > 0){
     ctxLabel = "HOLD TO SPRAY";
     ctxFn = ()=>{};
-  } else if (S.mode === "ambulance" && Math.abs(S.distance-S.incidentDist) < 22 && stopped && !(window.RESCUE && RESCUE.busy)){
+  } else if (S.mode === "ambulance" && Math.abs(S.distance-S.incidentDist-5) < 17 && stopped && !(window.RESCUE && RESCUE.busy)){
     ctxLabel = window.RESCUE && RESCUE.carry ? "✚ Hand over the patient" : "✚ Treat + load patient";
     ctxFn = ()=>{ if (window.RESCUE && RESCUE.scene()) RESCUE.go(treat, callPay, callTime); else treat(); };      /* 98t6 shows it, then calls treat */
     const treat = (pay0, took0)=>{
