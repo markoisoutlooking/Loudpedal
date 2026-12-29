@@ -83,7 +83,7 @@ function places(){
   D.D.forEach(function(q, n){ var X = D.at(q[0], 150) - .10 * k; add("d" + (n ? 4 : 2), X, hw + .42 * k, into, n ? "rear door" : "door"); add("d" + (n ? 5 : 3), X, -hw - .42 * k, away, n ? "far rear door" : "far door"); });
   if (!out.d2) add("d2", A.st0 ? 980 : (s.seat || 500), hw + .40 * k, into, "door");
   if (H.hood) H.hood.p[0] > 900 ? add("hood", 760, hw + .36 * k, into, "hood") : add("hood", 1000 + .34 * k, hw * .30, f + PI, "hood");
-  if (H.trunk) add("trunk", -.42 * k, hw * .35, f, A.m.C.cut.trunk === "gate" ? "tailgate" : A.m.C.cut.trunk === "hatch" ? "hatch" : A.m.C.cut.trunk === "doors" ? "back doors" : A.m.mid ? "engine lid" : "trunk");
+  if (H.trunk) add("trunk", A.m.C.cut.trunk === "doors" ? -.95 * k : -.42 * k, A.m.C.cut.trunk === "doors" ? hw * .5 : hw * .35, f, A.m.C.cut.trunk === "gate" ? "tailgate" : A.m.C.cut.trunk === "hatch" ? "hatch" : A.m.C.cut.trunk === "doors" ? "back doors" : A.m.mid ? "engine lid" : "trunk");
   add("tail", -.52 * k, 0, f, "tail"); return A.places = out; }
 /* the four corners of the ground the car covers in the picture */
 function base(pad){ var g = geo(), k = g.k, a = pad * k, hw = g.hw; return [[-10 - a, hw + a], [1010 + a, hw + a], [1010 + a, -hw - a], [-10 - a, -hw - a]].map(function(q){ return spot(q[0], q[1]); }); }
@@ -115,17 +115,22 @@ function snd(id, on){ var door = /^d/.test(id); if (door) play(on ? "door_open" 
 
 /* ---------- what you can do ---------- */
 /* ask for one thing: you walk there and do it. id: a piece of the car, "in", "push", "use", "drop", or an item on the ground */
-function ask(id, more){ if (!A || A.ph !== "walk") return; var pl = places(), to = pl[id === "in" ? A.bike ? "seat" : "d2" : id === "push" ? A.bike ? "seat" : "tail" : id === "use" ? A.use.at : id]; if (more && more.at) to = more.at; if (!to) return; look(null); A.act = { id:id, more:more, to:to }; A.path = route(to); A.go = 0; ui(); }
+function ask(id, more){ if (!A || A.ph !== "walk") return; var pl = places(), to = pl[id === "in" ? A.bike ? "seat" : "d2" : id === "push" ? A.bike ? "seat" : "tail" : id === "use" ? A.use.at : id]; if (more && more.at) to = more.at; if (!to) return; if (id === "in" && !A.bike){ var lid = A.want.trunk && pl.trunk ? "trunk" : A.want.hood && pl.hood ? "hood" : ""; if (lid){ ask(lid); if (A.act) A.act.then = "in"; return; } }      /* nobody drives off with the hood up */
+  look(null); A.act = { id:id, more:more, to:to }; A.path = route(to); A.go = 0; ui(); }
 function arrive(){
   var a = A.act; if (!a) return; A.ph = "do"; A.t = 0; A.did = 0; A.face = a.to.yaw;
   if (a.id === "in"){ A.ph = "in"; return; } if (a.id === "push"){ A.ph = "push"; A.p0 = { lat:A.car.lat, dist:A.car.dist }; A.to = shoulder(); return; } }
 function doing(dt){
   var a = A.act, id = a.id, t = A.t; A.v = 0;
-  if (/^(hood|trunk|d[2-5])$/.test(id)){ var on = !A.want[id], up = id === "hood" || id === "trunk" && !/doors|gate/.test(A.m.C.cut.trunk), T = up ? 1.15 : .85; target(t < T * .85 ? up ? on ? t < .35 ? "bow" : "lift" : "lift" : "grab" : "stand", 9); if (!A.did && t > (up && on ? .42 : .30)){ A.did = 1; A.want[id] = on ? 1 : 0; A.act.on = on; if (on) snd(id, 1); } if (A.did && t > T + (up ? .1 : 0)){ var open = A.act.on; done(); if (open) look(id); } return; }
+  if (/^(hood|trunk|d[2-5])$/.test(id) && (A.hold || a.down)){      /* hands full: down with it first, and up again after */
+    target(t < .6 ? "squat" : "stand", 8); if (A.hold && t > .45){ a.re = { k:A.hold, x:S.distance - .34, z:S.lat * U + .10, u:0, y:0, v:0 }; A.left.push(a.re); A.hold = null; a.down = 1; play("metal_drop", .4); } if (t > .95){ a.down = 0; A.t = 0; } return; }
+  if (/^(hood|trunk|d[2-5])$/.test(id)){ var on = !A.want[id], up = id === "hood" || id === "trunk" && !/doors|gate/.test(A.m.C.cut.trunk), T = up ? 1.15 : .85; var q = A.d[id], hold = up ? handsUp(q) : "grab"; target(!A.did ? up ? on ? "bow" : handsUp(1) : "grab" : q !== A.want[id] || t < T ? hold : "stand", up ? 12 : 9); if (!A.did && t > (up && on ? .42 : .30)){ A.did = 1; A.want[id] = on ? 1 : 0; A.act.on = on; if (on) snd(id, 1); } if (A.did && t > T && q === A.want[id]){ var open = A.act.on, re = A.act.re, next = A.act.then; done(); if (next) return ask(next); if (re && A.left.indexOf(re) >= 0) pick(re); if (open) look(id); } return; }
   if (id === "use") return A.use.run(t, dt);
   if (id === "pick"){ target(t < .75 ? "squat" : "stand", 8); if (!A.did && t > .5){ A.did = 1; A.left.splice(A.left.indexOf(a.more.q), 1); A.hold = a.more.q.k; play("metal_drop", .3); } if (t > 1.1) done(); return; }
   if (id === "drop"){ target(t < .7 ? "squat" : "stand", 8); if (!A.did && t > .45){ A.did = 1; A.left.push({ k:A.hold, x:S.distance + .42 * Math.cos(A.yaw), z:S.lat * U - .42 * Math.sin(A.yaw), u:0, y:0, v:0 }); A.hold = null; play("metal_drop", .4); } if (t > 1.05) done(); return; }
   done(); }
+/* both hands on a lid, as high as it stands */
+function handsUp(q){ var k = ez(q), p = P.lift[0].slice(); p[0] = .34 * (1 - k); p[1] = -.30 * k; p[6] = .95 + 1.30 * k; p[8] = .85 + 1.25 * k; p[7] = p[9] = .46; return B.pose(p, Object.assign({}, P.lift[1], { yaw:A.yaw })); }
 function done(){ if (!A) return; A.act = null; A.ph = "walk"; A.t = 0; ui(); }
 /* take something out of the trunk, or put it back */
 function take(k){ if (!A || A.hold || !trunkN(k)) return; trunkAdd(k, -1); A.hold = k; A.t = 0; A.reach = .7; play(k === "spare" ? "metal_drop" : "fluid", .4); look("trunk"); ui(); }
@@ -162,14 +167,14 @@ function face(to, dt, rate){ A.yaw = near(A.yaw, A.yaw + clamp(wrap(to - A.yaw),
 function step(dt){
   if (!A) return; dtNow = dt; A.t += dt; var c = A.car; S.speed = 0; S.latVel = 0; S.yaw = 0; S.yawVel = 0; S.slip = 0; S.startGrace = .6; S.throttle = 0; S.brake = 0; S.signal = 0; S.offroad = false; A.zoom = clamp(A.zoom + (A.ph === "in" && A.t > 1.5 ? -dt * 1.4 : dt * .9), 0, 1); api.closer = ez(A.zoom); api.zoom = 1 + .60 * api.closer;
   /* first the closed car turns into the one that opens, then something moves */
-  var some = A.sink > 0; for (var k in A.want) if (A.want[k] || A.d[k] > 0) some = true; A.fade = clamp((A.fade || 0) + (some ? 7 : -3) * dt, 0, 1);
-  for (k in A.want){ var w = A.want[k], q = A.d[k]; if (q !== w && (A.fade >= 1 || A.bike)){ var sp = k === "hood" || k === "trunk" ? 1.35 : 1.7; A.d[k] = clamp(q + Math.sign(w - q) * dt * sp, 0, 1); if (w < q && A.d[k] === 0) snd(k, 0); } }
+  var some = A.sink > 0; for (var k in A.want) if (A.want[k] || A.d[k] > 0) some = true; A.fade = clamp((A.fade || 0) + (some ? A.warm ? 7 : 0 : -3) * dt, 0, 1);
+  for (k in A.want){ var w = A.want[k], q = A.d[k]; if (q !== w && (A.fade >= 1 || A.bike)){ var sp = k === "trunk" && A.m && A.m.H.trunk2 ? .75 : k === "hood" || k === "trunk" ? 1.35 : 1.7; A.d[k] = clamp(q + Math.sign(w - q) * dt * sp, 0, 1); if (w < q && A.d[k] === 0) snd(k, 0); } }
   if (A.reach > 0) A.reach -= dt;
   if (A.ph === "out") getOut(dt); else if (A.ph === "in") getIn(dt); else if (A.ph === "walk") walk(dt); else if (A.ph === "do"){ face(A.face, dt, 8); doing(dt); } else if (A.ph === "push") pushing(dt); else if (A.ph === "hit") thrown(dt);
-  if (!A) return; if (A.ph !== "hit" && A.ph !== "out" && A.ph !== "in") struck(); if (A) goods(dt); if (A) doors(); if (A && (stepAt += dt) > .25){ stepAt = 0; ui(); } }
+  if (!A) return; if (A.ph !== "hit" && A.ph !== "out" && A.ph !== "in") struck(); if (A) goods(dt); if (A) doors(); if (A && (stepAt += dt) > .25){ stepAt = 0; ui(); looking(); } else if (A && lookMore && A.warm) looking(); }
 /* out of the seat: the door swings, the legs come round, and up. The body goes from the seat to the ground beside it */
 function getOut(dt){
-  var t = A.t, pl = places(), g = geo(), a, e; if (A.bike){
+  if (!A.bike && !A.warm) A.t = Math.min(A.t, .3); var t = A.t, pl = places(), g = geo(), a, e; if (A.bike){
     /* off a bike: the stand goes down, the right leg swings back over the seat */
     var T = 1.35, u = clamp((t - .25) / T, 0, 1), to = pl.seat, R = A.seat; A.stand = clamp(t / .35, 0, 1); a = ez(u); A.el = 1 - a; e = Math.sin(u * PI); A.yaw = .9 * a; var s = B.mix(B.pose(R.p, Object.assign({}, R.o)), pose("stand", { yaw:A.yaw }), a); s.d[3] = B.unit([s.d[3][0] - e * 1.1, s.d[3][1] + e * .85, s.d[3][2] - e * .5]); A.cur = s; A.hip = [c0() + R.x + (to.x - A.car.dist - R.x) * a, R.y + e * .10, 0]; S.distance = A.car.dist + (to.x - A.car.dist) * a; S.lat = A.car.lat + (to.z / U - A.car.lat) * a; A.seatX = R.x * (1 - a);
     if (u >= 1) stood(); return; }
@@ -259,23 +264,24 @@ function tire(g, x, y, r, sq){ var D = PX.fine || 1; g.save(); g.translate(Math.
 api.draw = function(c, e){
   if (!A) return; var b = BODIES[A.i], car = A.car, L = b.len * e.ppm * (1 + car.lat * .10), x = e.onX(car.dist), gy = e.yOf(car.dist, car.lat), open = false, k; e.car = 1; for (k in A.d) if (A.d[k] > 0) open = true; if (x + L < -60 || x - L > e.VW + 60) return;
   if (A.bike){ bikeAt(c, x, gy, L, e); return; }
-  var slope = (pxElev(car.dist + 3) - pxElev(car.dist - 3)) / 6, beams = headlightsOn(PX.dark), o = Object.assign(LOOKS.opts(S.look, A.i), { spin:A, driver:false, wheelRot:car.dist / .33, flat:S.flatTire ? { at:S.blownWheel || "f", wear:S.rimWear || 0 } : null, signal:0, hazard:!!S.hazard, blink:BLINK.me(), time:S.time, night:e.night, lights:beams, speed:0, seed:7, wet:WEA.wet > .35, plume:true, damage:S.damage || 0, dirt:S.dirtLevel || 0, slopePitch:-slope * .5, yaw:car.yaw || 0, lenM:b.len, bounce:A.sink > 0 ? .4 : 0 });
+  var slope = (pxElev(car.dist + 3) - pxElev(car.dist - 3)) / 6, beams = headlightsOn(PX.dark), o = Object.assign(LOOKS.opts(S.look, A.i), { spin:A, driver:insideCar(), wheelRot:car.dist / .33, flat:S.flatTire ? { at:S.blownWheel || "f", wear:S.rimWear || 0 } : null, signal:0, hazard:!!S.hazard, blink:BLINK.me(), time:S.time, night:e.night, lights:beams, speed:0, seed:7, wet:WEA.wet > .35, plume:true, damage:S.damage || 0, dirt:S.dirtLevel || 0, slopePitch:-slope * .5, yaw:car.yaw || 0, lenM:b.len, bounce:A.sink > 0 ? .4 : 0 });
+  if (!A.warm){ var g0 = geo(); A.warmT = (A.warmT || 0) + e.dt; if (!paintCar(A.m, { d2:A.m.H.d2 ? .5 : 0, d0:0 }, Math.round(L / 2) * 2 * (PX.fine || 1), g0.turn, g0.s.tilt || P3_VIEW.tilt, g0.s.pers !== undefined ? g0.s.pers : g0.s.pro ? .30 : 0, g0.s, 14) || A.warmT > 2) A.warm = 1; skinFor = ""; }      /* the one that opens is painted a little each moment, before it takes over */
   if (A.fade > 0) o.own = { a:ez(A.fade), draw:skin }; var h = A.hero = pxCarFine(c, Math.round(x - L / 2), gy, L, b.style, S.look.paint, o), D = PX.fine || 1; if (o.own && SK){ var T = SK.T; SK.ox = h.noseX * D - (T.a * SK.nose[0] + T.c * SK.nose[1] + T.e); SK.oy = h.exY * D - (T.b * SK.nose[0] + T.d * SK.nose[1] + T.f); } };
 /* the same car with its pieces open, from the solid one of 99u, seen the way the road sees it. Painted again only when something moved */
 function skin(c, info, a){
   var m = A.m, G = UPC, L = info.L, s = info.s, st = {}, k, key; for (k in A.d) st[k] = Math.round(ez(A.d[k]) * 50) / 50; key = [A.i, L, A.car.yaw.toFixed(2), JSON.stringify(st), trunkKey(), A.redo || 0, S.bodyIdx].join("|"); if (!st.d2 && !st.d3 && window.UPCLOSE && UPCLOSE.isOpen && UPCLOSE.isOpen()) return;
-  if (key !== skinFor || !SK){ if (A.redo){ A.redo = 0; A.m = m = UPSCENE.ready(A.i, {}); key = [A.i, L, A.car.yaw.toFixed(2), JSON.stringify(st), trunkKey(), 0, S.bodyIdx].join("|"); } skinFor = key; paintCar(m, st, L, info.turn, info.tilt, info.pers, s); }
+  if (key !== skinFor || !SK){ if (A.redo){ A.redo = 0; A.m = m = UPSCENE.ready(A.i, {}); key = [A.i, L, A.car.yaw.toFixed(2), JSON.stringify(st), trunkKey(), 0, S.bodyIdx].join("|"); } skinFor = key; if (paintCar(m, st, L, info.turn, info.tilt, info.pers, s, 16)) skinFor = ""; }
   /* the middle of the car's length on the ground is where both pictures agree */
   var p = info.at(500, 0, 0); SK.X = p[0] - SK.x0; SK.Y = p[1] - SK.y0; SK.nose = [info.at(1000, s.beam[1], 0)[0], info.at(0, s.sill, P3.T(s, "hw", 14))[1]]; SK.T = c.getTransform(); c.save(); c.globalAlpha *= a; c.imageSmoothingEnabled = AB(SK.T.a - 1) > .001; c.drawImage(SK.cv, Math.round(SK.X), Math.round(SK.Y)); c.restore(); }
 function world(){ var P1 = UPC.PL, i, x, y; if (P1.id === "road" && VC) return; P1.id = "road"; P1.floor = new Uint8ClampedArray(16 * 16 * 4).fill(96); P1.fs = 16; P1.fm = 24; P1.pan = new Uint8ClampedArray(64 * 32 * 4).fill(130); P1.pw = 64; P1.ph = 32; var E = VC = new Uint8Array(64 * 32 * 3); for (y = 0; y < 32; y++) for (x = 0; x < 64; x++){ i = (y * 64 + x) * 3; var u = y / 31, q = u < .5 ? [150 + u * 130, 178 + u * 110, 214 + u * 40] : [78, 80, 86]; E[i] = q[0]; E[i + 1] = q[1]; E[i + 2] = q[2]; }
   Object.assign(P1, { env:E, ew:64, eh:32, box:null, R:16, up:.5, dn:.3, ceil:0, turn:0, tint:[1, 1, 1], amb:.76, key:.30, dir:[.25, .85, .45] }); }
-var spare = function(){ return A.hold === "spare" || !trunkN("spare"); }, trunkKey = function(){ return ["spare", "can", "coolant", "oil"].map(trunkN).join(); };
-function parts(m, st){ var l = UPSCENE.list(m, st), tr = m.R.tr; if (tr && tr.sp && !trunkN("spare")) l = l.filter(function(I){ return I.o !== m.R.spare; }); if (m.R.jugs) l = l.filter(function(I){ var n = I.o.item; return !n || trunkN(n[0]) > n[1]; }); return l; }
-function paintCar(m, st, L, turn, tilt, pers, s){
+var trunkKey = function(){ return ["spare", "can", "coolant", "oil"].map(trunkN).join(); };
+function parts(m, st){ return UPSCENE.list(m, st); }
+function paintCar(m, st, L, turn, tilt, pers, s, ms){      /* answers how much of it still has to be painted */
   var G = UPC, e = Math.max(pers, .02) / 1000, d = 1 / e, W = Math.ceil(L * 1.95), H = Math.ceil(L * (s.box ? 1.25 : 1.1)); world(); G.size(W, H); G.shade(null); var ca = Math.cos(turn), sa = Math.sin(turn), k = sa * Math.sin(tilt) / Math.max(ca, pers ? .6 : .8), sh = [1, 0, 0, 0, k * ca, 1, -k * sa, -500 * ca * k, 0, 0, 1, 0];
-  G.camera(turn, tilt, d, [500, 0, 0], d * L / 1000, 0, H * .36); var l = parts(m, st); l.forEach(function(I){ I.x = G.mul(sh, I.x || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]); }); G.draw(l, { noBg:1, ms:60, glass:.62, glassCol:[24, 30, 38], crack:s.crack }); var o = G.spot(500, 0, 0), cv = SK && SK.cv && SK.cv.width === W && SK.cv.height === H ? SK.cv : document.createElement("canvas"), n = W * H; if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; } var g = cv.getContext("2d", { willReadFrequently:true }); g.clearRect(0, 0, W, H); g.drawImage(G.cv, 0, 0);
+  G.camera(turn, tilt, d, [500, 0, 0], d * L / 1000, 0, H * .36); var l = parts(m, st); l.forEach(function(I){ I.x = G.mul(sh, I.x || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]); }); var more = G.draw(l, { noBg:1, ms:ms || 16, glass:.62, glassCol:[24, 30, 38], crack:s.crack }); var o = G.spot(500, 0, 0), cv = SK && SK.cv && SK.cv.width === W && SK.cv.height === H ? SK.cv : document.createElement("canvas"), n = W * H; if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; } var g = cv.getContext("2d", { willReadFrequently:true }); g.clearRect(0, 0, W, H); g.drawImage(G.cv, 0, 0);
   var Z = SK && SK.Z && SK.Z.length === n ? SK.Z : new Float32Array(n); for (var y = 0, i = 0; y < H; y++) for (var x = 0; x < W; x++, i++){ var q = G.depth(x, y); Z[i] = q > 0 ? d - 1 / q : -1e9; }
-  SK = { cv:cv, Z:Z, W:W, H:H, x0:o[0], y0:o[1], L:L, tilt:tilt }; }
+  SK = { cv:cv, Z:Z, W:W, H:H, x0:o[0], y0:o[1], L:L, tilt:tilt }; return more; }
 /* what of the car stands in front of the body: only those spots again, over it. deep: how near to you the body is, in car units */
 var over = null; function front(c, X0, Y0, X1, Y1, deep){
   if (!SK || !(A.fade > .5) || SK.X === undefined) return; var D = PX.fine || 1, T = SK.T, ox = T.e + (SK.ox || 0), oy = T.f + (SK.oy || 0), kx = Math.round(SK.X), ky = Math.round(SK.Y), x0 = Math.max(0, Math.floor((X0 * D - ox) / T.a - kx)), y0 = Math.max(0, Math.floor((Y0 * D - oy - AB(T.b) * SK.W) / T.d - ky)), x1 = Math.min(SK.W, Math.ceil((X1 * D - ox) / T.a - kx)), y1 = Math.min(SK.H, Math.ceil((Y1 * D - oy + AB(T.b) * SK.W) / T.d - ky)), w = x1 - x0, h = y1 - y0; if (w < 2 || h < 2) return;
@@ -286,13 +292,14 @@ function pxNight(c, cv, w, h, x, y){ c.drawImage(cv, 0, 0, w, h, Math.round(x), 
 function bikeAt(c, x, gy, L, e){
   var D = PX.fine || 1, lean = .172 * A.stand * (A.ph === "push" ? 0 : 1); A.lean = (A.lean || 0) + (lean - (A.lean || 0)) * (1 - Math.exp(-e.dt * 9)); var st = BODIES[A.i].style, BK = BIKES.of(st), rider = false;
   pxlWreck(function(g, X, Y, l){ if (A.lean < .05){ pxCarFineRaw(g, Math.round(X - l / 2), Y, l, st, S.look.paint, Object.assign(LOOKS.opts(S.look, A.i), { rider:false, spin:A, wheelRot:A.car.dist / .33, damage:S.damage || 0, dirt:S.dirtLevel || 0, speed:A.car.speed, lenM:BODIES[A.i].len, lights:headlightsOn(PX.dark), night:e.night, hazard:!!S.hazard, blink:BLINK.me(), time:S.time, plume:false })); return {}; }
-    var size = Math.max(24, Math.round(l * D / 8) * 8), p = FALLPX.get(l, 0, A.lean), r = p.r, sc = l * D / p.L, m0 = r.at(500, 0, 0); g.save(); g.scale(1 / D, 1 / D); g.fillStyle = "rgba(5,7,11,.34)"; g.beginPath(); g.ellipse(X * D, Y * D, l * D * .43, Math.max(2, l * D * .022), 0, 0, 7); g.fill();
+    var size = Math.max(24, Math.round(l * D / 8) * 8), p = FALLPX.get(size, 0, A.lean), r = p.r, sc = l * D / p.L, m0 = r.at(500, 0, 0); g.save(); g.scale(1 / D, 1 / D); g.fillStyle = "rgba(5,7,11,.34)"; g.beginPath(); g.ellipse(X * D, Y * D, l * D * .43, Math.max(2, l * D * .022), 0, 0, 7); g.fill();
     /* the stand: a leg behind it, to the ground on the far side */
     var ax = X * D - l * D * .06, ay = Y * D - l * D * .115; rsBar(g, ax, ay, ax - l * D * .075, Y * D - l * D * .018, Math.max(2, l * D * .012), "#59616c", "#aeb6c0"); g.fillStyle = "#1a1c21"; g.fillRect(Math.round(ax - l * D * .10), Math.round(Y * D - l * D * .020), Math.round(l * D * .045), Math.max(2, Math.round(l * D * .010)));
     g.translate(X * D, Y * D); g.imageSmoothingEnabled = AB(sc - 1) > .02; g.scale(sc, sc); g.drawImage(r.cv, -Math.round(m0[0]), -r.cv.height + 4 * D); g.restore(); return {}; }, c, x, gy, L, {}, e); FALLPX.work(3); }
 /* the person, and what lies about: where 65 has its own car */
+var insideCar = function(){ return !!A && !A.bike && A.sink > .9 && (A.fade || 0) < .5; };      /* still behind the wheel of the closed car, as while driving */
 api.person = function(c, e){
-  if (!A) return; goodsDraw(c, e); var car = A.car, m = A.man, riding = A.bike && A.el > .02;
+  if (!A) return; goodsDraw(c, e); if (insideCar()) return; var car = A.car, m = A.man, riding = A.bike && A.el > .02;
   if (riding){ man(c, e, 0); } else man(c, e, 0);
   if (A.bike || !A.m || S.lat < A.car.lat - .5) return; var k = e.ppm * (1 + S.lat * .10), x = e.onX(S.distance), y = e.yOf(S.distance, S.lat) - (A.sink ? A.lift * A.sink * e.ppm : 0), g = geo(); if (AB(S.distance - car.dist) > g.len) return;
   /* how near to you the body is, next to the car: from the place on the ground under it */
@@ -303,7 +310,19 @@ function deepAt(){ var g = geo(), sa = Math.sin(g.turn), ca = Math.cos(g.turn), 
 function goodsDraw(c, e){ A.left.forEach(function(q){ var x = e.onX(q.x), y = e.yOf(q.x, q.z / U) - q.y * e.ppm, k = e.ppm; c.fillStyle = "rgba(5,7,11,.3)"; c.fillRect(Math.round(x - .22 * k), Math.round(e.yOf(q.x, q.z / U)), Math.round(.44 * k), 2); if (q.k === "spare"){ c.save(); c.translate(x, y); c.scale(1, .38); tire(c, 0, -.10 * k, .33 * k, 1); c.restore(); return; } c.save(); c.translate(x, y); if (q.a) c.rotate(q.a); rsPaint(c, 0, -.44 * k * 0, k, false, RS_PROP[q.k === "can" ? "can" : "jug"].map(function(z){ var r = z.slice(); r[1] += .44; if (q.k === "oil" && r[4] === "#2f9e55") r[4] = "#d9b22a"; return r; })); c.restore(); }); }
 
 /* ---------- a closer look at what you opened ---------- */
-var lookId = null; function look(id){ lookId = id; }
+var lookId = null; function look(id){ var same = id && id === lookId; lookId = id; lookKey = ""; lookN = 0; lookMore = id ? 1 : 0; if (UIx && !same) $("ofLook").classList.remove("on"); }
+var lookN = 0, lookMore = 0, lookKey = "", LW = 450, LH = 264;
+var LEVEL = function(){ var o = S.oilLevel === undefined ? 1 : S.oilLevel; return o < .35 ? "The oil is very low." : o < .8 ? "The oil is low." : "Oil is fine."; };
+/* the same car from where your eyes are, bent over it: what is in there is what you have */
+function looking(){
+  if (!A || A.bike || !UIx || !lookId) return; var key = lookId + "|" + trunkKey() + "|" + (A.hold || "") + "|" + S.oilLevel + S.coolantLow + S.bodyIdx; if (key === lookKey) return; lookKey = key; if (A.redo){ A.redo = 0; A.m = UPSCENE.ready(A.i, {}); skinFor = ""; }
+  var m = A.m, R = m.R, G = UPC, s = m.C.s, k = 1000 / m.len, cut = m.C.cut, id = lookId, bay = m.mid ? id === "trunk" : id === "hood", boot = m.mid ? id === "hood" : id === "trunk", st = { rpm:0, turn:.3 }, v; ["hood", "trunk", "d2", "d3", "d4", "d5"].forEach(function(q){ if (A.want[q]) st[q] = 1; }); st[id] = 1;
+  if (bay && R.eng) v = m.mid ? { a:-1.12, p:.62, d:560 * Math.max(1, .17 * k / 40), t:[R.eng.x + 6, R.eng.top - 22, 0] } : { a:1.02, p:.60, d:640, t:[R.eng.x + 14, R.eng.top - 22, 0] };
+  else if (boot && R.tr) v = m.mid ? { a:1.15, p:.62, d:700, t:[R.tr.x, R.tr.y + 30, 0] } : cut.trunk === "doors" ? { a:-1.42, p:.17, d:860, t:[200, R.tr.y + 100, 0] } : cut.trunk === "gate" ? { a:-1.2, p:.52, d:900, t:[R.tr.x, R.tr.y + 40, 0] } : { a:-1.2, p:.50, d:620, t:[R.tr.x + 10, R.tr.y + 50, 0] };
+  else if (/^d/.test(id) && R.cab) v = { a:/[24]/.test(id) ? -.34 : PI + .34, p:.23, d:Math.max(430, 2 * k), t:[R.cab.x + .30 * k, R.cab.floor + .36 * k, R.cab.z * (/[24]/.test(id) ? .55 : -.55)] }; else return look(null);
+  world(); G.size(LW, LH); G.shade(null); G.camera(v.a, v.p, v.d, v.t, LW * 1.02, 0, 0); if (G.draw(UPSCENE.list(m, st), { ms:22, glass:.60, noBg:1 }) && lookN++ < 90){ lookKey = ""; lookMore = 1; return; } lookMore = 0; $("ofLook").classList.add("on"); var x = $("ofLook").querySelector("canvas").getContext("2d"), g = x.createLinearGradient(0, 0, 0, LH); g.addColorStop(0, PX.dark ? "#1b2029" : "#59616c"); g.addColorStop(1, PX.dark ? "#101318" : "#3c4149"); x.fillStyle = g; x.fillRect(0, 0, LW, LH); x.imageSmoothingEnabled = false; x.drawImage(G.cv, 0, 0); if (PX.dark){ x.fillStyle = "rgba(6,9,20,.34)"; x.fillRect(0, 0, LW, LH); }
+  var b = [], ev = eng().electric; if (boot){ ["spare", "can", "coolant", "oil"].forEach(function(q){ if (trunkN(q) && !A.hold && !(ev && TRUNK[q].gas)) b.push(["Take " + (q === "spare" ? "spare" : q === "can" ? "gas can" : q), function(){ take(q); }]); }); if (A.hold && trunkN(A.hold) < TRUNK[A.hold].max) b.push(["Put it back", back]); }
+  var words = boot ? !["spare", "can", "coolant", "oil"].some(trunkN) ? "Only the toolbox left in here." : "" : bay ? ev ? "Sealed high voltage parts. Nothing to top up here." : LEVEL() + (S.coolantLow ? " Coolant is low." : " Coolant is full.") + (S.engineFire ? "" : "") : ""; $("ofLook").querySelector("p").textContent = words; $("ofLook").querySelector("p").style.display = words ? "" : "none"; var T = $("ofLook").querySelector(".t"); T.innerHTML = ""; b.forEach(function(q){ var n = document.createElement("button"); n.textContent = q[0]; n.addEventListener("pointerdown", function(e){ e.preventDefault(); e.stopPropagation(); play("ui_tap", .4); q[1](); }); T.appendChild(n); }); api.look = b; }
 api.state = function(){ return A; };
 
 /* ---------- buttons ---------- */
