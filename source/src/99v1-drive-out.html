@@ -140,7 +140,7 @@ O.play = function(place){
   st = { t:0, ph:"door", e:0, dir:1, go:0 }; O.busy = true; O.place = place; O.door = 0; O.inside = true; O.n++; PLACE_ROAD.open[place] = 0; O.far = TRAVEL.out(place, lead);      /* where this road leads, and how far there is to ride: 99w */
   O.bay = S.distance + 3; S.speed = 0; S.wreck = null; S.airborne = false; S.airY = 0; S.lat = PLACE_ROAD.lat; S.pull = { ph:"place", step:step, dark:true, big:{ kind:"out", yaw:.98, dir:1.52, rot:S.distance / .33, v:0 } }; S.signal = 0; if (S.auto) S.autoSel = 0; else { S.gear = 0; S.pendingGear = null; } refreshGearUI(); TAKE.letGo(); hold();
   if (O.far) TRAVEL.fix();
-  body.classList.add("out-on"); dark.className = "on"; void dark.offsetWidth; dark.className = "fade"; skipB.classList.toggle("on", seen++ < 4); if (window.ORDER) ORDER.clear();
+  body.classList.add("out-on"); if (!TRAVEL.from0()){ dark.className = "on"; void dark.offsetWidth; dark.className = "fade"; }      /* from the menu its picture melts into this one */ skipB.classList.toggle("on", seen++ < 4); if (window.ORDER) ORDER.clear();
   setTimeout(function(){ if (O.busy) sayNote(); }, 650); if (window.PLACE_SND) setTimeout(function(){ if (st && st.dir > 0) PLACE_SND("door_up", .55); }, 180);
   setTimeout(function(){ if (O.busy && st && !S.engineOn && !(S.cranking > 0)) start(); }, 420);
 };
