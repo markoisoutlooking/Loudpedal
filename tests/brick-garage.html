@@ -40,6 +40,9 @@ frame.addEventListener("load", async function(){
     let off = 0; for (let k = 0; k < 200 && off < 3; k++){ shots(2); const b = run("SHOP_ART.box"); if (b && b.w > 0){ const x = b.x + b.w / 2, y = b.y + b.h / 2; if (run(`SHOP_ART.grab(${x}, ${y})`)){ run(`SHOP_ART.pull(${x + 40}, ${y + 60})`); shots(1); run("SHOP_ART.drop()"); shots(24); off = run("SHOP_ART.apart"); } } await wait(40); }
     is(off === 3, "three parts come off"); const b2 = run("SHOP_ART.box"); is(run(`SHOP_ART.grab(${b2.x + b2.w / 2}, ${b2.y + b2.h / 2}); SHOP_ART.drop()`) === "tap", "a tap takes nothing off");
     run("SHOP_ART.pick(0)"); shots(24); is(run("SHOP_ART.apart") === 2, "a tap on the bench puts the last one back"); is(run("JSON.stringify(CARS.now())") === was && run("eng().id") === id, "the engine in the car is the same as before");
+    /* the dyno: a car, a truck like 4x4 and a bike on the rollers, in every garage, and the reading inside the glass */
+    { let end = 0; for (const l of [1, 2, 3, 4]){ run(`BRICK.own = 4; BRICK.use(${l}); WORKSHOP.open()`); for (const i of [3, 13, 65]){ run(`SHOP_ART.next(${i})`); shots(3); end = Math.max(end, run("SHOP_ART.tube")); } }
+      is(end > .1 && end < .94, "the dyno's number stays inside its screen"); }
     result.textContent = "PASS: " + good.length + " checks on the brick garage";
   } catch (e) { result.textContent = "FAIL: " + e.message; }
 });
