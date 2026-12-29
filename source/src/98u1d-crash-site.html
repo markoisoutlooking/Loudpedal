@@ -1,0 +1,111 @@
+<script>
+/* =====================================================================
+   THE CRASH SITE. What the hospital shows as "where it happened" and what goes by
+   the ambulance's window is the road itself: the same drawing as while you drive,
+   moved in close. So the map, the hour, the weather and the season are always the
+   real ones, and a better road makes a better scene. Nothing here is a picture of its own.
+     SITE.show(cv, room, t, o)      road: fills the canvas. False when the road has not been drawn yet
+     SITE.window(c, x, y, w, h, up) ride: the land going by, in a box. up: from the air
+   How: behind an open page the game draws the road anyway. While WARD asks for one of these
+   rooms, drawRoad gets the view PX_VIEWS.site and what is on the road by then (help, slow
+   traffic), and S is put back after every frame. The people, the flares and what the crash left
+   are painted into the road's own layers (LIFE.on), so the rain falls in front of them.
+   ===================================================================== */
+window.SITE = (function(){
+"use strict";
+const mk = (w, h) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+const ez = u => { u = clamp(u, 0, 1); return 1 - (1 - u) ** 3; }, soft = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, lerp = (a, b, u) => a + (b - a) * u, H1 = i => pxHash(i * 1.731 + 4.1);
+const VIEW = PX_VIEWS.site = { vh:360, metres:14, playerX:.3, horizon:.50, roadY:.79, lanePx:34 }, MED = 1.15, DRIVE = 13;
+let ask = null, st = null, live = 0, now = 0;
+
+/* where everything stands, worked out once for a crash. In metres along the road */
+function begin(a){
+  const r = a.r, menu = DOMTokenList.prototype.contains.call(document.body.classList, "ui-home"), w = !menu && S.wreck && S.wreck.man ? S.wreck : null, lanes = lanesForMode(), D = menu ? 340 : S.distance || 0, B = BODIES[S.bodyIdx], L = B.len, lat = menu ? lanes[lanes.length - 1] : S.lat || 0;      /* opened from the start screen there is no drive: a stretch of the chosen road, clear of the place it starts from */
+  const at = w ? clamp(w.x0 + FALLS.mid(w.man), D - 5, D + 5.5) : D + L * .06, hit = S.traffic.filter(c => Math.abs(c.dist - D) < 11 && (c._hurt || Math.abs(c.speed || 0) < 1.5));
+  const nose = Math.max(D + L / 2, at + 1.5, ...hit.map(c => c.dist + (c.len || 4.6) / 2)), tail = Math.min(D - L / 2, at - 1.8, ...hit.map(c => c.dist - (c.len || 4.6) / 2));
+  const fly = !!(r.help && r.help.fly), amb = nose + (fly ? 2.4 : .9) + 2.6, x0 = tail - 2.6, x1 = amb + (fly ? 3.7 : 2.6) + .7, way = lanes.filter(l => l < lat - .3)      /* the lanes past the wreck and the help, which stand in one line and keep them safe */, busy = way.length > 0, look = S.traffic.filter(c => !hit.includes(c));
+  st = { a, r, menu, hurt:S.damage || 0, edge:lat >= lanes[lanes.length - 1] - .3,      /* edge: they are kept on the road, off the stones of the verge */
+     D, L, lat, at, hit, amb, x0, wide:clamp(x1 - x0, 11, 28), first:[Math.min(D - L / 2, at - 1.6) - .7, Math.max(D + L / 2, at + 1.7) + .9], n:-1, t0:0, seed:Math.abs(Math.round((r.seed || 7) * 31)) % 997, fly, v:r.v || 10, ride:0, last:0, mover:null, cars:[] };
+  const some = [["sedan", "#8a939e", 4.78], ["hatch", "#7f1d1d", 4.25], ["crossover", "#c8ccd2", 4.62], ["pickup", "#365314", 5.3], ["wagon", "#1e3a5f", 4.72]];
+  if (busy) for (let i = 0; i < 4; i++){ const q = look[i % Math.max(1, look.length)], d = some[(i + st.seed) % 5], c = q && i < look.length ? q : { style:d[0], color:d[1], len:d[2] }; st.cars.push(Object.assign({}, c, { lat:way[way.length - 1], targetLat:way[way.length - 1], speed:2.6, brakeLight:false, hazard:false, signal:0, yaw:0, phase:i * 1.7, dist:0 })); }
+  return st; }
+
+/* the frame: S as it is there and then, only while the road is drawn */
+const KEEP = ["distance", "speed", "traffic", "movers", "wreck", "viewDist", "camera", "time", "carGone", "throttle", "shake", "opponents", "rival", "things", "peds", "cops", "chase", "hazard", "sky", "brake", "uiPaused", "lat"];
+function set(){
+  const a = ask.a, n = ask.room === "ride" ? 9 : a.n > 1 ? 1 : 0; if (st.n !== n){ st.n = n; st.t0 = now; PXA.mode = ""; /* another moment: nobody fades in or out of it (61n) */ } const t = now - st.t0, dt = clamp(now - (st.last || now), 0, .1); st.last = now;
+  /* as much of the road as the page shows, and all of its height: a low, wide screen sees further to both sides */
+  st.M = Math.max(st.wide, st.wide / (ask.asp || 2) * (road.width || 2) / (road.height || 1)); st.X = st.x0 - (st.M - st.wide) / 2; VIEW.metres = st.M * .74; VIEW.playerX = (st.D - st.X) / st.M; S.viewDist = "site"; S.camera = "chasefar"; S.uiPaused = false; PXL.lag = 0; S.speed = S.throttle = S.shake = S.brake = 0; S.opponents = []; S.rival = null; S.cops = []; S.chase = false; S.time = (S.time || 0) + (now - live);
+  S.sky = []; if (st.menu){ S.distance = st.D; S.lat = st.lat; S.carGone = false; S.wreck = null; }
+  if (n === 9){ st.ride += dt * DRIVE * ez(t / 2 + .3); S.distance = st.D + st.ride; S.carGone = true; S.wreck = null; S.traffic = []; S.movers = []; S.things = []; S.peds = []; return; }
+  S.hazard = true; if (S.wreck && S.wreck.man) S.wreck = Object.assign({}, S.wreck, { ghost:1 });
+  S.movers = []; const run = st.M + 14; st.cars.forEach((c, i) => { c.dist = st.X - 7 + (n === 1 && !st.fly ? ((t - 1.2) * 2.6 - i * run / 4 + run * 9) % run - (t < 1.2 + i * run / 10.4 ? run : 0) : (now * 2.6 + i * run / 4) % run) + Math.sin(now * .6 + i * 2) * .5; c.brakeLight = Math.sin(now * .6 + i * 2 + 1.4) < -.2; }); 
+  /* where a helicopter comes down the road is held: they stop behind the flares */ if (n === 1 && st.fly) st.cars.forEach((c, i) => { c.dist = st.x0 - 1.5 - i * 6.4 - (1 - ez(t / 2.2)) * 7; c.brakeLight = true; c.hazard = i === 0; }); S.traffic = st.hit.concat(st.cars);
+  if (n === 1 && !st.fly){ const m = st.mover || (st.mover = { kind:"ambulance", help:1, lat:st.lat, len:5.15, yaw:0, siren:1, phase:0, t:0, speed:0, done:1 }), u = st.cars.length ? ez(t / 2.6) : 1; m.dist = st.amb - (1 - u) * (st.amb - st.X + 4); /* round the wreck by the next lane, and in again in front of it */ if (st.cars.length) m.lat = lerp(st.cars[0].lat, st.lat, soft(1 - (st.amb - m.dist) / 3)); S.movers = [m]; } }
+
+/* ---- light on what is painted here: the dark of the hour, and every lamp of the road's light picture (PXL.pts) ---- */
+let tmp = null;
+function lit(c, x, y, w, h, v, fn){
+  const D = PX.fine || 1, W = Math.ceil(w * D), H = Math.ceil(h * D); if (!tmp) tmp = mk(W, H); if (tmp.width < W || tmp.height < H){ tmp.width = W; tmp.height = H; } const g = tmp.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.setTransform(D, 0, 0, D, -x * D, -y * D); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; fn(g);
+  const n = PXL.n, sky = PXL.air ? PXL.air[0].split(",").map(Number) : [255, 255, 255], base = [82, 91, 134], q = g.createLinearGradient(x, 0, x + w, 0); g.globalCompositeOperation = "source-atop";
+  if (n > .02 || PXL.air){ const im = g; im.globalCompositeOperation = "multiply"; for (let i = 0; i <= 6; i++){ const X = x + w * i / 6, l = [0, 0, 0]; for (const p of PXL.pts){ const d = (X - p.x) / (p.r * 1.15); if (Math.abs(d) < 1){ const k = p.k * (1 - d * d) * 1.5; for (let j = 0; j < 3; j++) l[j] += p.c[j] * k; } } q.addColorStop(i / 6, "rgb(" + base.map((b, j) => Math.round(clamp(lerp(lerp(255, sky[j], PXL.air ? .22 : 0), b, Math.min(1, n * 1.05)) + l[j], 0, 255))).join() + ")"); } im.fillStyle = q; im.fillRect(x, y, w, h);
+    /* multiply fills the empty dots too: cut them out again with the figures themselves */ im.globalCompositeOperation = "destination-in"; fn(im, 1); }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; c.save(); c.imageSmoothingEnabled = true; c.drawImage(tmp, 0, 0, W, H, x, y, W / D, H / D); c.restore(); }
+
+/* ---- what the crash left, under everything ---- */
+function ground(c, v){
+  const p = v.ppm, X = v.onX, s = st, wet = S.cond === "rain" || S.cond === "storm", snow = PWS.PW.cur && PWS.PW.cur.snow || S.cond === "snow", loose = FALLS.loose(), bike = !!s.a.r.gear.bike, y = v.yOf(s.D, s.lat), n = PXL.n, R = (x, y, w, h, f) => { c.fillStyle = f; c.fillRect(x, y, w, h); };
+  /* somebody who drove on and passed out later has left nothing on the road here */
+  const fresh = !s.r.late;
+  /* the black lines the tires drew, up to where they stand */
+  if (fresh && s.v > 7 && s.r.kind !== "land"){ const col = snow ? "rgba(70,74,84," : loose ? "rgba(48,34,20," : "rgba(12,13,17,", from = v.onX(s.x0 - 2); (bike ? [0] : [-.10, .17]).forEach((o, j) => { const end = X(s.D + (bike ? -.6 : s.L * (j ? .30 : -.28))), a = (wet ? .26 : .46), y1 = y + o * v.lanePx + 1, y0 = y1 - (S.latVel < 0 ? -1 : 1) * p * .16, g = c.createLinearGradient(from, 0, end, 0); g.addColorStop(0, col + a * .5 + ")"); g.addColorStop(1, col + a + ")"); c.strokeStyle = g; c.lineWidth = p * (bike ? .11 : .15); c.beginPath(); c.moveTo(from, y0); c.quadraticCurveTo(lerp(from, end, .6), y1 + .5, end, y1); c.stroke(); c.lineWidth = Math.max(.5, p * .02); c.strokeStyle = "rgba(0,0,0," + a * .5 + ")"; c.stroke(); }); }
+  /* coolant or oil under the nose, running to the edge */
+  if (fresh && s.hurt > 30 && !(eng() && eng().electric)){ const x = X(s.D + s.L * (bike ? .05 : .36)), w = p * (.35 + s.hurt * .006); c.fillStyle = snow ? "rgba(40,60,52,.42)" : "rgba(8,12,14,.46)"; [[0, 0, 1], [.5, .10, .6], [-.55, .06, .5], [.2, .2, .55]].forEach(q => { c.beginPath(); c.ellipse(x + q[0] * w, y + p * (.07 + q[1]), w * q[2], w * .17 * q[2], 0, 0, 7); c.fill(); }); c.fillStyle = "rgba(150,220,190," + (.16 - .08 * n) + ")"; c.beginPath(); c.ellipse(x - w * .2, y + p * .05, w * .4, w * .05, 0, 0, 7); c.fill(); }
+  /* broken bits: glass, lamp, paint, dark plastic. More of them for a harder crash */
+  const N = fresh ? Math.round(clamp(s.v * (bike ? 1.5 : 2.2), 8, 74)) : 0, dk = 1 - n * .62, tone = h => "rgb(" + pwHexRgb(h).map(q => Math.round(q * dk)).join() + ")"; for (let i = 0; i < N; i++){ const e = H1(i + s.seed), f = H1(i * 3 + s.seed + 9), k = Math.floor(H1(i + 41) * 9), x = X(s.D + s.L * .42 + (e - .5) * (e < .5 ? 5.5 : 7.5) * (.4 + f * .6)), q = (f - .42) * v.lanePx * .95, Y = y + q, z = p * (k < 5 ? .022 + H1(i + 7) * .022 : .03 + H1(i + 8) * .06); c.save(); c.translate(x, Y); c.rotate((H1(i + 90) - .5) * 1.4); R(-z * .6, z * .10, z * 1.3, z * .5, "rgba(4,6,10,.45)"); R(-z * .5, -z * .3, z, z * .55, k < 4 ? "rgba(206,228,236," + (.66 * dk) + ")" : k < 5 ? tone("#e8562a") : k < 6 ? tone(S.look.paint) : tone("#2a2e36")); c.restore(); if (k < 4 && Math.sin(now * (1.5 + e) + i * 2) > .95) R(x - .4, Y - .7, .8, .8, "rgba(255,255,255," + (.9 - .55 * n) + ")"); }
+  if (st.n === 1){ /* white work lights on the back doors, over the people */
+    { const x = X(s.fly ? s.amb - 2.2 : s.mover.dist - 2.5); if (n > .15){ PXL.pts.push({ x:x - p * 1.6, r:p * 3.4, k:.62 * n, c:[255, 246, 224] }); c.save(); c.globalCompositeOperation = "lighter"; const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, "rgba(255,244,220," + .34 * n + ")"); g.addColorStop(.6, "rgba(255,240,214," + .12 * n + ")"); g.addColorStop(1, "rgba(255,240,214,0)"); c.translate(x - p * 1.7, y + p * .1); c.scale(p * 3.3, p * .85); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); } }
+    for (const f of flares()){ PXL.pts.push({ x:X(f[0]), r:p * 1.5, k:.5 * Math.max(.25, n), c:[255, 70, 40] }); } } }
+const flares = () => [0, 1, 2].map(i => [st.x0 + 2.0 - i * .62, st.lat + .42 - i * .40, i]);
+/* a flare: a red stick on the road, white at its mouth, with smoke that leans in the wind */
+function flare(c, v, f){
+  const x = v.onX(f[0]), y = v.yOf(f[0], f[1]), p = v.ppm, k = .8 + .2 * Math.sin(now * 31 + f[2] * 9) * Math.sin(now * 17 + f[2]), G = (r, col, a, sq) => { c.save(); c.translate(x, y - p * .05); c.scale(1, sq || 1); const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, "rgba(" + col + "," + a + ")"); g.addColorStop(.35, "rgba(" + col + "," + a * .35 + ")"); g.addColorStop(1, "rgba(" + col + ",0)"); c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); c.restore(); }, n = PXL.n;
+  G(p * 1.25, "255,52,36", (.34 + .4 * n) * k, .34); c.fillStyle = "#1a0f10"; c.fillRect(x - p * .27, y - p * .035, p * .29, p * .06); c.fillStyle = "#c8281f"; c.fillRect(x - p * .26, y - p * .03, p * .22, p * .04);
+  for (let i = 0; i < 9; i++){ const u = (now * .42 + i / 9 + H1(f[2] * 7 + i) * .1) % 1, z = p * (.05 + u * .20); c.fillStyle = "rgba(" + (u < .2 ? "255,150,120," : n > .4 ? "150,104,108," : "232,216,214,") + (.30 * (1 - u) * (1 - u)).toFixed(3) + ")"; c.beginPath(); c.arc(x + p * (.02 - u * .42 + Math.sin(now * 1.3 + i) * .05 * u), y - p * (.06 + u * .95), z, 0, 7); c.fill(); }
+  G(p * .42, "255,90,60", .9 * k); G(p * .16, "255,236,214", 1); for (let i = 0; i < 6; i++){ const u = (now * 2.4 + H1(i + f[2] * 5)) % 1, a = H1(i * 3 + Math.floor(now * 2.4 + H1(i + f[2] * 5))) * 3.14; c.fillStyle = "rgba(255," + Math.round(220 - u * 120) + ",130," + (1 - u) + ")"; c.fillRect(x + Math.cos(a) * u * p * .28, y - p * .05 - Math.sin(a) * u * p * .26 + u * u * p * .14, Math.max(.7, p * .014), Math.max(.7, p * .014)); } }
+/* where no road is quick enough the helicopter has come down beyond the wreck */
+const high = () => 5.4 * (1 - ez((now - st.t0) / 3.2)), LAND = 1.05;
+function copter(c, v){
+  const k = v.ppm * LAND, x = v.onX(st.amb + .5) + Math.sin(now * 1.3) * high() * v.ppm * .03, g = v.yOf(st.amb, st.lat - .12), h = high(), y = g - h * v.ppm, B = MEDEVAC.BOX, d = Math.min(1, PXL.n), biome = PWS.PW.cur, col = biome && biome.snow || S.cond === "snow" ? "240,246,255" : FALLS.loose() || S.mode === "desert" ? "206,170,122" : S.cond === "rain" || S.cond === "storm" ? "190,206,220" : "168,160,146";
+  c.save(); c.fillStyle = "rgba(5,7,11," + (.36 - h * .04) + ")"; c.beginPath(); c.ellipse(x - k * .3, g, k * (2.5 + h * .1), k * .17, 0, 0, 7); c.fill(); c.translate(x, g); MEDEVAC.wash(c, k, now, h, col.split(",").map(q => Math.round(q * (1 - .6 * d))).join()); c.restore();
+  lit(c, x + B.l * k, y + B.t * k, (B.r - B.l) * k, (B.b - B.t) * k, v, q => { q.save(); q.translate(x, y); MEDEVAC.body(q, k); q.restore(); }); c.save(); c.translate(x, y); MEDEVAC.turn(c, k, now, d); MEDEVAC.lamps(c, k, now, d); c.restore(); }
+
+/* ---- the people on the road: WARD paints them, in its own dots ---- */
+function people(c, v){
+  const t = now - st.t0, k = v.ppm / 64, x = v.onX(st.at), y = v.yOf(st.at, st.lat) + v.ppm * (st.edge ? .22 : .40), from = clamp((st.amb - (st.fly ? 1.4 : 2.8) - st.at) * 64, 170, 330), w = v.ppm * (3.6 + from / 64 + .9), h = v.ppm * 2.5; let all = null;
+  lit(c, x - v.ppm * 3.6, y - h + v.ppm * .3, w, h, v, (g, again) => { if (!again || !all){ all = all || mk(tmp.width, tmp.height); if (all.width < tmp.width || all.height < tmp.height){ all.width = tmp.width; all.height = tmp.height; } } g.save(); g.translate(x, y); g.scale(k, k); if (again){ g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(OLD, 0, 0); } else WARD.onRoad(g, now, { bike:!!st.a.r.gear.bike, help:st.n === 1 ? soft((t - (st.fly ? 3.1 : 2.5)) / (st.fly ? 1.9 : 1.7)) : -1, from, air:st.fly, by:st.r.by === "driver", t }); g.restore(); if (!again) keep(); }); }
+let OLD = null; function keep(){ if (!OLD) OLD = mk(1, 1); if (OLD.width !== tmp.width || OLD.height !== tmp.height){ OLD.width = tmp.width; OLD.height = tmp.height; } const g = OLD.getContext("2d"); g.globalCompositeOperation = "copy"; g.drawImage(tmp, 0, 0); }
+LIFE.on((layer, c, v) => { if (!on) return; if (layer === "back"){ st.gy = v.yOf(st.D, st.lat) / v.VH; st.top = (v.yOf(S.distance, 0) - v.top) / v.VH; } if (st.n === 9) return; if (layer === "back") ground(c, v); if (layer === "front"){ if (st.fly && st.n === 1) copter(c, v); people(c, v); if (st.n === 1) flares().forEach(f => flare(c, v, f)); } });
+
+/* ---- the road, drawn for the page that is open ---- */
+let on = false, cost = 6; const base = drawRoad; drawRoad = function(){
+  now = performance.now() / 1000; if (!ask || now - ask.at > .5 || !window.HOSPITAL || !HOSPITAL.stay){ if (st && !(window.HOSPITAL && HOSPITAL.stay)) st = null; return base.apply(this, arguments); }
+  ask.a = HOSPITAL.stay; if (!st || st.a !== ask.a){ begin(ask.a); live = now; }
+  /* nothing is steered here: on a phone that needs long for a frame, every other one is enough */
+  if (cost > 9 && now - st.ok < .026) return; const c0 = performance.now(), old = KEEP.map(k => S[k]), dash = window.DASH; on = true; window.DASH = null;
+  /* the hospital can also open from the start screen: a call that was still open when the game was closed, or the debug menu. The road is drawn there too, not the garage */
+  const cl = document.body.classList, home = cl.contains("ui-home"); if (home) cl.contains = k => k !== "ui-home" && DOMTokenList.prototype.contains.call(cl, k);
+  try{ set(); return base.apply(this, arguments); } finally { on = false; if (home) delete cl.contains; window.DASH = dash; KEEP.forEach((k, i) => { S[k] = old[i]; }); st.ok = now; paint(); cost += (Math.min(60, performance.now() - c0) - cost) * .08; } };
+function paint(){ const q = ask; if (q && q.cv && q.room === "road") show(q.cv, q.room, q.t, q.o); }
+
+/* the part of the road to show: near at first, then wide enough for the help, and slowly closer to the driver */
+function show(cv, room, t, o){
+  const asp = clamp(o && o.aspect || 2, 1.4, 3.2); ask = { cv, room, t, o, asp, at:performance.now() / 1000, a:null }; const box = cv.parentNode && cv.parentNode.clientHeight || 0, H = Math.round(clamp(box * Math.min(3, window.devicePixelRatio || 1) || 472, 236, 720)), W = Math.round(H * asp); if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; } const c = cv.getContext("2d"); if (!st || !st.ok || !road.width){ c.fillStyle = "#0a0d12"; c.fillRect(0, 0, W, H); return true; }
+  const m = road.width / st.M, T = now - st.t0, u = st.n === 1 ? soft(T / 2.2) : 0, F = st.first, near = Math.min(st.wide, Math.max(F[1] - F[0], asp * 4.3)), f0 = (F[0] + F[1]) / 2 - near / 2, full = st.wide, push = 1 - .13 * soft((T - 2.2) / 6), w1 = full * push, l1 = st.x0 + (full - w1) * clamp((st.at - st.x0) / full + .08, 0, 1); let w = st.n === 1 ? lerp(near, w1, u) : near * (1 - .10 * soft(T / 7)), l = st.n === 1 ? lerp(f0, l1, u) : f0 + near * .05 * soft(T / 7), h = w / asp; const top = road.height / m; if (h > top){ const z = top * asp; l += (w - z) * .5; w = z; h = top; } l = clamp(l, st.X, st.X + st.M - w);
+  const y = clamp((st.gy || .8) * top + Math.min(1.25, h * .24) - h, 0, top - h); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(road, (l - st.X) * m, y * m, w * m, h * m, 0, 0, W, H); return true; }
+/* the land beside the road, from the side of the ambulance. From the air: more sky */
+function view(c, x, y, w, h, up){ if (!st || !st.ok || st.n !== 9 || !road.width) return false; const far = road.height * (st.top || .6), sh = Math.min(far, road.height * .44), sw = sh * w / h; c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(road, (road.width - sw) * .5, up ? 0 : far - sh, sw, up ? sh * .8 : sh, x, y, w, h); c.restore(); return true; }
+return { show, window:(c, x, y, w, h, up) => { ask = Object.assign(ask || {}, { cv:null, room:"ride", at:performance.now() / 1000 }); return view(c, x, y, w, h, up); }, get at(){ return st; }, get out(){ return on; },
+  /* 99c asks: is this stretch taken up by the wreck, the people and the help? Nothing else stands there */ taken:d => on && !!st && st.n !== 9 && d > Math.min(st.at, st.D) - 2.4 && d < st.amb + (st.fly ? 4 : 3.4) };
+})();
+</script>

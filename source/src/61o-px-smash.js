@@ -243,15 +243,34 @@ const smMarks = smFx.marks;
 /* ---- a car on its way out of a place, or into one (S.pull.big, 99v1): it turns while you watch ----
    A picture for every .05 of turn, painted a few milliseconds a frame, the ones that help most first. The nearest one is shown, stretched to the exact turn.
    The wheels are not in it: they are drawn live, roll as far as the car really goes and steer into the turn. The body leans out of it, squats and hops over the curb.
-   w: yaw what the picture turns by, dir the true heading (1.5 nose to you, 0 along the road, -1.5 tail to you), rot how far the wheels have rolled, v metres a second, kerb 1 once it is over the curb */
+   w: yaw what the picture turns by (smTurn.face of dir), dir the true heading (1.5 nose to you, 0 along the road, -1.5 tail to you), rot how far the wheels have rolled, rotF the front ones,
+      which go round a wider curve, v metres a second, kerb 1 once it is over the curb
+   smTurn.way: the curve itself. Nothing may slide, so the car is not moved and turned by feel: the front wheels steer, the back ones follow, and where it is and points comes out of that */
 const smTurn = (() => {
-  const STEP = .05, OUT = .98, IN = -2.04, ez = q => { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); }, B = { t:0 };
-  let set = null, job = null;
-  /* the front wheels, in radians: straight in the door, over as it starts to turn, and back again as it comes round */
-  const steer = yaw => { const a = clamp(yaw >= 0 ? 1 - yaw / OUT : yaw / IN, 0, 1); return -.50 * ez(a / .20) * ez((1 - a) / .40); };
+  const STEP = .05, TOP = 1.54, TILT = .19, ez = q => { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); }, B = { t:0 };      /* TILT: how far from above. A metre away from you is this much of a metre up the picture, for the road and for the car on it */
+  let set = null, job = null, sh = null;
+  /* what turns: its wheelbase, how far its middle is ahead of the back wheels, how it stands on the road (base) and how far the front wheels go over. A long one steers further, like a real bus */
+  function shape(){ const b = BODIES[S.bodyIdx], C = C3[b.style] || {}; if (sh && sh.b === b) return sh; const L = b.len, ax = C.ax || [200, 800], wb = L * (ax[1] - ax[0]) / 1000, lock = C.bike ? .42 : clamp(.56 + (L - 4.6) * .06, .5, .86); return sh = { b, L, wb, mid:L * (500 - ax[0]) / 1000, base:C.bike ? 0 : C.turn || P3_VIEW.turn, lock, R:wb / Math.tan(lock) }; }
+  /* the front wheels, by how much of the turn is done: straight, over, held there, and back again */
+  const over = p => Math.min(1, Math.sqrt(clamp(p, 0, 1) / .12), Math.sqrt(clamp(1 - p, 0, 1) / .20));
+  /* heading to picture and back. On the road the picture shows a little of the nose, so on the way in it has that much further to go. It does it early: the car points where it goes */
+  const face = d => { const h = shape().base; return d >= 0 ? d * (TOP - h) / TOP : d - h * ez(-d / 1.1); }, END = () => -TOP - shape().base;
+  const head = y => { if (y >= 0) return y * TOP / (TOP - shape().base); let a = -TOP, b = 0; for (let i = 0; i < 16; i++){ const m = (a + b) / 2; if (face(m) < y) a = m; else b = m; } return (a + b) / 2; };
+  const steer = yaw => { const d = head(yaw); return -shape().lock * over(d >= 0 ? 1 - d / TOP : -d / TOP); };
+  /* the way from heading a to heading b, all in metres of its middle: x along the road, z away from the road. deep: how far it has to go that way. The straight part is before the turn on the way out, after it on the way in */
+  function way(a, b, deep){
+    const h = shape(), d = .04, out = a > b && a > 0, sg = a > 0 ? -1 : 1, T = Math.abs(b - a), P = []; let x = 0, z = 0, q = Math.abs(a), s = 0, f = 0, arc = 0; const put = () => P.push([x + h.mid * (Math.cos(q) - Math.cos(a)), z + h.mid * (Math.sin(q) - Math.sin(Math.abs(a))) * sg, q, s, f]), roll = (n, st) => { for (let i = 0; i < n; i++){ x += Math.cos(q) * d; z += Math.sin(q) * d * sg; s += d; f += d / Math.cos(st); put(); } };
+    const turn = () => { for (let i = 0; i < 1200 && Math.abs(q - Math.abs(a)) < T; i++){ const st = h.lock * Math.max(.16, over(Math.abs(q - Math.abs(a)) / T)); q += (a > 0 ? -1 : 1) * Math.tan(st) / h.wb * d; if (a > 0 ? q < Math.abs(b) : q > Math.abs(b)) q = Math.abs(b); roll(1, st); } };
+    put(); turn(); arc = Math.abs(P[P.length - 1][1]); const rest = Math.max(out ? .2 : .5, (deep - arc) / Math.sin(Math.max(Math.abs(a), Math.abs(b)))), n = Math.round(rest / d);
+    if (out){ P.length = 0; x = z = s = f = 0; q = Math.abs(a); put(); roll(n, 0); turn(); } else roll(n, 0);
+    const E = P[P.length - 1], w = { S:E[3], X:E[0], Z:Math.abs(E[1]), from:out ? n * d : 0, to:out ? E[3] : E[3] - n * d, corner:clamp(Math.sqrt(2.1 * h.R), 1.6, 3.2) * (h.L > 7 ? .8 : 1) };
+    w.at = s => { const k = clamp(s, 0, E[3]) / d, i = Math.min(P.length - 2, Math.floor(k)), t = k - i, A = P[i], C = P[i + 1], m = j => A[j] + (C[j] - A[j]) * t; return { x:m(0), z:Math.abs(m(1)), dir:m(2) * (a > 0 ? 1 : -1), front:m(4) }; };
+    /* how fast it may go there: slowly round the corner, and with stop down to nothing at the end */
+    w.fast = (s, top, stop) => { let v = top; if (s < w.to) v = Math.min(v, s < w.from ? Math.sqrt(w.corner * w.corner + 3 * (w.from - s)) : w.corner + (stop ? 0 : 5 * ez((s - w.from) / (w.to - w.from) * 1.5 - .5))); return stop ? Math.min(v, Math.max(.05, Math.sqrt(2.6 * Math.max(0, E[3] - s)))) : v; };
+    return w; }
   function sized(L){ const i = S.bodyIdx, a = pxSolidAsk(BODIES[i].style, S.look.paint, L, Object.assign({ px:PX.fine, driver:!onBike(i) }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:SMASH.tire() })), id = [a.id, a.o.dirt, a.o.damage].join("|"); if (!set || set.id !== id || Math.abs(set.L / L - 1) > .02){ set = { id, L, a, pic:{} }; job = null; } return set; }
   /* on the road the picture is the one pxCarSolid uses; from there it changes little by little into the one with the car in the open */
-  function opt(a, yaw){ const u = ez(Math.abs(yaw) / .5), o = a.o; return Object.assign({}, o, { turn:o.turn + yaw, tilt:lerp(o.tilt, .13, u), level:1 - u, pers:(o.pers || 0) * (1 - u), open:{ steer:steer(yaw) } }); }
+  function opt(a, yaw){ const u = ez(Math.abs(yaw) / .5), o = a.o; return Object.assign({}, o, { turn:o.turn + yaw, tilt:lerp(o.tilt, TILT, u), level:1 - u, pers:(o.pers || 0) * (1 - u), open:{ steer:steer(yaw) } }); }
   const paint = (s, n) => { const r = P3.render(s.a.s, s.a.color, s.L, opt(s.a, n * STEP)); r.n = n; r.L = s.L; return s.pic[n] = r; };
   const near = (s, n) => { let b = null; for (const k in s.pic) if (!b || Math.abs(k - n) < Math.abs(b.n - n)) b = s.pic[k]; return b; };
   /* paint what is missing between here and the end of the turn: the largest hole first, sooner rather than later */
@@ -259,7 +278,7 @@ const smTurn = (() => {
     const r = job.g.next(); if (r.done){ r.value.n = job.n; r.value.L = job.s.L; job.s.pic[job.n] = r.value; job = null; } } while (performance.now() < till); }
   const full = (L, D) => pxFineL(L * (1 + farLane() * .10) / (1 + (S.lat || 0) * .10));
   /* on the way to a door: the first pictures of the turn */
-  function ahead(L){ const s = sized(full(L)); if (!s.pic[0]) { if (!job) job = { s, n:0, g:P3.slices(s.a.s, s.a.color, s.L, opt(s.a, 0)) }; } work(s, 0, Math.round(IN / STEP), 3); }
+  function ahead(L){ const s = sized(full(L)); if (!s.pic[0]) { if (!job) job = { s, n:0, g:P3.slices(s.a.s, s.a.color, s.L, opt(s.a, 0)) }; } work(s, 0, Math.round(END() / STEP), 3); }
   /* the body on its springs, in radians and metres. lean: towards the player, pit: nose up */
   function body(w){ const now = performance.now() / 1000, v = w.v || 0, dir = w.dir || 0; if (now - B.t > .4 || !(B.v >= 0)) Object.assign(B, { t:now - .016, dir, v, lean:0, leanV:0, pit:0, pitV:0, hop:0, hopV:0, kerb:w.kerb }); const dt = Math.min(.05, now - B.t); if (dt < .001 || S.uiPaused) return B; B.t = now;
     const rate = clamp((dir - B.dir) / dt, -3, 3), acc = clamp((v - B.v) / dt, -8, 8); B.dir = dir; B.v = v; if (w.kerb && !B.kerb) B.hopV += .42; B.kerb = w.kerb; const n = Math.ceil(dt * 120), h = dt / n, go = (k, to, f, z) => { B[k + "V"] += ((to - B[k]) * f * f - 2 * z * f * B[k + "V"]) * h; B[k] += B[k + "V"] * h; };
@@ -267,8 +286,8 @@ const smTurn = (() => {
   function draw(c, cx, gy, L, w, e){
     const D = PX.fine || 1, yaw = w.yaw || 0, n = Math.round(yaw / STEP), idx = S.bodyIdx, art = CAR_ART[BODIES[idx].style] || {}, s = sized(full(L)), still = !(w.v > .02); let P = null;
     /* standing in the door: one sharp picture at just this size, while the others are made */
-    if (still && yaw > .9){ const l = pxFineL(L); if (l !== s.L){ if (!(s.door && s.door.L === l)){ s.door = P3.render(s.a.s, s.a.color, l, opt(s.a, n * STEP)); s.door.n = n; s.door.L = l; } P = s.door; } }
-    if (!P) P = near(s, n) || paint(s, n); if (Math.abs(P.n - n) > 6) P = paint(s, n); work(s, n, yaw < -.001 ? Math.round(IN / STEP) : 0, still ? 5 : 4);
+    if (still && yaw > .8){ const l = pxFineL(L); if (l !== s.L){ if (!(s.door && s.door.L === l)){ s.door = P3.render(s.a.s, s.a.color, l, opt(s.a, n * STEP)); s.door.n = n; s.door.L = l; } P = s.door; } }
+    if (!P) P = near(s, n) || paint(s, n); if (Math.abs(P.n - n) > 6) P = paint(s, n); work(s, n, yaw < -.001 ? Math.round(END() / STEP) : 0, still ? 5 : 4);
     const r = P, C = s.a.s, o = opt(s.a, yaw), turn = o.turn, was = s.a.o.turn + r.n * STEP, hw = P3.T(C, "hw", 500) + (C.wz || 0), wide = t => Math.abs(Math.cos(t)) * 1000 + Math.abs(Math.sin(t)) * hw * 2, u = ez(Math.abs(yaw) / .5), b = body(w), k = L * D / r.L, sa = Math.sin(turn), ca = Math.cos(turn);
     /* it stands on the same spot as on the road when it is along it, and turns about its middle */
     const m = r.at(500, 0, 0), W0 = r.wheels, mid = (W0[0][0] + W0[1][0]) / 2 - r.L * ((C.ax[0] + C.ax[1]) / 2000 - .5), foot = (W0[0][1] + W0[1][1] + C.r * r.k * ((W0[0][2] || 1) + (W0[1][2] || 1))) / 2, ox = lerp(mid, m[0], u), oy = lerp(foot, m[1], u);
@@ -279,12 +298,12 @@ const smTurn = (() => {
     const f = p => { const x = p[0] - ox, y = p[1] - oy; return [cx + (M[0] * x + M[2] * y) / D, gy + (M[1] * x + M[3] * y) / D]; }, at = (x, y, z) => f(r.at(x, y, z)), nose = at(1000, C.beam[1], 0), tail = at(0, C.sill, 0), wF = at(C.ax[1], 0, hw), wR = at(C.ax[0], 0, hw);
     return { noseX:nose[0], tailX:tail[0], roofY:gy - L * .28, beltY:gy - L * .17, exY:tail[1], wxF:wF[0], wxR:wR[0], wy:gy - 4, lamps:[], ex:[], ind:{ right:[], left:[] }, rev:tail, tail, bar:[], front:sa * Math.cos(o.tilt), heads:[.70, -.70].map(q => at(990, C.beam[1], hw * q)), tails:[.74, -.74].map(q => at(8, C.beam[1], hw * q)) };
   }
-  return { draw, ahead, steer, STEP, now:() => ({ body:B, pics:set ? Object.keys(set.pic).length : 0 }) };
+  return { draw, ahead, steer, face, way, shape, TOP, STEP, now:() => ({ body:B, pics:set ? Object.keys(set.pic).length : 0 }) };
 })();
 /* the four live wheels of a picture made with "open" (61d): the tread that rolls by, the side with its rim, then what stands in front of it */
 function smWheels(c, r, s, w, art, dirt){
-  const O = LOOKS.opts(S.look, S.bodyIdx), own = O.wheelKind && !art.lifted && !art.cage && !art.box, wk = own ? O.wheelKind : s.wheel, K = PX_RIMS[wk] || PX_RIMS.five, rim = O.rim || !own && s.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), roll = .33 / Math.max(.2, s.r * (BODIES[S.bodyIdx].len || s.len) / 1000), q = { spin:S, speed:w.v || 0, drive:S.drivetrain };
-  const sp = [pxSpin(q, K, w.rot || 0, roll * s.r / p3R(s, 0), "r"), pxSpin(q, K, w.rot || 0, roll, "f")], dead = SMASH.tire(), gone = dead ? dead.at === "f" ? 1 : 0 : -1;
+  const O = LOOKS.opts(S.look, S.bodyIdx), own = O.wheelKind && !art.lifted && !art.cage && !art.box, wk = own ? O.wheelKind : s.wheel, K = PX_RIMS[wk] || PX_RIMS.five, rim = O.rim || !own && s.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), roll = .33 / Math.max(.2, s.r * (BODIES[S.bodyIdx].len || s.len) / 1000), q = { spin:w.own || S, speed:w.v || 0, drive:S.drivetrain };      /* own: a picture beside the road (97t2) counts for itself, or the car that stands on the road behind it holds its wheels still */
+  const sp = [pxSpin(q, K, w.rot || 0, roll * s.r / p3R(s, 0), "r"), pxSpin(q, K, (w.rotF === undefined ? w.rot : w.rotF) || 0, roll, "f")], dead = SMASH.tire(), gone = dead ? dead.at === "f" ? 1 : 0 : -1;
   for (const o of r.open || []){ const p = sp[o.i]; smTread(c, o.tread, p.rot); if (!o.face) continue; const R = Math.max(2, o.R), hit = o.sd > 0 && gone === o.i, bare = o.flat || hit && !dead.soft;
     c.save(); c.translate(o.x, o.y); c.transform(o.b[0], o.b[1], o.b[2], o.b[3], 0, 0); if (hit) c.translate(0, R * smDrop(dead, Math.min(.88, K.rr * (O.rimSize || 1)), p.rot)); if (bare || hit) PX_BARE = smDead(dead || { wear:0 }, p.rot); pxDrawWheel(c, 0, 0, R, p.rot, wk, rim, O.caliper || s.caliper || "#b3231b", p.smear, 0, 1, o.i, O.rimSize, O.brk); if (s.pro && R > 7) pxWheelDepth(c, Math.round(R), K.rr * (O.rimSize || 1)); PX_BARE = 0;
     if (dirt > .1){ const g = c.globalAlpha; c.globalAlpha = g * dirt * .55; pxDisc(c, 0, 0, Math.round(R * (bare ? K.rr : .96)), "#5f4a31"); c.globalAlpha = g; } c.restore(); if (o.front) c.drawImage(o.front.cv, o.front.x, o.front.y); }
