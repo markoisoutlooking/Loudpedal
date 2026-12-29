@@ -149,7 +149,7 @@ O.play = function(place){
 };
 function start(){ if (eng().electric || S.engBlown || S.fuel <= 0 || S.engineOn || S.cranking > 0) return; if (window.__engine && __engine.byHand && __engine.byHand()) return; try{ initAudio(); toggleEngine(); }catch(e){} }
 var runs = function(){ return (S.engineOn || eng().electric) && !(S.cranking > 0) && !S.engBlown && !(eng().electric && S.fuel <= 0); };
-var hand = function(){ return !!(window.__engine && __engine.byHand && __engine.byHand()); }, dead = function(){ return S.engBlown || S.beltBroken || S.pistonBroken || S.fuel <= 0; };
+var hand = function(){ return !!(window.__engine && __engine.byHand && __engine.byHand()); }, dead = function(){ return S.trainAt === S.bodyIdx + 1 || S.engBlown || S.beltBroken || S.pistonBroken || S.fuel <= 0; };
 function step(dt){
   if (!st) { S.pull = null; return; } st.t += dt; if (st.dir < 0) return stepIn(dt); hold(); var P = S.pull, far = farLane();
   if (st.ph === "door"){

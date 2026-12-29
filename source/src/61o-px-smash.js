@@ -4,30 +4,71 @@
    Rules are in 39-smash.js. Everything lives at a place on the road
    (metres along, metres up, lane), so it stays behind when you leave.
    ================================================================ */
-let PX_BARE = 0;                                          /* 1 while a wheel without its tire is drawn (61, 61g) */
-/* a wheel picture with everything outside the rim removed */
-const SM_BARE = new WeakMap();
-function pxBareOf(p, R, rad){
-  let v = SM_BARE.get(p); if (v) return v;
-  const W = p.width, q = (v = pxCanvas(W, p.height)).getContext("2d"); v.R = p.R; q.drawImage(p, 0, 0); const im = q.getImageData(0, 0, W, p.height), D = im.data;
-  for (let y = 0; y < p.height; y++) for (let x = 0; x < W; x++) if (Math.hypot(x - R, y - R) > rad + .4) D[(y * W + x) * 4 + 3] = 0;
-  q.putImageData(im, 0, 0); SM_BARE.set(p, v); return v;
+let PX_BARE = 0;                                          /* the dead wheel being drawn right now (61, 61g): { soft, step, rot } from smDead(), 0 for a wheel that is fine */
+/* ---- a bare rim as it gets worse ----
+   A rim that was driven on stays round for most of its edge. It gets one flat spot and later a second, each of its own length, a lip that is folded over and ground bright, chips, and at the end
+   a crack beside a spoke. Where they are is different for every tire that blows (S.rimSeed, 39). f(a): how far out the metal still reaches at an angle of the wheel. foot(rot): how high the axle
+   stands over the road when the wheel has turned that far. fold(a): how much of the lip lies folded there, 0 to 1. spots: [middle, half its length]. cracks: [angle, how deep]. off: how far out of
+   round it is, without the chips. All in parts of the rim. Cars and bikes share it */
+const smRim = (() => {
+  /* half the length of each flat spot, how deep the ground edge is, chips, cracks */
+  const HOW = [[[], 0, 0, []], [[], .006, 1, []], [[.38], .009, 2, []], [[.50, .28], .012, 3, [.20]], [[.62, .40], .017, 5, [.46, .22]]], T = new Map();
+  const wrap = a => ((a + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI;
+  return step => { const seed = S.rimSeed | 0, key = seed * 8 + step; let v = T.get(key); if (v) return v; const [size, rough, chips, deep] = HOW[step], rnd = n => pxHash(seed * 17.3 + n * 5.9 + 2), N = 256, E = new Float32Array(N), F = new Float32Array(N), L = new Float32Array(N);
+    const p0 = rnd(1) * 6.2832, spots = size.map((h, i) => [i ? p0 + 2.2 + rnd(2) * 1.9 : p0, h * (.90 + .20 * rnd(3 + i))]), cracks = deep.map((d, i) => { const q = spots[i ? 1 : 0]; return [q[0] + q[1] * (rnd(6 + i) < .5 ? -.55 : .55), d]; }), bits = Array.from({ length:chips }, (_, i) => [rnd(10 + i) * 6.2832, .035 + rnd(20 + i) * .04, .025 + rnd(30 + i) * .035]);
+    const noise = (x, k) => { const i = Math.floor(x), u = x - i, w = u * u * (3 - 2 * u); return pxHash(((i % k) + k) % k * 3.7 + seed + step) * (1 - w) + pxHash((((i + 1) % k) + k) % k * 3.7 + seed + step) * w; }; let low = 1;
+    for (let i = 0; i < N; i++){ const a = i / N * 6.2832; let e = 1 - rough * noise(i / N * 40, 40); for (const [m, h] of spots){ const d = Math.abs(wrap(a - m)), g = h * 1.25; if (d < h) e = Math.min(e, Math.cos(h) / Math.cos(d) - rough * .7 * noise(i / N * 70, 70)); L[i] = Math.max(L[i], clamp((g - d) / (g * .45), 0, 1)); }
+      low = Math.min(low, e); for (const [m, h, d] of bits) if (Math.abs(wrap(a - m)) < h) e -= d * step / 4; E[i] = e; }
+    for (let i = 0; i < N; i++) for (let j = -40; j <= 40; j++) F[i] = Math.max(F[i], E[((i + j) % N + N) % N] * Math.cos(j / N * 6.2832));      /* i: which place of the edge is at the bottom */
+    const at = (Q, a) => { const x = ((a / 6.2832 * N) % N + N) % N, i = Math.floor(x), k = x - i; return Q[i] * (1 - k) + Q[(i + 1) % N] * k; };
+    T.set(key, v = { step, seed, spots, cracks, off:1 - low, f:a => at(E, a), fold:a => at(L, a), foot:rot => at(F, Math.PI / 2 - rot) }); return v; };
+})();
+/* millimetres out of round, for the words in the check-up. Half a normal rim is 23 cm */
+const smOff = step => Math.round(smRim(step).off * 230);
+/* how low a tire without air stands: this much of its side is gone */
+const SM_SOFT = .60;
+/* t: SMASH.tire(). An older caller hands in only { at, wear } */
+const smDead = (t, rot) => t ? { soft:t.soft || 0, step:t.step === undefined ? SMASH.stepOf(t.wear || 0) : t.step, rot:rot || 0 } : 0;
+/* how far the axle of a dead wheel comes down, in parts of the wheel. rr: how much of it is rim */
+const smDrop = (t, rr, rot) => !t ? 0 : t.soft ? (1 - rr) * SM_SOFT : 1 - rr * smRim(t.step === undefined ? SMASH.stepOf(t.wear || 0) : t.step).foot(rot || 0);
+/* the picture of a whole wheel turned into the dead one. Bare: nothing outside the rim, and the rim bent as it is. Soft: the tire folds under the rim and bulges out over the road.
+   A map says for each dot where it comes from, so the wheel and the shade on it (pxWheelDepth) and every size go through the same thing */
+const SM_MAPS = new Map(), SM_SRC = new WeakMap();
+function smMap(W, R, r, rad, d){
+  const turns = d.step > 0 && !d.soft ? 40 : 1, b = turns > 1 ? ((Math.round(d.rot / 6.2832 * turns) % turns) + turns) % turns : 0, key = [W, r.toFixed(1), rad.toFixed(1), d.soft, d.step, b, d.soft || !d.step ? 0 : S.rimSeed | 0, d.n || 0].join("|"); let m = SM_MAPS.get(key); if (m) return m;
+  m = new Int32Array(W * W).fill(-1); m.id = key; const rot = b / turns * 6.2832, E = smRim(d.step), G = r - (r - rad) * SM_SOFT, thin = Math.max(1, rad * .035), pick = (x, y) => { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= W || y >= W ? -1 : y * W + x; };
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++){ const dx = x - R, dy = y - R, q = Math.hypot(dx, dy), i = y * W + x;
+    if (d.soft){ if (dy > G + .4 || q > r * 1.35) continue; if (q <= rad + .5){ m[i] = i; continue; }
+      const low = clamp((dy / G + .15) / 1.15, 0, 1), e = clamp((q - rad) / (r - rad), 0, 1), sx = dx / (1 + .17 * low * low * low * Math.min(1, e * 1.6 + .2)); let sy = dy;
+      if (dy > 0 && Math.abs(sx) < r){ const top = Math.abs(sx) < rad ? Math.sqrt(rad * rad - sx * sx) : 0, end = Math.sqrt(r * r - sx * sx), k = low * low; sy = dy > top ? top + (dy - top) * lerp(1, (end - top) / Math.max(1, G - top), k) : dy; }
+      if (Math.hypot(sx, sy) > r + .3){ if (Math.hypot(dx, dy) <= r) m[i] = -1; continue; } m[i] = pick(sx + R, sy + R);
+      /* the folded side: a dark crease above the bulge, a lit roll below it, black where it lies on the road */
+      if (dy > G - thin * 1.3) m[i] = -5; else if (Math.abs(dx) < rad * .86 && dy > 0){ const u = (dy - Math.sqrt(rad * rad - dx * dx)) / Math.max(1, G - Math.sqrt(rad * rad - dx * dx)); if (u > .10 && u < .30) m[i] = -6; else if (u > .42 && u < .60) m[i] = -7; } continue; }
+    const a = Math.atan2(dy, dx), v = E.f(a - rot), lim = rad * v; if (q > lim + .9) continue; if (q > lim + .1){ m[i] = -2; continue; }
+    if (d.step > 0){
+      /* a crack runs in from the edge beside the nearest spoke */
+      let c = 0; for (const [g0, l] of E.cracks){ const sp = d.n ? 6.2832 / d.n : 0, g = sp ? (Math.round(g0 / sp - .5) + .5) * sp + sp * .17 : g0; if (q > rad * (1 - l)){ const w = ((a - rot - g - (.05 * Math.sin(q / rad * 23) + .03 * Math.sin(q / rad * 51)) + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI; if (Math.abs(w) * q < Math.max(.55, rad * .017 * (.35 + (q / rad - 1 + l) / l))) c = 1; } } if (c){ m[i] = -4; continue; }
+      /* the lip: ground bright where it ran on the road, folded over a flat spot with a dark line under the fold */
+      const z = E.fold(a - rot), wave = .5 + .5 * Math.sin((a - rot) * 7 + E.seed) * Math.sin((a - rot) * 13), g = lim - q, wide = thin * (1.1 + d.step * .12 + z * (1.2 + 1.2 * wave));
+      if (g < wide){ const run = Math.sin((a - rot) * 5 + E.seed) + Math.sin((a - rot) * 11 + E.seed * 2) * .7; m[i] = z > .25 || g < wide * (run + d.step * .40 - .5) ? -3 : -8; if (m[i] === -3) continue; } else if (z > .30 && rad > 14 && g < wide + Math.max(1, rad * .018 * Math.min(1, z * 1.4))){ m[i] = -5; continue; } }
+    const s = q > rad * .5 ? 1 + (1 / v - 1) * Math.pow((q - rad * .5) / Math.max(1, lim - rad * .5), 1.5) : 1; m[i] = pick(dx * s + R, dy * s + R); }
+  if (SM_MAPS.size > 160) SM_MAPS.delete(SM_MAPS.keys().next().value); SM_MAPS.set(key, m); return m;
 }
-/* how far a corner drops without its tire, as a lean about the other axle */
-function smSag(r, px, wr, wk, o){
+/* p: a wheel picture with its middle at R, r: its tire, rad: its rim. shade: p is only the light on the wheel */
+function pxDeadOf(p, R, r, rad, d, shade){
+  const W = p.width; if (W !== p.height || typeof d !== "object") d = { soft:0, step:0, rot:0 }; const m = smMap(W, R, r, rad, d); let v = SM_SRC.get(p); if (!v) SM_SRC.set(p, v = { D:p.getContext("2d").getImageData(0, 0, W, W).data, k:new Map() }); let o = v.k.get(m.id); if (o) return o;
+  o = pxCanvas(W, W); o.R = p.R; const c = o.getContext("2d"), im = c.createImageData(W, W), A = im.data, S0 = v.D, INKS = { 2:[16, 18, 23], 4:[14, 16, 20], 5:[8, 9, 12], 6:[9, 11, 14], 7:[72, 79, 92] };
+  for (let i = 0; i < m.length; i++){ const s = m[i], j = i * 4; if (s === -1) continue;
+    if (s >= 0){ const q = s * 4; A[j] = S0[q]; A[j+1] = S0[q+1]; A[j+2] = S0[q+2]; A[j+3] = S0[q+3]; continue; } if (shade) continue;
+    /* metal ground bright on the road, where the light from the top left finds it */
+    const x = i % W - R, y = (i - i % W) / W - R; let k = INKS[-s]; if (s === -3 || s === -8){ const l = (x * -.45 + y * .55) / rad * .5 + .5, h = rad < 40 ? pxHash(i * 1.7) : pxHash(Math.round(Math.hypot(x, y) / rad * 90) * 3.1 + Math.floor(Math.atan2(y, x) * 9) * 7.7) * .8; k = s === -8 ? [70 + 90 * l, 76 + 94 * l, 86 + 98 * l] : [150 + 96 * l - 40 * h, 156 + 95 * l - 40 * h, 164 + 91 * l - 40 * h]; }
+    A[j] = k[0]; A[j+1] = k[1]; A[j+2] = k[2]; A[j+3] = 255; }
+  c.putImageData(im, 0, 0); if (v.k.size > 48) v.k.delete(v.k.keys().next().value); v.k.set(m.id, o); return o;
+}
+/* how far a corner drops on a dead wheel, as a lean about the other axle. rot: how far that wheel has turned */
+function smSag(r, px, wr, wk, o, rot){
   const i = o.flat.at === "f" ? 1 : 0, a = r.wheels[i], b = r.wheels[1 - i], K = PX_RIMS[wk] || PX_RIMS.five, rr = Math.min(.88, K.rr * (o.rimSize || 1)), w = wr * (a[2] || 1);
-  const xa = px + a[0], xb = px + b[0], left = 1 - clamp(o.flat.wear / SMASH.RIM, 0, 1);
-  return { i, rr, x:xb, m:w * (1 - rr) * (1 - left * .22) / (xa - xb) };
-}
-/* what is left of a burst tire: a torn, folded band on the rim that sheds pieces until the rim is bare, and loose strips that flail while it turns */
-function smRags(c, wr, rr, rot, wear, speed, U){
-  const left = 1 - wear / SMASH.RIM; if (left <= 0) return; const fast = Math.abs(speed || 0) > 7, t = fast ? Math.floor(performance.now() / 45) * 2.4 : rot, gap = 1 - rr, n = Math.max(24, Math.round(wr * 6.3 / U)), dot = (ca, sa, q, col, m) => { c.fillStyle = col; c.fillRect(Math.round(ca * q - m / 2), Math.round(sa * q - m / 2), m, m); };
-  for (let i = 0; i < n; i++){ const a = i / n * 6.2832, l = a - rot, h = .5 + .5 * Math.sin(l * 3 + 1.1) * Math.cos(l * 5 + .4), torn = pxHash(Math.floor(((l % 6.2832) + 6.2832) % 6.2832 * 4.2) * 3.7); if (torn > .30 + left * .52) continue;
-    const ca = Math.cos(a), sa = Math.sin(a), th = gap * (.16 + .34 * h) * (.35 + .65 * left) * (sa > .75 ? .55 : 1); for (let q = wr * (rr - .01); q <= wr * (rr + th); q += U) if (sa * q <= wr * (rr + .02)) dot(ca, sa, q, q > wr * (rr + th) - U * 1.5 ? "#3b4049" : (i + Math.round(q)) % 5 ? "#15171c" : "#23262d", U + (U > 1 ? 1 : 0)); }
-  for (let k = 0, m = Math.ceil(left * 4); k < m; k++){ const a0 = t + k * 1.57 + pxHash(k * 3.1), span = .30 + pxHash(k * 5.7) * .45;
-    for (let a = 0; a < span; a += 1.1 / wr){ const e = a / span, r1 = wr * (rr + gap * (fast ? .5 + .75 * e : .55 - .2 * e)), ca = Math.cos(a0 + a), sa = Math.sin(a0 + a); if (sa * r1 > wr * (rr + .04)) continue; dot(ca, sa, r1, e > .8 ? "#3a404a" : "#17191f", Math.max(U, Math.round(wr * (.09 - .04 * e)))); } }
-  /* the wire of the bead, bent out of it */
-  if (left > .3){ c.strokeStyle = "#8b929c"; c.lineWidth = Math.max(1, U * .8); c.beginPath(); c.arc(0, 0, wr * (rr + gap * .30), rot + 3.6, rot + 4.5); c.stroke(); }
+  const xa = px + a[0], xb = px + b[0]; return { i, rr, soft:o.flat.soft, x:xb, m:w * smDrop(o.flat, rr, rot[i]) / (xa - xb) };
 }
 
 /* ---- smoke: a few billows painted once per size, then only copied. Lit from above, hard pixel edge ---- */
@@ -50,7 +91,7 @@ const smFx = window.smFx = (() => {
   /* at: metres along the road, h: metres up, lat: lane; the wind of the car carries it on for a moment */
   function puff(at, h, lat, vx, vh, r0, r1, life, a, dust, front){ if (smoke.length >= most()) smoke.shift(); smoke.push({ at, h, lat, vx, vh, r0, r1, t:0, life, a, k:(dust ? 3 : 0) + Math.floor(R() * 3), front }); }
   /* solid pieces: they fly, bounce and lie on the road */
-  function bit(at, h, lat, vx, vh, w, l, col, o){ if (bits.length > 150) bits.shift(); bits.push(Object.assign({ at, h, lat, vx, vh, vl:rnd(-.5, .5), w, l, col, rot:R() * 6, vr:rnd(-16, 16), t:0, life:9, rest:0 }, o)); }
+  function bit(at, h, lat, vx, vh, w, l, col, o){ if (bits.length > 190) bits.shift(); bits.push(Object.assign({ at, h, lat, vx, vh, vl:rnd(-.5, .5), w, l, col, rot:R() * 6, vr:rnd(-16, 16), t:0, life:9, rest:0 }, o)); }
   /* a part you can recognize (61o0) */
   const part = (at, h, lat, vx, vh, col, shape, life) => bit(at, h, lat, vx, vh, .1, .4, col, { shape, life:life || 20, tw:R() * 6, tr:rnd(3, 13) * (R() < .5 ? -1 : 1) / (1 + smPieces.LONG[shape] * 2), vr:rnd(-9, 9) / (1 + smPieces.LONG[shape] * 2), size:rnd(.9, 1.1) });
   const spark = (at, h, lat, vx, vh) => bit(at, h, lat, vx, vh, .05, .05, "", { spark:1, life:rnd(.18, .55), t0:R() });
@@ -62,12 +103,14 @@ const smFx = window.smFx = (() => {
   function fire(k, hero, e, heroGY){
     const v = Math.abs(S.speed), lat = S.lat + .04, X = x => S.distance + (x - e.playerX) / e.ppm;
     if (k.kind === "blow"){
-      /* a bang, not a cloud: the air blows a little road dust away low and behind, the tread comes off in strips, and the rim meets the road. No smoke (the owner): the car stays in sight */
-      const at = X(k.end === "f" ? hero.wxF : hero.wxR);
-      if (S.cond !== "rain" && S.cond !== "storm" && S.cond !== "snow") for (let i = 0; i < 8; i++) puff(at + rnd(-.35, .15), rnd(.03, .12), lat, v * rnd(.35, .7) + rnd(-3, 2), rnd(.1, .6), .10, rnd(.28, .48), rnd(.30, .55), .42, 1, 0);
-      if (v > 4) for (let i = 0; i < 16; i++) spark(at + rnd(-.2, .1), .05, lat, v * rnd(.2, .7), rnd(.4, 3));
-      for (let i = 0; i < 26; i++){ const a = rnd(.1, 3.0), s = rnd(2, 9), big = i < 9; bit(at, .32, lat, v * rnd(.55, .95) + Math.cos(a) * s, Math.sin(a) * s * .8 + 1, big ? rnd(.10, .16) : rnd(.04, .08), big ? rnd(.28, .62) : rnd(.06, .15), big ? "#1b1e24" : "#2a2e36", { edge:"#454c58", life:big ? 14 : 6, bow:big ? rnd(.25, .6) : 0 }); }
-      for (let i = 0; i < 6; i++) bit(at, .3, lat, v * .7 + rnd(-6, 6), rnd(1, 6), .02, .16, "#9aa4b1", { life:4 });
+      /* a bang, not a cloud (the owner: no smoke). The whole tire comes off at once: a long strip of tread, the two sides in pieces, wire out of the bead, crumbs. All of it tumbles on, comes down and stays on the road */
+      const at = X(k.end === "f" ? hero.wxF : hero.wxR), bike = heroLenNow() < 2.6, n = bike ? .75 : 1;
+      if (v > 4) for (let i = 0; i < 22; i++) spark(at + rnd(-.2, .1), .05, lat, v * rnd(.2, .7), rnd(.4, 3.4));
+      const rub = (shape, vx, vh, size) => { part(at + rnd(-.2, .2), rnd(.15, .5), lat, vx, vh, "#1b1e24", shape, 90); bits[bits.length - 1].size = size * n; };
+      rub("tread", v * rnd(.55, .75) - 1.5, rnd(3.2, 5.4), 1); rub("tread2", v * rnd(.70, .9), rnd(2, 4), 1);
+      for (let i = 0; i < 3; i++) rub("sidewall", v * rnd(.45, .95) + rnd(-2, 2), rnd(1.5, 5.5), rnd(.8, 1.1)); rub("bead", v * rnd(.5, .8), rnd(2, 5), 1);
+      for (let i = 0; i < 6; i++) rub("rubber", v * rnd(.4, 1) + rnd(-3, 3), rnd(1, 6.5), rnd(.7, 1.3));
+      for (let i = 0; i < 16; i++){ const a = rnd(.1, 3.0), z = rnd(2, 9); bit(at, .3, lat, v * rnd(.55, .95) + Math.cos(a) * z, Math.sin(a) * z * .8 + 1, rnd(.03, .06), rnd(.05, .12), "#20242b", { edge:"#454c58", life:60 }); }
     } else if (k.kind === "hit"){
       const at = S.distance + (k.side ? rnd(-.3, .6) : half() * (k.rear ? -.92 : .92)), n = k.n;      /* glass, chips and bumpers: scrap, when they really come off */
       for (let i = 0; i < 10 * n; i++) spark(at, rnd(.2, .7), lat, v * rnd(.4, 1), rnd(0, 4.5));
@@ -106,6 +149,7 @@ const smFx = window.smFx = (() => {
     else if (peel){ rate = 34; size = 1.3; life = 1.5; }
     else if (S.lockF > .5 || S.lockR > .5){ rate = 20; size = .8; ends = S.lockF > .5 ? S.lockR > .5 ? [hero.wxF, hero.wxR] : [hero.wxF] : [hero.wxR]; }
     else if (Math.abs(S.slideA || 0) > .30 && v > 8 || S.slip > .6 && v > 1){ rate = 24 * clamp(S.slip + Math.abs(S.slideA || 0), .5, 1.3); size = 1.05; life = 1.15; if (Math.abs(S.slideA || 0) > .3) ends = [hero.wxR]; }
+    const gone = SMASH.tire(); if (gone){ ends = ends.filter(x => x !== (gone.at === "f" ? hero.wxF : hero.wxR)); if (!ends.length){ rate = 0; ends = [hero.wxR]; } }      /* no smoke off a dead tire or off bare metal */
     if (wet){ rate *= .35; life *= .6; } if (snow){ rate *= .3; }
     due = Math.min(6, due + rate * dt);
     while (due >= 1){ due--; const x = ends[Math.floor(R() * ends.length)], still = v < 3;
@@ -117,13 +161,13 @@ const smFx = window.smFx = (() => {
       if (S.burnout) ends.forEach(x => { const at = X(x), m = marks.find(q => q.burn && Math.abs(q.a - at) < .5 && Math.abs(q.la - S.lat) < .06); if (m){ m.k = Math.min(1, m.k + dt * .5); m.b = Math.max(m.b, at + .16); m.a = Math.min(m.a, at - .20); } else put({ a:at - .20, b:at + .16, la:S.lat, lb:S.lat, k:.2, burn:1 }); });
       else { const at = X(ends[0]); if (lastMark && Math.abs(at - lastMark.at) < 6){ if (at - lastMark.at > .35){ put({ a:lastMark.at, b:at, la:lastMark.lat, lb:S.lat, k:peel ? .9 : .62 }); lastMark = { at, lat:S.lat }; } } else lastMark = { at, lat:S.lat }; }
     } else lastMark = null;
-    /* a bare rim: a stream of sparks and a scratched line */
-    if (S.flatTire && S.blownWheel && !w && v > 2.5){
-      const x = S.blownWheel === "f" ? hero.wxF : hero.wxR, m = clamp(S.rimWear / SMASH.RIM, 0, 1), at = X(x);
-      rimDue = Math.min(14, rimDue + dt * (dirt || wet ? .35 : 1) * m * m * clamp(v, 5, 34) * 5); while (rimDue >= 1){ rimDue--; spark(at - rnd(0, .12), .03, lat, v * rnd(.35, .8), rnd(.2, 2.6)); }
-      if (m < 1 && R() < dt * 5) bit(at, .4, lat, v * rnd(.4, .8), rnd(1, 4.5), rnd(.03, .07), rnd(.14, .36), "#1b1e24", { edge:"#454c58", life:7, bow:.4 });
-      if (R() < dt * 9 * (1 - m * .6)) puff(at - .1, .1, lat, v * .3, .4, .12, .45, .8, .4, m > .8, 1);
-      if (!dirt && !snow && m > .55){ if (scr && at - scr.at < 6 && at > scr.at){ if (at - scr.at > .5){ put({ a:scr.at, b:at, la:scr.lat, lb:S.lat, k:.8, rim:1 }); scr = { at, lat:S.lat }; } } else scr = { at, lat:S.lat }; }
+    /* a bare rim: sparks where it meets the road, more the faster, and a scratched line. No smoke and no dust */
+    if (SMASH.bare() && !w && v > 1.2){
+      const x = S.blownWheel === "f" ? hero.wxF : hero.wxR, m = SMASH.stepOf(S.rimWear), at = X(x);
+      rimDue = Math.min(16, rimDue + dt * (dirt || snow ? .12 : wet ? .45 : 1) * clamp(v, 3, 34) * (3.4 + m * .7)); while (rimDue >= 1){ rimDue--; spark(at - rnd(0, .12), .03, lat, v * rnd(.35, .8), rnd(.2, 2.2 + m * .3)); }
+      /* a rim on its last turns sheds crumbs of metal */
+      if (m > 2 && v > 5 && R() < dt * (m - 2) * 1.6) bit(at, .12, lat, v * rnd(.3, .8), rnd(.6, 3), .025, rnd(.04, .10), "#aab3be", { edge:"#e6ebf0", life:40 });
+      if (!dirt && !snow){ if (scr && at - scr.at < 6 && at > scr.at){ if (at - scr.at > .5){ put({ a:scr.at, b:at, la:scr.lat, lb:S.lat, k:.8, rim:1 }); scr = { at, lat:S.lat }; } } else scr = { at, lat:S.lat }; }
     } else scr = null;
     if (w && w.kind === "roll" && Math.abs(((w.ang / Math.PI) % 2 + 2) % 2 - 1) < .3 && v > 3) for (let i = 0; i < 2; i++) spark(S.distance + rnd(-.7, .7) * half(), .05, lat, v * rnd(.4, .9), rnd(.2, 2.4));
   }
@@ -167,7 +211,7 @@ const smFx = window.smFx = (() => {
   var set, job;
   /* the car as it is right now: its mud, dents and burst tire too. A picture painted before the last hit is out of date and never stands in: a quick one (draft) is painted on the spot,
      and the good ones follow, the last angles first, because the car is slow there and you look longest */
-  function own(i){ return Object.assign({ px:PX.fine, driver:!onBike(i) }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:S.flatTire && S.blownWheel ? { at:S.blownWheel, wear:1 } : null }); }
+  function own(i){ return Object.assign({ px:PX.fine, driver:!onBike(i) }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:SMASH.tire() }); }
   function want(){ const i = S.bodyIdx, a = pxSolidAsk(BODIES[i].style, S.look.paint, set && set.L || 200, own(i)); return { a, i }; }
   function ver(s, key){ return s.a.o.dirt + "|" + s.a.o.damage; }
   function old(s, key){ return !s.pic[key] || s.pic[key].draft || s.pic[key].ver !== ver(s, key); }
@@ -224,7 +268,7 @@ const smTurn = (() => {
     /* how fast it may go there: slowly round the corner, and with stop down to nothing at the end */
     w.fast = (s, top, stop) => { let v = top; if (s < w.to) v = Math.min(v, s < w.from ? Math.sqrt(w.corner * w.corner + 3 * (w.from - s)) : w.corner + (stop ? 0 : 5 * ez((s - w.from) / (w.to - w.from) * 1.5 - .5))); return stop ? Math.min(v, Math.max(.05, Math.sqrt(2.6 * Math.max(0, E[3] - s)))) : v; };
     return w; }
-  function sized(L){ const i = S.bodyIdx, a = pxSolidAsk(BODIES[i].style, S.look.paint, L, Object.assign({ px:PX.fine, driver:!onBike(i) }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:S.flatTire && S.blownWheel ? { at:S.blownWheel, wear:1 } : null })), id = [a.id, a.o.dirt, a.o.damage].join("|"); if (!set || set.id !== id || Math.abs(set.L / L - 1) > .02){ set = { id, L, a, pic:{} }; job = null; } return set; }
+  function sized(L){ const i = S.bodyIdx, a = pxSolidAsk(BODIES[i].style, S.look.paint, L, Object.assign({ px:PX.fine, driver:!onBike(i) }, LOOKS.opts(S.look, i), { dirt:S.dirtLevel || 0, damage:S.damage || 0, flat:SMASH.tire() })), id = [a.id, a.o.dirt, a.o.damage].join("|"); if (!set || set.id !== id || Math.abs(set.L / L - 1) > .02){ set = { id, L, a, pic:{} }; job = null; } return set; }
   /* on the road the picture is the one pxCarSolid uses; from there it changes little by little into the one with the car in the open */
   function opt(a, yaw){ const u = ez(Math.abs(yaw) / .5), o = a.o; return Object.assign({}, o, { turn:o.turn + yaw, tilt:lerp(o.tilt, TILT, u), level:1 - u, pers:(o.pers || 0) * (1 - u), open:{ steer:steer(yaw) } }); }
   const paint = (s, n) => { const r = P3.render(s.a.s, s.a.color, s.L, opt(s.a, n * STEP)); r.n = n; r.L = s.L; return s.pic[n] = r; };
@@ -259,9 +303,9 @@ const smTurn = (() => {
 /* the four live wheels of a picture made with "open" (61d): the tread that rolls by, the side with its rim, then what stands in front of it */
 function smWheels(c, r, s, w, art, dirt){
   const O = LOOKS.opts(S.look, S.bodyIdx), own = O.wheelKind && !art.lifted && !art.cage && !art.box, wk = own ? O.wheelKind : s.wheel, K = PX_RIMS[wk] || PX_RIMS.five, rim = O.rim || !own && s.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), roll = .33 / Math.max(.2, s.r * (BODIES[S.bodyIdx].len || s.len) / 1000), q = { spin:w.own || S, speed:w.v || 0, drive:S.drivetrain };      /* own: a picture beside the road (97t2) counts for itself, or the car that stands on the road behind it holds its wheels still */
-  const sp = [pxSpin(q, K, w.rot || 0, roll * s.r / p3R(s, 0), "r"), pxSpin(q, K, (w.rotF === undefined ? w.rot : w.rotF) || 0, roll, "f")], gone = S.flatTire && S.blownWheel ? S.blownWheel === "f" ? 1 : 0 : -1;
-  for (const o of r.open || []){ const p = sp[o.i]; smTread(c, o.tread, p.rot); if (!o.face) continue; const R = Math.max(2, o.R), bare = o.flat || o.sd > 0 && gone === o.i;
-    c.save(); c.translate(o.x, o.y); c.transform(o.b[0], o.b[1], o.b[2], o.b[3], 0, 0); if (bare) PX_BARE = 1; pxDrawWheel(c, 0, 0, R, p.rot, wk, rim, O.caliper || s.caliper || "#b3231b", p.smear, 0, 1, o.i, O.rimSize, O.brk); if (s.pro && R > 7) pxWheelDepth(c, Math.round(R), K.rr * (O.rimSize || 1)); PX_BARE = 0;
+  const sp = [pxSpin(q, K, w.rot || 0, roll * s.r / p3R(s, 0), "r"), pxSpin(q, K, (w.rotF === undefined ? w.rot : w.rotF) || 0, roll, "f")], dead = SMASH.tire(), gone = dead ? dead.at === "f" ? 1 : 0 : -1;
+  for (const o of r.open || []){ const p = sp[o.i]; smTread(c, o.tread, p.rot); if (!o.face) continue; const R = Math.max(2, o.R), hit = o.sd > 0 && gone === o.i, bare = o.flat || hit && !dead.soft;
+    c.save(); c.translate(o.x, o.y); c.transform(o.b[0], o.b[1], o.b[2], o.b[3], 0, 0); if (hit) c.translate(0, R * smDrop(dead, Math.min(.88, K.rr * (O.rimSize || 1)), p.rot)); if (bare || hit) PX_BARE = smDead(dead || { wear:0 }, p.rot); pxDrawWheel(c, 0, 0, R, p.rot, wk, rim, O.caliper || s.caliper || "#b3231b", p.smear, 0, 1, o.i, O.rimSize, O.brk); if (s.pro && R > 7) pxWheelDepth(c, Math.round(R), K.rr * (O.rimSize || 1)); PX_BARE = 0;
     if (dirt > .1){ const g = c.globalAlpha; c.globalAlpha = g * dirt * .55; pxDisc(c, 0, 0, Math.round(R * (bare ? K.rr : .96)), "#5f4a31"); c.globalAlpha = g; } c.restore(); if (o.front) c.drawImage(o.front.cv, o.front.x, o.front.y); }
 }
 /* twelve blocks round the tire. list: for 48 places round it, the dots that show */
@@ -286,9 +330,9 @@ function smWreckRaw(c, cx, gy, L, w, e){
     F(a0 + 90, a1 - 100, -h, h, "#23272f"); F(a0 + 90, a1 - 100, -h, -h * .88, "#343a45"); F(a0 + 90, a1 - 100, h * .88, h, "#343a45"); F(a0 - 14, a0 + 14, -hw * .86, hw * .86, "#4a515d"); F(a1 - 12, a1 + 12, -hw * .86, hw * .86, "#4a515d");
     F(a1 - 95, Math.min(960, a1 + 85), -h * .5, h * .5, "#3b424e"); F(a1 - 80, a1 - 6, -h * .3, h * .3, "#59626f"); F(a0 - 4, a1 - 90, -9, 9, "#7b8593"); F(a0 - 26, a0 + 26, -26, 26, "#59626f"); F(30, a1 - 70, h * .42, h * .42 + 17, "#8f7a66"); F(Math.max(20, a0 - 110), a0 - 40, h * .16, h * .8, "#8b95a2"); F(a0 + 105, a0 + 190, -h * .8, -h * .1, "#171a20"); }
   /* wheels on the side we see */
-  if (Math.abs(side) > .10) s.ax.forEach((ax, i) => { const R = p3R(s, ax), d0 = side > 0 ? 1 : -1, z = d0 * (P3.T(s, "hw", ax) - 8 + (s.wz || 0) + p3Poke(s, P.s.a.o.kit)), m = at(ax, R, z), a = at(ax - R, R, z), b = at(ax + R, R, z), d = at(ax, 0, z), u = at(ax, R * 2, z), q = 2 * R * k, wr = Math.max(2, Math.round(R * k)), art = CAR_ART[BODIES[S.bodyIdx].style] || {}, O = LOOKS.opts(S.look, S.bodyIdx), own = O.wheelKind && !art.lifted && !art.cage && !art.box, wk = own ? O.wheelKind : s.wheel, gone = S.flatTire && S.blownWheel && (S.blownWheel === "f") === (i === 1) && side > 0;
-    c.save(); c.translate(m[0], m[1]); c.transform((b[0] - a[0]) / q, (b[1] - a[1]) / q, (d[0] - u[0]) / q, (d[1] - u[1]) / q, 0, 0); if (gone) PX_BARE = 1;
-    pxDrawWheel(c, 0, 0, wr, roll ? S.time * 9 : rolled, wk, O.rim || !own && s.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), O.caliper || s.caliper || "#b3231b", 0, 0, 1, i, O.rimSize, O.brk); if (s.pro && wr > 7) pxWheelDepth(c, wr, (PX_RIMS[wk] || PX_RIMS.five).rr * (O.rimSize || 1)); PX_BARE = 0; if (P.s.a.o.dirt > .1){ c.globalAlpha = P.s.a.o.dirt * .55; pxDisc(c, 0, 0, Math.round(wr * (gone ? (PX_RIMS[wk] || PX_RIMS.five).rr : .96)), "#5f4a31"); c.globalAlpha = 1; } c.restore(); });
+  if (Math.abs(side) > .10) s.ax.forEach((ax, i) => { const R = p3R(s, ax), d0 = side > 0 ? 1 : -1, z = d0 * (P3.T(s, "hw", ax) - 8 + (s.wz || 0) + p3Poke(s, P.s.a.o.kit)), m = at(ax, R, z), a = at(ax - R, R, z), b = at(ax + R, R, z), d = at(ax, 0, z), u = at(ax, R * 2, z), q = 2 * R * k, wr = Math.max(2, Math.round(R * k)), art = CAR_ART[BODIES[S.bodyIdx].style] || {}, O = LOOKS.opts(S.look, S.bodyIdx), own = O.wheelKind && !art.lifted && !art.cage && !art.box, wk = own ? O.wheelKind : s.wheel, dead = SMASH.tire(), gone = dead && (dead.at === "f") === (i === 1) && side > 0;
+    c.save(); c.translate(m[0], m[1]); c.transform((b[0] - a[0]) / q, (b[1] - a[1]) / q, (d[0] - u[0]) / q, (d[1] - u[1]) / q, 0, 0); if (gone && !roll) c.translate(0, wr * smDrop(dead, Math.min(.88, (PX_RIMS[wk] || PX_RIMS.five).rr * (O.rimSize || 1)), rolled)); if (gone) PX_BARE = smDead(dead, roll ? S.time * 9 : rolled);
+    pxDrawWheel(c, 0, 0, wr, roll ? S.time * 9 : rolled, wk, O.rim || !own && s.rimCol || (wk === "chrome" ? "#ccd4de" : "#c3ccd6"), O.caliper || s.caliper || "#b3231b", 0, 0, 1, i, O.rimSize, O.brk); if (s.pro && wr > 7) pxWheelDepth(c, wr, (PX_RIMS[wk] || PX_RIMS.five).rr * (O.rimSize || 1)); PX_BARE = 0; if (P.s.a.o.dirt > .1){ c.globalAlpha = P.s.a.o.dirt * .55; pxDisc(c, 0, 0, Math.round(wr * (gone && !dead.soft ? (PX_RIMS[wk] || PX_RIMS.five).rr : .96)), "#5f4a31"); c.globalAlpha = 1; } c.restore(); });
   c.restore(); const f = p => [p[0] / D, p[1] / D], nose = f(at(1000, s.beam[1], 0)), tail = f(at(0, s.sill, 0)), wF = f(at(s.ax[1], 0, hw)), wR = f(at(s.ax[0], 0, hw));
   return { noseX:nose[0], tailX:tail[0], roofY:gy - L * .28, beltY:gy - L * .17, exY:tail[1], wxF:wF[0], wxR:wR[0], wy:gy - 4, lamps:[], ex:[], ind:{ right:[], left:[] }, rev:tail, tail, bar:[], front:sa * ct, heads:[.70, -.70].map(q => f(at(990, s.beam[1], hw * q))), tails:[.74, -.74].map(q => f(at(8, s.beam[1], hw * q))) };
 }

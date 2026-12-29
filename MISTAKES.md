@@ -41,6 +41,7 @@ Read it before you start and once more before you hand over. When the owner poin
 - The same startup rev on every engine. Each engine starts, idles and pulls its own way.
 
 ## How we work
+- Events that no real road has (a plane that drops crates, a trail of cash, a badge that takes a star away). No gifts from the sky, no pickups on the road.
 - Fixed only the example the owner named. Fix every place in the game with the same fault.
 - Sent a first picture without looking hard at it ("that's so bad"). Look at it at phone size, then send before and after.
 - Called something fixed that was only tested without errors. Say what was played, and what wasn't tried on a phone.

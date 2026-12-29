@@ -278,7 +278,7 @@ function hitHole(f, front){
 /* a hard hit can bend a rim: it shakes and pulls until the wheels are fixed */
 function maybeRim(sev, side){
   if (DBG.god || sev < T.bendAt || Math.random() > sev * .55 * cl(softness(), .3, 1.3)) return false;
-  if (sev > .95 && Math.random() < .3 && !S.flatTire){ S.flatTire = true; say("That burst a tire! Fit the spare in Mechanic.", true); return true; }
+  if (sev > .95 && Math.random() < .3 && !S.flatTire){ SMASH.blow("f", "pothole"); return true; }
   const w = wearFn(), a = .16 + sev * .14; if (w) w("align", a * side); else { R.rim[S.bodyIdx] = Math.min(1, (R.rim[S.bodyIdx] || 0) + a * 1.6); store(); }
   say("Bent rim! The wheel shakes at speed. Fix it in the garage.", true); return true;
 }

@@ -17,7 +17,7 @@
    ===================================================================== */
 window.SOLID = (function(){
 "use strict";
-var U = 4.17, WT = { kei:780, hatch:1150, roadster:1100, rally:1250, jdm:1350, coupe:1400, sedan:1450, taxi:1550, wagon:1550, perfwagon:1700, classic:1650, vintage:1400, supercar:1450, muscle:1700, crossover:1650, minivan:1900, suv:2150, pickup:2100, driftpickup:1600, van:2350, police:1900, luxury:2100, evhatch:1750, lowrider:1800, buggy:800, limo:2700, armored:4200, foodtruck:3900, truck:6800, bus:11500, superbike:275, endurance:288, fighter:272, cruiser:410, bagger:462, chopper:368 };
+var U = 4.17, WT = { kei:780, hatch:1150, roadster:1100, rally:1250, jdm:1350, coupe:1400, sedan:1450, taxi:1550, wagon:1550, perfwagon:1700, classic:1650, vintage:1400, supercar:1450, muscle:1700, crossover:1650, minivan:1900, suv:2150, pickup:2100, driftpickup:1600, van:2350, police:1900, luxury:2100, evhatch:1750, lowrider:1800, buggy:800, limo:2700, armored:4200, foodtruck:3900, truck:6800, bus:11500, superbike:275, endurance:288, fighter:272, adventure:318, supermoto:229, cruiser:410, bagger:462, chopper:368 };
 var ADD = [], LIS = [], mem = new WeakMap(), API = { U:U, WT:WT, hits:0, deep:0, log:null, off:false }, now = function(){ return S.time || 0; };
 var me = { me:1, k:"you", o:S, quiet:0 }, IN = Math.max, AB = Math.abs;
 /* sheet metal gives way more than in step with the speed: what a hard hit does on top of a knock */
@@ -30,7 +30,7 @@ function bodies(){
   var L = LIST, i, o, d = S.distance; L.length = 0;
   for (i = 0; i < S.traffic.length; i++){ o = S.traffic[i]; L.push(box(o, "car", o.len || 4.6, (o.w || 1) * .205, (WT[o.style] || 1500) * (o.load || 1), { dead:o.parked ? 1 : 0 })); }
   for (i = 0; i < (S.cops || []).length; i++){ o = S.cops[i]; L.push(box(o, "cop", 4.9, .21, 1950, { quiet:S.chase && !o.wreck ? 1 : 0, dead:o.wreck ? 1 : 0 })); }
-  for (i = 0; i < (S.movers || []).length; i++){ o = S.movers[i]; L.push(box(o, "mover", o.len || 4.7, .21, o.kind === "ambulance" ? 3200 : 1700, { quiet:o.kind === "getaway" && !o.wreck ? 1 : 0, dead:o.wreck ? 1 : 0 })); }
+  for (i = 0; i < (S.movers || []).length; i++){ o = S.movers[i]; L.push(box(o, "mover", o.len || 4.7, .21, 3200)); }
   for (i = 0; i < (S.opponents || []).length; i++){ o = S.opponents[i]; o.bumpCd = 9; L.push(box(o, "foe", o.len || 4.6, .205, WT[o.style] || 1450)); }
   if (o = S.rival){ o.bump = 9; L.push(box(o, "foe", o.len || 4.6, .205, WT[o.style] || 1450)); }
   if (o = S.leaver) L.push(box(o, "help", o.len || 5.5, .21, 2600, { give:1 }));

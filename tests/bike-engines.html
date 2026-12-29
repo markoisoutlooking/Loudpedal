@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Three bigger motorcycle engines</title>
+<title>Five bigger motorcycle engines</title>
 <pre id="result">Running…</pre>
 <script>
 const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
@@ -19,20 +19,23 @@ frame.addEventListener("load", async function(){
     }
     if (!ready) throw new Error("The game did not finish loading");
     const bad = run(`(() => {
-      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }, NEW = ["mv4", "hf4", "mt3"], all = ENGINES.map(e => e.id), at = id => all.indexOf(id); say = () => {};
+      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }, NEW = ["mv4", "hf4", "mt3", "mv6", "dt2"], cc = E => Math.PI / 4 * E.bore * E.bore * E.stroke * ENGINES[at(E.id)].cyl, all = ENGINES.map(e => e.id), at = id => all.indexOf(id); say = () => {};
       /* at the end of the list, so an old save still means the same engines, and nobody was given one */
-      ok(all.slice(-3).join() === NEW.join(), "The new engines are not at the end of the list: " + all.join(" ")); ok(ENGINE_LIST.order().map(e => e.id || e).slice(-3).join() === NEW.join(), "The new engines moved the store's order");
+      ok(all.slice(-6).join() === ["mv4", "hf4", "mt3", "sm1", "mv6", "dt2"].join(), "The new engines are not at the end of the list: " + all.join(" ")); ok(ENGINE_LIST.order().map(e => e.id || e).slice(-6).join() === ["mv4", "hf4", "mt3", "sm1", "mv6", "dt2"].join(), "The new engines moved the store's order");
       ok(eng().id === "i4t" && NEW.every(id => !S.ownedEngines[id]), "An old save starts with another engine or owns a new one");
       /* each has more cc than the one before it, no turbo, and everything a finished engine has */
+      let size = 0; for (const id of NEW){ const v = cc(Object.assign({ id }, ENGINE_FACTS[id])); ok(v > size, id + " is no larger than the one before it"); size = v; }
       for (const id of NEW){ const E = ENGINES[at(id)], f = ENGINE_FACTS[id]; ok(f && f.kg > ENGINE_FACTS.sb4.kg, id + " has no real weight"); ok(!E.turbo, id + " has a turbo"); ok(BIKE_SWAP.ENG[id], id + " has no drawing for the swap"); ok(ENGINE_ROOM.CORE[id], id + " can't be taken apart"); ok(ENGINE_SHOP.some ? ENGINE_SHOP.some(q => q.id === id || q.eng === id) : ENGINE_SHOP[id], id + " is not for sale"); ok(BIKE_ENGINES.includes(id), id + " is not a motorcycle engine"); }
       /* in the same bike each is heavier, stronger and faster than the last, measured on the strip and not on paper */
       for (const [i, first] of [[64, "sb4"], [65, "vtwin"]]){ equipBody(i, true); let last = null; const n = BODIES[i].name;
         for (const id of [first === "sb4" ? "sb4" : "vtwin", ...NEW]){ S.ownedEngines[id] = true; selectEngine(at(id)); ok(eng().id === id, id + " doesn't go in the " + n); const st = __tune.stats(), now = { id, hp:__tune.power().pp, t60:st.t60, top:st.top, kg:effMass() };
           if (last){ ok(now.hp > last.hp, id + " makes no more than " + last.id + " in the " + n); ok(now.t60 <= last.t60, "The " + n + " takes longer to 60 with " + id + " than with " + last.id); ok(now.top > last.top, "The " + n + " tops out lower with " + id + " than with " + last.id); ok(now.kg > last.kg || first !== "sb4", "The " + n + " weighs no more with " + id); } last = now; } }
+      /* the big single belongs to the supermoto: one cylinder, lighter and weaker than any other motorcycle engine, and at home in its own bike */
+      { const E = ENGINES[at("sm1")], i = BODIES.findIndex(b => b.sig === "sm1"); ok(E.cyl === 1 && !E.turbo && BIKE_ENGINES.includes("sm1"), "sm1 is no single"); equipBody(i, true); const hp = id => { S.ownedEngines[id] = true; selectEngine(at(id)); return [__tune.power().pp, effMass()]; }, me = hp("sm1"); ok(me[0] > 60 && me[0] < 85, "The single makes " + me[0] + " hp"); for (const id of BIKE_ENGINES.filter(e => e !== "sm1")){ const o = hp(id); ok(o[0] > me[0] && o[1] > me[1], id + " is weaker or lighter than the single"); } selectEngine(at("sm1")); }
       /* motorcycles only */
-      equipBody(0, true); const was = eng().id; for (const id of NEW){ selectEngine(at(id)); ok(eng().id === was, id + " got into a car"); ok(!engineFits(id, 0), id + " is said to fit a car"); }
+      equipBody(0, true); const was = eng().id; for (const id of [...NEW, "sm1"]){ selectEngine(at(id)); ok(eng().id === was, id + " got into a car"); ok(!engineFits(id, 0), id + " is said to fit a car"); }
       return bad; })()`);
-    for (const id of ["mv4", "hf4", "mt3"]){ run("equipBody(64, true); selectEngine(ENGINES.findIndex(e => e.id === '" + id + "'))"); const pack = await run("(window.LPK && LPK.need ? LPK.need('eng:' + ENGINE_ROOM.CORE['" + id + "']) : Promise.resolve()).then(() => { const D = window.ENG3D && ENG3D[ENGINE_ROOM.CORE['" + id + "']]; return D ? [D.top.length, D.bot.length, D.fly.length, D.bfly.length, (D.out['" + id + "'] || []).length].join() : ''; })"); if (pack !== "6,7,5,6,2") bad.push(id + " has no full set of pictures: " + pack); }
+    for (const id of ["mv4", "hf4", "mt3", "mv6", "dt2"]){ run("equipBody(64, true); selectEngine(ENGINES.findIndex(e => e.id === '" + id + "'))"); const pack = await run("(window.LPK && LPK.need ? LPK.need('eng:' + ENGINE_ROOM.CORE['" + id + "']) : Promise.resolve()).then(() => { const D = window.ENG3D && ENG3D[ENGINE_ROOM.CORE['" + id + "']]; return D ? [D.top.length, D.bot.length, D.fly.length, D.bfly.length, (D.out['" + id + "'] || []).length].join() : ''; })"); if (pack !== "6,7,5,6,2") bad.push(id + " has no full set of pictures: " + pack); }
     show(bad.length ? "FAIL\n" + bad.join("\n") : "PASS");
   } catch (error) { show("FAIL\n" + (error.stack || error)); }
 });
