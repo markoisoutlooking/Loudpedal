@@ -897,7 +897,13 @@ ENGINES.push(
     cyl:3, idle:900, redline:8500, inertia:0.125, mass:1012, rub:0.62,
     finalDrive:4.30, ratios:[3.10,3.05,2.10,1.60,1.28,1.05,0.88],
     curve:[[900,158],[2000,206],[3500,238],[5500,264],[6800,252],[7800,228],[8500,198]],
-    turbo:null, cdA:0.62, clutchMax:720, voice:{ bright:1.1, rumble:1.0, burble:0.6 } }
+    turbo:null, cdA:0.62, clutchMax:720, voice:{ bright:1.1, rumble:1.0, burble:0.6 } },
+  { id:"sm1", name:"Big Single", short:"0.7L Big Single",
+    desc:"0.7L motorcycle single · one piston as wide as a V8's, one hard thump every other turn",
+    cyl:1, idle:1450, redline:8800, inertia:0.062, mass:928, rub:0.24,
+    finalDrive:5.60, ratios:[3.10,3.05,2.10,1.60,1.30,1.10,0.93],
+    curve:[[1450,40],[2500,55],[4000,66],[5500,72],[6500,74],[7500,69],[8200,63],[8800,54]],
+    turbo:null, cdA:0.60, clutchMax:240, voice:{ bright:1.0, rumble:1.0, burble:0.8 } }
 );
 /* a car always comes with its own engine; any other has to be owned */
 /* cars that got a new engine of their own later on; an older save keeps the one it had */

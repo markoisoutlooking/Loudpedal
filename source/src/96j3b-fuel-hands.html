@@ -31,7 +31,7 @@ var AT = {
   hatch_cup:["r", .26, .36]
 };
 /* the tank caps of the bikes, in the metres of 61j. key: a lid with a lock. screw: a cap that screws off. door: a lid you press, with the cap under it */
-var CAP = { race:[.90, 1.035, "key"], endurance:[.86, 1.075, "key"], fighter:[.87, 1.06, "key"], bobber:[1.0, 1.012, "screw"], bagger:[1.02, .99, "door"], chopper:[.95, 1.10, "screw"] };
+var CAP = { race:[.90, 1.035, "key"], endurance:[.86, 1.075, "key"], fighter:[.87, 1.06, "key"], bobber:[1.0, 1.012, "screw"], bagger:[1.02, .99, "door"], chopper:[.95, 1.10, "screw"], tour:[.93, 1.222, "key"], moto:[.985, 1.05, "screw"] };
 var bodyNow = function(){ return BODIES[S.bodyIdx] || BODIES[0]; };
 function of(r, L, PM){
   var b = bodyNow(), B = BIKES.of(b.style); if (B){ var K = BIKES.KIND[b.style], c = CAP[K.look] || CAP[K.sport ? "race" : "bobber"], k = L / K.len; return { x:(c[0] - K.x0) * k, y:c[1] * k, k:c[2], bike:1 }; }

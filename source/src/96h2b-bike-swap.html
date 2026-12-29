@@ -75,10 +75,20 @@ var ENG = {
     row(g, at, [.175, .285, .355], .118, { cover:CHROME });
     g.poly([[-.30,-.06],[-.29,.11],[-.18,.19],[.02,.198],[.185,.15],[.265,.04],[.255,-.10],[.17,-.18],[-.16,-.18]], CAST, { curve:1 }); g.tube([-.295,.038], [.265,-.006], .011, ["#4a5460"], { plain:1 }); g.tube([-.29,.048], [.26,.004], .005, ["#f2f6fa"], { plain:1 }); for (i = 0; i < 7; i++) g.disc([-.255 + i * .081, .022 - i * .0064], .009, CHROME);
     g.disc([-.225,.095], .050, CHROME); g.disc([-.225,.095], .032, DARK); cover(g, [-.085,-.04], .138, BARE, 9); cover(g, [.155,-.052], .086, BARE, 6);
-    g.disc([.292,-.09], .038, ORANGE); g.poly([[.22,-.135],[.282,-.125],[.278,-.055],[.225,-.06]], CAST); g.path(g.bez([.06,-.155], [.19,-.22], [.30,-.02], at(.13,.13)), .025, RUB); }
+    g.disc([.292,-.09], .038, ORANGE); g.poly([[.22,-.135],[.282,-.125],[.278,-.055],[.225,-.06]], CAST); g.path(g.bez([.06,-.155], [.19,-.22], [.30,-.02], at(.13,.13)), .025, RUB); },
+  /* one big pot, tall and thin, the gearbox tight behind it. Its oil is in the frame, so there is hardly a pan */
+  sm1:function(g){ var at = leaning([.05, .08], .16), i;
+    g.poly([at(.150,-.07), at(.205,-.07), at(.225,-.125), at(.175,-.135)], RUB); g.tube(at(.178,-.132), at(.222,-.122), .010, STEEL);
+    g.poly([[-.09,-.13],[.11,-.13],[.095,-.168],[-.06,-.168]], DARK); for (i = 0; i < 4; i++) g.tube([-.05 + i * .042,-.142], [-.046 + i * .040,-.160], .007, ["#11141a"], { plain:1 }); g.disc([.02,-.166], .011, GOLD);
+    row(g, at, [.135, .220, .268], .072, { cover:ORANGE });
+    g.poly([[-.235,-.03],[-.225,.075],[-.15,.128],[-.02,.135],[.105,.115],[.160,.03],[.155,-.065],[.09,-.135],[-.12,-.135]], CAST, { curve:1 }); g.tube([-.22,.055], [.150,.012], .008, ["#39414c"], { plain:1 }); g.tube([-.215,.063], [.146,.020], .005, ["#d8dfe6"], { plain:1 });
+    g.disc([-.170,.070], .036, STEEL); g.disc([-.170,.070], .023, DARK); round(g, [-.170,.070], .030, 6, .0045, ["#39414c"]); cover(g, [-.075,-.025], .098, DARK, 8); cover(g, [.078,-.030], .066, DARK, 6);
+    g.disc([.045,-.108], .028, CAST); g.disc([.168,-.050], .024, ORANGE); g.path(g.bez([.05,-.11], [.13,-.16], [.20,-.02], at(.12,.075)), .018, RUB); g.path(g.bez(at(.268, .0), at(.33, .01), [.16,.42], [.19,.36]), .007, ["#d8342b"]); }
 };
 /* how far the bottom of each hangs below its crank */
-var DEEP = { sb4:-.262, vtwin:-.158, mv4:-.205, hf4:-.215, mt3:-.212 };
+var DEEP = { sb4:-.262, vtwin:-.158, mv4:-.205, hf4:-.215, mt3:-.212, sm1:-.168 };
+/* where the pipe bolts on, from the crank. The second one is at the back of a V */
+var PORT = { sb4:[[.245,.205]], vtwin:[[.21,.245],[-.21,.245]], mv4:[[.271,.107],[-.182,.205]], hf4:[[.276,.224]], mt3:[[.235,.328]], sm1:[[.178,.242]] };
 /* how the engine hangs in it, how high it has to go, and which way it leaves. The bike itself is the one in 61j, painted layer by layer by the names its shapes carry. off: what comes off, and which way it is carried */
 var layer = function(){ var n = arguments; return function(g, P, K){ g.only([].slice.call(n)); if (n[0] === "far") K.far(g, 0); K.body(g, P, 0); g.only(null); }; };
 var BIKE = {
@@ -92,30 +102,34 @@ BIKE.cruiser.other = { sb4:{
 BIKE.sport.other = { vtwin:{
   pipes:function(g){ g.path(g.bez([.965,.655], [1.13,.62], [1.12,.19], [.90,.165]), .046, HOT); g.path(g.bez([.545,.655], [.44,.60], [.42,.27], [.56,.215]), .046, HOT); g.path(g.bez([.95,.162], [.80,.15], [.66,.18], [.49,.23]), .052, ["#d7c6ae","#a58f7b","#776a68","#4a4a58"]); g.poly([[.48,.27],[.52,.19],[.20,.30],[.05,.42],[.08,.52],[.16,.51],[.30,.40]], ["#7a838f","#525b67","#343b46","#1b1f26"]); g.poly([[.05,.42],[.08,.52],[.045,.515],[.02,.43]], STEEL); [[.965,.655],[.545,.655]].forEach(function(p){ g.disc(p, .022, STEEL); }); } } };
 /* the bigger ones have their ports in other places again. p: where the front pipe starts, r: the pipe from the back of a V, a: how far the air cleaners move */
-[["hf4", [1.076,.584], null, [.02,.02]], ["mt3", [1.035,.688], null, [-.06,.05]], ["mv4", [1.071,.467], [.618,.565], null]].forEach(function(o){ var id = o[0], p = o[1], r = o[2], a = o[3], C = BIKE.cruiser.other, four = C.sb4;
+[["hf4", [1.076,.584], null, [.02,.02]], ["mt3", [1.035,.688], null, [-.06,.05]], ["mv4", [1.071,.467], [.618,.565], null], ["sm1", [.978,.602], null, [-.03,.03]]].forEach(function(o){ var id = o[0], p = o[1], r = o[2], a = o[3], C = BIKE.cruiser.other, four = C.sb4;
   var back = function(g, to){ g.path(g.bez(r, [r[0] - .12, r[1] - .05], [r[0] - .13, to[1] + .08], to), .042, HOT); g.disc(r, .020, STEEL); };
-  C[id] = { pipes:function(g){ [0, .035].forEach(function(d){ g.path(g.bez([p[0] + d * .4, p[1] + d * .3], [p[0] + .125 + d, p[1] - .055], [1.15 + d,.26 - d * .4], [.98,.245 - d * .4]), id === "mt3" ? .046 : .040, HOT); }); if (r) back(g, [.62,.24]); g.path(g.bez([.99,.24], [.86,.225], [.62,.245], [.44,.225]), .058, CHROME); g.poly([[.48,.28],[.48,.17],[-.26,.13],[-.30,.185],[-.24,.235]], CHROME); g.poly([[-.26,.133],[-.30,.185],[-.24,.222],[-.27,.18]], BLACK, { plain:1 }); g.disc(p, .022, STEEL); },
+  C[id] = { pipes:function(g){ [0, .035].forEach(function(d){ g.path(g.bez([p[0] + d * .4, p[1] + d * .3], [p[0] + .125 + d, p[1] - .055], [1.15 + d,.26 - d * .4], [.98,.245 - d * .4]), /mt3|sm1/.test(id) ? .046 : .040, HOT); }); if (r) back(g, [.62,.24]); g.path(g.bez([.99,.24], [.86,.225], [.62,.245], [.44,.225]), .058, CHROME); g.poly([[.48,.28],[.48,.17],[-.26,.13],[-.30,.185],[-.24,.235]], CHROME); g.poly([[-.26,.133],[-.30,.185],[-.24,.222],[-.27,.18]], BLACK, { plain:1 }); g.disc(p, .022, STEEL); },
     cleaner:a ? function(g){ var m = function(q){ return [q[0] + a[0], q[1] + a[1]]; }; four.cleaner({ poly:function(l, c, x){ g.poly(l.map(m), c, x); }, tube:function(u, v, w, c, x){ g.tube(m(u), m(v), w, c, x); } }); } : function(g){ g.disc([.86,.60], .070, CHROME); g.disc([.86,.60], .052, BLACK); g.disc([.86,.60], .014, STEEL); } };
   /* a superbike keeps its own silencer; only the way to it is another one */
-  if (id !== "hf4") BIKE.sport.other[id] = { pipes:function(g, P, K){ var q = [p[0] - .045, p[1] + .05]; layer("pipes")(g, P, K); g.path(g.bez(q, [q[0] + .09, q[1] - .02], [1.115, q[1] - .07], [1.085, Math.min(q[1] - .06, .55)]), id === "mt3" ? .046 : .040, HOT); g.disc(q, .022, STEEL); if (r) g.path(g.bez([r[0] - .045, r[1] + .05], [.46,.57], [.42,.30], [.56,.215]), .042, HOT); } }; });
+  if (id !== "hf4") BIKE.sport.other[id] = { pipes:function(g, P, K){ var q = [p[0] - .045, p[1] + .05]; layer("pipes")(g, P, K); g.path(g.bez(q, [q[0] + .09, q[1] - .02], [1.115, q[1] - .07], [1.085, Math.min(q[1] - .06, .55)]), /mt3|sm1/.test(id) ? .046 : .040, HOT); g.disc(q, .022, STEEL); if (r) g.path(g.bez([r[0] - .045, r[1] + .05], [.46,.57], [.42,.30], [.56,.215]), .042, HOT); } }; });
+/* the tall bikes (61j2) have a sport frame that stands higher: the same job, everything moved up with the engine */
+var TALL = {}; function of(KD){ if (!KD.up) return BIKE[KD.sport ? "sport" : "cruiser"]; if (TALL[KD.look]) return TALL[KD.look]; var s = BIKE.sport, e = KD.engAt, o = {}, up = function(p){ return [p[0], p[1] + KD.up]; };
+  Object.keys(PORT).forEach(function(id){ if (id === KD.eng) return; o[id] = { pipes:function(g, P, K){ var j = KD.join; layer("pipes")(g, P, K); PORT[id].forEach(function(p, i){ var q = [e[0] + p[0], e[1] + p[1]]; g.path(i ? g.bez(q, [q[0] - .11, q[1] - .04], [q[0] - .10, KD.join2[1] + .10], KD.join2) : g.bez(q, [q[0] + .09, q[1] - .01], [j[0] + .04, j[1] + .12], j), /mt3|sm1/.test(id) ? .046 : .040, HOT); g.disc(q, .022, STEEL); }); } }; });
+  return TALL[KD.look] = Object.assign({}, s, { eng:e, A:KD.A, tall:KD.high + .20, mid:KD.x0 + KD.len / 2 - .02, wide:KD.len + .50, bolts:KD.bolts || s.bolts.map(up), other:o, r:[.17, KD.A[1] + .02], h:[KD.HEAD[0] - .055, KD.HEAD[1] - .11], skin:KD.skin }); }
 /* the drive on the far side: tight round both sprockets, or off the front one and hanging from the wheel */
-function drive(g, sb, on, B){ var A = [0, sb ? .325 : .335], R = sb ? .112 : .150, F = [B.eng[0] - (sb ? .165 : .265), B.eng[1] + (sb ? .085 : .005)], r = sb ? .040 : .055, w = sb ? .020 : .026, col = sb ? ["#c9a65a","#7d6a40","#4a4030"] : ["#3a3f49","#1c1f25","#0d0e11"], i, n = 26, P = [];
+function drive(g, sb, on, B){ var A = B.A || [0, sb ? .325 : .335], R = sb ? .112 : .150, F = [B.eng[0] - (sb ? .165 : .265), B.eng[1] + (sb ? .085 : .005)], r = sb ? .040 : .055, w = sb ? .020 : .026, col = sb ? ["#c9a65a","#7d6a40","#4a4030"] : ["#3a3f49","#1c1f25","#0d0e11"], i, n = 26, P = [];
   g.ring(A, R - .022, R + .004, sb ? STEEL : DARK); for (i = 0; i < 6; i++) g.tube(A, [A[0] + Math.cos(i * 1.047) * R, A[1] + Math.sin(i * 1.047) * R], .012, STEEL);
   if (on){ P = [[[A[0], A[1] + R], [F[0], F[1] + r]], [[A[0], A[1] - R], [F[0], F[1] - r]]]; P.forEach(function(q){ g.tube(q[0], q[1], w, col); }); g.disc(F, r + .006, STEEL); }
   else { P = [[[A[0], A[1] + R], [.24,.47], [.44,.46], [.50,.12]], [[A[0], A[1] - R], [.12,.20], [.26,.17], [.34,.10]]]; P.forEach(function(q){ g.path(g.bez(q[0], q[1], q[2], q[3]), w, col); }); }
   if (sb) for (i = 0; i < n; i++){ var u = (i + .5) / n; P.forEach(function(q){ var p = on ? [mix(q[0][0], q[1][0], u), mix(q[0][1], q[1][1], u)] : [0, 1].map(function(d){ var v = 1 - u; return v*v*v*q[0][d] + 3*v*v*u*q[1][d] + 3*v*u*u*q[2][d] + u*u*u*q[3][d]; }); g.disc(p, .0055, ["#fff0c4"]); }); } }
 /* ---------- painted once, kept until the bike, its paint or the size changes ---------- */
 var KEEP = new Map(), KEY = "";
-function pic(id, K, draw){ var r = KEEP.get(id); if (r === undefined){ var g = BIKES.Sheet(Math.ceil(3.1 * K), Math.ceil(1.95 * K), K, Math.round(.7 * K), Math.ceil(1.55 * K), null, 0, 2); draw(g); KEEP.set(id, r = g.finish(0)); } return r; }
+function pic(id, K, draw){ var r = KEEP.get(id); if (r === undefined){ var g = BIKES.Sheet(Math.ceil(3.1 * K), Math.ceil(1.95 * K), K, Math.round(.7 * K), Math.ceil(1.55 * K), null, 0, 2); if ((BIKES.of(BODIES[S.bodyIdx].style) || {}).fine) g.relief(); g.air = 1; draw(g); KEEP.set(id, r = g.finish(0)); } return r; }
 function jackPic(g, n){ if (n === "bed"){ g.poly([[-.20,0],[.20,0],[.20,-.035],[.16,-.05],[-.16,-.05],[-.20,-.035]], RED); g.poly([[-.17,.018],[.17,.018],[.17,0],[-.17,0]], RUB); } else { g.poly([[-.26,.05],[.26,.05],[.28,.02],[.26,0],[-.26,0],[-.28,.02]], RED); [-.22, .22].forEach(function(x){ g.disc([x,0], .035, RUB); g.disc([x,0], .014, STEEL); }); } }
 /* a paddock stand under the rear arm, a stand under the headstock */
-function stands(g, B, s, near){ var A = B.way === "down", y = B.up, r = [.17, .345], h = A ? [1.13, .80] : [1.235, .60]; if (near){ g.tube([r[0], r[1] + y - .02], [r[0] - .02, .05], .034, RED); g.tube([r[0], r[1] + y - .02], [r[0] + .26, .05], .034, RED); g.tube([r[0] - .10,.045], [r[0] + .32,.045], .036, RED); g.poly([[r[0] - .035, r[1] + y - .005],[r[0] + .035, r[1] + y - .005],[r[0] + .03, r[1] + y - .035],[r[0] - .03, r[1] + y - .035]], RUB); [-.09, .30].forEach(function(x){ g.disc([r[0] + x,.03], .03, RUB); g.disc([r[0] + x,.03], .011, STEEL); }); return; }
+function stands(g, B, s, near){ var A = B.way === "down", y = B.up, r = B.r || [.17, .345], h = B.h ? B.h : A ? [1.13, .80] : [1.235, .60]; if (near){ g.tube([r[0], r[1] + y - .02], [r[0] - .02, .05], .034, RED); g.tube([r[0], r[1] + y - .02], [r[0] + .26, .05], .034, RED); g.tube([r[0] - .10,.045], [r[0] + .32,.045], .036, RED); g.poly([[r[0] - .035, r[1] + y - .005],[r[0] + .035, r[1] + y - .005],[r[0] + .03, r[1] + y - .035],[r[0] - .03, r[1] + y - .035]], RUB); [-.09, .30].forEach(function(x){ g.disc([r[0] + x,.03], .03, RUB); g.disc([r[0] + x,.03], .011, STEEL); }); return; }
   if (A){ g.tube([h[0], h[1] + y], [h[0] + .055,.06], .036, RED); g.tube([h[0] - .02,.045], [h[0] + .72,.045], .036, RED); g.tube([h[0] + .05,.36], [h[0] + .48,.05], .028, RED); g.disc([h[0], h[1] + y + .012], .024, STEEL); [.0, .68].forEach(function(x){ g.disc([h[0] + x,.03], .03, RUB); g.disc([h[0] + x,.03], .011, STEEL); }); }
   else { g.tube([1.13, .185 + y], [1.10,.05], .036, RED); g.tube([1.13, .185 + y], [1.26,.05], .036, RED); g.tube([1.04,.045], [1.34,.045], .036, RED); g.poly([[1.08, .20 + y],[1.18, .20 + y],[1.18, .17 + y],[1.08, .17 + y]], RUB); } }
 
 /* also every job on its wheels. what: "tires", "discs" or "pads" */
 function job(from, to, what){
-  var style = BODIES[S.bodyIdx].style, KD = BIKES.of(style), B = BIKE[KD.sport ? "sport" : "cruiser"], sb = B.way === "down", V = null, st = [], ix = {}, M = function(x, y){ return V ? [V.x(x), V.y(y + V.up)] : [0, 0]; };
+  var style = BODIES[S.bodyIdx].style, KD = BIKES.of(style), B = of(KD), up = KD.up || 0, sb = B.way === "down", V = null, st = [], ix = {}, M = function(x, y){ return V ? [V.x(x), V.y(y + V.up)] : [0, 0]; };
   var add = function(k, t, n, dur, sfx, tool, at){ ix[k] = st.length; st.push({ t:t, n:n, dur:dur, sfx:sfx, tool:tool, at:at }); }, spot = function(l){ return function(k){ return M.apply(null, l[Math.min(k, l.length - 1)]); }; }, bolts = spot(B.bolts), mid = spot([[B.eng[0], B.eng[1] + (sb ? .02 : .06)]]);
   /* which wheel is worked on: 0 rear, 1 front. The dead one, else the rear for a tire and the front for the brakes */
   var dead = SMASH.tire(), wi = what === "tires" ? dead && dead.at === "f" ? 1 : 0 : 1, ax0 = wi ? KD.B : KD.A, out = wi ? 1 : -1, sideX = ax0[0] + out * .86, cal = sb ? [KD.B[0] - .085, KD.B[1] - .01] : [KD.B[0] - .075, KD.B[1] + .065], bare = dead && !dead.soft, bent = SMASH.needRim();
@@ -123,11 +137,11 @@ function job(from, to, what){
   else if (what === "discs"){ add("nut", "Undo the axle nut", 1, .8, "impact_gun", "gun", spot([ax0])); add("off", "Wheel out", 1, 1.1, "metal_drop", null, spot([ax0])); add("disc", "New discs on the wheel", 5, .42, "ratchet", "ratchet", function(k){ var a = k * 2.513 - 1.57; return M(sideX + Math.cos(a) * .05, ax0[1] - B.up + Math.sin(a) * .05); }); add("on", "Wheel back in", 1, 1.1, "jack", null, spot([[sideX, ax0[1]]])); add("nut2", "Tighten the axle nut", 1, .8, "impact_gun", "gun", spot([ax0])); }
   else if (what === "pads"){ add("cal", "Undo the caliper", 2, .6, "ratchet", "ratchet", spot([[cal[0], cal[1] + .05], [cal[0], cal[1] - .05]])); add("pout", "Pull out the worn pads", 1, .9, "metal_drop", null, spot([cal])); add("pin", "Slide in new pads", 1, .9, "ratchet", null, spot([cal])); add("cal2", "Bolt the caliper back", 2, .6, "ratchet", "ratchet", spot([[cal[0], cal[1] + .05], [cal[0], cal[1] - .05]])); }
   else {
-  if (sb){ add("skin", "Take the fairing off", 2, .7, "ratchet", "ratchet", spot([[1.02,.62],[.82,.19]])); add("tank", "Lift the tank off", 1, .8, "metal_drop", null, spot([[.86,.88]])); add("free", "Take off the radiator and pipes", 2, .75, "ratchet", "ratchet", spot([[1.13,.55],[.98,.50]])); }
+  if (sb){ add("skin", B.skin || "Take the fairing off", 2, .7, "ratchet", "ratchet", spot([[1.02,.62 + up * 2.4],[.82,.19 + up]])); add("tank", "Lift the tank off", 1, .8, "metal_drop", null, spot([[.86,.88 + up]])); add("free", "Take off the radiator and pipes", 2, .75, "ratchet", "ratchet", spot([[1.09,.55 + up * .6],[.98,.50 + up]])); }
   else { add("tank", "Lift the tank off", 1, .8, "metal_drop", null, spot([[.98,.82]])); add("free", "Take off the air cleaner and pipes", 2, .75, "ratchet", "ratchet", spot([[.80,.565],[1.05,.50]])); }
   add("undo", (sb ? "Undo the chain and engine bolts" : "Undo the belt and engine bolts"), 3, .5, "impact_gun", "gun", bolts);
   add("out", sb ? "Lower the old engine out" : "Lift the old engine out", 1, 2.1, "jack", null, mid); add("in", sb ? "Jack the new engine up" : "Lift the new engine in", 1, 2.1, "jack", null, mid);
-  add("do", (sb ? "Put the chain and bolts back" : "Put the belt and bolts back"), 3, .5, "ratchet", "ratchet", bolts); add("back", "Put the bike back together", 2, .9, "ratchet", "ratchet", spot(sb ? [[1.0,.50],[.98,.66]] : [[1.02,.50],[.98,.82]])); add("last", "Start it up", 1, 1.8, "ok", null, mid); }
+  add("do", (sb ? "Put the chain and bolts back" : "Put the belt and bolts back"), 3, .5, "ratchet", "ratchet", bolts); add("back", "Put the bike back together", 2, .9, "ratchet", "ratchet", spot(sb ? [[1.0,.50 + up],[.98,.66 + up]] : [[1.02,.50],[.98,.82]])); add("last", "Start it up", 1, 1.8, "ok", null, mid); }
   var P0 = null;
   function draw(K, P, w, t){
     var c = K.c, T = c.getTransform(), a = T.a, l = -T.e / a, r = (c.canvas.width - T.e) / a, top = -T.f / T.d, bot = (c.canvas.height - T.f) / T.d, gy = top + (bot - top) * .785, u = Math.min((gy - top) / B.tall, (r - l) / B.wide), cx = (l + r) / 2 + (r - l) * (sb ? .055 : .01), k = clamp(Math.round(a * u / 24) * 24, 72, 480), paint = S.look.paint, fin = (LOOKS.opts(S.look, S.bodyIdx) || {}).finish || "", key = [style, k, paint, fin].join(); if (key !== KEY){ KEY = key; KEEP.clear(); }
@@ -159,7 +173,7 @@ function job(from, to, what){
     if (G && !G.near) E(id, x0 + sh * 2, G.y + sh, 1);
     if (G && !G.near && held) jack(x0, G.y + low - (O > 0 || I > 0 ? 0 : (q("do") > 0 ? gone : 1 - rise) * Math.max(0, jy - .14)), 1, false);
     bike("airbox"); bike("frame"); bike("cover"); if (sb) bike("seat");
-    B.bolts.forEach(function(b, i){ var o = q("do") > 0 ? 1 - n("do", i) : n("undo", i); W.bolt(K, V.x(b[0]), V.y(b[1] + B.up), .021 * u, o); });
+    B.bolts.forEach(function(b, i){ var o = q("do") > 0 ? 1 - n("do", i) : n("undo", i); W.bolt(K, V.x(b[0]), V.y(b[1] + B.up), .024 * u, o); });
     var pipes = state(n("free", 1), back0), first = state(n("free", 0), back0); if (sb){ loose("cooler", first); loose("pipes", pipes); } else { loose("pipes", pipes); loose("cleaner", first); }
     bike("front"); loose("tank", state(q("tank"), back1)); if (sb){ loose("belly", state(n("skin", 1), back1)); loose("fairing", state(n("skin", 0), back1)); }
     put(pic("stand1", k, function(g){ stands(g, B, style, true); }), 0, 0);
@@ -172,6 +186,6 @@ function job(from, to, what){
 }
 /* the workshop asks for the job of fitting an engine: a bike gets its own */
 PART_ART.job = (function(f){ return function(p, from, to){ return p === "engine" && onBike() ? job(from, to) : f.apply(this, arguments); }; })(PART_ART.job);
-return { job:job, wheels:function(what){ return job(eng().id, eng().id, what); }, ENG:ENG, BIKE:BIKE, pic:pic, layer:layer, stands:stands, drive:drive };
+return { job:job, wheels:function(what){ return job(eng().id, eng().id, what); }, ENG:ENG, PORT:PORT, BIKE:BIKE, of:of, pic:pic, layer:layer, stands:stands, drive:drive };
 })();
 </script>

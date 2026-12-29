@@ -24,8 +24,8 @@ frame.addEventListener("load", async function(){
     const bad = run(`(() => {
       const bad = [], ok = (v, t) => { if (!v) bad.push(t); };
       window.say = () => {};
-      const at = s => BODIES.findIndex(b => b.style === s), bikes = ["superbike", "cruiser", "endurance", "fighter", "bagger", "chopper"].map(at);
-      ok(bikes.join() === "64,65,66,67,68,69" && !BODIES.slice(0, 64).some((b, i) => onBike(i)), "The bikes must stand after the 64 cars, or old saves open the wrong car");
+      const at = s => BODIES.findIndex(b => b.style === s), bikes = ["superbike", "cruiser", "endurance", "fighter", "bagger", "chopper", "adventure", "supermoto"].map(at);
+      ok(bikes.join() === "64,65,66,67,68,69,70,71" && !BODIES.slice(0, 64).some((b, i) => onBike(i)), "The bikes must stand after the 64 cars, or old saves open the wrong car");
       let pull = { throttle:1, brake:0, clutch:0 }; inputTargets = () => ({ ...pull });
       const go = i => { S.ownedBodies[i] = true; equipBody(i, true); S.auto = true; S.mode = "topspeed"; resetMode(false);
         Object.assign(S, { engineOn:true, cranking:0, temp:90, oilTemp:95, engDmg:0, engBlown:false, pistonBroken:false, clutchWear:0, damage:0, speed:0, rpm:eng().idle, eventsOn:false }); requestGear(1); };
@@ -69,7 +69,7 @@ frame.addEventListener("load", async function(){
         DYP.put = put; DYR.clamp = cl; Object.defineProperty(performance, "now", { configurable:true, value:was.bind(performance) }); }
       return bad;
     })()`);
-    show(bad.length ? "FAIL: " + bad.join("; ") : "PASS: all six motorcycles ride with turning wheels and a moving rider, stop, fall and get up, and cars still roll");
+    show(bad.length ? "FAIL: " + bad.join("; ") : "PASS: all eight motorcycles ride with turning wheels and a moving rider, stop, fall and get up, and cars still roll");
   } catch (error) { show("FAIL: " + error.message); }
 });
 fetch(gameSrc, { cache: "no-store" }).then(response => {
