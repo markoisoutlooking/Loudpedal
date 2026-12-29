@@ -7,7 +7,7 @@
      RELIEF.light(b, k)       b: { w, h, C:color x3, N:normal x3, Z:height in metres, M:material (255 = nothing here) }, k: dots to a metre. Gives the lit picture
    ================================================================ */
 const RELIEF = (() => {
-const hex = s => [1, 3, 5].map(i => parseInt(s.substr(i, 2), 16)), known = new Map(), NAMES = ["paint","cast","chrome","steel","plastic","rubber","leather","carbon","glass","lamp","dull"];
+const hex = s => [1, 3, 5].map(i => parseInt(s.substr(i, 2), 16)), known = new WeakMap(), NAMES = ["paint","cast","chrome","steel","plastic","rubber","leather","carbon","glass","lamp","dull"];
 /* a ramp says itself what it is: grey and bright is metal, dark is plastic, yellow is anodized */
 function kind(cols){
   if (known.has(cols)) return known.get(cols); const c = cols.map(hex), m = c[Math.min(c.length - 1, cols.length > 2 ? 1 : 0)], hi = Math.max(...m), lo = Math.min(...m), sat = hi ? (hi - lo) / hi : 0, first = Math.min(...c[0]);
