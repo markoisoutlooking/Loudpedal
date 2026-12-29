@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The hospital, stage by stage</title>
+<pre id="result">Running…</pre>
+<script>
+/* Every stage of the care has its room, the bill adds up and is paid once, the way out is always there, and a cast is on the right arm until it has healed (98u1, 98u1a, 98u1c, 96h7b). */
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html", result = document.getElementById("result");
+const frame = document.createElement("iframe"); frame.style.cssText = "width:870px;height:400px;border:0"; frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), assert = (ok, message) => { if (!ok) throw new Error(message); };
+  try {
+    for (let i = 0; i < 100; i++){ try { if (run("typeof S !== 'undefined' && !!window.__tune && !!window.HOSPITAL && !!window.REAL")) break; } catch (error) {} await new Promise(r => setTimeout(r, 50)); }
+    const res = JSON.parse(run(`(() => { const o = { bad:[] }, say = m => o.bad.push(m), cv = document.createElement("canvas"); S.assist = "sport"; S.cond = "day"; S.uiPaused = false; DBG.god = false; HARM.me = HARM.fresh(); S.mode = "highway"; const use = s => { equipBody(BODIES.findIndex(b => b.style === s), true); HARM.heal(); SMASH.reset(); };
+      /* every injury: words for the break and the care, a close-up, and a monitor that makes sense */
+      for (const a in HARM.AREA) for (let lv = 1; lv <= HARM.HURT[HARM.kindOf(a)].length; lv++){ const i = { a, lv, left:20, all:40, seen:1 }, q = XRAY.about(i); if (lv < 6 && (!q.kind || !q.fix)) say("No words on the film for " + a + " " + lv); for (const room in WARD.ROOM){ const v = WARD.vit({ inj:[i], lost:lv * 7 }, room); if (!(v.hr >= 30 && v.hr < 190 && v.up > v.low && v.ox >= 60 && v.ox <= 100)) say("The monitor in " + room + ": " + JSON.stringify(v)); } }
+      const a1 = WARD.vit({ inj:[{ a:"belly", lv:4 }], lost:34 }, "road"), a2 = WARD.vit({ inj:[{ a:"belly", lv:4 }], lost:34 }, "ward"); if (!(a1.hr > a2.hr + 20 && a1.up < a2.up - 15)) say("The monitor doesn't get better with the care");
+      /* the care, in bikes and cars, by ambulance, by a friend and alone */
+      const CASES = [["superbike", "over", "car", 34, 77, {}], ["superbike", "low", "road", 40, 5, { self:1, friend:1 }], ["sedan", "front", "wall", 30, 9, {}], ["sedan", "roll", "road", 33, 12, { self:1, min:120 }], ["pickup", "side", "truck", 28, 3, {}]];
+      CASES.forEach(([s, kind, what, v, seed, more], n) => { use(s); S.insurance = n % 2 === 0; S.money = [60000, 2600, 60000, 420, 9000][n]; S.damage = 40; const r = Object.assign(HARM.take({ kind, what, v, dv:v * .55, force:1, lot:0, seed }), more); if (!r.inj.length) return say("Nobody hurt in case " + n); HOSPITAL.admit(r, null); const A = HOSPITAL.stay; if (!A) return say("No hospital in case " + n);
+        A.L.forEach(q => { if (!WARD.ROOM[q[3]]) say("No room for: " + q[1]); if (!q[2] || /undefined|NaN/.test(q.join())) say("Words: " + q.join(" | ")); }); if (more.self && /ambulance on|911/i.test(A.L.map(q => q[2]).join())) say("911 in the story of somebody who walked in"); if (!more.self && !A.L.some(q => q[3] === "ride")) say("No ride in case " + n);
+        if (A.n !== 1) say("The care doesn't start at the start"); HOSPITAL.next(); if (A.L.length > 1 && A.n !== 2) say("Next doesn't go to the next stage"); HOSPITAL.skip(); if (document.querySelectorAll("#uiHospital .hwI").length !== r.inj.length) say("The list doesn't show every injury"); r.inj.forEach(i => { const h = HOSPITAL.hitOf(r, i); if (!h || /undefined|NaN/.test(h)) say("What it hit: " + h); });
+        const b = A.b, sum = b.list.reduce((q, l) => q + l[1], 0); if (sum !== b.full) say("The lines don't add up to the full price"); if (Math.abs(b.full - b.cut - (b.ins ? b.paid : b.aid) - b.mine) > 1) say("Full price less what is taken off isn't your share"); if (b.owe !== b.mine + b.propMine) say("Your share and the damage aren't what you owe");
+        HOSPITAL.next(); const paper = document.querySelector(".hwP canvas").getAttribute("aria-label"); if (!paper.includes("You owe: $" + b.owe.toLocaleString("en-US"))) say("The paper has another total: " + paper.slice(-60)); const had = S.money, debt = HARM.me.debt; HOSPITAL.settle(n !== 4); const gone = had - S.money, more2 = HARM.me.debt - debt; if (Math.abs(gone + more2 - b.owe) > 1) say("Paid " + gone + " and owes " + more2 + " of " + b.owe); const m1 = S.money; HOSPITAL.settle(true); HOSPITAL.settle(false); if (S.money !== m1) say("Charged twice"); if (!HOSPITAL.stay) say("Thrown out at the till"); if (!HARM.me.inj.every(i => i.seen)) say("Left without care");
+        HOSPITAL.next(); if (!HOSPITAL.stay || !/Going home/.test(document.querySelector(".hwT").textContent)) say("Nobody goes home"); HOSPITAL.next(); if (HOSPITAL.stay || !document.body.classList.contains("ui-home")) say("No way out in case " + n); S.uiPaused = false; HARM.me = HARM.fresh(); });
+      /* casts: on the treated side only, the same side when they turn round, and gone when it has healed */
+      const wear = l => { HARM.heal(); HARM.me.inj = l; performance.__t = (performance.__t || 0) + 1; }, now = performance.now; let off = 0; performance.now = function(){ return now.call(performance) + off; }; const worn = l => { wear(l); off += 1000; void DRIVER.rev; return JSON.stringify(DRIVER.wounds()); }, i3 = (a, seen) => ({ a, lv:3, left:20, all:40, seen, sure:1 });
+      if (worn([i3("handR", 0)]) !== "{}") say("A cast nobody put on"); const r0 = DRIVER.rev; if (worn([i3("handR", 1)]) !== '{"handR":3}') say("No cast after the doctor"); if (DRIVER.rev === r0) say("Old pictures of the driver are kept"); const pose = () => ({ T:p => p, near:[0, 0], far:[0, 0], fN:[0, 4, 0], fF:[0, 4, 0] }); let q = DRIVER.limp(pose(), false, false); if (!q.slingN || q.slingF) say("The sling is on the wrong arm"); q = DRIVER.limp(pose(), false, true); if (q.slingN || !q.slingF) say("The sling changes arms when they turn round"); worn([i3("footL", 1)]); q = DRIVER.limp(pose(), false, false); if (!q.crutchN || !q.crutchF) say("No crutches with a broken shin"); if (DRIVER.limp(pose(), true, false).crutchN) say("Crutches with something in both hands"); if (worn([]) !== "{}") say("The cast stays on for good"); performance.now = now;
+      return JSON.stringify(o); })()`));
+    assert(!res.bad.length, res.bad.slice(0, 6).join("; ") + (res.bad.length > 6 ? " and " + (res.bad.length - 6) + " more" : ""));
+    result.textContent = "PASS: every stage has its room, the bill adds up and is paid once, there is always a way out, and a cast is on the right limb until it heals";
+  } catch (error) { result.textContent = "FAIL: " + error.message; }
+});
+fetch(gameSrc, { cache:"no-store" }).then(r => { if (!r.ok) throw new Error("Could not load the game"); return r.text(); }).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => { result.textContent = "FAIL: " + error.message; });
+</script>
