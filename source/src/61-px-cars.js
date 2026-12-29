@@ -550,7 +550,7 @@ function pxDrawWheel(c, cx, cy, r, rot, kind, rimCol, caliper, smear, heat, sque
   const f = Math.floor((((rot % step) + step) % step) / step * PX_WF) % PX_WF;
   const w = pxWheelSprite(r, kind, rimCol, caliper, f, smear, front ? 1 : 0, size, brk || PX_BRK), R = w.R;
   const sq = squeeze && squeeze < .98 ? squeeze : 1, X = Math.round(cx), Y = Math.round(cy);
-  const put = p => { if (PX_BARE) p = pxBareOf(p, R, r * Math.min(.88, K.rr * size)); if (sq < 1){ const sw = Math.max(3, Math.round(w.width * sq)); c.drawImage(p, Math.round(cx - sw / 2), Y - R, sw, w.height); } else c.drawImage(p, X - R, Y - R); };
+  const put = p => { if (PX_BARE) p = pxDeadOf(p, R, r, r * Math.min(.88, K.rr * size), PX_BARE); if (sq < 1){ const sw = Math.max(3, Math.round(w.width * sq)); c.drawImage(p, Math.round(cx - sw / 2), Y - R, sw, w.height); } else c.drawImage(p, X - R, Y - R); };
   put(w);
   heat = heat === true ? .3 : +heat || 0;
   if (heat > 0){ const was = c.globalAlpha; [clamp(heat * 3.2, 0, 1), clamp((heat - .26) * 2.4, 0, .95), clamp((heat - .62) * 2.4, 0, .9)].forEach((a, n) => { a = Math.round(a * 12) / 12; if (a > 0){ c.globalAlpha = was * a; put(pxHotWheel(w, n)); } }); c.globalAlpha = was; }

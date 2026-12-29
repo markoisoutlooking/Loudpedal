@@ -141,7 +141,7 @@ function job(from, to){
     var rise = ease(part(q("undo"), 0, .6)), gone = ease(part(q("do"), .7, 1)), jy = B.eng[1] + B.up + low;      /* the jack comes up under the engine before the bolts go */
     var held = G && (q("undo") > 0) && q("do") < 1;
     /* from the far side to you */
-    bike("far"); [KD.A, KD.B].forEach(function(ax, i){ var p = pic("wh" + i, k, function(g){ KD.wheel(g, i, 0, 0); }), z = u / k; c.save(); c.translate(V.x(ax[0] + sh), V.y(ax[1] + B.up + sh)); c.scale(z, z); c.drawImage(p.ink, -p.ox - ax[0] * k, -p.oy + ax[1] * k); c.drawImage(p.cv, -p.ox - ax[0] * k, -p.oy + ax[1] * k); c.restore(); });
+    bike("far"); [KD.A, KD.B].forEach(function(ax, i){ var p = pic("wh" + i, k, function(g){ KD.wheel(g, i, 0, BIKES.wheelAs(BIKES.state({ damage:0 }, style, paint), i)); }), z = u / k; c.save(); c.translate(V.x(ax[0] + sh), V.y(ax[1] + B.up + sh)); c.scale(z, z); c.drawImage(p.ink, -p.ox - ax[0] * k, -p.oy + ax[1] * k); c.drawImage(p.cv, -p.ox - ax[0] * k, -p.oy + ax[1] * k); c.restore(); });
     var tight = I > 0 ? n("do", 0) >= 1 : n("undo", 0) < 1; put(pic("drive" + tight, k, function(g){ drive(g, sb, tight, B); }), sh, B.up + sh);
     put(pic("stand0", k, function(g){ stands(g, B, style); }), 0, 0); bike("arm"); if (!sb){ bike("fender"); bike("bags"); bike("seat"); }
     if (G && !G.near) E(id, x0 + sh * 2, G.y + sh, 1);

@@ -19,7 +19,7 @@
 const BIKE_TROUBLE = window.BIKE_TROUBLE = (() => {
   const sport = () => !!BIKES.KIND[bodyDef().style].sport, tubes = () => /bobber|chopper/.test(BIKES.KIND[bodyDef().style].look), rec = () => CARS.now(), play = (n, o) => { if (window.sfx) sfx(n, o); };
   const save = () => { if (window.__saveGame) __saveGame(); };
-  const plugs = () => (S.flatTire && rec().nail || S.spikeDamage > 0) && S.rimWear < .12;      /* a clean hole in a tire that wasn't ridden flat */
+  const plugs = () => (S.flatTire && S.softFlat && rec().nail || S.spikeDamage > 0) && S.rimWear < .12;      /* a clean hole in a tire that wasn't ridden flat */
   const LIST = [
     { id:"fall", get dead(){ return rec().fall > 1; }, test:() => rec().fall > 0 && S.damage < 99.5,
       title:() => rec().fall > 2 ? "The fork is bent" : rec().lie ? "The bike is down" : rec().fall > 1 ? "The lever is broken" : "The lever is bent",
@@ -45,10 +45,10 @@ const BIKE_TROUBLE = window.BIKE_TROUBLE = (() => {
       own:{ item:"can", name:"Pour in your gas can", does:"One gallon from your bag" }, call:{ name:"Call the gas van", does:"Brings you two gallons", cost:45 },
       fix:how => { S.fuel = Math.min(100, S.fuel + (how === "own" ? 22 : 44)); S.stalled = false; }, done:"That gets you going. Find a gas station soon.", talk:["I ran dry.", "Small tank, happens to every rider. I'll bring some."] },
     { id:"piston", test:() => S.pistonBroken && !S.engBlown, title:"Broken piston", text:"One cylinder is dead. Keep pushing and the engine blows.", job:"pistons" },
-    { id:"flat", test:() => S.flatTire || S.spikeDamage > 0, title:() => plugs() ? "A nail in the tire" : "Flat tire", text:() => tubes() ? "Wire wheels have a tube inside, so the wheel has to come off." : plugs() ? "It can be plugged with the wheel on." : "It's torn. It needs a new one.",
-      own:{ has:() => !tubes() && plugs(), name:"Plug the hole yourself", does:"Free, the kit is under the seat" }, call:{ name:"Call the tire van", does:() => plugs() && tubes() ? "New tube, fitted here" : "New tire, fitted here", get cost(){ return plugs() && tubes() ? 90 : 170; } },
-      fix:how => { S.flatTire = false; S.spikeDamage = 0; S.flatFix = 0; rec().nail = 0; if (how === "own") S.tireWear = Math.max(S.tireWear, .55); }, done:how => how === "own" ? "The plug holds. Get a new tire soon." : "Full of air again.", job:"tires",
-      get talk(){ return !tubes() ? ["I've got a flat.", "Stay off it. I've got one in your size."] : ["I've got a flat.", "Wire wheel? Then I'll bring a tube too."]; } },
+    { id:"flat", test:() => S.flatTire || S.spikeDamage > 0, title:() => plugs() ? "A nail in the tire" : SMASH.needRim() ? "Tire gone, rim bent" : SMASH.bare() ? "Blown tire" : "Flat tire", text:() => SMASH.needRim() ? "The bare rim is beaten out of shape. It needs a rim and a tire." : SMASH.bare() ? "Only the rim is left. It needs a new tire." : tubes() ? "Wire wheels have a tube inside, so the wheel has to come off." : plugs() ? "It can be plugged with the wheel on." : "It's torn. It needs a new one.",
+      own:{ has:() => !tubes() && plugs(), name:"Plug the hole yourself", does:"Free, the kit is under the seat" }, call:{ name:"Call the tire van", does:() => plugs() && tubes() ? "New tube, fitted here" : SMASH.needRim() ? "New rim and tire, fitted here" : "New tire, fitted here", get cost(){ return plugs() && tubes() ? 90 : 170 + SMASH.rimCost(); } },
+      fix:how => { S.flatTire = false; S.softFlat = S.rimWear = 0; S.spikeDamage = 0; S.flatFix = 0; rec().nail = 0; if (how === "own") S.tireWear = Math.max(S.tireWear, .55); }, done:how => how === "own" ? "The plug holds. Get a new tire soon." : "Full of air again.", job:"tires",
+      get talk(){ return SMASH.needRim() ? ["The tire blew. I kept riding on the rim.", "Then the rim is scrap too. I'll bring a whole wheel."] : SMASH.bare() ? ["The tire blew. Only the rim is left.", "Don't ride on it. I've got a tire in your size."] : !tubes() ? ["I've got a flat.", "Stay off it. I've got one in your size."] : ["I've got a flat.", "Wire wheel? Then I'll bring a tube too."]; } },
     { id:"brakes", test:() => S.brakesOut, title:"The front brake failed", text:"The lever comes back to the bar and nothing happens.",
       call:{ name:"Call a mechanic", does:"New pads and fluid, fitted here", cost:210 }, fix:() => { S.pads = 0; S.brakesOut = false; }, done:"The lever is firm again. Have the discs looked at in the workshop.", job:"pads", talk:["The front brake is gone.", "Then walk it off the road. I'm coming with pads."] },
     { id:"leak", test:() => sport() && S.coolantLow, title:"The radiator is leaking", text:"Steam behind the front wheel. It gets hotter the longer you ride.",
@@ -70,7 +70,7 @@ const BIKE_TROUBLE = window.BIKE_TROUBLE = (() => {
     if (S.beltBroken || DBG.god || !onBike()) return false; const c = rec(); c.drv = sport() && kind === "off" ? "off" : "snap"; c.beltAt = 0; S.beltBroken = true;
     S.shake = Math.max(S.shake, .5); audioClunk(.7); play(c.drv === "off" ? "metal_drop" : "belt_snap"); say(!sport() ? "The rear belt tore! Roll to the side of the road." : c.drv === "off" ? "The chain jumped off! Roll to the side of the road." : "The chain snapped! Roll to the side of the road.", true); return true;
   }
-  function nail(){ if (S.flatTire || DBG.god || !onBike()) return false; S.flatTire = true; S.blownWheel = "r"; S.rimWear = .02; rec().nail = 1; play("tire_pop", { gain:.3, rate:1.4 }); say("The back goes soft. There's a nail in the tire.", true); return true; }
+  function nail(){ if (S.flatTire || DBG.god || !onBike()) return false; SMASH.leak("r"); rec().nail = 1; play("tire_pop", { gain:.3, rate:1.4 }); say("The back goes soft. There's a nail in the tire.", true); return true; }
   /* a fall that is over: how bad is the bike. The drawing (61j) shows a front that was hit hard with a bent fork, so that one goes on the trailer. v is how fast it was, in m/s, kind as in 39b */
   function fell(v, kind){
     if (DBG.god || !onBike() || S.damage >= 99.5) return 0; const c = rec(), h = BIKES.state({ damage:S.damage }, bodyDef().style, S.look.paint), front = h & 3, side = h >> 2 & 3;

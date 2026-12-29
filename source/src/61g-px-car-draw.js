@@ -3,7 +3,7 @@
    few milliseconds per frame while the last one stays up, so driving is smooth. */
 const P3_VIEW = { turn:.56, tilt:.12, size:150, ms:5 }, P3_PIC = new Map(), P3_HOLD = new WeakMap(), P3_JOBS = new Map(); let P3_NOW = null;
 function pxSolidAsk(style, color, L, o){
-  const s = C3[style] || C3.sedan, kit = Object.assign({}, o.kit); if (o.spoiler !== false) kit.stock = 1; if (o.roofCargo && !kit.roof) kit.roof = "rack"; if (o.flat) kit.flat = o.flat.at === "fr" ? "fr" : o.flat.at === "f" ? "f" : "r";
+  const s = C3[style] || C3.sedan, kit = Object.assign({}, o.kit); if (o.spoiler !== false) kit.stock = 1; if (o.roofCargo && !kit.roof) kit.roof = "rack"; if (o.flat && !o.flat.soft) kit.flat = o.flat.at === "fr" ? "fr" : o.flat.at === "f" ? "f" : "r";
   const q = Math.round((o.yaw || 0) / .08) * .08, turn = clamp((s.turn || P3_VIEW.turn) + (s.pro && q < 0 ? q * 1.25 : q), -.5, s.pro ? .92 : 1.15), dirt = Math.min(6, Math.round((o.dirt || 0) * 6)) / 6, hurt = P3D.of(o, style, color), dmg = P3D.code(hurt);
   const kitKey = pxKitKey(kit) + (kit.stock || "") + (kit.flat ? "~" + kit.flat : ""), id = [style, color, kitKey, o.finish || "", o.tint === undefined ? "" : o.tint, o.tintCol || "", o.lampCol || "", [o.tailCol || "", o.tailFx || "", o.cabCol || ""].join(), o.px || 1].join("|") + (o.driver ? "|d" : "");
   return { s, id, key:id + "|" + L + "|" + turn.toFixed(2) + "|" + dirt + "|" + dmg, color, L, o:{ turn, tilt:s.tilt || P3_VIEW.tilt, level:1, pers:s.pers !== undefined ? s.pers : s.pro ? .30 : 0, near:P3.T(s, "hw", 500), kit, kitKey, finish:o.finish, tint:o.tint, tintCol:o.tintCol, lampCol:o.lampCol, tailCol:o.tailCol, tailFx:o.tailFx, cabCol:o.cabCol, cabin:o.driver ? 1 : 0, dirt, damage:dmg, hurt } };
@@ -46,7 +46,7 @@ function pxWheelDepth(c, r, rr){
       else { if (dy < -r * .10) a = Math.min(.55, (-dy / r - .10) * .9); else if (d > r * .93) a = .25; else if (n > .55 && d > r * .86){ col = 170; a = .22; } }
       D[j] = D[j+1] = D[j+2] = col; D[j+3] = a * 255; }
     q.putImageData(im, 0, 0); if (P3_WHEEL.size > 120) P3_WHEEL.clear(); P3_WHEEL.set(key, v); }
-  c.drawImage(PX_BARE ? pxBareOf(v, r + 1, r * rr) : v, -r - 1, -r - 1);
+  c.drawImage(PX_BARE ? pxDeadOf(v, r + 1, r, r * Math.min(.88, rr), PX_BARE, 1) : v, -r - 1, -r - 1);
 }
 /* the headlight switch: "auto" turns them on when it is dark, "on" and "off" are the player's own choice */
 function headlightsOn(dark){ return S.headlights === "on" || S.headlights !== "off" && !!dark; }
@@ -70,8 +70,8 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   const slope = o.slopePitch || 0, pitch = Math.round(clamp(o.pitch || 0, -.035, .055) * L / 2) * 2 / L, cx = x + L / 2, hw = P3.T(s, "hw", 500) + (s.wz || 0);
   c.save(); if (fit !== 1){ c.translate(cx, gy); c.scale(fit, fit); c.translate(-cx, -gy); c.imageSmoothingEnabled = true; } if (slope){ c.translate(cx, gy); c.transform(1, slope, 0, 1, 0, 0); c.translate(-cx, -gy); }
   pxPlant(c, s, at, U, o.ground === undefined ? 1 : o.ground);
-  const sag = o.flat && !o.off ? smSag(r, px, wr, wk, o) : null;      /* a burst tire: that corner stands on its rim (61o) */
-  c.save(); if (sag) c.transform(1, sag.m, 0, 1, 0, -sag.m * sag.x);
+  const sag = o.flat && !o.off ? smSag(r, px, wr, wk, o, [spR.rot, spF.rot]) : null;      /* a dead tire: that corner stands on its rim, or on a tire without air (61o) */
+  c.save(); if (sag){ const q = at(s.ax[sag.i], 0, -hw)[1] + U; c.beginPath(); c.rect(x - L, gy - L * 2, L * 3, q - gy + L * 2); c.clip();      /* the tire on the far side still has its air: it stands on the road and does not sink with the corner in front of it */ c.transform(1, sag.m, 0, 1, 0, -sag.m * sag.x); }
   c.translate(cx, gy + bob); if (pitch) c.transform(1, -pitch, 0, 1, 0, 0); c.translate(-cx, -gy);
   /* exhaust: flames start at the pipe ends and go behind the car when its tail points away */
   const tips = p3Tips(s, a.o.kit).map(q => { const p = at(...q.p), e = at(q.p[0] + q.d[0] * 100, q.p[1] + q.d[1] * 100, q.p[2] + q.d[2] * 100), dx = e[0] - p[0], dy = e[1] - p[1], n = Math.hypot(dx, dy) || 1; return { p, u:[dx / n, dy / n], far:clamp(n / (100 * k), .7, 1), at:q.d[0] < -.9 ? a.o.turn > 0 ? 0 : 1 : q.d[1] < .5 ? 2 : 1, off:q.p[2] < 0 && q.d[1] < .5 }; });
@@ -94,10 +94,10 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   if (s.police && o.police !== 0){ const fl = Math.floor((o.time || 0) * 4) % 2 === 0, lp = [at(411, s.police[1] + 10, 56), at(411, s.police[1] + 10, -56)], w = Math.round(52 * k), h = Math.max(2, Math.round(20 * k)); [["#ff3b30", "#7a1414", "rgba(255,60,50,.14)"], ["#3b82f6", "#173a7a", "rgba(60,120,255,.14)"]].forEach((q, i) => { const on = fl === !i, p = lp[i]; c.fillStyle = on ? q[0] : q[1]; c.fillRect(Math.round(p[0] - w / 2), Math.round(p[1] - h / 2), w, h); if (on) glow(p, q[2], 90); }); }
   c.restore();
   /* o.bare leaves the wheels to the caller (the Looks screen takes them off and puts them on); out.wheels says how to draw each one */
-  if (!o.bare) r.wheels.forEach((w, i) => { const heat = o.brakeHeat ? o.brakeHeat[i] : 0, sp = i ? spF : spR, st = i ? clamp(Math.cos(a.o.turn + clamp(o.steer || 0, -1, 1) * .38) / Math.max(.3, Math.cos(a.o.turn)), .55, 1.12) : 1;      /* a steered front wheel shows more of its side, or less */ c.save(); c.translate(px + Math.round(w[0]), py + Math.round(w[1])); c.transform(Math.max(.2, r.sq * st), r.slope * r.sq, 0, 1, 0, 0);
-    const off = sag && sag.i === i; if (off) PX_BARE = 1;
-    pxDrawWheel(c, 0, 0, Math.max(2, Math.round(wr * (w[2] || 1))), sp.rot, wk, rim, cal, sp.smear, heat, 1, i, o.rimSize, o.brk); if (s.pro && wr > 7) pxWheelDepth(c, Math.max(2, Math.round(wr * (w[2] || 1))), (PX_RIMS[wk] || PX_RIMS.five).rr * (o.rimSize || 1)); PX_BARE = 0; if (off) smRags(c, wr, sag.rr, sp.rot, o.flat.wear, o.speed, U); else pxTread(c, 0, wr * (w[2] || 1), wr, o.ground === undefined ? 1 : o.ground);
-    if (dirt > .1){ c.globalAlpha = dirt * .55; pxDisc(c, 0, 0, Math.round(wr * (off ? sag.rr : .96)), "#5f4a31"); }
+  if (!o.bare) r.wheels.forEach((w, i) => { const heat = o.brakeHeat ? o.brakeHeat[i] : 0, sp = i ? spF : spR, st = i ? clamp(Math.cos(a.o.turn + clamp(o.steer || 0, -1, 1) * .38) / Math.max(.3, Math.cos(a.o.turn)), .55, 1.12) : 1;      /* a steered front wheel shows more of its side, or less */ const off = sag && sag.i === i; c.save(); c.translate(px + Math.round(w[0]), py + Math.round(w[1] + (off ? wr * (w[2] || 1) * smDrop(o.flat, sag.rr, sp.rot) : 0))); c.transform(Math.max(.2, r.sq * st), r.slope * r.sq, 0, 1, 0, 0);
+    if (off) PX_BARE = smDead(o.flat, sp.rot);
+    pxDrawWheel(c, 0, 0, Math.max(2, Math.round(wr * (w[2] || 1))), sp.rot, wk, rim, cal, sp.smear, heat, 1, i, o.rimSize, o.brk); if (s.pro && wr > 7) pxWheelDepth(c, Math.max(2, Math.round(wr * (w[2] || 1))), (PX_RIMS[wk] || PX_RIMS.five).rr * (o.rimSize || 1)); PX_BARE = 0; { const g = o.ground === undefined ? 1 : o.ground; if (off) pxTread(c, 0, wr * (w[2] || 1) * (1 - smDrop(o.flat, sag.rr, sp.rot)), wr * (sag.soft ? 1.12 : .34), g); else pxTread(c, 0, wr * (w[2] || 1), wr, g); }
+    if (dirt > .1){ c.globalAlpha = dirt * .55; pxDisc(c, 0, 0, Math.round(wr * (off && !sag.soft ? sag.rr : .96)), "#5f4a31"); }
     if (heat > .02){ c.globalAlpha = 1; const h = Math.min(1, heat), dk = o.night ? 1 : .55; [[1.30, .05], [1.14, .06], [.98, .07], [.80, .08], [.62, .09]].forEach(q => pxDisc(c, 0, 0, Math.round(wr * q[0]), "rgba(255," + Math.round(60 + 90 * h) + ",24," + (q[1] * dk * Math.min(1, h * 2.2)).toFixed(3) + ")")); }
     c.restore(); });
   fire(2); c.restore();
@@ -105,7 +105,7 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   const out = { noseX:nose[0], tailX:tail[0], roofY:at(roofU, P3.surf(s, roofU), 0)[1] + bob, beltY:gy - (gy - nose[1]) / .72, exY:tail[1], wxF:px + r.wheels[1][0], wxR:px + r.wheels[0][0], wy:gy - wr,
     lamps:[at(B[0], B[1], B[2]), at(B[0], B[1], -B[2])].slice(0, front ? 2 : 0).filter((p, i) => !dead[i]).map(p => [p[0], p[1] + bob]), ex:tips.filter(q => !q.off).map(q => [q.p[0], q.p[1] + bob, q.u[0], q.u[1]]), stops:stop.slice(0, back ? 2 : 1).filter((p, i) => !deadT[i]).map(p => [p[0], p[1] + bob]), cab:(p => [p[0], p[1] + bob])(at(s.cab ? (s.cab.rs + s.cab.ws) / 2 : 450, s.cab ? s.cab.belt + 26 : B[1] + 40, hw * .5)), ind:{ right:ind.right.map(p => [p[0], p[1] + bob]), left:ind.left.map(p => [p[0], p[1] + bob]) }, rev:[rev[0], rev[1] + bob], tail:[at(6, tY, hT)[0], at(6, tY, hT)[1] + bob], bar:s.police && o.police !== 0 ? [56, -56].map(Z => { const p = at(411, s.police[1] + 10, Z); return [p[0], p[1] + bob]; }) : [] };
   if (o.bare) out.side = Array.from({ length:11 }, (_, i) => [0, 1].map(h => { const X = i * 100, p = at(X, s.sill + h * (P3.T(s, "sh", X) - s.sill), P3.T(s, "hw", X)); return [p[0], p[1] + bob]; }));   /* where the side of the body is: every 100 units, at the sill and at the window line */
-  if (o.bare) out.wheels = r.wheels.map((w, i) => ({ x:px + Math.round(w[0]), y:py + Math.round(w[1]), r:wr * (w[2] || 1), sq:Math.max(.2, r.sq), sl:r.slope * r.sq, kind:wk, rim, cal, size:o.rimSize || 1, brk:o.brk, front:i, rr:(PX_RIMS[wk] || PX_RIMS.five).rr * (o.rimSize || 1), pro:s.pro, dirt, flat:sag && sag.i === i ? o.flat : null }));
+  if (o.bare) out.wheels = r.wheels.map((w, i) => ({ x:px + Math.round(w[0]), y:py + Math.round(w[1] + (sag && sag.i === i ? wr * (w[2] || 1) * smDrop(o.flat, sag.rr, (i ? spF : spR).rot) : 0)), r:wr * (w[2] || 1), sq:Math.max(.2, r.sq), sl:r.slope * r.sq, kind:wk, rim, cal, size:o.rimSize || 1, brk:o.brk, front:i, rr:(PX_RIMS[wk] || PX_RIMS.five).rr * (o.rimSize || 1), pro:s.pro, dirt, flat:sag && sag.i === i ? o.flat : null }));
   if (fit === 1) return out;
   const X = v => cx + (v - cx) * fit, Y = v => gy + (v - gy) * fit, P = p => Array.isArray(p[0]) ? p.map(P) : p.length ? [X(p[0]), Y(p[1]), ...p.slice(2)] : p;
   for (const n in out) out[n] = n === "ind" ? { right:P(out.ind.right), left:P(out.ind.left) } : Array.isArray(out[n]) ? P(out[n]) : /X$|^wx/.test(n) ? X(out[n]) : Y(out[n]);
