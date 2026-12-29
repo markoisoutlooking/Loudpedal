@@ -95,11 +95,6 @@ function sfxBankCore(h){
     whoosh:[0.75, k => { k.nz(0, 0.36, 420, 1900, 1.0, 1.0, 0.13, 1e9); k.nz(0.33, 0.42, 1900, 480, 1.0, 1.0, 0.004, 0.12); }],
     rocks:[1.6, k => { for (let i=0;i<34;i++){ const t = Math.pow(k.rnd(), 0.8)*1.35, a = 0.25 + k.rnd()*0.6; k.thud(t, 120 + k.rnd()*190, a*0.55, 0.018 + k.rnd()*0.02); k.nz(t, 0.05, 700 + k.rnd()*1500, 0, 1, a, 0.0006, 0.010); } k.nz(0, 1.55, 380, 260, 0.7, 0.9, 0.15, 0.7); }],
     quack:[0.62, k => { [[0,1],[0.27,0.8]].forEach(q => { const hs = []; for (let m=1;m<=14;m++){ const f = m*285; hs.push(0.9/(1+Math.pow((f-1150)/260, 2)) + 0.5/(1+Math.pow((f-2500)/420, 2))); } k.tn(q[0], 0.17, 305, 238, hs, 0.45*q[1], 0.010, 0.10, 0.05, 63); }); }],
-    plane:[4.2, k => {                       /* a small propeller plane going over: the note drops as it passes */
-      const n = k.o.length; let p = 0, lo = 0;
-      for (let i=0;i<n;i++){ const t = i/k.sr, x = (t-1.9)/0.55, f = 96*(1 - 0.13*x/Math.sqrt(1+x*x)), a = Math.pow(1/(1+x*x*0.35), 0.8)*Math.min(1, t/0.5)*Math.min(1, (4.2-t)/0.7); p += TAU*f/k.sr;
-        let v = 0; for (let m=1;m<=11;m++) v += Math.sin(p*m + m*m*0.7)*(m === 1 ? 0.5 : 1)/Math.pow(m, 0.75); lo += 0.22*(k.rnd()*2-1 - lo);
-        k.o[i] += a*(v*0.32*(1 + 0.25*Math.sin(p*0.5)) + lo*0.55*(0.6 + 0.4*Math.sin(p))); } }],
     firework:[1.5, k => {                    /* a bang, then the sparks crackle */
       k.thud(0, 125, 1.0, 0.07); k.nz(0, 0.5, 2600, 350, 0.7, 1.3, 0.0008, 0.09); k.nz(0.02, 0.8, 520, 200, 0.8, 0.9, 0.004, 0.20);
       for (let i=0;i<46;i++){ const t = 0.22 + Math.pow(k.rnd(), 1.3)*1.1; k.nz(t, 0.012, 2600 + k.rnd()*3400, 0, 0.9, (0.25 + k.rnd()*0.45)*Math.exp(-t*1.3), 0.0003, 0.003); } }],
@@ -215,8 +210,6 @@ function sfxBankCore(h){
     charge:[1.2, k => { k.tn(0, 1.2, 180, 180, [1,0.5,0.3,0.2,0.1], 0.16, 0.0001, 1e9); k.tn(0, 1.2, 1440, 1440, [1], 0.05, 0.0001, 1e9); }],
     beeper:[1.3, k => { [0, 0.65].forEach(t => k.tn(t, 0.32, 1240, 1240, [1,0.1,0.35,0.05,0.12], 0.42, 0.003, 1e9)); }],
     winch:[1.9, k => { for (let i=0;i<k.o.length;i++){ const t = i/k.sr, e = Math.min(1, t/0.15)*Math.min(1, (1.9-t)/0.2), f = 210*(0.75 + 0.25*Math.min(1, t/0.3)); let v = 0; for (let m=1;m<6;m++) v += Math.sin(TAU*f*m*t)/m; k.o[i] += 0.17*v*e*(1 + 0.3*Math.sin(TAU*23*t)); } for (let t=0.12;t<1.75;t+=0.105) k.hit(t, 1500 + k.rnd()*900, 0.15, 0.012, PLATE); k.nz(0, 1.9, 1500, 0, 0.8, 0.22, 0.1); k.thud(1.72, 100, 0.8, 0.035); k.hit(1.72, 640, 0.35, 0.03, PLATE); }],
-    ufo:[2.0, k => { k.tn(0, 1.95, 392, 415, [1,0,0.3], 0.30, 0.25, 1e9, 0.10, 6.5); k.tn(0, 1.95, 98, 104, SAW, 0.18, 0.25, 1e9, 0.03, 13); k.tn(0.2, 1.6, 1180, 1560, [1], 0.08, 0.3, 1e9, 0.06, 9); }],
-    bank_alarm:[2.0, k => { for (let t=0;t<1.86;t+=0.062){ k.hit(t, 1870, 0.24, 0.05, BELL); k.nz(t, 0.008, 3400, 0, 1, 0.4, 0.0003, 0.002); } }],
     car_alarm:[0.86, k => { [0,0.28,0.56].forEach(t => { [415,522].forEach(f => k.tn(t, 0.17, f, f, SAW, 0.20, 0.006, 1e9)); }); }]
   };
   /* electric motor under load: gear teeth f with harmonics hs, brushes at b, all beating slowly as the ring gear isn't quite round */
@@ -285,7 +278,7 @@ const SFX = {
   shift_1:[0.52], shift_2:[0.52], shift_3:[0.52], shift_auto:[0.42], shift_seq:[0.60], grind:[0.62], handbrake:[0.42], hb_drop:[0.42],
   bov1:[0.46], bov2:[0.44], flutter:[0.56], tyre_chirp:[0.40], brake_end:[0.13], tire_pop:[0.95], crunch:[0.85], glass:[0.42],
   ratchet:[0.55,1], impact_gun:[0.60,1], hammer:[0.70,1], weld:[0.42,1], spray:[0.34,1], fluid:[0.50,1], wash:[0.40,1], jack:[0.50,1], metal_drop:[0.55,1], door:[0.65,1],
-  whoosh:[0.50], rocks:[0.80], quack:[0.50], ufo:[0.40], plane:[0.55], firework:[0.70], bank_alarm:[0.34], car_alarm:[0.34],
+  whoosh:[0.50], rocks:[0.80], quack:[0.50], firework:[0.70], car_alarm:[0.34],
   s_tab:[0.22,1], s_flip:[0.27,1], s_open:[0.24,1], s_back:[0.25,1], s_pick:[0.24,1], s_set:[0.24,1], s_tick:[0.13,1], s_go:[0.36,1],
   g_tab:[0.50,1], g_flip:[0.55,1], g_open:[0.56,1], g_back:[0.59,1], g_pick:[0.49,1], g_set:[0.53,1], g_tick:[0.31,1], g_go:[0.74,1],
   r_tab:[0.20,1], r_flip:[0.26,1], r_open:[0.49,1], r_back:[0.22,1], r_pick:[0.41,1], r_set:[0.19,1], r_tick:[0.13,1], r_go:[0.58,1],
@@ -354,6 +347,6 @@ function sfxDrive(E, sm, dtA, now, amb, r){
 /* money moves through these two everywhere in the game */
 (function(){
   const earn = earnMoney, spend = spendMoney; let heard = -9e9;
-  earnMoney = function(n, why){ earn(n, why); const t = performance.now(); if (n > 0 && t - heard > 400){ heard = t; sfx(payOf(n) >= 800 ? "cash" : "coin"); } };
+  earnMoney = function(n, why){ earn(n, why); const t = performance.now(); if (n > 0 && t - heard > 400){ heard = t; sfx(payOf(n) >= 200 ? "cash" : "coin"); } };
   spendMoney = function(n, what){ const paid = spend(n, what); if (n > 0) sfx(paid ? "buy" : "no"); return paid; };
 })();

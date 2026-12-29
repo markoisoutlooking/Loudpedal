@@ -124,7 +124,7 @@ X.sys("cold", {
     /* oil that is too thin for the heat and the load: less pressure, the bearings wear */
     var film = visc(gradeOf(r), S.oilTemp, r) * gradeOf(r).load / 7.5; if (film < .8 && load > .7 && rev > .6){ CARS.now().wBearing = Math.min(100, (CARS.now().wBearing || 0) + d * .05 * (.8 - film)); S.oilPressure *= .9; tell("thin", 200, "The oil is too thin for this heat. A stronger grade would hold up.", false); }
     if (S.oilTemp > 66 && r.water > 0) r.water = Math.max(0, r.water - d * .0035); if (S.oilTemp < 45) r.water = Math.min(1, r.water + d * .00012);
-    if (S.oilTemp > 74 && !r.warmed){ r.warmed = 1; chip("warm"); if (T0 && T0.cold < 40) tell("warm", 1, "Oil's warm. Now you can use all of it.", false); }
+    if (S.oilTemp > 74 && !r.warmed){ r.warmed = 1; chip("warm"); if (T0 && T0.cold < 40 && S.temp < 108) tell("warm", 1, "Oil's warm. Now you can use all of it.", false); }
     if (gelled(r)){ r.gel = Math.min(1, (r.gel || 0) + d * .03); put("torque", "gel", 1 - .7 * r.gel); if (r.gel > .3) tell("gel", 60, "The diesel is turning to wax in this cold. It needs winter diesel additive.", true); } else { r.gel = 0; put("torque", "gel", 1); }
     if (r.stale > .3) put("torque", "stale", 1 - .10 * r.stale); else put("torque", "stale", 1);
     /* modern cars heat their catalyst first: high idle, late spark */

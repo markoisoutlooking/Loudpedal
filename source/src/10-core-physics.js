@@ -727,7 +727,7 @@ function physicsCore(dt){
     if (E.id === "flat6" && S.rpm > 6200) vtecF = 1.05;         // Variocam lift
     const softLimF = (S.limiterType === "soft" && S.rpm > E.redline - 420) ? clamp(1 - (S.rpm-(E.redline-420))/560, 0.25, 1) : 1;
     /* a damaged engine stays damaged: it misfires, will not rev right out and shakes at idle until it is repaired */
-    const hurt = S.hurt = E.electric ? 0 : clamp((S.engDmg - 12) / 70, 0, 1);
+    const hurt = S.hurt = E.electric ? 0 : clamp((S.engDmg - 12 - (S.pistonBroken ? Math.max(30, CARS.now().wPiston || 0) : 0)) / 70, 0, 1);      /* a dead piston costs its cylinder (deadF), not the revs */
     const hurtF = (S.time < (S.missUntil || 0) ? 0.2 : 1)      /* a misfire, see 96c2 */
       * clamp(1 - (S.rpm / E.redline - (1 - 0.3*hurt)) * 7 * Math.min(1, hurt*4), 0.30, 1);
     const deadF = hurtF * (S.pistonBroken ? 0.94 * (1 - 1/Math.max(2, E.cyl || 4)) : 1);

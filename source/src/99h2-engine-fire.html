@@ -12,7 +12,7 @@
    10 mph. Faster, the wind takes half of it. A battery needs both.
    S.burnt (0 to 100, kept with the car, see 50a) is what the fire ate:
    weaker engine, black paint (61d2) and a job in the workshop.
-   Police, robbers and traffic that you wreck can burn and blow as well.
+   Police and traffic that you wreck can burn and blow as well.
      BURN.start(why)   BURN.spray()   BURN.boom(k)   BURN.light(obj, s)
    The pictures are 99h0, the sounds 99h1. Everything made here in code.
    ===================================================================== */
@@ -138,10 +138,10 @@ function fly(dt){
 API.soon = function(o, L, style, color, x, hurt){ var f = o._burn; if (f && f.size > 45 && now() > (f.ask || 0) && typeof pxSolidAhead === "function"){ f.ask = now() + .8; x.hurt = hurt; pxSolidAhead(L, style, color, x); } };
 API.light = function(o, k){ if (o._burn) return; o._burn = { o:o, t:0, end:rnd(5, 8.5), kind:k || "car", size:0, len:o.len || 4.9 }; API.fires.push(o._burn); if (API.fires.length > 5) API.fires.shift(); ["small", "smallw", "full", "fullw", "smoke", "smokew", "boom", "column"].forEach(im); ["fire_small", "fire_far", "fire_boom1", "fire_boom2", "fire_pop1", "fire_pop2"].forEach(snd); };
 function others(dt){
-  (S.cops || []).forEach(function(c){ if (c.wreck && !c._seen){ c._seen = 1; if (R() < .55) API.light(c, "cop"); } }); (S.movers || []).forEach(function(c){ if (c.wreck && !c._seen){ c._seen = 1; if (R() < .6) API.light(c, "mover"); } });
+  (S.cops || []).forEach(function(c){ if (c.wreck && !c._seen){ c._seen = 1; if (R() < .55) API.light(c, "cop"); } });
   for (var i = API.fires.length - 1; i >= 0; i--){ var f = API.fires[i], o = f.o, r = o.dist - S.distance; f.t += dt; if (r < -70 || r > 340 || f.t > 60){ API.fires.splice(i, 1); continue; }
     if (f.kind === "car"){ o.hazard = true; o.targetLat = o.lat; o.speed = MX(0, o.speed - 5 * dt); if (!o.parkT) o.parkT = now() + .01; }
-    if (!f.blown){ f.size = clamp(f.t / f.end * 100, 0, 100); if (f.t >= f.end){ f.blown = f.t; o._burnt = 1; blast({ d:o.dist + f.len * .3, lat:o.lat, v:o.speed || 0, k:.92, o:o, paint:o.color || (f.kind === "cop" ? "#20242c" : "#8a939e"), len:f.len }); if (AB(r) < 60) told(f.kind === "cop" ? "A police car blew up!" : f.kind === "mover" ? "The robbers' car blew up!" : "That car blew up!", false); } } } }
+    if (!f.blown){ f.size = clamp(f.t / f.end * 100, 0, 100); if (f.t >= f.end){ f.blown = f.t; o._burnt = 1; blast({ d:o.dist + f.len * .3, lat:o.lat, v:o.speed || 0, k:.92, o:o, paint:o.color || (f.kind === "cop" ? "#20242c" : "#8a939e"), len:f.len }); if (AB(r) < 60) told(f.kind === "cop" ? "A police car blew up!" : "That car blew up!", false); } } } }
 if (window.SOLID) SOLID.on(function(kind, b, u){ if (!b || kind === "between" || DBG.god) return; if (b.k === "car" && kind === "end" && u > 15 && !b.o._burn && R() < clamp((u - 13) / 34, .05, .42)) API.light(b.o, "car"); });
 
 /* ---------- ways it starts, besides a crash (50) and a blown engine (96c2) ---------- */
@@ -295,7 +295,7 @@ API.level = function(b, i){ b = +b || 0; var n = b < 8 ? 0 : b < 34 ? 1 : b < 75
 if (window.VOICE){ [
   [/^Smoke from the (engine|battery)!/, 3, 0, "now", ["Smoke from the $1!","The $1 is smoking!"]], [/^BATTERY FIRE/, 3, 0, "now", ["Battery fire! Stop and use both"]], [/^The whole engine is burning/, 3, 0, "now", ["It's all on fire! It will blow"]], [/^The battery is burning/, 3, 0, "now", ["The floor is on fire! It will blow"]], [/^It is about to blow/, 3, 0, "now", ["It's going to blow! Put it out!"]],
   [/^The (engine|battery pack) exploded/, 3, 0, "now", ["The $1 exploded!"]], [/^The fuel went up/, 3, 0, "now", ["The fuel went up!"]], [/^The wind blew half of it away. Get under (.*) and/, 3, 0, "now", ["Too fast! Under $1, then again"]], [/^The wind blew half of it away, and/, 3, 0, "now", ["That was the last one!"]], [/^The cells keep heating.*(Again|away)/, 3, 0, "now", ["The cells are still hot! $1!"]], [/^The extinguisher is empty! (Stop|Switch|A gas)/, 3, 2, "now", ["Empty! Switch the engine off"]],
-  [/^Fire out/, 2, 0, "good", ["Fire out! Get it repaired","Fire out. That was close"]], [/^(A police car|That car|The robbers' car) blew up/, 2, 0, "radio", ["$1 blew up!"]] ].forEach(function(r){ VOICE.RULES.push(r); });
+  [/^Fire out/, 2, 0, "good", ["Fire out! Get it repaired","Fire out. That was close"]], [/^(A police car|That car) blew up/, 2, 0, "radio", ["$1 blew up!"]] ].forEach(function(r){ VOICE.RULES.push(r); });
   VOICE.TALK.blast = [14, 1, [["walker","Everybody get back!"],["walker","Did that just blow up?!"],["driver","Is anyone hurt?"],["driver","I felt that in my teeth!"],["taxi","And that is why I drive slowly."],["trucker","Call the fire brigade!"],["driver","There goes the hood!"],["walker","My ears are ringing!"]]]; }
 if (window.WORKSHOP && WORKSHOP.list){ var L0 = WORKSHOP.list, at0 = L0.findIndex(function(j){ return j.id === "engine"; });
   L0.splice(MX(0, at0), 0, { id:"burnt", name:"Fire damage", get at(){ return rear() ? [.20, .44] : [.80, .46]; }, lift:0, bad:function(){ var b = S.burnt || 0; return b ? MX(.05, b / 100) : 0; }, cost:function(){ return Math.round((180 + 14.2 * (S.burnt || 0)) / 10) * 10; }, say:function(){ var b = S.burnt || 0; return ev() ? b > 74 ? "Burnt out, the battery case is open" : b > 33 ? "Melted cables and floor" : "Scorched cables" : b > 74 ? "Burnt out, no hood left" : b > 33 ? "Melted hoses, wires and paint" : "Scorched hoses and wires"; }, does:"The fire ate wires, hoses and paint. Until they are replaced the engine is weaker.", fix:function(){ S.burnt = 0; }, art:function(){ return WORK_ART.jobs.cooling || WORK_ART.jobs.front; } }); }

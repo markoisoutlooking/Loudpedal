@@ -1,5 +1,5 @@
 /* ================================================================
-   ROAD LIFE ART: animals, falling rocks, the supply plane,
+   ROAD LIFE ART: animals, falling rocks,
    fireworks, the helicopter and police light bars.
    rlSpr turns a few round and flat shapes (in metres, y up, 0 = the
    ground) into a small shaded picture with a dark edge, one time per
@@ -53,14 +53,6 @@ function rlDuckling(f, fly){ const s = f ? 0.04 : -0.04; return [...(fly ? [] : 
 const rlRock = (n, a) => [{ t:"b", x:0, y:0.55, r:0.60, n, a, c:rlHex(n % 2 ? "#8b8378" : "#9a8d7a") }];
 function rlTyre(a){ const o = [rE(0, 0.42, 0.42, 0.42, "#23262b"), rE(0, 0.42, 0.31, 0.31, "#0f1114"), rE(0, 0.42, 0.27, 0.27, "#aeb6c0")]; for (let i = 0; i < 5; i++){ const q = a + i * 1.2566; o.push(rE(Math.cos(q) * 0.16, 0.42 + Math.sin(q) * 0.16, 0.055, 0.055, "#2c3138", 0, 1)); } o.push(rE(0, 0.42, 0.07, 0.07, "#e4e9ee")); return o; }
 function rlTumble(a){ const o = []; for (let i = 0; i < 22; i++){ const q = a + i * 2.399, r = 0.16 + 0.34 * pxHash(i * 3.3), q2 = q + 0.9 + pxHash(i) * 0.8, r2 = 0.30 + 0.2 * pxHash(i * 7.7); o.push(rL(Math.cos(q) * r, 0.52 + Math.sin(q) * r, Math.cos(q2) * r2, 0.52 + Math.sin(q2) * r2, 0.028, 0.022, ["#8a6a3a", "#b08a4c", "#6c5029", "#cba563"][i % 4])); } return o; }
-const rlStar = (cx, cy, R, r, n, a) => Array.from({ length:n * 2 }, (_, i) => { const q = a + i * Math.PI / n, k = i % 2 ? r : R; return [cx + Math.sin(q) * k, cy + Math.cos(q) * k]; });
-const rlBadge = () => [rE(0, 0.6, 0.56, 0.56, "#1c3f8f"), rE(0, 0.6, 0.47, 0.47, "#2b5fd0"), rP(rlStar(0, 0.6, 0.50, 0.21, 5, 0), "#ffcf2e", 0), rP([[0, 0.6], ...rlStar(0, 0.6, 0.50, 0.21, 5, 0).slice(0, 2)], "#ffe88a", 0.4), rP([[0, 0.6], ...rlStar(0, 0.6, 0.50, 0.21, 5, 0).slice(8, 10)], "#ffe88a", 0.3), rP([[0, 0.6], ...rlStar(0, 0.6, 0.50, 0.21, 5, 0).slice(4, 6)], "#d99a12", -0.1), rE(0, 0.6, 0.12, 0.12, "#fff3c4")];
-const RL_GIFT = { fuel:["#d8392c", "#f4efe4"], fix:["#2f7fe0", "#f4f8ff"], money:["#2f9e55", "#eaf7ea"] };
-function rlCrate(gift){ const [a, w] = RL_GIFT[gift] || RL_GIFT.money, o = [rP([[-0.48, 0], [0.48, 0], [0.48, 0.80], [-0.48, 0.80]], "#b07d45"), rP([[-0.48, 0.70], [0.48, 0.70], [0.48, 0.80], [-0.48, 0.80]], "#d6a566", 0.2), rP([[-0.48, 0], [0.48, 0], [0.48, 0.09], [-0.48, 0.09]], "#7d5329"), rP([[-0.48, 0], [-0.38, 0], [-0.38, 0.8], [-0.48, 0.8]], "#8f6335"), rP([[0.48, 0], [0.38, 0], [0.38, 0.8], [0.48, 0.8]], "#7d5329"), rE(0, 0.40, 0.29, 0.29, a)];
-  if (gift === "fuel") o.push(rP([[0, 0.60], [0.13, 0.38], [0.10, 0.26], [0, 0.22], [-0.10, 0.26], [-0.13, 0.38]], w, 0.1)); else if (gift === "fix") o.push(rP([[-0.06, 0.22], [0.06, 0.22], [0.06, 0.58], [-0.06, 0.58]], w), rP([[-0.18, 0.34], [0.18, 0.34], [0.18, 0.46], [-0.18, 0.46]], w)); else o.push(rP(rlStar(0, 0.4, 0.21, 0.09, 5, 0), "#ffe26a")); return o; }
-function rlChute(){ const o = []; for (const x of [-0.95, -0.32, 0.32, 0.95]) o.push(rL(x, 2.35, x * 0.35, 0.85, 0.018, 0.014, "#e8e4da", 1)); const N = 6, edge = b => Array.from({ length:8 }, (_, q) => { const a = q / 7 * Math.PI / 2; return [b * Math.cos(a), 2.35 + Math.sin(a) * 0.95]; }); for (let i = 0; i < N; i++){ const b0 = -1.15 + 2.3 * i / N, b1 = b0 + 2.3 / N; o.push(rP([...edge(b0), ...edge(b1).reverse(), [(b0 + b1) / 2, 2.44]], i % 2 ? "#f4efe4" : "#e2582c", 0.42 - i * 0.13)); } return o; }
-function rlPlane(f){ return [rP([[-3.0, 0.95], [-2.55, 1.0], [-2.15, 0.2], [-2.9, 0.15]], "#d8392c", 0.1), rL(-2.8, 0.05, 1.3, 0, 0.16, 0.46, "#f1ead9"), rL(1.3, 0, 1.75, -0.02, 0.45, 0.30, "#d8392c"), rP([[-2.6, -0.02], [1.6, -0.10], [1.6, -0.24], [-2.4, -0.10]], "#d8392c"), rP([[-0.15, 0.30], [0.75, 0.34], [0.55, 0.78], [0.0, 0.74]], "#8fc4e0", 0.2), rP([[0.28, 0.3], [0.36, 0.3], [0.33, 0.78], [0.25, 0.76]], "#f1ead9"),
-  rP([[-0.75, -0.18], [0.85, -0.12], [0.45, -0.52], [-1.0, -0.60]], "#c9c0ab", 0), rP([[-0.35, 0.90], [1.05, 0.94], [0.95, 0.78], [-0.45, 0.74]], "#e24a36", 0.3), rL(0.15, 0.3, 0.2, 0.8, 0.03, 0.03, "#5a5f68"), rL(0.7, -0.4, 0.85, -0.8, 0.05, 0.04, "#5a5f68"), rE(0.88, -0.86, 0.19, 0.19, "#1c1f24"), rE(0.88, -0.86, 0.08, 0.08, "#c4cad2"), rE(1.86, 0, 0.10, 0.12, "#ffd21f"), rP(f ? [[1.90, -0.75], [1.97, -0.75], [1.97, 0.75], [1.90, 0.75]] : [[1.90, -0.28], [1.98, -0.28], [1.98, 0.28], [1.90, 0.28]], "#6b717a")]; }
 function rlHeli(f){ return [rL(-2.9, 0.25, -0.6, 0.18, 0.09, 0.22, "#1d3a78"), rP([[-3.25, 0.85], [-2.95, 0.88], [-2.7, 0.2], [-3.05, 0.1]], "#f0f2f5", 0.1), rE(-3.0, 0.45, 0.26, 0.26, f ? "#8a94a4" : "#59616f", 0, 1), rE(0.05, 0.0, 1.12, 0.62, "#1f4496"), rP([[-1.0, 0.06], [1.12, 0.06], [1.1, -0.14], [-0.95, -0.14]], "#f0f2f5", 0.1), rP([[0.30, 0.10], [1.05, 0.08], [0.86, 0.38], [0.36, 0.50]], "#a9dcf2", 0.25), rP([[-0.42, 0.12], [0.16, 0.12], [0.18, 0.48], [-0.36, 0.44]], "#6fa9c8", 0.1), rL(0, 0.55, 0, 0.88, 0.09, 0.06, "#5a626f"), rL(-0.55, -0.55, -0.6, -0.86, 0.04, 0.04, "#59616f"), rL(0.45, -0.55, 0.5, -0.86, 0.04, 0.04, "#59616f"), rL(-1.0, -0.90, 0.95, -0.90, 0.045, 0.045, "#c9d0da"), rL(0.95, -0.90, 1.12, -0.78, 0.045, 0.04, "#c9d0da"), rE(0.72, -0.55, 0.14, 0.12, "#fff3c4", 0, 1)]; }
 
 /* ---------------- things on the road ---------------- */
@@ -74,11 +66,9 @@ function rlThing(c, o, near, v){
   else if (k === "rock"){ const f = Math.floor((o.spin || 0) * 2.5) % 8, sz = ppm * o.size, id = Math.floor(o.phase); rlShadow(c, x, g, sz * 1.1); rlPut(c, x, y, sz, "rock" + id + "_" + f, [0.8, 0.8, 1.35, 0.15], () => rlRock(id, f * 0.785), n); if (o.on && o.lat < o.rest && Math.random() < 0.3) PX.parts.push({ x, y:g, vx:-3, vy:-9, life:0.6, max:0.6, col:"rgba(172,154,126,", size:4 }); }
   else if (k === "wheel"){ const f = Math.floor(t * 9) % 6; rlShadow(c, x, g, ppm * 0.8); rlPut(c, x, y, ppm * 1.15, "whl" + f, [0.5, 0.5, 0.95, 0.05], () => rlTyre(-f * 0.21), n); }
   else if (k === "tumble"){ if (!o.on) return true; const f = Math.floor(t * 9 + o.phase) % 8, h = Math.abs(Math.sin(t * 4 + o.phase)) * ppm * 0.35; rlShadow(c, x, g, ppm * o.size); rlPut(c, x, g - h, ppm * o.size * 1.1, "tmb" + f, [0.65, 0.65, 1.2, 0.12], () => rlTumble(-f * 0.785), n); }
-  else if (k === "badge"){ const b = Math.sin(v.now * 4) * 2, turn = Math.cos(v.now * 3.2); rlShadow(c, x, g, ppm * 0.9 * Math.abs(turn) + 4); if (n) rlGlow(c, x, g - ppm * 0.95 + b, ppm, "80,140,255", 0.16); rlPut(c, x, g - ppm * 0.32 + b, ppm * 1.25, "badge", [0.62, 0.62, 1.22, 0.05], rlBadge, false, false, Math.abs(turn) < 0.16 ? 0.16 : turn); }
-  else if (k === "supply"){ const m = ppm * 1.15, land = o.y < 0.15, sw = land ? 0 : Math.sin(v.now * 2.2) * 5; rlShadow(c, x, g, m); if (!land) rlPut(c, x + sw, y, m, "chute", [1.2, 1.2, 3.4, 0], rlChute, n); else for (let i = 0; i < 4; i++){ const q = (v.now * 0.9 + i / 4) % 1; c.fillStyle = "rgba(255,226,110," + (1 - q).toFixed(2) + ")"; c.fillRect(Math.round(x + Math.sin(i * 2.6 + o.phase) * m * 0.6), Math.round(g - q * m * 1.5), 2, 2); } rlPut(c, x + sw * 0.5, y - (land ? Math.abs(Math.sin(v.now * 4)) * 2 : 0), m, "crate" + o.gift, [0.55, 0.55, 0.9, 0.05], () => rlCrate(o.gift), n); }
   return true;
 }
-const RL_KINDS = { deer:1, duck:1, oil:1, rock:1, wheel:1, tumble:1, badge:1, supply:1 };
+const RL_KINDS = { deer:1, duck:1, oil:1, rock:1, wheel:1, tumble:1 };
 
 /* ---------------- cars with a story ---------------- */
 /* a light bar for cars that were not built as police cars; low = hidden lights in the nose */
@@ -99,31 +89,27 @@ function workMarks(c, r, L, kind, t){
 }
 function rlMovers(c, near, v){
   for (const m of S.movers){
-    if ((m.lat > v.heroLat + 0.05) !== near) continue; const L = m.len * v.ppm * (1 + m.lat * 0.10), x = v.onX(m.dist) - L / 2; if (x + L < -30 || x > v.VW + 30) continue; const g = v.yOf(m.dist, m.lat), amb = m.kind === "ambulance", A = PXA.of(m, m.len);
-    const r = pxCarFine(c, x, g, L, amb ? "van" : m.style, amb ? "#f6f7f8" : "#22252c", { fade:A.fade, grow:A.grow, spin:m, wheelRot:m.dist / 0.33, brake:!!m.wreck, hazard:!!m.wreck, blink:BLINK.car(m), time:(S.time || v.now) + m.phase, night:v.night, lights:!m.wreck, speed:m.speed, seed:4, lenM:m.len, yaw:Math.sin(m.yaw || 0), damage:amb ? 0 : (3 - m.hits) * 32, hurt:amb || !window.DENT ? m._hurt : DENT.by(m, (3 - m.hits) * 32), wheelKind:"steelie", rim:"#aab2bd" });
-    if (amb && A.fade > .6){ rlLightbar(c, r, L, v.now + m.phase, true, false); const D = PX.fine || 1, q = Math.max(1, Math.round(L * 0.018 * D) / D), X = Math.round((r.tailX + (r.noseX - r.tailX) * 0.30) * D) / D, Y = Math.round((r.roofY + (r.wy - r.roofY) * 0.42) * D) / D; c.fillStyle = "#d8251c"; c.fillRect(X - q * 0.75, Y - q * 2.2, q * 1.5, q * 4.4); c.fillRect(X - q * 2.2, Y - q * 0.75, q * 4.4, q * 1.5); }
-    if (m.wreck && Math.random() < 0.4) PX.parts.push({ x:x + L * 0.8, y:g - L * 0.2, vx:-6, vy:-22, life:1.1, max:1.1, col:"rgba(70,72,80,", size:5 });
-    if (!amb && !m.wreck && Math.random() < 0.25) (S.bits = S.bits || []).push({ dist:m.dist - 2, lat:m.lat, y:0.9, vx:m.speed * 0.7, vy:rnd(1, 4), t:0, life:0.9, col:"#4fc27a", bill:1 });
-    const want = amb ? "" : m.wreck ? "STOPPED" : "ROBBERS"; if (want){ c.font = "bold 9px sans-serif"; c.textBaseline = "alphabetic"; const tw = c.measureText(want).width, X = Math.round(x + L / 2 - tw / 2), Y = Math.round(r.roofY) - 8; c.fillStyle = "rgba(16,19,25,.85)"; c.fillRect(X - 4, Y - 9, Math.round(tw) + 8, 12); c.fillStyle = m.wreck ? "#4df07a" : "#ff6a5a"; c.fillText(want, X, Y); for (let i = 0; i < m.hits && !m.wreck; i++){ c.fillStyle = "#ff6a5a"; c.fillRect(X + Math.round(tw / 2 - m.hits * 3.5) + i * 7, Y - 14, 5, 3); } }
+    if ((m.lat > v.heroLat + 0.05) !== near) continue; const L = m.len * v.ppm * (1 + m.lat * 0.10), x = v.onX(m.dist) - L / 2; if (x + L < -30 || x > v.VW + 30) continue; const g = v.yOf(m.dist, m.lat), A = PXA.of(m, m.len);
+    const r = pxCarFine(c, x, g, L, "van", "#f6f7f8", { fade:A.fade, grow:A.grow, spin:m, wheelRot:m.dist / 0.33, blink:BLINK.car(m), time:(S.time || v.now) + m.phase, night:v.night, lights:true, speed:m.speed, seed:4, lenM:m.len, yaw:Math.sin(m.yaw || 0), damage:0, hurt:m._hurt, wheelKind:"steelie", rim:"#aab2bd" });
+    if (A.fade > .6){ rlLightbar(c, r, L, v.now + m.phase, true, false); const D = PX.fine || 1, q = Math.max(1, Math.round(L * 0.018 * D) / D), X = Math.round((r.tailX + (r.noseX - r.tailX) * 0.30) * D) / D, Y = Math.round((r.roofY + (r.wy - r.roofY) * 0.42) * D) / D; c.fillStyle = "#d8251c"; c.fillRect(X - q * 0.75, Y - q * 2.2, q * 1.5, q * 4.4); c.fillRect(X - q * 2.2, Y - q * 0.75, q * 4.4, q * 1.5); }
   }
 }
 /* ---------------- in the air ---------------- */
-function rlSky(c, v){
+function rlSky(c, E, now){
   for (const k of S.sky){
-    if (k.kind === "plane"){ const x = v.VW * (-0.2 + k.t * 0.17), y = v.VH * 0.44 + Math.sin(k.t * 1.6) * 4; if (x < v.VW + 90) rlPut(c, x, y, 17, "plane" + (Math.floor(v.now * 20) % 2), [3.3, 2.1, 1.1, 1.1], () => rlPlane(Math.floor(v.now * 20) % 2), v.night); }
-    else if (k.kind === "fireworks"){
-      if (k.t > k.next && k.t < 12.4){ k.next = k.t + rnd(0.35, 1.0); k.pops.push({ x:rnd(0.08, 0.92), y:rnd(0.30, 0.47), t:-0.55, r:rnd(26, 46), c:pickOf(["255,90,70", "255,210,70", "90,220,255", "140,255,130", "230,120,255", "255,255,255"]), n:pickOf([22, 30, 36]), s:Math.random() * 6 }); }
-      for (const p of k.pops){ const T = k.t - (p.t0 === undefined ? (p.t0 = k.t) : p.t0) - 0.55, X = p.x * v.VW, Y = p.y * v.VH;
-        if (T < 0){ c.fillStyle = "rgba(255,230,170,.9)"; const q = -T / 0.55; for (let i = 0; i < 5; i++) c.fillRect(Math.round(X + Math.sin(q * 9 + i) * 1.5), Math.round(Y + q * (v.horizon * 1.0 - Y + 30) + i * 3), 1, 3); continue; }
+    if (k.kind === "fireworks"){
+      if (k.t > k.next && k.t < 12.4){ k.next = k.t + rnd(0.35, 1.0); k.pops.push({ x:rnd(0.08, 0.92), y:rnd(0.28, 0.72), t:-0.55, r:rnd(16, 32), c:pickOf(["255,90,70", "255,210,70", "90,220,255", "140,255,130", "230,120,255", "255,255,255"]), n:pickOf([22, 30, 36]), s:Math.random() * 6 }); }
+      for (const p of k.pops){ const T = k.t - (p.t0 === undefined ? (p.t0 = k.t) : p.t0) - 0.55, X = p.x * E.VW, Y = p.y * E.H0;
+        if (T < 0){ c.fillStyle = "rgba(255,230,170,.9)"; const q = -T / 0.55; for (let i = 0; i < 5; i++) c.fillRect(Math.round(X + Math.sin(q * 9 + i) * 1.5), Math.round(Y + q * (E.H0 - Y) + i * 3), 1, 3); continue; }
         if (T > 1.5) continue; if (!p.bang){ p.bang = 1; if (!(window.sfx && sfx("firework")) && typeof thump === "function") thump(62, 0.10, 0.22); }
         const e = 1 - Math.pow(1 - Math.min(1, T / 0.7), 3), a = Math.max(0, 1 - T / 1.5); if (T < 0.25) rlGlow(c, X, Y, p.r * 1.3, p.c, 0.5 * (1 - T / 0.25)); c.save(); c.globalCompositeOperation = "lighter";
-        for (let i = 0; i < p.n; i++){ const an = i / p.n * 6.2832 + p.s, rr = p.r * e * (i % 3 === 0 ? 0.62 : i % 3 === 1 ? 0.84 : 1), dx = Math.cos(an), dy = Math.sin(an); for (let q = 0; q < 7; q++){ const z = rr * (1 - q * 0.075); c.fillStyle = "rgba(" + (q || T > 0.35 ? p.c : "255,255,240") + "," + (Math.min(1, a * 2.2) * (1 - q * 0.12) * (T > 0.8 && pxHash(i + Math.floor(v.now * 20)) < 0.4 ? 0.3 : 1)).toFixed(2) + ")"; c.fillRect(Math.round(X + dx * z), Math.round(Y + dy * z + T * T * 10), q > 2 ? 1 : 2, q > 2 ? 1 : 2); } } c.restore(); }
+        for (let i = 0; i < p.n; i++){ const an = i / p.n * 6.2832 + p.s, rr = p.r * e * (i % 3 === 0 ? 0.62 : i % 3 === 1 ? 0.84 : 1), dx = Math.cos(an), dy = Math.sin(an); for (let q = 0; q < 7; q++){ const z = rr * (1 - q * 0.075); c.fillStyle = "rgba(" + (q || T > 0.35 ? p.c : "255,255,240") + "," + (Math.min(1, a * 2.2) * (1 - q * 0.12) * (T > 0.8 && pxHash(i + Math.floor(now * 20)) < 0.4 ? 0.3 : 1)).toFixed(2) + ")"; c.fillRect(Math.round(X + dx * z), Math.round(Y + dy * z + T * T * 10), q > 2 ? 1 : 2, q > 2 ? 1 : 2); } } c.restore(); }
       k.pops = k.pops.filter(p => p.t0 === undefined || k.t - p.t0 < 2.2);
     }
   }
 }
 function rlFront(c, v){
-  if (S.bits) for (const b of S.bits){ const x = v.onX(b.dist), y = v.yOf(b.dist, b.lat) - b.y * v.ppm; if (x < -10 || x > v.VW + 10) continue; c.globalAlpha = Math.min(1, (b.life - b.t) * 4); c.fillStyle = b.col; const flip = b.bill ? Math.abs(Math.sin(b.t * 14 + b.dist)) : 1; c.fillRect(Math.round(x), Math.round(y), b.bill ? 5 : 2, Math.max(1, Math.round((b.bill ? 3 : 2) * flip))); } c.globalAlpha = 1;
+  if (S.bits) for (const b of S.bits){ const x = v.onX(b.dist), y = v.yOf(b.dist, b.lat) - b.y * v.ppm; if (x < -10 || x > v.VW + 10) continue; c.globalAlpha = Math.min(1, (b.life - b.t) * 4); c.fillStyle = b.col; c.fillRect(Math.round(x), Math.round(y), 2, 2); } c.globalAlpha = 1;
   for (const k of S.sky){
     if (k.kind === "wind"){ const a = Math.min(1, k.t, k.life - k.t) * 0.55; if (a <= 0) continue; for (let i = 0; i < 26; i++){ const sp = 260 + pxHash(i) * 260, x = v.VW - ((k.t * sp + pxHash(i * 7) * 900) % (v.VW + 160)), y = v.VH * (0.34 + pxHash(i * 3) * 0.6) + k.dir * k.t * 12 % 40; c.fillStyle = "rgba(235,242,250," + (a * (0.4 + pxHash(i * 9) * 0.6)).toFixed(2) + ")"; if (i % 4) c.fillRect(Math.round(x), Math.round(y), Math.round(26 + sp * 0.12), 1); else { c.fillStyle = "rgba(196,150,70," + Math.min(1, a * 1.8).toFixed(2) + ")"; c.fillRect(Math.round(x), Math.round(y + Math.sin(k.t * 8 + i) * 6), 3, 2); } } }
   }

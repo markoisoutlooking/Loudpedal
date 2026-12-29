@@ -30,6 +30,7 @@ body.ui-home #leftHud{ display:none; } @media (orientation:portrait){ body:not(.
 #carGo{ min-width:150px; min-height:58px; font-size:21px; }
 @media (orientation:portrait){ body:not(.rot) .chap .evs{ grid-template-columns:repeat(2,minmax(0,1fr)); } body:not(.rot) #carInfo{ grid-template-columns:1fr; } }
 #uiCareerEnd .ui-sheet{ width:min(560px, 94vw); text-align:center; } #ceStars{ font-size:64px; line-height:1; letter-spacing:8px; color:rgba(255,255,255,.18); margin:8px 0; } #ceStars i{ font-style:normal; color:var(--accent); display:inline-block; animation:pop .38s backwards cubic-bezier(.2,1.6,.4,1); } @keyframes pop{ from{ transform:scale(0) rotate(-40deg); } }
+#ceStars b{ font:italic 800 .82em/1 var(--head); letter-spacing:0; color:var(--ink); } #ceStars i.pl{ letter-spacing:0; font:italic 800 .82em/1 var(--head); }
 #ceVal{ font-size:24px; font-weight:800; } #ceMore{ font-size:16px; color:var(--dim); min-height:22px; margin:4px 0 14px; } #ceMore em{ font-style:normal; color:var(--accent); font-weight:800; }
 </style>
 <div class="ui-overlay" id="uiCareer" role="dialog" aria-label="Career">
@@ -140,9 +141,16 @@ function finish(n, text, why){
   if (e.boss && n > 0 && !S.career.paid[e.ch]){ S.career.paid[e.ch] = true; var c = CH[e.ch], bi = BODIES.findIndex(function(b){ return b.name === c.car; }); if (bi >= 0){ if (S.ownedBodies[bi]){ S.money += 5000; refreshMoneyUI(); more.push("+$5,000 (you already own the " + c.car + ")"); } else { S.ownedBodies[bi] = true; CARS.fresh(bi); more.push("New car: <em>" + c.car + "</em>"); } }
     if (c.eng && !S.ownedEngines[c.eng]){ S.ownedEngines[c.eng] = true; more.push("New engine: <em>" + ENGINES.find(function(x){ return x.id === c.eng; }).name + "</em>"); if (typeof buildEnginePicker === "function") buildEnginePicker(); } if (CH[e.ch + 1] && !CH[e.ch + 1].free) more.push("Chapter " + (e.ch + 2) + " is open: " + CH[e.ch + 1].name); }
   if (window.__saveGame) __saveGame(); if (n && typeof chirp === "function") chirp(n);
-  setTimeout(function(){ $("ceName").textContent = e.name; $("ceStars").innerHTML = [0,1,2].map(function(i){ return i < n ? '<i style="animation-delay:' + (.12 + i * .22) + 's">★</i>' : "★"; }).join(""); $("ceVal").textContent = text;
+  setTimeout(function(){ PLAIN = false; $("ceMap").textContent = "Career"; $("ceRetry").textContent = "Try again"; $("ceRetry").classList.remove("ui-primary"); $("ceName").textContent = e.name; $("ceStars").innerHTML = [0,1,2].map(function(i){ return i < n ? '<i style="animation-delay:' + (.12 + i * .22) + 's">★</i>' : "★"; }).join(""); $("ceVal").textContent = text;
     $("ceMore").innerHTML = more.length ? more.join(" · ") : n ? (n > was ? "" : "Your best is still " + "★".repeat(was)) : (why || goalText(e)); var nx = next(e); $("ceNext").hidden = !nx || !n; $("ceNext").textContent = nx ? "Next: " + nx.name : ""; U.open("uiCareerEnd"); }, n ? 900 : 700);
 }
+/* the end of a race that is not a career event: same scene, your place instead of stars. The drive waits behind it.
+   q: { name, place, of (how many raced, left out for a duel), text, cash, again (words on the button) } */
+var PLAIN = false; window.RACE_END = function(q){
+  if (S.career_run) return; var m = S.mode; if (typeof chirp === "function" && q.place === 1) chirp(3); if (window.__saveGame) __saveGame();
+  setTimeout(function(){ if (!S.raceDone || S.mode !== m || document.body.classList.contains("ui-home") || S.career_run) return; PLAIN = true; var w = q.of ? ["1st","2nd","3rd","4th"][q.place - 1] + " of " + q.of : q.place === 1 ? "Won" : "Lost";
+    $("ceName").textContent = q.name; $("ceStars").innerHTML = q.place === 1 ? '<i class="pl">' + w + "</i>" : "<b>" + w + "</b>"; $("ceVal").textContent = q.text; $("ceMore").textContent = (q.cash ? (q.cash > 0 ? "+" : "-") + fmtMoney(Math.abs(q.cash)) + ", " : "") + "top speed " + roadPace((S.topSpeed || 0));
+    $("ceNext").hidden = true; $("ceMap").textContent = "Home"; $("ceRetry").textContent = q.again || "Race again"; $("ceRetry").classList.add("ui-primary"); U.open("uiCareerEnd"); }, 1100); };
 function next(e){ var i = ALL.indexOf(e); for (var k = 1; k < ALL.length; k++){ var x = ALL[(i + k) % ALL.length]; if (open(x) && !st(x)) return x; } return null; }
 function careerTick(){
   var e = RUN.e; if (!e || RUN.over || S.uiPaused || S.replayActive) return; if (e.road ? !(window.LP_ROADS && LP_ROADS.on) : S.mode !== e.mode){ stop(); RUN.back = null; return; }      /* you picked another place: that one is saved */
@@ -174,7 +182,7 @@ function show(){ stop(); if (RUN.back){ setCond(RUN.back.cond); $("modeSelect").
 var btn = document.createElement("button"); btn.id = "uiCareerBtn"; btn.innerHTML = "Career<small></small>"; $("uiHome").appendChild(btn);
 var sync = function(){ btn.lastChild.textContent = total() + " of " + ALL.length * 3 + " ★"; }; sync(); setInterval(sync, 1500);
 btn.addEventListener("click", function(){ render(); U.open("uiCareer"); }); $("carClose").addEventListener("click", function(){ U.close("uiCareer"); sync(); }); $("carGo").addEventListener("click", function(){ if (sel) start(sel); });
-$("ceMap").addEventListener("click", function(){ U.close("uiCareerEnd"); show(); }); $("ceRetry").addEventListener("click", function(){ start(RUN.e); }); $("ceNext").addEventListener("click", function(){ var n = next(RUN.e); if (n) start(n); });
+$("ceMap").addEventListener("click", function(){ U.close("uiCareerEnd"); if (PLAIN) U.home(); else show(); }); $("ceRetry").addEventListener("click", function(){ if (PLAIN){ U.close("uiCareerEnd"); $("uiPauseRestart").click(); } else start(RUN.e); }); $("ceNext").addEventListener("click", function(){ var n = next(RUN.e); if (n) start(n); });
 $("uiDrive").addEventListener("click", function(){ if (RUN.e){ stop(); } }, true);
 /* leaving an event through the pause menu ends it */
 ["uiPauseHome"].forEach(function(id){ if ($(id)) $(id).addEventListener("click", function(){ if (RUN.e){ stop(); if (RUN.back){ setCond(RUN.back.cond); $("modeSelect").value = RUN.back.mode; setMode(RUN.back.mode); RUN.back = null; } } }); });
@@ -189,7 +197,7 @@ var itsDark = function(){ return !!PX.dark; }, flipLights = function(){ var on =
 hl.addEventListener("click", flipLights); window.addEventListener("keydown", function(ev){ if (ev.code === "KeyJ" && !ev.repeat && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) flipLights(); });
 var honkOff = 0; hn.addEventListener("pointerdown", function(ev){ ev.preventDefault(); try{ initAudio(); honkOwn(0.6); }catch(x){} S.honking = true; clearTimeout(honkOff); honkOff = setTimeout(function(){ S.honking = false; }, 900); });
 /* ---------- settings: events on/off ---------- */
-var sh = document.querySelector("#uiSettings .ui-sheet"), sr = document.createElement("div"); sr.className = "ui-setting"; sr.innerHTML = '<div class="lab"><b>Random events</b><span>Races, dares, bank robbers, animals, supply drops, rockslides and more while you drive.</span></div><button class="ui-btn" id="uiEventsBtn"></button>'; sh.insertBefore(sr, sh.lastElementChild);
+var sh = document.querySelector("#uiSettings .ui-sheet"), sr = document.createElement("div"); sr.className = "ui-setting"; sr.innerHTML = '<div class="lab"><b>Random events</b><span>Animals, roadworks, rockslides, speed traps and street racers while you drive.</span></div><button class="ui-btn" id="uiEventsBtn"></button>'; sh.insertBefore(sr, sh.lastElementChild);
 var evs = function(){ $("uiEventsBtn").textContent = S.eventsOn ? "On" : "Off"; $("uiEventsBtn").setAttribute("aria-pressed", String(!!S.eventsOn)); }; evs(); $("uiEventsBtn").addEventListener("click", function(){ S.eventsOn = !S.eventsOn; evs(); });
 (function tick(){ requestAnimationFrame(tick); var now = performance.now() / 1000, on = String(headlightsOn(itsDark())); if (hl.getAttribute("aria-pressed") !== on) hl.setAttribute("aria-pressed", on); warnTick(now); careerTick(); })();
 })();
