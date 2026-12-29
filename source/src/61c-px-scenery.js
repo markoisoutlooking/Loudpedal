@@ -1049,7 +1049,7 @@ function pwJob(E, end){ const j = E.job; while (performance.now() < end){ const 
 function pwAny(E, key, base, step, n){        /* the exact tile, or any sibling already painted */
   let o = E.tl.get(key); for (let i = 0; !o && !PW.sync && i < n; i++) o = E.tl.get(base + i * step); if (o) o.use = PW.frame; return o;
 }
-function pwBiome(E, m){ if (window.RING && RING.on()) m = RING.pos(m); /* the same land on every lap, as on the map */ const n = E.th.b.length, s = Math.floor(m / E.th.len); if (n === 1 || s < 0) return E.th.b[0]; return E.th.b[(s + Math.floor(s / n)) % n]; }
+function pwBiome(E, m){ if (PW.land){ const q = PW.land(m); if (q) return q; } /* the land you come from, on the way to another place: 99w */ if (window.RING && RING.on()) m = RING.pos(m); /* the same land on every lap, as on the map */ const n = E.th.b.length, s = Math.floor(m / E.th.len); if (n === 1 || s < 0) return E.th.b[0]; return E.th.b[(s + Math.floor(s / n)) % n]; }
 const pwGK = (L, sp, v) => 1e6 * (L + 1) + sp.id * 16 + v, pwRK = (b, v, lead) => 2e7 + b.id * 32 + v * 2 + lead;
 const PW_SET = { city:[], taxi:[], delivery:[], drawbridge:["gap","btower"], train:["rails","xing"], tunnel:["tunnel","portal"], highway:["toll","exit","work","barrel"], weave:["exit","work","barrel"], drive:["work","barrel"], freeroam:["ramp"], stunt:["ramp"], airace:["finish"], championship:["finish"], drag:["finish","tree"], runway:["finish","plane"] };
 const PW_RV = 4;                             /* road tile variants per biome */
@@ -1098,6 +1098,11 @@ function pwMoonPath(c, E, V, L, y0){          /* the broken reflection of the mo
   const [col, str] = PW_PATH[E.cond], mx = pwSunX(E, V), b = pwBiome(E, (V.scroll * PW_F[L] - V.playerX + mx) / (PW_F[L] * E.ppm)); if (b.g[L].k !== "water" || !PW_OPEN.has(b.name)) return;
   const h = E.by[L + 1] - y0 - 3; for (let i = 0; i < h; i += 2){ const r = pwH(i * 5 + L * 31, Math.floor(V.now * 3 + i * 0.4)), w = Math.round((3 + L * 3 + i / h * 4) * (0.4 + r) * (E.cond === "sunset" ? 2.2 : 1)); if (r < 0.22) continue; c.fillStyle = "rgba(" + col + "," + ((0.26 + r * 0.50) * str).toFixed(2) + ")"; c.fillRect(Math.round(mx - w / 2 + (r - 0.5) * (6 + L * 4)), y0 + 2 + i, w, 1); }
 }
+/* where one land runs into the next on a ride (99w): grass and sand reach into each other instead of meeting at a ruler line. x = the seam, w = how far they reach */
+function pwFray(c, x, y, h, w, seed){
+  if (x < -w || x > PW.V.VW + w) return; const st = 3, src = c.canvas; x = Math.round(x);
+  for (let q = 0; q < h; q += st){ const r = Math.round(((pwVn(seed + q * 0.055, 3.5) - 0.5) * 1.5 + (pwH(q, seed + 7) - 0.5) * 0.55) * 2 * w), n = Math.min(st, h - q), a = Math.abs(r); if (a < 2) continue; const from = r > 0 ? x - a : x, to = r > 0 ? x : x - a, x0 = Math.max(0, -from, -to), x1 = Math.min(a, PW.V.VW - from, PW.V.VW - to); if (x1 - x0 < 2) continue; c.drawImage(src, from + x0, y + q, x1 - x0, n, to + x0, y + q, x1 - x0, n); }
+}
 function pwBands(c, E, V, L0, L1){
   const ppm = E.ppm, pX = V.playerX, sd = pwSunDir(E, V);
   for (let L = L0; L <= L1; L++){
@@ -1110,6 +1115,7 @@ function pwBands(c, E, V, L0, L1){
         const t = V.now * 1.7 + pwH(q, 71) * 9, j = Math.floor(t), r = Math.round((t - j) * 3 * s), X = Math.round(x + pwH(j * 13 + q, i) * W), Y = Math.round(y0 + 4 + pwH(j * 7 + q, i + 5) * h); if (r < s) c.fillRect(X, Y - 1, 1, 2); else { c.fillRect(X - r, Y, r, 1); c.fillRect(X + 2, Y, r, 1); } } }
       if (sp.k === "water" && E.cond !== "fog"){ c.fillStyle = E.T[L].e(E.night ? "#b8c8ee" : E.cond === "sunset" ? "#ffe0a0" : "#ffffff", 0.5); for (let q = 0; q < 7; q++){ const ph = V.now * 0.7 + pwH(i * 9 + q, 6) * 9, on = Math.sin(ph); if (on > 0.2) c.fillRect((x + pwH(i * 7 + q, Math.floor(ph / 6.283)) * W) | 0, (y0 + 3 + pwH(q, 4) * (E.bh[L] - 14)) | 0, 3 + on * L * 2 | 0, 1); } }
     }
+    if (PW.land && PW.left > -90) for (let i = Math.floor(off / W); i * W - off < E.VW + W; i++){ const a = pwBiome(E, (i - 0.5) * W * fm), b = pwBiome(E, (i + 0.5) * W * fm); if (a !== b) pwFray(c, i * W - off, y0, Math.min(E.bh[L], E.VH - y0), 1.5 * f * ppm, 11 + L * 9); }
     if (PW_PATH[E.cond] && !fg) pwMoonPath(c, E, V, L, y0);
     if (fg){ pwFore(c, E, V, L, off, slope); continue; }
     /* two rows of things, back then front, plus one landmark per stretch */
@@ -1147,10 +1153,12 @@ function pwSlices(c, o, x, y, V, k){           /* follow the hill in whole-pixel
 function pwRoad(c, E, V){
   const W = 20 * E.ppm, off = V.off, fm = 1 / E.ppm;
   for (let i = Math.floor(off / W); i * W - off < E.VW + 4; i++){
-    const b = pwBiome(E, (i + 0.5) * W * fm), pb = pwBiome(E, (i - 0.5) * W * fm), lead = pb !== b ? 1 : 0, v = lead ? 0 : pwH(i, 66) * PW_RV | 0, x = Math.round(i * W) - off, o = pwAny(E, pwRK(b, v, lead), pwRK(b, 0, lead ? 1 : 0), 2, lead ? 1 : PW_RV) || (lead && pwAny(E, 0, pwRK(b, 0, 0), 2, PW_RV)) || pwTile(E, pwRK(b, v, lead), () => pwRoadTile(E, b, v, lead));
-    if (!o){ c.fillStyle = E.T[4].c(b.road.c); c.fillRect(x, E.top, E.tw[4], E.roadH); c.fillStyle = E.T[4].gc(b.near.c); c.fillRect(x, E.bot, E.tw[4], E.nearH); continue; }
+    const b = pwBiome(E, (i + 0.5) * W * fm), pb = pwBiome(E, (i - 0.5) * W * fm), lead = pb !== b ? 1 : 0, v = lead ? 0 : pwH(i, 66) * PW_RV | 0, x = Math.round(i * W) - off; let o = pwAny(E, pwRK(b, v, lead), pwRK(b, 0, lead ? 1 : 0), 2, lead ? 1 : PW_RV) || (lead && pwAny(E, 0, pwRK(b, 0, 0), 2, PW_RV)) || pwTile(E, pwRK(b, v, lead), () => pwRoadTile(E, b, v, lead));
+    if (o) E.lastRoad = { o, k:b.road }; else if (E.lastRoad && E.lastRoad.k === b.road) o = E.lastRoad.o;      /* not painted yet: the same road from the stretch before it */
+    if (!o){ const dy = V.hilly ? Math.round(V.ground((i + .5) * 20) - E.Y0) : 0; c.fillStyle = E.T[4].c(b.road.c); c.fillRect(x, E.top + dy, E.tw[4], E.roadH); c.fillStyle = E.T[4].gc(b.near.c); c.fillRect(x, E.bot + dy, E.tw[4], E.nearH); continue; }
     if (V.hilly) pwSlices(c, o, x - o.ax, E.top - o.ay, V, 1); else c.drawImage(o.cv, x - o.ax, E.top - o.ay);
   }
+  if (PW.land) for (let i = Math.floor(off / W); i * W - off < E.VW + W; i++){ const a = pwBiome(E, (i - 0.5) * W * fm), b = pwBiome(E, (i + 0.5) * W * fm); if (a === b) continue; const x = Math.round(i * W) - off, dy = V.hilly ? Math.round(V.ground(i * 20) - E.Y0) : 0, loose = r => r === RD.dirt || r === RD.mud; pwFray(c, x, E.top - E.verge + dy, E.verge - 3, 1.1 * E.ppm, 3); pwFray(c, x, E.bot + 3 + dy, E.nearH - 3, 1.3 * E.ppm, 5); if (loose(a.road) !== loose(b.road)) pwFray(c, x, E.top + dy, E.roadH, 0.8 * E.ppm, 7); }
 }
 /* the low sun in the air: a glow, broken into shafts by what stands in front of it */
 const pwRays = (u, v) => { const g = pxlRound(u, v), a = Math.atan2(v * 2 - 1, u * 2 - 1) * 5.5; return g * (0.62 + 0.62 * pwVn(a + 40, 3) * Math.min(1, Math.hypot(u - 0.5, v - 0.5) * 5)); };
@@ -1186,13 +1194,13 @@ const PW_TREES = new Set(Object.keys(PD).filter(k => /^(oak|pine|birch|aut|popla
 function pwSide(c, E, V){
   const sd = pwSunDir(E, V), roadW = E.roadH + E.verge, mir = E.wet && !PX.low && !(PX.coarse > 1);
   const off = V.off, ppm = E.ppm, y0 = E.top - Math.round(E.verge * 0.45), gy = X => V.hilly ? Math.round(V.ground(X / ppm) - E.Y0) : 0;
-  if (E.lotsOn){                             /* 11 m lots; in the signal grid, 15 per block with a gap at each junction */
+  const lotsOn = E.lotsOn || PW.lots; if (lotsOn){                             /* 11 m lots; in the signal grid, 15 per block with a gap at each junction */
     const u = 11 * ppm; for (let i = V.grid ? Math.floor((off / ppm - 168.5) / 180) * 15 : Math.floor(off / u) - 1, X; ; i++){
       if (V.grid){ const n = 15, bk = Math.floor(i / n); X = Math.round((157.5 + bk * 180 + (i - bk * n) * 11) * ppm); } else X = Math.round(i * u);
       if (X - off > E.VW + 4) break; if (X - off < -E.lotW - 4) continue; const b = pwBiome(E, X / ppm + 5); if (!b.lots) continue;
       let q = pwH(i, 90) * b.lots.length | 0; if (q === (pwH(i - 1, 90) * b.lots.length | 0)) q = (q + 1) % b.lots.length; const o = pwGet(E, P.lot, 4, b.lots[q] + (pwH(i, 89) > 0.5 ? 12 : 0)); if (o){ pwCast(c, o, X - off, E.top - E.verge + 2, sd && [sd[0], sd[1] * 0.62, sd[2] * 0.8], roadW * 0.7); if (mir) pwMirror(c, E, o, X - off, E.top - E.verge + 2, E.top); pwPut(c, o, X - off, E.top - E.verge + 2); } } }
   /* a low sun throws the shadows of the trees behind the verge right across the lanes. The trees move with a farther layer, a shadow has to lie still on the road, so it has places of its own */
-  if (sd && sd[1] > 0.34 && !E.lotsOn) for (let k = Math.floor((off - 260) / ppm / 15); k * 15 * ppm < off + E.VW + 40; k++){ if (pwH(k, 401) > 0.62) continue; const m = (k + pwH(k, 402) * 0.7) * 15, b = pwBiome(E, m), set = b.trees || (b.trees = (b.o[3] || []).filter(d => PW_TREES.has(d))); if (!set.length) continue;
+  if (sd && sd[1] > 0.34 && !lotsOn) for (let k = Math.floor((off - 260) / ppm / 15); k * 15 * ppm < off + E.VW + 40; k++){ if (pwH(k, 401) > 0.62) continue; const m = (k + pwH(k, 402) * 0.7) * 15, b = pwBiome(E, m), set = b.trees || (b.trees = (b.o[3] || []).filter(d => PW_TREES.has(d))); if (!set.length) continue;
     const d = set[pwH(k, 403) * set.length | 0], o = pwGet(E, d, 3, pwH(k, 404) * d.n | 0), X = Math.round(m * ppm); if (o) pwCast(c, o, X - off, E.top - E.verge + 2 + gy(X), [sd[0], sd[1] * 1.7, sd[2] * 0.9], roadW * 0.98); }
   const m0 = (off - 120) / ppm, m1 = (off + E.VW + 220) / ppm, sm = 13;
   for (let k = Math.floor(m0 / sm); k <= m1 / sm; k++){ const m = (k + 0.2 + pwH(k, 91) * 0.6) * sm, b = pwBiome(E, m); if (!b.side.length || pwH(k, 92) > (b.lots ? 0.85 : 0.5) || V.clear && V.clear(m)) continue; const d = b.side[pwH(k, 93) * b.side.length | 0], o = pwGet(E, d, 4, pwH(k, 94) * d.n | 0), X = Math.round(m * ppm); if (o){ const y = y0 + gy(X) - Math.round(pwH(k, 95) * 3); pwCast(c, o, X - off, y, sd, roadW); pwFoot(c, o, X - off, y); if (mir) pwMirror(c, E, o, X - off, y, E.top + gy(X)); pwPut(c, o, X - off, y); if (d.anim) d.anim(c, E, 4, X - off, y, k, V.now); } }

@@ -125,6 +125,11 @@ const C=(function engSynthCore(bankCore, sfxCore, simCore){
       bank:[1,0.92], hdr:[1.75,1.85], pipe:4.6, blow:43, rise:0.50, r1:0.56, r2:0.44, drive:2.4,
       form:[[330,1.3,1.0],[930,1.7,1.35],[2250,1.6,0.75]], dry:0.50, hp:135, lp:[6500,2400],
       noise:0.23, mech:0.05, cv:0.055, lope:0.03, rasp:0.66, raspHz:2150, steep:0.15, chest:0.80, punch:0.54 },
+    sm1: { redline:8800, idle:1450, air:1.8, /* one pot of 0.7 liter: a beat every second turn, and a hole between them */
+      fire:[[0,0]], cyl:[1],
+      bank:[1,0], hdr:[2.3,2.3], pipe:4.2, blow:56, rise:0.60, r1:0.60, r2:0.50, drive:2.7,
+      form:[[210,1.3,1.1],[610,1.7,1.35],[1700,1.6,0.80]], dry:0.50, hp:95, lp:[5600,2100],
+      noise:0.30, mech:0.08, cv:0.085, lope:0.10, rasp:0.64, raspHz:1750, steep:0.20, chest:0.82, punch:0.74 },
     mt3: { redline:8500, idle:900, air:1.7, /* three pots of three quarters of a liter each, one beat every 240 degrees */
       fire:[[0,0],[240,0],[480,0]], cyl:[1,0.88,1.08],
       bank:[1,0], hdr:[2.5,2.5], pipe:5.6, blow:54, rise:0.75, r1:0.58, r2:0.50, drive:2.6,
@@ -433,6 +438,7 @@ const C=(function engSynthCore(bankCore, sfxCore, simCore){
     sb4:   { cc:1.0, spread:0.12, uneven:1.4, cam:0.22, inl:1.90, inHz:420, tick:1.0, drag:0.45, catchy:1.00, flare:[2600,0.8], raw:1.45, chest:0.5, sag:0.40, cut:240, edge:0.80, back:0.50, body:0.14, steep:1.15, grit:1.3 },
     mv4:   { cc:1.2, spread:0.16, uneven:1.4, cam:0.30, inl:1.85, inHz:380, tick:1.3, drag:0.50, catchy:0.99, flare:[2300,0.8], raw:1.55, chest:0.8, sag:0.45, side:0.80, cut:205, edge:0.80, back:0.54, body:0.18, steep:1.2, grit:1.5 },
     hf4:   { cc:1.44, spread:0.12, uneven:1.4, cam:0.20, inl:1.75, inHz:340, tick:0.9, drag:0.55, catchy:1.00, flare:[1900,0.8], raw:1.45, chest:0.8, sag:0.42, cut:200, edge:0.72, back:0.54, body:0.18, steep:1.15, grit:1.4 },
+    sm1:   { cc:0.7, spread:0.0, uneven:1.6, cam:0.50, inl:1.70, inHz:170, tick:1.9, drag:0.80, catchy:0.72, flare:[1300,0.9], raw:1.75, chest:1.6, sag:0.85, cut:120, edge:0.74, back:0.60, body:0.30, steep:1.35, grit:1.8 },
     mt3:   { cc:2.3, spread:0.18, uneven:1.5, cam:0.70, inl:1.70, inHz:150, tick:1.4, drag:1.00, catchy:0.80, flare:[1000,1.0], raw:1.75, chest:1.7, sag:0.70, cut:125, edge:0.72, back:0.62, body:0.32, steep:1.3, grit:1.9 },
     vtwin: { cc:1.9, spread:0.05, uneven:1.3, cam:0.80, inl:1.50, inHz:105, tick:2.2, drag:1.10, catchy:0.55, flare:[650,1.2], raw:1.8, chest:2.4, sag:1.05, cut:95, edge:0.60, choke:1, old:1, back:0.62, body:0.44, steep:1.4, grit:1.9 },
     i5t:   { cc:2.5, spread:0.26, uneven:1.7, cam:0.22, inl:1.00, inHz:175, tick:1.0, drag:0.90, catchy:0.94, flare:[850,1.0], raw:1.7, chest:1.4, sag:0.55, cut:135, edge:0.75, back:0.62, body:0.28, steep:1.2, grit:2.0 },
