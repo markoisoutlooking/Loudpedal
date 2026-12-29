@@ -104,7 +104,7 @@ function crankTick(c, rpm){
     if (c.kind === "belt" && rev) crankPlay(c, "crank_flap", at + gap*0.3, 0.9, 0.9 + Math.random()*0.2);
     if (c.kind === "blown"){ if (Math.random() < 0.6) crankPlay(c, "crank_clank", at + Math.random()*gap*0.4, 0.5 + Math.random()*0.5, 0.8 + Math.random()*0.5); if (rev) crankPlay(c, "crank_scrape", at, 0.9, 0.7 + Math.random()*0.3); }
     if ((c.kind === "weak" || heavy > 0.9) && !dsl && Math.random() < 0.10*heavy) crankPlay(c, "relay_click", at + gap*0.2, 0.4, 0.9);      /* the relay flutters when the voltage sags */
-    c.next = at + gap*(k < 0.4 ? 0.74 : 1)*(E.id === "vtwin" ? (j ? 1.125 : 0.875) : E.id === "mv4" ? (j & 1 ? 0.78 : 1.22) : 1)*(0.985 + Math.random()*0.03);      /* nothing to push against: it skips ahead */
+    c.next = at + gap*(k < 0.4 ? 0.74 : 1)*(E.id === "vtwin" ? (j ? 1.125 : 0.875) : E.id === "mv4" ? (j & 1 ? 0.78 : 1.22) : E.id === "dt2" ? (j & 1 ? 1.17 : 0.83) : E.id === "mv6" ? (j & 1 ? 1.25 : 0.75) : 1)*(0.985 + Math.random()*0.03);      /* nothing to push against: it skips ahead */
   }
   while (c.beats.length > 2 && c.beats[2] <= now) c.beats.splice(0, 2);
 }

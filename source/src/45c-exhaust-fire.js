@@ -40,6 +40,8 @@ const EXF = window.EXF = (function(){
     mv4:   { own:0.32, map:0.85, ms:3.0, deep:0.15, run:0.90, fire:0.19, lick:0.75, big:0.07 },
     hf4:   { own:0.26, map:0.75, ms:3.0, deep:0.12, run:0.85, fire:0.17, lick:0.75, big:0.06 },
     mt3:   { own:0.48, map:0.90, ms:5.4, deep:0.60, run:0.65, fire:0.20, lick:1.10, big:0.20 },
+    mv6:   { own:0.36, map:0.90, ms:3.8, deep:0.30, run:0.85, fire:0.20, lick:0.95, big:0.12 },
+    dt2:   { own:0.72, map:1.05, ms:6.4, deep:0.85, run:0.55, fire:0.26, lick:1.55, big:0.40 },
     sb4:   { own:0.28, map:0.75, ms:2.6, deep:0.05, run:0.90, fire:0.17, lick:0.65, big:0.04 },
     i6:    { own:0.18, map:0.65, ms:4.2, deep:0.35, run:0.70, fire:0.16, lick:0.85, big:0.10 },
     v6:    { own:0.14, map:0.65, ms:5.0, deep:0.45, run:0.70, fire:0.16, lick:0.85, big:0.10 },
@@ -172,11 +174,11 @@ const EXF = window.EXF = (function(){
   const KINDS = ["lick", "spear", "ball", "spit", "knots"], MIX = {
     v8:[2,0,7,0.5,0], bbv8:[1.5,0,8,0.5,0], scv8:[3,0.5,5,0.5,1], ttv8:[4,0.5,3,0.5,2], fpv8:[2,6,0.5,1,0.5], vtwin:[1.5,0,7,1.5,0], i8:[2,0,7,0,0],
     i4t:[5,1,0.7,1.6,2], i3t:[5,1,0.6,1.6,1], i5t:[4,1,1.2,1.6,3], i6t:[4.5,2,1,1,2.5], v6t:[4.5,1,1.6,1,2], flat4t:[4,0.5,2.6,1.6,2], w16:[3,1,3,0.5,3],
-    na4:[2,5,0.4,2,0], sb4:[1,6,0.3,2.6,0], mv4:[1.5,5.5,0.5,2.2,0], hf4:[1.5,6,0.4,1.8,0], mt3:[2.5,1.5,4,1.2,0], i6:[3,4,0.8,0.8,0], v6:[3.5,2,1.6,0.8,0], flat6:[2,5.5,0.8,1,0.4], v10:[1.2,7,0.3,1.6,0.6], v12:[1.5,6.5,0.5,0.8,0.6], rotary:[2,1,0.8,6.5,1.4], rot4:[1.6,1.6,0.8,6,1.6] };
+    na4:[2,5,0.4,2,0], sb4:[1,6,0.3,2.6,0], mv4:[1.5,5.5,0.5,2.2,0], hf4:[1.5,6,0.4,1.8,0], mt3:[2.5,1.5,4,1.2,0], mv6:[2.5,4.5,0.8,1.8,0.2], dt2:[2,2,6.5,1.4,0.4], i6:[3,4,0.8,0.8,0], v6:[3.5,2,1.6,0.8,0], flat6:[2,5.5,0.8,1,0.4], v10:[1.2,7,0.3,1.6,0.6], v12:[1.5,6.5,0.5,0.8,0.6], rotary:[2,1,0.8,6.5,1.4], rot4:[1.6,1.6,0.8,6,1.6] };
   const from = (a, u) => { let s = 0; for (const v of a) s += v; u *= s; for (let i = 0; i < a.length; i++) if ((u -= a[i]) < 0) return i; return 0; };
   function look(id, pipe, why, k, dur, M, Z){
     M = M || muff(BYTYPE[pipe] === "factory" ? "" : BYTYPE[pipe]); Z = Z || { wild:0, rich:0 };
-    const m = (MIX[id] || MIX.i4t).slice(), old = /^(v8|bbv8|vtwin|i8|scv8)$/.test(id), rot = /^rot/.test(id), high = /^(v10|v12|fpv8|flat6|sb4|mv4|hf4|na4)$/.test(id), lean = (S.e85 ? 2.5 : 0) + M.lean;
+    const m = (MIX[id] || MIX.i4t).slice(), old = /^(v8|bbv8|vtwin|i8|scv8)$/.test(id), rot = /^rot/.test(id), high = /^(v10|v12|fpv8|flat6|sb4|mv4|hf4|mv6|na4)$/.test(id), lean = (S.e85 ? 2.5 : 0) + M.lean;
     if (why === "down"){ m[2] += 2.5; m[3] += 1.5; m[1] *= 0.5; } else if (why === "antilag"){ m[4] += 6; m[3] += 2; m[0] *= 0.6; } else if (why === "lift") m[0] += 1;
     M.mix.forEach((v, i) => { m[i] = Math.max(0.1, m[i] + v); }); if (Z.wild > 0.3){ m[2] += 3*Z.wild; m[3] += 2*Z.wild; }
     let kind = from(m, R()); if (kind === st.last && R() < 0.55) kind = from(m, R()); st.last = kind;
