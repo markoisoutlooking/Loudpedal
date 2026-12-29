@@ -76,7 +76,7 @@ function scale(){ return Math.max(1, m.len/5.3); }
 /* ---- opening things ---- */
 function toggle(k, to){
   if (k === "doors"){ var on = to === undefined ? !(want.d2 || want.d3) : to; if (!m.doors){ say("This one has no doors to open"); return; } want.d2 = want.d3 = on ? 1 : 0; if (!on) want.d4 = want.d5 = 0; snd("door", on); if (on) hit(m.C.cut.lift ? "lift_door" : "door_open", .5, .22); if (on) go("cabin", 0); else if (view === "cabin") go("whole"); }
-  else if (k === "hood" || k === "trunk"){ if (!m.H[k]){ say(k === "hood" ? "The engine sits under the floor here" : m.C.s.box ? "The box stays shut" : "This one has no trunk"); return; } on = to === undefined ? !want[k] : to; want[k] = on ? 1 : 0; snd(k, on); var bay = m.mid ? k === "trunk" : k === "hood"; if (on) go(bay ? "engine" : "trunk"); else if (view === (bay ? "engine" : "trunk")) go("whole"); }
+  else if (k === "hood" || k === "trunk"){ if (!m.H[k]){ say(k === "hood" ? m.H.trunk ? "The engine is at the back, behind the door in the tail" : "The engine is at the back, out in the open" : m.C.s.box ? "The box stays shut" : "This one has no trunk"); return; } on = to === undefined ? !want[k] : to; want[k] = on ? 1 : 0; snd(k, on); var bay = m.mid ? k === "trunk" : k === "hood"; if (on) go(bay ? "engine" : "trunk"); else if (view === (bay ? "engine" : "trunk")) go("whole"); }
   else if (k === "lights"){ want.lights = want.lights ? 0 : 1; hit("switch", .7); if (view !== "whole" && view !== "nose") go("whole"); }
   else if (k === "lift"){ want.lift = want.lift ? 0 : 1; hit("lift", .6); if (want.lift) go("under"); else go("whole"); }
   else { on = !want[k]; want[k] = on ? 1 : 0; snd("door", on); if (on && view === "whole") go("cabin"); }
