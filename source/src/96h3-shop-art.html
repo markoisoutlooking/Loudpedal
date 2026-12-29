@@ -46,7 +46,7 @@ function lying(p){ var f = p.fly || p.pic, q = slot(EN.q.steps.indexOf(p)), k = 
 /* ---------- the engine stand. tags: [{ id, bad, x, y, on }], where each tag's line starts.
    fx: { sel, since: the picked part and when, fixed, fixedAt: a part just made new } ---------- */
 function stand(cv, host, r, tags, t, tone, fx){
-  var f = start(cv); if (!f) return {}; fx = fx || {}; var E = mine(), q = E.q, bh = q ? Math.min(64, f.h * .19) : 0, h = r.h, a, i, b, k, ox, oy, p; glow(r.x + r.w / 2, r.y + r.h * .42, Math.max(r.w, r.h) * .62, .16); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  var f = start(cv); if (!f || r.w < 60 || r.h < 40) return {}; fx = fx || {}; var E = mine(), q = E.q, bh = q ? Math.min(64, f.h * .19) : 0, h = r.h, a, i, b, k, ox, oy, p; glow(r.x + r.w / 2, r.y + r.h * .42, Math.max(r.w, r.h) * .62, .16); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
   if (q){
     var A = q.all, B = q.D.top[0], low = f.h - bh - 6, high = r.y - 4; k = Math.min((r.w - 30) / A[2], (low - high) / A[3]); ox = r.x + r.w * .54 - (A[0] + A[2] / 2) * k; oy = low - (A[1] + A[3]) * k; var mv = hold && hold.on, pic = fitted(E, mv || fly && !fly.out && fly.p === q.steps[E.n]); b = [ox + B[0] * k, oy + B[1] * k, B[2] * k, B[3] * k]; E.at = { k:k, ox:ox, oy:oy, x:ox + A[0] * k, y:oy + A[1] * k, w:A[2] * k, h:A[3] * k };
     holder(c, b[0] + b[2] * .06, b[1] + b[3] * .46, B[2] * k / 236); if (pic) c.drawImage(pic, ox, oy, pic.width * k, pic.height * k); a = spots(E, k, ox, oy, r, b);

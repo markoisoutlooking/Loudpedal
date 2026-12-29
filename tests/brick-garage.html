@@ -14,6 +14,8 @@ frame.addEventListener("load", async function(){
   const shots = n => run(`for (let i = 0; i < ${n || 4}; i++) WORKSHOP.frame(performance.now() / 1000 + i * .05, .05)`);
   try {
     await until("window.BRICK && window.WORKSHOP && window.ENGINE_ROOM && ENGINE_ROOM.layers && window.SHOP_ROOM", "the game");
+    /* the page under test is out of sight and has no sizes of its own */
+    run('for (const [k, v] of [["clientWidth", 870], ["clientHeight", 402], ["offsetWidth", 870], ["offsetHeight", 402], ["offsetLeft", 0]]) Object.defineProperty(HTMLElement.prototype, k, { configurable:true, get(){ return this.id === "wTags" ? k === "offsetLeft" ? 12 : k.includes("Width") ? 136 : 330 : this.id === "wAll" && k === "offsetHeight" ? 50 : this.id === "wLv" && k === "offsetHeight" ? 96 : v; } });');
     /* paying for it */
     is(run("BRICK.level === 1 && BRICK.own === 1"), "a new game starts in the old garage");
     is(run("S.money = 10; !BRICK.buy(2) && BRICK.own === 1 && S.money === 10"), "without the money nothing changes");
