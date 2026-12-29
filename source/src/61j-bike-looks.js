@@ -19,8 +19,8 @@ const STEEL = ["#eef3f7","#bcc7d2","#8793a0","#56606d","#2f3743"], CHROME = ["#f
 const S = d => { const o = [], t = d.match(/[MLCQ]|-?[\d.]+/g); let i = 0, c = "L"; const n = () => +t[i++]; while (i < t.length){ if (/[MLCQ]/.test(t[i])) c = t[i++]; const p = o[o.length-1]; if (c === "M" || c === "L"){ o.push([n(), n()]); if (c === "M") c = "L"; } else { const a = c === "C" ? [n(), n(), n(), n(), n(), n()] : [n(), n(), n(), n()]; for (let j = 1; j <= 10; j++){ const u = j / 10, v = 1 - u; o.push(c === "C" ? [0, 1].map(q => v*v*v*p[q] + 3*v*v*u*a[q] + 3*v*u*u*a[2+q] + u*u*u*a[4+q]) : [0, 1].map(q => v*v*p[q] + 2*v*u*a[q] + u*u*a[2+q])); } } } return o; };
 const H = pxHash;
 /* the same painter with every point moved first: something bent, or an engine put in its place */
-function moved(g, f){ const w = Object.create(g); w.poly = (p, c, o) => g.poly(p.map(f), c, o); w.tube = (a, b, t, c, o) => g.tube(f(a), f(b), t, c, o); w.path = (p, t, c) => g.path(p.map(f), t, c); w.disc = (p, r, c, o) => g.disc(f(p), r, c, o); w.ring = (p, a, b, c, o) => g.ring(f(p), a, b, c, o); ["z","skin","part","soft","tag"].forEach(k => w[k] = (...a) => { g[k](...a); return w; }); return w; }
-const engine = (g, id, at) => { const E = window.BIKE_SWAP && BIKE_SWAP.ENG[id]; if (E) E(moved(g, p => [p[0] + at[0], p[1] + at[1]])); };
+function moved(g, f){ const w = Object.create(g); w.poly = (p, c, o) => g.poly(p.map(f), c, o); w.tube = (a, b, t, c, o) => g.tube(f(a), f(b), t, c, o); w.path = (p, t, c, o) => g.path(p.map(f), t, c, o); w.disc = (p, r, c, o) => g.disc(f(p), r, c, o); w.ring = (p, a, b, c, o) => g.ring(f(p), a, b, c, o); ["z","skin","part","soft","tag"].forEach(k => w[k] = (...a) => { g[k](...a); return w; }); return w; }
+const engine = (g, id, at) => { const E = window.BIKE_SWAP && BIKE_SWAP.ENG[id]; if (E){ g.stack && g.stack(.0045); E(moved(g, p => [p[0] + at[0], p[1] + at[1]])); g.stack && g.stack(0); } };
 
 /* a shell that gets narrower to the front, the back or both. fr, bk: over how much of its length */
 function hull(g, half, pts, cols, fr, bk, o){ let a = 1e9, b = -1e9; for (const p of pts){ a = Math.min(a, p[0]); b = Math.max(b, p[0]); } const l = b - a, side = (q, f) => f ? Math.sqrt(clamp(q / l / f, 0, 1)) : 1; g.z(0, half).poly(pts, cols, Object.assign({ taper:x => .30 + .70 * Math.min(side(b - x, fr), side(x - a, bk)) }, o)); return g; }
@@ -261,5 +261,5 @@ const CHOPPER = Object.assign(Object.create(BIKES.BASE.cruiser), { look:"chopper
 const own = { hit(g, D){ return front(g, D & 3, this.HEAD || HEAD, this.B, this.harm); }, axle(D){ return curl(this.B, D & 3, this.HEAD || HEAD, this.B, this.harm); } };
 for (const L of [RACE, ENDURO, FIGHTER, BAGGER, BOBBER, CHOPPER]) Object.assign(L, own);
 BIKES.add("superbike", RACE); BIKES.add("cruiser", BOBBER); BIKES.add("endurance", ENDURO); BIKES.add("fighter", FIGHTER); BIKES.add("bagger", BAGGER); BIKES.add("chopper", CHOPPER);
-return { RACE, ENDURO, FIGHTER, BAGGER, BOBBER, CHOPPER, S, pack, kit:{ curl, HEAD, moved, engine, scuff, dent, torn, crack, front, hull, bar, foam, leak, hurt, wire, arch, own, C:{ STEEL, CHROME, DARK, BLACK, SEAT, GOLD, ALU, CARB, TI, WHITE, GLASS, LAMP, REDL, AMB } } };
+return { RACE, ENDURO, FIGHTER, BAGGER, BOBBER, CHOPPER, S, pack, kit:{ curl, HEAD, moved, engine, scuff, dent, torn, crack, front, hull, bar, foam, leak, hurt, wire, bent, arch, own, C:{ STEEL, CHROME, DARK, BLACK, SEAT, GOLD, ALU, CARB, TI, WHITE, GLASS, LAMP, REDL, AMB } } };
 })();
