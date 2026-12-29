@@ -5,13 +5,14 @@
 OBJ O[MAXO]; int NO, SEE[MAXO], CAST_[MAXO]; __thread int LASTO; extern int WANT; extern float KEY, PAR; static char K[16];
 enum { PAINT=1, INNER, BLK, SATIN, RUB, HOSE, ALU, CAST, STEEL, CHROME, ZINC, DARK, WHITE, COOL, WASH, RED, YEL, BLUE, ORANGE, CORE, FOIL, GROUND, LABEL, GLASS, COPPER, PAD, WOODF, GRN, LEAD, FACE, CARB, FILT };
 #define UU(D,MM) U(&h, D, MM)
-static const float TH = .634f, PH = .628f; /* 36.3 and 36 degrees */
+static const float TH = .634f; static float PH = .628f; /* 36.3 and 36 degrees */
 static V at(V p, float x, float y, float z){ return v(p.x-x, p.y-y, p.z-z); }
 static float rep(float x, float s){ return x - s*roundf(x/s); }
 static float bend(V p, V a, V b, V c, float r){ /* a hose through three points, bent softly */
   float best = 1e9; V q0 = a; for (int i = 1; i <= 10; i++){ float t = i/10.f; V q = lerp3(lerp3(a, b, t), lerp3(b, c, t), t); best = mn(best, cap(p, q0, q, r)); q0 = q; } return best; }
 static float bend4(V p, V a, V b, V c, V d, float r){ float best = 1e9; V q0 = a; for (int i = 1; i <= 14; i++){ float t = i/14.f, s = 1-t; V q = add(add(mul(a, s*s*s), mul(b, 3*s*s*t)), add(mul(c, 3*s*t*t), mul(d, t*t*t))); best = mn(best, cap(p, q0, q, r)); q0 = q; } return best; }
 static void bolt(H *h, V p, float r){ U(h, cyly(p, r*1.55f, .12f, .05f), ZINC); V q = v(p.x, p.z, p.y - r*.45f); U(h, hexz(q, r*.82f, r*.5f, .06f), ZINC); }
+static float polar_(V p){ return cosf(atan2f(p.z, p.x)*14); }
 static void clampr(H *h, V p, float r){ /* a hose clamp round z */ U(h, ringz(p, r - .05f, r + .16f, .55f, .05f), STEEL); U(h, box(at(p, 0, r + .45f, 0), v(.8f, .42f, .45f), .1f), STEEL); }
 
 /* ---- the shape of the bay ---- */
@@ -159,11 +160,36 @@ static H oldradcap(V p){ H h = { 1e9, 0 }; V q = at(p, LF, 55.4f, 0); int i; V a
 static H leaf(V p){ H h = { 1e9, 0 }; float y0 = 50, u = p.x; float lim = mx(LR + 1 - u, u - LF + 6); { V q = at(p, 0, y0, 0); float d = fabsf(q.y + .010f*q.z*q.z + 0) - .35f; d = mx(d, mx(q.z, -q.z - 27)); UU(mx(d*.8f, lim), PAINT); } { V q = at(p, 0, y0 + 1.6f, 0); q = rx(q, -.32f); float d = fabsf(q.y - .5f) - .35f; d = mx(d, mx(q.z - 1, -q.z - 27)); UU(mx(d*.8f, lim), PAINT); float lo = mx(fabsf(rep(u, 4.2f)) - .8f, mx(fabsf(q.z + 15) - 8, fabsf(q.y - 1) - .7f)); if (u > LR + 12 && u < LF - 12) UU(lo*.8f, SATIN); } UU(mx(hypotf(p.y - y0 - .4f, p.z) - .8f, lim), CHROME); return h; }
 static H box6v(V p){ H h = { 1e9, 0 }; V q = at(p, 30, 14, -16); (void)q; UU(cylx(at(p, 20, 12, 17), 6, 9, .8f), SATIN); UU(cylx(at(p, 31, 12, 17), 5, 1.4f, .3f), DARK); UU(bend4(p, v(LF - 5, 34, 0), v(LF - 14, 38, 0), v(36, 36, 2), v(30, 32, 0), 2.6f), HOSE); { V k = at(p, LF - 13, 36.8f, 0); clampr(&h, v(k.z, k.y, k.x), 2.8f); } return h; }
 
+/* the fuel filter of a diesel: a can with a drain under a cast head, a line in and a line out */
+static V FF = { -17, 25, -44 };
+static H ffilter(V p){ H h = { 1e9, 0 }; V q = sub(p, FF); float w = polar_(q);
+  UU(cyly(q, 4.6f, 8.2f, 1.2f), YEL); UU(cyly(at(q, 0, -7.2f, 0), 4.7f + .12f*w, 1.5f, .3f), BLK); UU(cyly(at(q, 0, 1.0f, 0), 4.66f, 2.6f, .1f), LABEL); UU(cyly(at(q, 0, 8.7f, 0), 4.9f, .5f, .2f), RUB);
+  UU(smin(cyly(at(q, 0, 10.4f, 0), 5.0f, 1.5f, .5f), box(at(q, 0, 10.6f, -5.5f), v(4.2f, 1.8f, 3), .6f), .8f), CAST); bolt(&h, at(q, -2.8f, 12.6f, -6.2f), .8f); bolt(&h, at(q, 2.8f, 12.6f, -6.2f), .8f); UU(cyly(at(q, 0, 13.2f, 0), 1.3f, 1.4f, .3f), BLK);
+  for (int s_ = -1; s_ <= 1; s_ += 2){ V a = v(s_*6.2f, 10.6f, 1.2f); UU(cylx(at(q, s_*5.6f, 10.6f, 1.2f), 1.0f, 1.6f, .15f), STEEL); V n = sub(q, v(s_*7.4f, 10.6f, 1.2f)); UU(cylx(n, 1.45f, .5f, .1f), STEEL); if (s_ < 0) UU(bend4(q, a, v(-12, 11, 1.2f), v(-14, 7, -2), v(-15, -4, -5), .95f), HOSE); else UU(bend4(q, a, v(12, 11.5f, 2), v(13, 7, 9), v(11, -4, 14), .95f), HOSE); }
+  return h; }
+/* the valve cover of a diesel, for the bench engines (98e5): injectors in place of coils, a steel line to each from the rail, the return line.
+   D6 the straight six, DN and DF the near and far bank of the V8 (that one was drawn 49.7 degrees from above) */
+static int DV = 0, DN_ = 6; static float DL = 39.3f, DW = 8.55f, DP = 13, DT = 0;
+static H dcover(V p){ H h = { 1e9, 0 }; V q = sub(p, v(3, 27, -9)); { float c = cosf(DT), s = sinf(DT); q = v(q.x, q.y*c + q.z*s, -q.y*s + q.z*c); } int skin = DV ? SATIN : CAST;
+  UU(box(at(q, 0, .25f, 0), v(DL, .35f, DW), .15f), RUB); UU(box(at(q, 0, .95f, 0), v(DL - .3f, .45f, DW - .3f), .25f), skin);
+  { float d = box(at(q, 0, 1.6f, 0), v(DL - 2.2f, 3.6f, DW - 2.0f), 2.0f); d = mx(d, .6f - q.y); d = smin(d, box(at(q, 0, .95f, 0), v(DL - 1.2f, .5f, DW - 1.2f), .3f), 1.0f);
+    float X = rep(q.x + (DN_ % 2 ? DP*.5f : 0), DP); float rib = mx(box(v(X, q.y - 1.6f, q.z), v(.55f, 4.0f, DW - 1.7f), .5f), fabsf(q.x) - DL + 6); rib = mx(rib, .6f - q.y); d = smin(d, rib, .5f); UU(d*.9f, skin); }
+  if (fabsf(q.x) < DL){ float X = rep(q.x - DL + 1.1f, (2*DL - 2.2f)/DN_); bolt(&h, v(X, q.y - 1.4f, fabsf(q.z) - DW + 1.15f), .62f); } else { float X = fabsf(q.x) - DL + 1.1f; bolt(&h, v(X, q.y - 1.4f, fabsf(q.z) - DW + 1.15f), .62f); }
+  float rz_ = DV ? 4.6f*(DT > 0 ? -1 : -1) : -5.6f; V rl = at(q, DV ? 1.4f : 3.0f, DV ? 7.0f : 7.6f, rz_); 
+  UU(cylx(rl, 1.05f, DP*(DN_ - 1)*.5f + (DV ? 3.8f : 2.4f), .3f), STEEL); UU(cylx(at(rl, DP*(DN_ - 1)*.5f + (DV ? 5.2f : 3.6f), 0, 0), .8f, 1.6f, .2f), BLK); UU(cylx(at(rl, -DP*(DN_ - 1)*.5f - 1.8f, 0, 0), .75f, 1.4f, .2f), ZINC);
+  { int i = (int)roundf(q.x/DP + (DN_ - 1)*.5f); i = i < 0 ? 0 : i >= DN_ ? DN_ - 1 : i; float x = (i - (DN_ - 1)*.5f)*DP; V a = at(q, x, 0, .8f);
+    UU(cyly(at(a, 0, 5.2f, 0), 2.0f, .5f, .2f), DARK); UU(cyly(at(a, 0, 6.6f, 0), 1.15f, 1.5f, .2f), STEEL); { V n = v(a.x, a.z, a.y - 7.4f); UU(hexz(n, 1.45f, .6f, .1f), ZINC); } UU(cyly(at(a, 0, 8.4f, 0), .75f, .5f, .15f), BLK);
+    /* clamp and its bolt */ UU(box(at(a, 1.9f, 5.9f, 1.2f), v(1.7f, .35f, .8f), .2f), STEEL); bolt(&h, at(a, 3.0f, 6.4f, 1.2f), .5f);
+    /* the line: out of the side of the injector, a loop, into the rail */ V s0 = v(x, 7.4f, -.4f), e0 = v(x + 4.2f, (DV ? 7.0f : 7.6f) + .8f, rz_); UU(bend4(q, s0, v(x - .4f, 9.6f, -2.6f), v(x + 4.2f, 11.2f, rz_ + 1.4f), e0, .42f), STEEL); { V n = sub(q, v(x + 4.2f, (DV ? 7.0f : 7.6f) + 1.5f, rz_)); UU(hexz(v(n.x, n.z, n.y), .85f, .55f, .08f), ZINC); }
+    /* return line, from top to top */ if (i < DN_ - 1 && q.x > x || i == 0 && 0) UU(bend(q, v(x, 8.6f, .8f), v(x + DP*.5f, 7.0f, 3.4f), v(x + DP, 8.6f, .8f), .34f), HOSE); else if (i > 0) UU(bend(q, v(x - DP, 8.6f, .8f), v(x - DP*.5f, 7.0f, 3.4f), v(x, 8.6f, .8f), .34f), HOSE); }
+  { V o = at(q, DP*(DN_ - 2)*.5f + 2.2f, 5.8f, 4.1f); float w = polar_(o); UU(cyly(o, 2.3f + .10f*w, .9f, .3f), BLK); UU(box(at(o, 0, 1.2f, 0), v(1.7f, .5f, .45f), .2f), YEL); }
+  return h; }
 static void add_(const char *n, int layer, V c, V b, H (*f)(V)){ O[NO].n = n; O[NO].layer = layer; O[NO].c = c; O[NO].b = b; O[NO].f = f; NO++; }
 extern float FOV, ORTHO, EXPO, FAR; extern V CAM, AIM; extern int W_, H_, X0, Y0, X1, Y1;
 void setup(int c, char **a){ strcpy(K, a[0]); const char *m = c > 1 ? a[1] : "back"; W_ = 1320; H_ = 819; ORTHO = 80; FAR = 420; AIM = v(3, 27, -9); V f = v(-sinf(TH)*cosf(PH), -sinf(PH), -cosf(TH)*cosf(PH)); CAM = sub(AIM, mul(f, 200)); EXPO = 1.25f; PAR = .006f; if (getenv("CROP")) sscanf(getenv("CROP"), "%d,%d,%d,%d", &X0, &Y0, &X1, &Y1);
   /* the room itself, for each kind of vehicle */
-  char t = K[0]; if (t == 'P'){ TOP = 50; WI = 63; LF = 60; LR = -60; } if (t == 'V'){ LR = -54; LF = 46; TOP = 49; WI = 57; TX = -4; } if (t == 'C'){ BLKIN = 1; OLD = 1; TOP = 42; WI = 58; } if (t == 'T'){ ROT = 1; LR = -42; LF = 36; WI = 64; TX = -8; TOP = 43; } if (t == 'E' || t == 'F'){ LR = -50; LF = 52; } if (t == 'M'){ LR = -52; LF = 50; TOP = 42; WI = 60; LOW = 2; TX = 14; BLKIN = 1; } if (t == 'R'){ LR = -46; LF = 48; } if (t == 'B'){ BLKIN = 2; LR = -54; LF = 54; WI = 62; } if (t == 'O'){ LR = -52; LF = 54; TOP = 50; }
+  char t = K[0]; if (t == 'D'){ if (K[1] != '6'){ PH = .868f; DV = 1; DN_ = 4; DL = 27.05f; DW = 8.1f; DP = 12.8f; DT = K[1] == 'N' ? .7854f : -.7854f; ORTHO = 40; } else ORTHO = 50; V g = v(-sinf(TH)*cosf(PH), -sinf(PH), -cosf(TH)*cosf(PH)); CAM = sub(AIM, mul(g, 200)); add_("cover", 2, AIM, v(46, 16, 16), dcover); SEE[0] = CAST_[0] = 1; return; }
+  if (t == 'P'){ TOP = 50; WI = 63; LF = 60; LR = -60; } if (t == 'V'){ LR = -54; LF = 46; TOP = 49; WI = 57; TX = -4; } if (t == 'C'){ BLKIN = 1; OLD = 1; TOP = 42; WI = 58; } if (t == 'T'){ ROT = 1; LR = -42; LF = 36; WI = 64; TX = -8; TOP = 43; } if (t == 'E' || t == 'F'){ LR = -50; LF = 52; } if (t == 'M'){ LR = -52; LF = 50; TOP = 42; WI = 60; LOW = 2; TX = 14; BLKIN = 1; } if (t == 'R'){ LR = -46; LF = 48; } if (t == 'B'){ BLKIN = 2; LR = -54; LF = 54; WI = 62; } if (t == 'O'){ LR = -52; LF = 54; TOP = 50; }
   BR.x = LR + 2; BR.y = TOP - 19; BAT.x = LR + 18; CT = v(LR + 22, TOP - 16, WI - 15); WA = v(LF - 17, TOP - 23, WI - 13); AB = v(LF - 26, TOP - 20, -(WI - 19)); FU = v(5, 0, WI - 8); BAT.y = TOP - 17;
   if (t == 'T'){ BAT = v(12, 25, 43); AB = v(14, 23, -45); FU = v(-12, 0, 55); WA = v(24, 19, 56); CT = v(-28, 27, 40); BR = v(-40, 24, -26); ECZ = 8; M0 = v(-10, 36, -25); M1 = v(1, 25, -24); }
   if (t == 'P'){ BAT.z = -44; BR.z = -28; } if (t == 'V'){ BAT.z = -39; } if (t == 'E' || t == 'F'){ BAT = v(-33, 26, 36); AB.y = -900; CT = v(30, 25, 40); WA = v(36, 19, -43); FU = v(0, 0, 49); BR.z = -30; }
@@ -191,6 +217,7 @@ void setup(int c, char **a){ strcpy(K, a[0]); const char *m = c > 1 ? a[1] : "ba
   /* what comes off by hand */
   if (t != 'M') add_("battery", 2, BAT, v(16, 14, 12), batt); if (body && t != 'M' && t != 'T' && t != 'C' && t != 'E' && t != 'F') add_("cables", 2, v(BAT.x + 4, BAT.y, BAT.z + 12), v(30, 26, 32), cables);
   if (body && t != 'M' && t != 'C' && t != 'E' && t != 'F'){ add_("airlid", 2, add(AB, v(0, 4, 4)), v(17, 9, 20), airlid); V c = lerp3(add(AB, v(6, 3, 22)), M0, .5f); add_("intake", 2, v(c.x + 4, c.y + 1, c.z + 2), v(fabsf(AB.x - M0.x)*.5f + 18, 16, fabsf(AB.z + 22 - M0.z)*.5f + 16), intake); c = lerp3(add(AB, v(6, 3, 22)), M1, .5f); add_("intakeV", 2, v(c.x + 4, c.y + 1, c.z + 2), v(fabsf(AB.x - M1.x)*.5f + 18, 18, fabsf(AB.z + 22 - M1.z)*.5f + 16), intakeV); }
+  if (t == 'L' || t == 'P' || t == 'V' || t == 'T'){ if (t == 'T') FF = v(-34, 28, 24); if (t == 'V') FF = v(-20, 31, -46); if (t == 'P') FF = v(-19, 32, -50); add_("ffilter", 2, add(FF, v(0, 1, 2)), v(18, 17, 15), ffilter); }
   if (t != 'M' && t != 'C' && t != 'O'){ add_("fuselid", 2, v(FU.x, topy(FU.x) - 6, FU.z), v(12, 6, 8), fuselid); add_("brakecap", 2, add(BR, v(17.4f, 13, 0)), v(4, 3, 4), brakecap); }
   if (t == 'O') add_("brakecap", 2, add(BR, v(17.4f, 13, 0)), v(4, 3, 4), brakecap); if (t == 'C') add_("brakecap", 2, add(BR, v(9, 8, 0)), v(8, 6, 6), oldcap);
   if (t != 'C' && t != 'O') add_("tankcap", 2, add(CT, v(2, 11, 0)), v(5, 3, 5), tankcap);
