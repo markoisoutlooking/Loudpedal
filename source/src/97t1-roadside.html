@@ -109,7 +109,7 @@ function vanSheet(){
 }
 /* while you still drive with the trouble: paint both ahead of time, a few milliseconds a frame */
 function ahead(){ if (!SHOP_ROOM.atlas || P3_JOBS.size > 3) return; metres(); sky = SHOP_ROOM.sky(); if (onBike()){ var v = askFor(VAN.style, VAN.paint, VAN.len * PM, {}); if (!P3_PIC.has(v.key) && !P3_JOBS.has(v.key)) P3_JOBS.set(v.key, v); SHOP_ROOM.atlas(); return window.BIKE_HELP && BIKE_HELP.ahead(); } var b = BODIES[S.bodyIdx], q = [askFor(b.style, S.look.paint, b.len * PM, Object.assign(opts(), { dirt:S.dirtLevel || 0, damage:S.damage || 0 }, carHurt())), askFor(VAN.style, VAN.paint, VAN.len * PM, {})]; q.forEach(function(a){ if (!P3_PIC.has(a.key) && !P3_JOBS.has(a.key)) P3_JOBS.set(a.key, a); }); SHOP_ROOM.atlas(); }
-function metres(){ var e = road.parentElement, w = cv.clientWidth || e.clientWidth, h = cv.clientHeight || e.clientHeight, D = Math.min(1.6, window.devicePixelRatio || 1); W = Math.round(w * D); H = Math.round(h * D); PM = Math.round(Math.min(H / 3.95, W / 8.6)); }
+function metres(){ var e = road.parentElement, w = cv.clientWidth || e.clientWidth || 870, h = cv.clientHeight || e.clientHeight || 302 /* nothing is laid out for a moment, as when the phone turns: no size would make wheels of size 0 */, D = Math.min(1.6, window.devicePixelRatio || 1); W = Math.round(w * D); H = Math.round(h * D); PM = Math.round(Math.min(H / 3.95, W / 8.6)); }
 
 /* ---------- the land behind ---------- */
 function grab(){

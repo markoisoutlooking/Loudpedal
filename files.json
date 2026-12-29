@@ -2,7 +2,7 @@
  "files": [
   {
    "as": "index.html",
-   "bytes": 8319928
+   "bytes": 8417555
   },
   {
    "as": "packs/engine-1b5b6756.json",
@@ -137,8 +137,8 @@
    "bytes": 134784
   },
   {
-   "as": "packs/cabin-17942359.json",
-   "bytes": 539308
+   "as": "packs/cabin-0ff408c8.json",
+   "bytes": 2264624
   },
   {
    "as": "packs/bike-check-a47453cd.json",
@@ -1121,5 +1121,5 @@
    "bytes": 57742
   }
  ],
- "total": 79755984
+ "total": 81578927
 }

@@ -8,8 +8,7 @@
     if (fast > 0){ const hill = () => Math.max(...[0, .5, 1].map(u => Math.abs(groundAt(dist + (u * VW - playerX) / ppm) - roadY0))), dy = hill(), smear = (y0, y1, far, a) => { y0 = Math.max(0, Math.round(y0 * wq)); y1 = Math.min(PX.cv.height, Math.round(y1 * wq)); if (y1 - y0 < 2) return; const s = H / PX.cv.height; for (const d of [-1, 1.6]){ c.globalAlpha = a / (1 + Math.abs(d) * .35); c.drawImage(PX.cv, 0, y0, PX.cv.width, y1 - y0, ox + Math.round(d * far * fast) * fine, oy + y0 * s, W, (y1 - y0) * s); } c.globalAlpha = 1; };
       smear(roadY0 + roadBotOff + 5 + dy, VH, 13, .42 * fast); smear(roadY0 - roadTopOff - 13 - dy, roadY0 - roadTopOff - 2 - dy, 6, .30 * fast); }
     c.setTransform(fine, 0, 0, fine, ox, oy); c.save(); c.translate(T.e, T.f);
-    if (onDyno){ dynoAt.VW = VW; dynoAt.VH = VH; dynoAt.fine = fine; dynoAt.up = dynoUp; dynoAt.y = roadY0; dynoBack(c, dynoAt); }
-    for (const [cv, x, y, ax, ay] of PX.late) c.drawImage(cv, x / wq - ax / fine, y / wq - ay / fine, cv.width / fine, cv.height / fine); }   /* parked cars */
+    if (onDyno){ dynoAt.VW = VW; dynoAt.VH = VH; dynoAt.fine = fine; dynoAt.up = dynoUp; dynoAt.y = roadY0; dynoBack(c, dynoAt); } }
   /* ---------- police, objects on the road ---------- */
   const onX = d => playerX + (d - dist) * ppm, yOf = (d, l) => Math.round((groundAt(d) + l * lanePx) * fine) / fine;      /* whole screen pixels, not whole map pixels: lane changes glide */
   function drawCops(nearSide){
@@ -64,7 +63,8 @@
   }
   /* ---------- traffic (far lane first) ---------- */
   const blinkT = S.time || now;
-  const sorted = PXA.all("traffic").slice().sort((a, b) => (a.lat || 0) - (b.lat || 0));
+  const still = (PX.late || []).map(q => ({ lat:q[5], pic:q })), wreck = window.RESCUE && !isHome && RESCUE.wreck(); if (wreck) still.push(wreck);      /* what stands still is sorted in with what drives */
+  const sorted = PXA.all("traffic").concat(still).sort((a, b) => (a.lat || 0) - (b.lat || 0));
   const heroLat = S.lat || 0;
   if (S.mode === "fire" && S.incidentDist && !isHome && !onDyno){ const fx = onX(S.incidentDist), hk = Math.min(ppm * 11 / 132, (yOf(S.incidentDist, 0) - roadTopOff) / 116); if (fx > -90 * hk && fx < VW + 90 * hk) PXFIRE.house(c, fx, yOf(S.incidentDist, 0) - roadTopOff - 3, hk, now, 1 - (S.fireOut || 0) / 4.5, night, S.spraying && S.sprayLeft > 0 && Math.abs(S.distance - S.incidentDist) < 40); }
   smMarks(c, rlEnv); if (window.BURN && !isHome && !onDyno) BURN.ground(c, rlEnv); if (window.STRIP && !isHome && !onDyno) STRIP.back(c, rlEnv, roadTopOff, roadBotOff); drawThings(false); drawPeds(false);
@@ -72,6 +72,7 @@
   if (window.CREWS && !isHome && !onDyno){ rlEnv.top = roadTopOff; rlEnv.bot = roadBotOff; CREWS.road(c, rlEnv, false); if (window.PASS) PASS.draw(c, rlEnv, false); }
   const drawTraffic = nearSide => { for (const t of sorted){
     if (((t.lat || 0) > heroLat + 0.05) !== nearSide) continue;
+    if (t.pic){ const [cv, x, y, ax, ay, , up = 1] = t.pic; c.drawImage(cv, x / wq - ax / fine, y / wq - ay * up / fine, cv.width / fine, cv.height * up / fine); continue; }
     const rel = t.dist - dist;
     if (rel < -30 || rel > 900) continue;
     const look = { finish:t.finish, dirt:t.dirt, spoiler:t.spoiler, roofCargo:t.roofCargo };
@@ -87,7 +88,7 @@
       signal: t.signal || 0, hazard: !!t.hazard, blink: BLINK.car(t), time: blinkT, night,
       lights: night || cond === "storm" || cond === "fog" || cond === "sunset" || Math.max(WEA.gloom, WEA.dust * 1.6) > .35 + pxHash((t.phase || 0) * 7) * .5,      /* one driver after the other */
       finish: t.finish, dirt: t.dirt, spoiler: t.spoiler, roofCargo: t.roofCargo,
-      yaw: (t.yaw || 0) * 1.1, lenM, hurt: (t.ref || t)._burnt ? BURN.look(t.ref || t, 3) : (t.ref || t)._burn ? BURN.soon(t.ref || t, L, t.style || "sedan", t.color || "#94a3b8", Object.assign({ yaw:(t.yaw || 0) * 1.1 }, look), BURN.look(t.ref || t, 3)) : (t.ref || t)._hurt, speed: t.speed, seed: (t.phase || 0) * 10, wet: WEA.wet > .35,
+      yaw: (t.yaw || 0) * 1.1, lenM, hurt: (t.ref || t)._burnt ? BURN.look(t.ref || t, 3) : (t.ref || t)._burn ? BURN.soon(t.ref || t, L, t.style || "sedan", t.color || "#94a3b8", Object.assign({ yaw:(t.yaw || 0) * 1.1 }, look), BURN.look(t.ref || t, 3)) : (t.ref || t)._hurt, damage: t.dmg || 0, speed: t.speed, seed: (t.phase || 0) * 10, wet: WEA.wet > .35,
       brakeHeat: pxCarHeat(t.ref || t, !!t.brakeLight, Math.abs(t.speed || 0))
     });
   }
