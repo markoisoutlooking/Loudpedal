@@ -50,12 +50,13 @@ function pour(K, x, y0, y1, w, col, t){ if (y1 <= y0) return; var c = K.c; c.beg
 var R0 = 88;
 function rim(){ var o = LOOKS.opts(S.look, S.bodyIdx), M = CAR_ART[BODIES[S.bodyIdx].style] || {}, kind = o.wheelKind || M.wheel || "five"; return { kind:kind, rim:o.rim || (kind === "chrome" ? "#ccd4de" : "#aeb7c3"), cal:o.caliper || M.caliper || "#b3231b", size:o.rimSize }; }
 function tire(K, x, y, rot, o){
-  var c = K.c, r = rim(), sq = o.flat ? .90 : 1; c.save(); c.translate(x, y + (1 - sq) * R0); c.scale(o.flat ? 1.03 : 1, sq);
+  /* o.flat: SMASH.tire(). Bare is bare here too. The car is up in the air, so a tire that only lost its air is round, with the nail in it. o.down: how far it has come down to the floor */
+  var c = K.c, r = rim(), bare = o.flat && !o.flat.soft && o.flat, rr = Math.min(.88, (PX_RIMS[r.kind] || PX_RIMS.five).rr * (r.size || 1)), i, a; c.save(); c.translate(x, y + (bare ? (o.down || 0) * R0 * smDrop(bare, rr, rot) : 0));
   /* tread blocks standing out of the edge; a worn tire is round and smooth */
-  var deep = o.worn > .85 ? 0 : 4.2 * (1 - o.worn); if (deep > .3) for (var i = 0; i < 48; i++){ var a = rot + i * Math.PI / 24; c.save(); c.rotate(a); c.fillStyle = i & 1 ? "#23272e" : "#2d323b"; c.fillRect(R0 - 2.5, -4, deep + 1.2, 6.4); c.restore(); }
-  pxDrawWheel(c, 0, 0, R0, rot, r.kind, r.rim, r.cal, 0, 0, 1, 0, r.size);
-  if (o.worn > .6){ c.strokeStyle = "rgba(196,180,150," + (o.worn - .5) + ")"; c.lineWidth = 1.6; c.setLineDash([7, 5, 3, 9]); c.beginPath(); c.arc(0, 0, R0 - 1.5, rot, rot + 6.28); c.stroke(); c.setLineDash([]); }
-  if (o.flat){ c.save(); c.rotate(rot + 1.2); K.barH(R0 - 9, -2, 15, 4, "#dfe6ee", .8); c.restore(); }
+  var deep = o.worn > .85 ? 0 : 4.2 * (1 - o.worn); if (deep > .3 && !bare) for (i = 0; i < 48; i++){ a = rot + i * Math.PI / 24; c.save(); c.rotate(a); c.fillStyle = i & 1 ? "#23272e" : "#2d323b"; c.fillRect(R0 - 2.5, -4, deep + 1.2, 6.4); c.restore(); }
+  PX_BARE = smDead(bare, rot); pxDrawWheel(c, 0, 0, R0, rot, r.kind, r.rim, "off", 0, 0, 1, 0, r.size); PX_BARE = 0;      /* the disc and the caliper are drawn behind it and stay on the car */
+  if (o.worn > .6 && !bare){ c.strokeStyle = "rgba(196,180,150," + (o.worn - .5) + ")"; c.lineWidth = 1.6; c.setLineDash([7, 5, 3, 9]); c.beginPath(); c.arc(0, 0, R0 - 1.5, rot, rot + 6.28); c.stroke(); c.setLineDash([]); }
+  if (o.flat && !bare){ c.save(); c.rotate(rot + 1.2); K.barH(R0 - 9, -2, 15, 4, "#dfe6ee", .8); c.restore(); }
   if (o.nuts) for (i = 0; i < 5; i++){ a = i * Math.PI * .4 - Math.PI / 2; bolt(K, Math.cos(a) * 17, Math.sin(a) * 17, 5.4, o.nuts(i)); }
   c.restore();
 }
@@ -87,7 +88,7 @@ function pad(K, x, y, wear, a){                                  /* seen a littl
   var c = K.c, th = mix(17, 3, wear); c.save(); c.translate(x, y); c.rotate(a || 0); shadow(K, 5, 8, 24, 34); K.rr(-20, -32, 7, 64, 3, K.lin(-20, 0, -13, 0, ["#8d98a5", "#4b535f"]), 1); K.rr(-13, -29, th, 58, 2, K.lin(-13, -29, -13 + th, 29, wear > .5 ? ["#5b4a42", "#33281f"] : ["#6e7480", "#434853", "#2c3038"]), 1); if (wear < .5){ c.fillStyle = "#171a20"; c.fillRect(-13, -1.5, th, 3); }
   if (wear > .8){ c.strokeStyle = "#c9d1da"; c.lineWidth = 1; for (var i = 0; i < 5; i++){ c.beginPath(); c.moveTo(-12, -22 + i * 11); c.lineTo(-10 + th, -19 + i * 11); c.stroke(); } } c.restore();
 }
-function off(K, q, w, right){ if (q >= 1) return; var x = (right ? 1 : -1) * ease(q) * 470; tire(K, x, 12, x / R0, w); }
+function off(K, q, w, right){ if (q >= 1) return; var x = (right ? 1 : -1) * ease(q) * 470; w.down = Math.min(1, q * 4); tire(K, x, 12, x / R0, w); }
 var wheelOff = { t:"Take the wheel off", n:1, dur:1.0, sfx:"impact_gun", tool:"gun", at:function(){ return [0, 12]; } }, wheelOn = { t:"Put the wheel back on", n:1, dur:1.1, sfx:"impact_gun", tool:"gun", at:function(){ return [0, 12]; } };
 function wheelStep(K, a, b, w){ if (b > 0) off(K, 1 - b, { worn:w.tires, nuts:function(){ return Math.max(0, 1 - Math.max(0, b - .7) / .3); } }, false); else if (a < 1) off(K, Math.max(0, a - .3) / .7, { worn:w.tires, flat:w.flat, nuts:function(){ return Math.min(1, a / .3); } }, false); }
 
@@ -149,8 +150,8 @@ function bodyArt(zone){ return {
 var A = {};
 ["front","side","rear"].forEach(function(z){ A[z] = bodyArt(z); });
 A.tires = { steps:[
-    { t:"Undo the wheel nuts", n:5, dur:.42, sfx:"impact_gun", tool:"gun", at:nutAt }, { t:"Roll the old tire away", n:1, dur:.9, sfx:"metal_drop", at:function(){ return [0, 12]; } },
-    { t:"Roll in a new one", n:1, dur:1, sfx:"jack", at:function(){ return [120, 12]; } }, { t:"Tighten the nuts, corner to corner", n:5, dur:.42, sfx:"impact_gun", tool:"gun", at:nutAt }],
+    { t:"Undo the wheel nuts", n:5, dur:.42, sfx:"impact_gun", tool:"gun", at:nutAt }, { get t(){ return SMASH.needRim() ? "Roll the bent rim away" : SMASH.bare() ? "Take the bare rim off" : "Roll the old tire away"; }, n:1, dur:.9, sfx:"metal_drop", at:function(){ return [0, 12]; } },
+    { get t(){ return SMASH.needRim() ? "Roll in a new rim with a new tire" : SMASH.bare() ? "Back on with a new tire on it" : "Roll in a new one"; }, n:1, dur:1, sfx:"jack", at:function(){ return [120, 12]; } }, { t:"Tighten the nuts, corner to corner", n:5, dur:.42, sfx:"impact_gun", tool:"gun", at:nutAt }],
   draw:function(K, P, w){ corner(K); disc(K, 0, 12, w.discs, 0); caliper(K, CX, CY + 6, rim().cal); if (P.q(2) > 0) off(K, 1 - P.q(2), { worn:0, nuts:P.q(2) < 1 ? null : function(i){ return 1 - P.n(3, nutK[i]); } }, true); else if (P.q(1) < 1) off(K, P.q(1), { worn:w.tires, flat:w.flat, nuts:P.q(1) > 0 ? null : function(i){ return P.n(0, nutK[i]); } }, false); } };
 A.pads = { steps:[ wheelOff, { t:"Undo the caliper", n:2, dur:.6, sfx:"ratchet", tool:"ratchet", at:function(k){ return [CX + 24, CY + (k ? 38 : -36)]; } }, { t:"Pull out the worn pads", n:1, dur:.9, sfx:"metal_drop", at:function(){ return [CX, CY]; } }, { t:"Slide in new pads", n:1, dur:.9, sfx:"ratchet", at:function(){ return [150, CY]; } }, { t:"Bolt the caliper back", n:2, dur:.6, sfx:"ratchet", tool:"ratchet", at:function(k){ return [CX + 24, CY + (k ? 38 : -36)]; } }, wheelOn ],
   draw:function(K, P, w){ corner(K); disc(K, 0, 12, w.discs, 0); var up = ease(clamp(P.q(2) * 2.2, 0, 1)) * (1 - ease(clamp(P.q(3) * 2.2 - 1.2, 0, 1))), o = clamp(P.q(2) * 1.8 - .8, 0, 1), n = P.q(3);

@@ -8,8 +8,14 @@
    Blowout   SMASH.blow("f" | "r", why): the tire on the player's side.
              S.flatTire stays the one flag for "needs a tire", so the
              trunk spare, the tire van and the workshop work unchanged.
-             S.blownWheel says which axle, S.rimWear 0..1 how far it has
-             been driven: rubber hangs on until RIM, then bare metal.
+             S.blownWheel says which axle. The rubber is off at once, and
+             S.rimWear 0..1 is how far the bare rim has been ground and
+             bent on the road since (STEPS: straight, scraped, flat spots,
+             bent, ruined). From the third step on it needs a new rim too.
+             S.softFlat: a slow leak. That tire stays whole and goes flat;
+             ridden too far it comes apart, and then it is a bare rim.
+             SMASH.tire() says how the wheel looks: every picture of the
+             car asks it, so it is the same wheel in every place.
              window.tireHit(force 0..1, why) is for potholes and the like.
    Rim       SMASH.axle(front) is the grip that is left there; 34 uses it
              for cornering, power and braking, so a front one washes wide
@@ -20,32 +26,42 @@
    ================================================================ */
 Object.assign(S, { burnHeat:0, burnT:0, burnSwing:0, peelUntil:-9, blowAtTime:-99, wreck:null });
 var SMASH = (() => {
-  const RIM = 0.35;                                       /* rimWear where the last rubber is gone, about 200 m */
+  const STEPS = [0, .08, .30, .55, .80];                  /* rimWear where a bare rim looks and drives a step worse. At 30 mph about 100, 400, 800 and 1200 m */
   const CALM = ["dyno","mechanic","meet","parking","monster"], G = 9.81;
   const busy = () => S.wreck || DBG.god || S.replayActive || S.airborne || S.pull || S.help || CALM.includes(S.mode);
   const play = (n, o) => { if (window.sfx) sfx(n, o); };
   const heavy = () => clamp(effMass() / 1500, 0.6, 2.2);
   const care = () => S.assist === "casual" ? 0.6 : S.assist === "real" ? 1.2 : 1;
-  const bare = () => !!S.blownWheel && S.rimWear >= RIM;
+  const stepOf = w => { let n = 0; while (n < 4 && w >= STEPS[n + 1]) n++; return n; };
+  /* the dead wheel of a car: { at "f" or "r", soft a whole tire without air, wear, step 0..4 of the bare rim }, or null. c: S, or the kept record of another car of yours */
+  const tire = (c = S) => c.flatTire ? { at:c.blownWheel || "f", soft:c.softFlat || !c.blownWheel ? 1 : 0, wear:+c.rimWear || 0, step:c.softFlat || !c.blownWheel ? 0 : stepOf(+c.rimWear || 0) } : null;
+  const bare = () => !!(S.flatTire && S.blownWheel && !S.softFlat), needRim = (c = S) => { const t = tire(c); return !!t && !t.soft && t.step > 1; };
+  /* a new rim for this car, on top of the tire: pressed steel is cheap, a forged one is not */
+  const RIMS = { steelie:140, dually:210, whitewall:160, whitewire:260, knobby:240, suv:260, rally:290, slot:220 };
+  function rimPrice(){ const st = (BODIES[S.bodyIdx] || {}).style || ""; if (onBike()) return /wire|bobber|chopper/.test(BIKES.KIND[st].look || "") ? 280 : BIKES.KIND[st].sport ? 520 : 390;
+    const k = LOOKS.opts(S.look, S.bodyIdx).wheelKind || (C3[st] || C3.sedan).wheel; return RIMS[k] || (/^(supercar|vanta|hyperion|trackhyper|evhyper)/.test(st) ? 1150 : /^(gt|track|luxury|limo)/.test(st) ? 620 : 340); }
+  const rimCost = () => needRim() ? rimPrice() : 0;
 
   /* ---- grip of one axle with a burst tire on one side of it: the good tire still holds its half ---- */
   function axle(front){
     if (!S.flatTire || !S.blownWheel || (S.blownWheel === "f") !== front) return 1;
-    return lerp(0.70, 0.56, clamp(S.rimWear / RIM, 0, 1));
+    return S.softFlat ? 0.72 : lerp(0.58, 0.48, S.rimWear);
   }
 
   /* ---- a tire lets go ---- */
   const WHY = { burnout:"You cooked it. ", worn:"It was worn through. ", hot:"It got too hot. ", pothole:"That hole killed it. ", crash:"" };
   function blow(at, why, quiet){
-    if (S.flatTire && S.blownWheel || DBG.god) return false;
+    if (bare() || DBG.god) return false;
     const v = Math.abs(S.speed);
-    S.flatTire = true; S.blownWheel = at === "f" ? "f" : "r"; S.rimWear = 0; S.blowAtTime = S.time; S.blowV = v; S.blowJudged = false; S.burnHeat = 0;
+    S.flatTire = true; S.blownWheel = at === "f" ? "f" : "r"; S.softFlat = 0; S.rimWear = 0; S.rimSeed = 1 + Math.floor(Math.random() * 7); S.blowAtTime = S.time; S.blowV = v; S.blowJudged = false; S.burnHeat = 0;
     S.shake = Math.max(S.shake, clamp(0.45 + v / 60, 0.45, 1)); play("tire_pop");
     if (window.smFx) smFx.blow(S.blownWheel, v);
     if (v > 6){ if (at === "f") S.latVel += 0.6 * clamp(v / 25, 0, 1.4); else { S.yawVel = (S.yawVel || 0) + 1.3 * clamp(v / 25, 0, 1.4); S.looseUntil = S.time + 0.35; } }
     if (!quiet) say("BLOWOUT! " + (v > 12 ? "Hold it straight, don't brake hard." : WHY[why] || (at === "f" ? "Front" : "Rear") + " tire is gone."), true);
     return true;
   }
+  /* the air is gone but the tire is whole */
+  function leak(at){ if (S.flatTire || DBG.god) return false; S.flatTire = true; S.blownWheel = at === "f" ? "f" : "r"; S.softFlat = 1; S.rimWear = 0; return true; }
   const drivenEnd = () => S.drivetrain === "fwd" ? "f" : "r";
   /* a hard knock on a tire. Worn and hot ones burst much sooner */
   function tireHit(force, why){
@@ -83,8 +99,8 @@ var SMASH = (() => {
   function step(dt){
     const v = Math.abs(S.speed), E = eng();
     burn(dt, E);
-    if (S.blownWheel && !S.flatTire){ S.blownWheel = ""; S.rimWear = 0; }                       /* somebody fitted a tire */
-    if (S.flatTire && !S.blownWheel && !(S.flatFix > 0) && !(S.spikeDamage > 0)){ S.blownWheel = "f"; S.rimWear = 0.05; }   /* a flat from an older save */
+    if ((S.blownWheel || S.softFlat) && !S.flatTire){ S.blownWheel = ""; S.softFlat = 0; S.rimWear = 0; }      /* somebody fitted a tire */
+    if (S.flatTire && !S.blownWheel && !(S.flatFix > 0) && !(S.spikeDamage > 0)){ S.blownWheel = "f"; S.softFlat = 1; S.rimWear = 0; }   /* a flat from an older save */
     if (S.wreck) return;
     const f = FALLS.watch(dt, busy()); if (f){ FALLS.start(f); down(f.v); return; }
     if (S.hurtNow){ S.throttle = 0; S.brake = Math.max(S.brake, .5); S.speed *= Math.exp(-dt * 2); if (v < 1.8) S.speed = 0; if (v < 1.8 && window.HOSPITAL && !S.hurtNow.told){ S.hurtNow.told = 1; HOSPITAL.scene(null, S.hurtNow); } }
@@ -107,19 +123,24 @@ var SMASH = (() => {
   /* sideways speed the dead tire asks for, toward the near side of the road */
   function pull(){
     if (!S.flatTire || !S.blownWheel || S.wreck) return 0;
-    return (S.blownWheel === "f" ? 1.15 : 0.45) * clamp(Math.abs(S.speed) / 16, 0, 1.25) * lerp(0.75, 1, clamp(S.rimWear / RIM, 0, 1)) * (0.85 + 0.3 * Math.sin(S.time * 3.1)) * care();
+    return (S.blownWheel === "f" ? 1.15 : 0.45) * clamp(Math.abs(S.speed) / 16, 0, 1.25) * (S.softFlat ? .6 : lerp(.9, 1.1, S.rimWear)) * (0.85 + 0.3 * Math.sin(S.time * 3.1)) * care();
   }
+  const WORSE = [0, "The rim scrapes along the road. Stop and fit a tire.", "The rim is getting flat spots. It needs a new rim now, not just a tire.", "The rim is bending. Every turn of the wheel thumps.", "That rim is finished. It hardly rolls any more."];
   function rim(dt, v){
-    const was = S.rimWear, metal = clamp(S.rimWear / RIM, 0, 1), f = S.blownWheel === "f";
-    S.rimWear = Math.min(1, S.rimWear + v * dt / 600);
-    if (was < RIM && S.rimWear >= RIM) say("Running on the rim! It has no grip. Stop and fit a tire.", true);
+    const soft = !!S.softFlat, f = S.blownWheel === "f", was = stepOf(S.rimWear), old = S.rimWear;
+    /* metal grinds away with every metre, and hits harder the faster it goes */
+    S.rimWear = Math.min(1, S.rimWear + v * dt / (soft ? 900 : 1500) * clamp(.5 + v / 25, .5, 2));
+    if (soft){ if (old < .5 && S.rimWear >= .5) say("The flat tire is coming apart. Stop and have it fixed.", true); if (S.rimWear >= 1){ blow(S.blownWheel, "", true); say("The flat tire tore off. You're on the bare rim.", true); return; } }
+    else { const n = stepOf(S.rimWear); if (n > was && !S.uiPaused) say(WORSE[n], true); }
     if (v < 0.5) return;
+    const bend = soft ? 0 : was / 4, p = clamp(v / 18, 0, 1.3);
     /* the dead corner drags the car back and toward its own side. A front one pulls on the wheel, a rear one steps out */
-    S.speed -= Math.sign(S.speed) * Math.min(v, dt * (0.45 + v * lerp(0.030, 0.085, metal)) * (1 - 0.95 * S.brake));      /* on the brakes that corner has nothing left to add */
-    const p = clamp(v / 18, 0, 1.3); 
+    S.speed -= Math.sign(S.speed) * Math.min(v, dt * (0.45 + v * (soft ? .035 : lerp(.070, .115, bend))) * (1 - 0.95 * S.brake));      /* on the brakes that corner has nothing left to add */
     if (!f && v > 8) S.yawVel = (S.yawVel || 0) + Math.sin(S.time * 2.4) * dt * 1.5 * p;
-    S.steer += Math.sin(S.time * 31) * 0.0028 * p;
-    S.shake = Math.max(S.shake, lerp(0.20, 0.13, metal) * clamp(v / 9, 0, 1));
+    S.steer += Math.sin(S.time * 31) * 0.0028 * p * (1 + bend);
+    /* a flat spot is a knock once a turn: one by one when it rolls slowly, a hard buzz at speed */
+    const turn = S.distance / 1.45 % 1; if (bend > .3 && turn < (S._rimTurn || 0) && v < 16){ S.hopV = (S.hopV || 0) + .10 + .22 * bend; audioClunk(.18 + .34 * bend); } S._rimTurn = turn;
+    S.shake = Math.max(S.shake, (soft ? .10 : lerp(.13, .26, bend)) * clamp(v / 9, 0, 1));
   }
 
   /* ---- crashes ---- */
@@ -200,5 +221,5 @@ var SMASH = (() => {
   /* the first moment of a blowout or rollover plays slower, so it can be seen */
   const slow = () => S.wreck && S.wreck.kind === "roll" && S.wreck.t < 0.22 ? 0.40 : S.wreck && /high|over/.test(S.wreck.fall) && S.wreck.t > .15 && S.wreck.t < .55 ? 0.55 : S.time - S.blowAtTime < 0.13 && S.blowV > 6 ? 0.40 : 1;
   window.tireHit = tireHit;
-  return { RIM, axle, pull, blow, tireHit, step, hit, wreck, pose, core, reset, slow, bare, down, hurt };
+  return { tire, stepOf, needRim, rimPrice, rimCost, leak, axle, pull, blow, tireHit, step, hit, wreck, pose, core, reset, slow, bare, down, hurt };
 })();

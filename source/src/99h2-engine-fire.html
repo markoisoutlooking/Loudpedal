@@ -304,7 +304,7 @@ if (window.WORKSHOP && WORKSHOP.list){ var L0 = WORKSHOP.list, at0 = L0.findInde
 addEventListener("load", function(){ /* saves from when a fire never went anywhere */
   try{ var all = S.carCond || {}; Object.keys(all).forEach(function(i){ var c = all[i]; if (c && c.engineFire){ c.engineFire = false; c.burnt = MX(+c.burnt || 0, 24); } }); }catch(e){} rec = car(); dmg0 = S.damage; });
 /* ---------- a replay: each moment draws with the car, the clock and the fire it had then ---------- */
-var past = [], CARF = ["damage","burnt","headlightOut","engineFire","engBlown","flatTire","blownWheel","hurtSide","hurtRear","hurtRoof"];
+var past = [], CARF = ["damage","burnt","headlightOut","engineFire","engBlown","flatTire","blownWheel","softFlat","rimWear","rimSeed","hurtSide","hurtRear","hurtRoof"];
 API.rep = null;
 API.snap = function(){ var c = car(), o = { car:{}, z:F ? F.size : -1, ev:F && F.ev, a:AFTER, s:SPRAY, blow:S.blowAt, temp:S.temp, fires:API.fires.map(function(f){ return { o:f.o, t:f.t, end:f.end, size:f.size, kind:f.kind, len:f.len, rear:f.rear, blown:f.blown }; }) }; CARF.forEach(function(k){ o.car[k] = c[k]; }); API.blasts.forEach(function(b){ if (past.indexOf(b) < 0) past.push(b); }); while (past.length && now() - past[0].at > 45) past.shift(); return o; };
 var draw0 = drawRoad, wind = {}; drawRoad = function(){
