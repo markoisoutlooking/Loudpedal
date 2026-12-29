@@ -1087,6 +1087,7 @@ function pwSkyLayer(c, E, V){
   const n = cond === "fog" ? 0 : over ? 7 : cond === "night" ? 5 : 7, span = E.VW + 320, off = V.far * 0.012 + now * (cond === "storm" ? 9 : 2.4);      /* the front itself: 61t */
   for (let i = 0; i < n; i++){ const o = pwTile(E, 10 + i % 4, () => pwCloud(E, i % 4)); if (!o) continue; let x = (pwH(i, 41) * 0.6 + i / n) * span - off * (0.7 + pwH(i, 3) * 0.6); x = ((x % span) + span) % span - 160; pwPut(c, o, Math.round(x), Math.round(E.H0 * (over ? 0.10 + (i % 3) * 0.13 : 0.18 + pwH(i, 8) * 0.42) + o.h * 0.4)); }
   if (cond === "day" || cond === "sunset" || cond === "desert"){ c.fillStyle = cond === "sunset" ? "#4a2f45" : "#5d7a8c"; for (let i = 0; i < 6; i++){ const sp = E.VW + 200, x = ((pwH(i, 5) * 120 + now * 9 - V.far * 0.02 + 300) % sp + sp) % sp - 60 + (i % 3) * 13, y = E.H0 * 0.34 + Math.abs(i - 3) * 5 + Math.sin(now * 1.1 + i) * 2, f = Math.sin(now * 7 + i * 1.9) > 0 ? -2 : 1; c.fillRect(x | 0, y | 0, 2, 1); c.fillRect((x | 0) - 3, (y | 0) + f, 3, 1); c.fillRect((x | 0) + 2, (y | 0) + f, 3, 1); } }
+  if (S.sky && S.sky.length) rlSky(c, E, now);      /* fireworks: far away, behind the hills */
   weaArt.sky(c, E, V);
 }
 const PW_OPEN = new Set(["beach","headland","marina","harbour","hwRiver","lake"]);   /* open water */
