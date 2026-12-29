@@ -1743,14 +1743,6 @@ function megaPhysics(dt){
       }
     }
   }
-  /* stunt ramps */
-  if ((S.mode === "stunt") && !S.airborne && Math.abs(S.speed) > 10){
-    const rampDist = Math.floor(S.distance/170)*170+110;
-    const lat = [-0.7,0.15,0.8][Math.abs(Math.floor(S.distance/170))%3];
-    if (Math.abs(S.distance-rampDist) < 2.6 && Math.abs(S.lat-lat) < 0.55 && S.speed > 0){
-      S.airborne = true; S.airVy = Math.abs(S.speed)*0.34; S.jumps++;
-      say("BIG AIR — steer to flip!"); }
-  }
   /* drawbridge */
   if (S.mode === "drawbridge" && !S.bridgeDone && Math.abs(S.distance-S.bridgeGapAt) < 3){
     if (mph > 52){

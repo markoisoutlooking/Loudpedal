@@ -192,7 +192,7 @@ function man(c, x, gy, s, t, dir, walk, busy){
   tipAt = tipAt || [22, 108]; return { x:x + (dir < 0 ? -1 : 1) * tipAt[0] * k, y:gy - tipAt[1] * k };
 }
 /* the puppet itself, for anyone who works out his own pose (the gas station in 96j does). rig() gives the shoulders; then set
-   fN, fF feet (from foot()), near, far wrists, tip of the head, and if wanted fistN, fistF, mask, rag (its swing, or null).
+   fN, fF feet (from foot()), near, far wrists, tip of the head, and if wanted fistN, fistF, mask, rag (its swing, or null), seat: how far the hips turn for somebody who sits (-1.2).
    who is an outfit (the pump guy's if left out), bright skips the room's light. held(grip, piece) draws what is in the near hand, in hundredths of his height with y down. False until the pictures are loaded */
 function rig(hip, lean, breath){
   var turn = function(p, a, at){ var u = Math.sin(a), v = Math.cos(a); return [at[0] + p[0] * v + p[1] * u, at[1] - p[0] * u + p[1] * v]; }, T = function(p){ return turn(p, lean, hip); };
@@ -206,7 +206,7 @@ function body(c, x, y, k, face, q, held){
   var leg = function(h, f, dark){ var j = bend(h, f, 23.4, 22.6, 1); piece("boot", j[1], f[2], dark); piece("thigh", h, down(h, j[0]), dark); piece("shin", j[0], down(j[0], j[1]), dark); };
   var arm = function(p, A, dark, fist){ piece("upper", p, down(p, A[0]), dark); piece(fist ? "fist" : "fore", A[0], down(A[0], A[1]), dark); };
   if (q.only === "arm"){ arm(q.shN, aN, false, q.fistN); c.restore(); return true; }      /* the hand once more, over what it holds */
-  if (hurt && hurt.crutchF) DRIVER.crutch(c, hurt.crutchF, true); arm(q.shF, aF, true, q.fistF || hurt && hurt.crutchF); if (hurt && hurt.slingF) DRIVER.sling(c, q, aF, true); leg([hip[0] + 1.6, hip[1] - 1], q.fF, true); piece("hip", [hip[0] + .4, hip[1] - 1], q.lean * .4); leg([hip[0] - .8, hip[1] - 1], q.fN, false);
+  if (hurt && hurt.crutchF) DRIVER.crutch(c, hurt.crutchF, true); arm(q.shF, aF, true, q.fistF || hurt && hurt.crutchF); if (hurt && hurt.slingF) DRIVER.sling(c, q, aF, true); leg([hip[0] + 1.6, hip[1] - 1], q.fF, true); piece("hip", [hip[0] + .4, hip[1] - 1], q.seat === undefined ? q.lean * .4 : q.seat); leg([hip[0] - .8, hip[1] - 1], q.fN, false);
   var nk = T([1, 29.6 + q.breath]); piece("head", nk, q.tip, false, q.mask ? .74 : 0); if (q.mask) piece("mask", [nk[0] + .6, nk[1] + .8], q.tip);
   piece("torso", T([0, .4 + q.breath * .5]), q.lean); if (q.rag !== null) piece("rag", [hip[0] - 6.4, hip[1] - 1], q.rag);
   var u = Math.hypot(aN[1][0] - aN[0][0], aN[1][1] - aN[0][1]) || 1; if (held) held([aN[1][0] + (aN[1][0] - aN[0][0]) / u * 4.4, aN[1][1] + (aN[1][1] - aN[0][1]) / u * 4.4], piece);

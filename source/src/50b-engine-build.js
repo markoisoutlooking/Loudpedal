@@ -115,6 +115,15 @@ const ENGINE_BUILD = window.ENGINE_BUILD = (() => {
     water:  { t:"Water locked a cylinder", why:"Coolant leaked in overnight. Water does not squeeze, so the rod bent instead.", cause:"Starting it with a blown head gasket.", find:"A bent rod and one piston that sits too low.", fix:"New gasket, new rod. Don't start it when it loses coolant.", at:"pistons" },
     turbo:  { t:"The turbo came apart", why:"The shaft lost its oil film, the wheel touched the housing and the blades let go.", cause:"Boost on a worn turbo, or low oil.", find:"A wheel without blades, and metal in the intake.", fix:"New turbo, clean oil, and let it idle before you switch off.", at:"exhaust" }
   };
+  /* a rotary has no rods, pistons or valves, and an engine cooled by air has no coolant: the same faults, told as they are there */
+  const SEAL = { t:"A rotor seal snapped", why:"Knock hit the seal from the side. It was hard and brittle, and it broke.", cause:"Knock at full throttle, or revs far past red.", find:"A broken seal, a scratched housing and no pressure in one rotor.", fix:"Less boost or timing, better fuel, and mind the red line." };
+  const SHAFT = { t:"A rotor bearing melted", why:"The oil film broke. The bearing melted onto the shaft, and the rotor dropped and scraped the housing.", cause:"High revs with too little oil pressure.", find:"A blue shaft and copper flakes in the oil.", fix:"New bearings and fresh oil. Keep the pressure up." };
+  const WET = { t:"A coolant seal failed", why:"The heat turned the rubber seal hard. Now burnt gas gets out and coolant gets in.", cause:"Driving on after it overheated.", find:"A hard, broken seal and rust in the chamber.", fix:"Fit new seals, and stop when it runs hot." };
+  const ROTARY = { spun:SHAFT, rod:SHAFT, melt:SEAL, land:SEAL, butt:SEAL, valve:SEAL, timing:SEAL, gasket:WET, water:WET };
+  const plain = E => E && E.unbuilt || E, air = E => !!plain(E) && plain(E).id === "vtwin";
+  const story = (id, E) => { E = E || eng(); const q = FAILS[id]; return !q ? q : Object.assign({}, q, E.rotors ? ROTARY[id] : id === "gasket" && air(E) ? { why:"The hot head lifted a hair. Fire burned a path through the gasket and out between the fins.", find:"A burnt bridge in the gasket, and soot on the fins next to it." } : null); };
+  /* the words on the road, for a rotary */
+  const TOLD = { spun:"A rotor bearing is melting! Hear the knocking? Stop before it seizes.", rod:"The rotor bearing seized at full revs. The engine is gone.", melt:"A rotor seal broke from the knock. One rotor is dead.", land:"A rotor seal cracked from knocking at low revs. One rotor is dead.", butt:"A rotor seal seized from the heat and tore the housing.", gasket:"A coolant seal blew. White smoke, and it's losing coolant. Don't leave it standing like this.", water:"It stopped dead with a clunk. There is coolant in a rotor chamber." };
   const nCyl = () => { const E = eng(); return E.rotors || E.cyl || 4; };
   let acc = {}, last = -1, hotOff = 0, wasOn = false, sayT = {};
   const tell = (k, s, t, loud) => { if (S.time - (sayT[k] ?? -99) < s) return; sayT[k] = S.time; say(t, loud); };
@@ -130,7 +139,7 @@ const ENGINE_BUILD = window.ENGINE_BUILD = (() => {
   const put = (k, v) => { const c = rec(), d = Math.max(0, v - (c[k] || 0)); if (d <= 0) return; c[k] = (c[k] || 0) + d; c.engDmg = Math.min(100, (c.engDmg || 0) + d); };
   /* breaks it. how: "piston" runs on one cylinder less, "stop" ends it on the spot, "blow" ends it with a bang, "ill" keeps running badly */
   function fail(id, how, parts, line, cyl){
-    if (DBG.god || eng().electric || S.engBlown) return false; const c = rec(); for (const k in parts) put(k, parts[k]); if (c.engDmg >= 100) c.engDmg = 99;
+    if (DBG.god || eng().electric || S.engBlown) return false; const c = rec(); for (const k in parts) put(k, parts[k]); if (c.engDmg >= 100) c.engDmg = 99; if (eng().rotors && TOLD[id]) line = TOLD[id];
     if (how === "blow"){ if (window.engineBreak) engineBreak.blow(line); } else if (how === "stop"){ if (window.engineBreak) engineBreak.stop(line); } else if (how === "piston"){ if (window.engineBreak) engineBreak.piston(line); } else { S.shake = Math.max(S.shake, .5); say(line, true); }
     mark(id, cyl); return true;
   }
@@ -142,7 +151,7 @@ const ENGINE_BUILD = window.ENGINE_BUILD = (() => {
     if (S.engineOn && S.keyOff) S.keyOff = false; if (wasOn && !S.engineOn && S.keyOff && !S.engBlown){ if (E.turbo && hotOff > 1.5 && S.oilTemp > 96){ put("wTurbo", Math.min(60, (c.wTurbo || 0) + 1.6)); tell("cook", 120, "You switched it off hot. Let a turbo idle for a moment, or the oil cooks in it."); } }
     wasOn = S.engineOn; hotOff = on && S.boost > .5 ? Math.min(6, hotOff + dt) : Math.max(0, hotOff - dt * .7);
     /* a cylinder full of coolant */
-    if (S.cranking > 0 && c.fail === "gasket" && !acc.tried){ acc.tried = 1; if (S.temp < 62 && Math.random() < .45){ S.cranking = 0; S.stalled = true; fail("water", "piston", { wPiston:46 }, "It stopped dead with a clunk. There is water in a cylinder, and the rod bent.", c.failCyl); return; } }
+    if (S.cranking > 0 && c.fail === "gasket" && !acc.tried){ acc.tried = 1; if (!air(E) && S.temp < 62 && Math.random() < .45){ S.cranking = 0; S.stalled = true; fail("water", "piston", { wPiston:46 }, "It stopped dead with a clunk. There is water in a cylinder, and the rod bent.", c.failCyl); return; } }
     if (!on) return; acc.tried = 0;
     const km = Math.abs(S.speed) * dt / 1000 + dt * n * .004; c.ran = (typeof c.ran === "number" ? c.ran : 0) + km;
     /* honest wear: slow, and in the hands of whoever built it. An engine reused with worn bolts and thick cold oil ages faster */
@@ -152,7 +161,7 @@ const ENGINE_BUILD = window.ENGINE_BUILD = (() => {
     if (S.engBlown) return;
     /* bearing: too little pressure for the revs. Thin oil fades when hot, tight play burns up on a long run at red */
     const oilNeed = .55 + 1.3 * n * n, short = clamp((oilNeed - S.oilPressure * (S.oilTemp > 118 ? 1 / f.hotOil : 1)) / oilNeed, 0, 1), dry = Math.max(short > .25 && n > .45 ? short * 1.5 : 0, w("wBearing") > .8 && n > .75 ? .5 : 0, f.tight && n > .93 && S.oilTemp > 108 ? .28 : 0);
-    if (c.fail === "spun"){ if (n > .5 && up("rod", n) > 9) fail("rod", "blow", { wPiston:50, wBearing:50 }, "The loose rod broke free and went through the block. The engine is gone.", c.failCyl); else if (hit(3.5, dt)) S.shake = Math.max(S.shake, .10 + .12 * n); tell("spun", 25, "Loud knocking from below: a rod bearing has spun. Stop now and it can be saved."); }
+    if (c.fail === "spun"){ if (n > .5 && up("rod", n) > 9) fail("rod", "blow", { wPiston:50, wBearing:50 }, "The loose rod broke free and went through the block. The engine is gone.", c.failCyl); else if (hit(3.5, dt)) S.shake = Math.max(S.shake, .10 + .12 * n); tell("spun", 25, E.rotors ? "Loud knocking: a rotor bearing is going. Stop now and it can be saved." : "Loud knocking from below: a rod bearing has spun. Stop now and it can be saved."); }
     else if (up("dry", dry, .4) > 3 && fair("dryW", S.oilTemp > 105 ? "The oil is too hot and thin. Lift off for a bit, or a bearing goes." : "Oil pressure is low for these revs. Lift off, or a bearing goes.") && acc.dry > 5 && hit(.35, dt)) fail("spun", "ill", { wBearing:55 }, "A rod bearing spun! Hear the knocking? Stop before the rod lets go.");
     /* rod bolts */
     /* the rev limiter bounces up to 1.08 times red and is safe for a while; a wrong downshift goes past it */
@@ -161,12 +170,12 @@ const ENGINE_BUILD = window.ENGINE_BUILD = (() => {
     if (!E.rotors && (n > 1.09 + f.top || lim > 14 && S.valveFloat > 0 && fair("limW", "The valves can't keep up with these revs. " + ofRed())) && hit(.035 * f.wValve * (1 + 3 * w("wValve")), dt)) return void fail("valve", "piston", { wValve:50, wPiston:38 }, "A valve dropped into the cylinder! It runs on one cylinder less.");
     /* knock: long and hot burns a hole, at low revs it cracks the edge */
     if (!E.diesel){ const k = S.knock || 0, tough = (window.__tune && __tune.now().fit.forged ? 1.8 : 1) * (E.rotors && f.brittle ? .5 : 1);
-      if (up("melt", k > .45 && S.throttle > .6 && n > .42 ? (k - .3) / tough : 0, .5) > 3 && !S.pistonBroken && fair("meltW", "It's knocking hard. Lift off now, or a piston melts.") && acc.melt > 6) return void fail("melt", "piston", { wPiston:55 }, E.rotors ? "An apex seal broke from the knock. One rotor is dead." : "A piston melted through! That was the knocking.");
-      if (up("land", k > .45 && n <= .42 ? (k - .3) / tough : 0, .5) > 3 && !S.pistonBroken && fair("landW", "It's knocking at low revs. Shift down, or a piston cracks.") && acc.land > 7) return void fail("land", "piston", { wPiston:45 }, "A piston cracked from knocking at low revs. Shift down next time."); }
+      if (up("melt", k > .45 && S.throttle > .6 && n > .42 ? (k - .3) / tough : 0, .5) > 3 && !S.pistonBroken && fair("meltW", "It's knocking hard. Lift off now, or a " + (E.rotors ? "rotor seal breaks." : "piston melts.")) && acc.melt > 6) return void fail("melt", "piston", { wPiston:55 }, E.rotors ? "An apex seal broke from the knock. One rotor is dead." : "A piston melted through! That was the knocking.");
+      if (up("land", k > .45 && n <= .42 ? (k - .3) / tough : 0, .5) > 3 && !S.pistonBroken && fair("landW", "It's knocking at low revs. Shift down, or a " + (E.rotors ? "rotor seal cracks." : "piston cracks.")) && acc.land > 7) return void fail("land", "piston", { wPiston:45 }, "A piston cracked from knocking at low revs. Shift down next time."); }
     /* rings with no room to grow */
-    if (f.butt > 0 && S.temp > 108 && S.load > .5 && up("butt", 1, .3) > 3 && !S.pistonBroken && fair("buttW", "The engine is too hot for its tight rings. Ease off and let it cool.") && acc.butt > 7) return void fail("butt", "piston", { wPiston:48 }, "The piston rings seized from the heat and tore the cylinder.");
+    if (!E.rotors && f.butt > 0 && S.temp > 108 && S.load > .5 && up("butt", 1, .3) > 3 && !S.pistonBroken && fair("buttW", "The engine is too hot for its tight rings. Ease off and let it cool.") && acc.butt > 7) return void fail("butt", "piston", { wPiston:48 }, "The piston rings seized from the heat and tore the cylinder.");
     /* gasket: heat lifts the head */
-    if (c.fail !== "gasket" && w("wGasket") > .62 && S.temp > 109 && fair("gasW", "Too hot: the head gasket is about to go. Ease off and let it cool.") && hit(.09 * f.wGasket, dt)){ S.coolantLow = true; fail("gasket", "ill", { wGasket:58 }, "The head gasket blew. White smoke, and it's losing coolant. Don't leave it standing like this."); }
+    if (c.fail !== "gasket" && w("wGasket") > .62 && S.temp > 109 && fair("gasW", "Too hot: " + (E.rotors ? "a coolant seal" : "the head gasket") + " is about to go. Ease off and let it cool.") && hit(.09 * f.wGasket, dt)){ const dry = air(E); if (!dry) S.coolantLow = true; fail("gasket", "ill", { wGasket:58 }, dry ? "The head gasket blew. It ticks on every stroke and has lost pull." : "The head gasket blew. White smoke, and it's losing coolant. Don't leave it standing like this."); }
     /* timing belt: only engines that have one */
     if (belted(E) && c.ran > 380 && hit(.00035 * Math.pow(c.ran / 380, 4) * (.4 + n) * (S.temp > 112 ? 6 : 1), dt)) return void fail("timing", "stop", { wValve:58, wPiston:30 }, "The timing belt snapped. The engine died on the spot.");
     if (E.turbo && E.id !== "scv8" && c.fail !== "turbo" && S.boost > E.turbo.maxBoost * .8 && w("wTurbo") > .55 && hit(.05 * (w("wTurbo") - .4) * (S.oilLevel < .4 ? 4 : 1), dt)){ S.boost = 0; fail("turbo", "ill", { wTurbo:60, wPiston:12 }, "The turbo came apart! No more boost, and the engine swallowed some of it."); }
@@ -174,5 +183,5 @@ const ENGINE_BUILD = window.ENGINE_BUILD = (() => {
   const belted = E => ["i3t","i4t","na4","i5t","v6","ttv8","flat4t"].indexOf(E.id) >= 0;
   /* a repair of the part clears the story that goes with it */
   function mended(part){ const c = rec(), q = { spun:["wBearing"], rod:["wBearing","wPiston"], melt:["wPiston"], land:["wPiston"], butt:["wPiston"], valve:["wPiston","wValve"], timing:["wValve"], gasket:["wGasket"], water:["wPiston"], turbo:["wTurbo"] }[c.fail]; if (q && q.every(k => (c[k] || 0) < 1)){ if (c.fail === "timing") c.ran = 0; c.fail = ""; c.failCyl = 0; acc = {}; } if (part === "belt") c.ran = 0; }
-  return { O, FAILS, std, get, at, set, care, setCare, fx, work, torque, curve, engine, life, sums, ratio, step, fail, note, mended, belted, text, parse, topPower, get acc(){ return acc; } };
+  return { O, FAILS, story, air, std, get, at, set, care, setCare, fx, work, torque, curve, engine, life, sums, ratio, step, fail, note, mended, belted, text, parse, topPower, get acc(){ return acc; } };
 })();
