@@ -20,6 +20,8 @@ def cut(b,d=None,q=82,full=False):
         D=d[y0:y1,x0:x1]; r.append(enc(D,'RGB',76))
     tot[0]+=sum(len(z) for z in r[4:]); return r
 o={'w':W,'h':H}
+if os.environ.get('ONLY'): # one new part, put into the pictures that are there
+    n=os.environ['ONLY']; b,_=run('p','part',n); f,_=run('p','free',n); o=json.load(open(f'{OUT}/bay.json')); fit=cut(b); a0,a1=(b[...,3]>128).sum(),(f[...,3]>128).sum(); o['parts'][n]=[fit]+([cut(f)] if 1-a0/max(1,a1)>.03 else []); json.dump(o,open(f'{OUT}/bay.json','w')); print(k,n,round(1-a0/max(1,a1),2),fit[:4]); sys.exit()
 b,d=run('back','back'); b[...,3]=255; o['back']=cut(b,d,84,True); b,d=run('front','front'); o['front']=cut(b,d,84)
 names=subprocess.run(['./bay','x',k,'list'],capture_output=True,text=True).stdout.split(); o['parts']={}
 for n in names:
