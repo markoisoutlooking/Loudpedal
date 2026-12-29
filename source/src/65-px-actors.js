@@ -145,6 +145,7 @@
   const tilt = isHome || onDyno || S.wreck ? 0 : JUMP.rot, tc = Math.cos(tilt), ts = -Math.sin(tilt), turned = (x, y) => [playerX + (x - playerX) * tc - (y - heroGY) * ts, heroGY + (x - playerX) * ts + (y - heroGY) * tc];      /* nose up on a ramp, nose down on the way back (35b) */
   if (tilt){ c.save(); c.translate(playerX, heroGY); c.rotate(-tilt); c.translate(-playerX, -heroGY); c.imageSmoothingEnabled = true; }
   const heroBig = !S.wreck && !isHome && !onDyno && S.pull && S.pull.big;                 /* nose or tail towards you: driving out of a place, or in */
+  const inRoom = heroBig && window.PLACE_ROAD && PLACE_ROAD.within(c, rlEnv);
   const hero = S.wreck || heroBig ? smWreck(c, heroX, heroGY, heroBig ? heroL : body.len * ppm, S.wreck || heroBig, rlEnv) : pxCarFine(c, Math.round(heroX - heroL * (isHome ? (homeBox.l + homeBox.r) / 2 : 0.5)), heroGY, heroL,
     body.style, S.look.paint, Object.assign(LOOKS.opts(S.look, S.bodyIdx), { ground:(S.airY || 0) > .05 && !isHome ? 0 : undefined,
       spin: S, driver: !onBike() && DRV.inside(), wheelRot: (onDyno ? S.dynoDist : dist) / 0.33, flat:S.flatTire ? { at:S.blownWheel || "f", wear:S.rimWear || 0 } : null, wheelspin: onDyno || S.uiPaused || (S.throttle || 0) < 0.3 || (S.slip || 0) < 0.3 ? 0 : S.slip, drive: S.drivetrain,
@@ -158,6 +159,7 @@
       pitch: accelPitch + (HF ? HF.hero.pitch : 0) + (window.BURN && !isHome ? BURN.kick() : 0), slopePitch: -slope * 0.5,
       bounce: heave + (isHome || onDyno ? 0 : JUMP.sink * ppm) + feel.y + jolt.y + (S.hop || 0) * ppm + (window.LIFE && !isHome ? LIFE.dip : 0) + (window.BURN && !isHome ? BURN.hop(ppm) : 0) - lowBounce + lean * 0.9 + (onDyno ? Math.sin(now * 43) * DYR.load * 0.5 : 0), yaw: S.airborne ? 0 : (S.yaw || 0) + (S.burnSwing || 0), steer: S.steer || 0, lenM: body.len, brakeHeat: [pxHeatOf(S.brakeTempR || 0), pxHeatOf(S.brakeTemp || 0)]
     }));
+  if (inRoom) c.restore();
   if ((S.workCar === "ambulance" || S.workCar === "fire") && !S.wreck && !isHome && !onDyno) workMarks(c, hero, heroL, S.workCar, now, S.airborne ? 0 : (S.yaw || 0));
   if (window.LIFE && !isHome && !onDyno && !S.wreck) LIFE.road(c, rlEnv, "car", hero);
   if (window.BURN){ if (!isHome) BURN.hero(c, hero, heroL, now, onDyno ? 0 : S.speed, rlEnv, heroGY); if (onDyno) BURN.near(c, rlEnv, true); } else if (S.engineFire && !S.wreck && !isHome) PXFIRE.engine(c, hero, heroL, now, onDyno ? 0 : S.speed);      /* 61o2, 99h2 */
