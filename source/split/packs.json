@@ -8,7 +8,7 @@
   {"name":"dyno", "files":["61l-dyno-pics*"], "for":["mode:dyno"]},
   {"name":"dyno-sounds", "files":["96g1-*"], "soft":true, "for":["mode:dyno"]},
   {"name":"people", "files":["96h3z-*"], "keys":"atlas", "keep":true, "for":["drive","uiMyGarage","uiDriver","uiWorkshop","uiStore","uiYard","uiDealer","uiGas","uiBiz","uiCrews","uiAuction","mode:dyno","mode:drag","mode:pinkslip"]},
-  {"name":"shop-room", "files":["96h3z-*"], "keys":"room.*|day|night", "for":["uiWorkshop","uiEngRoom","uiBiz","uiStore","uiMyGarage"]},
+  {"name":"shop-room", "files":["96h3z-*"], "keys":"day|night"},
   {"name":"shop-store", "files":["96h3z-*"], "keys":"store.*|shelf|stand.*", "for":["uiStore"]},
   {"name":"nav", "files":["96h3y-*"], "keys":"nav_.*", "css":true},
   {"name":"parts-engines", "files":["96h3y-*"], "keys":"engine_.*", "for":["uiStore","uiWorkshop","uiYard","uiBiz"]},
@@ -40,11 +40,11 @@
  "names": {
   "uiMyGarage":"Your garage", "uiGarage":"Your garage", "uiDriver":"Your driver", "uiWorkshop":"The workshop", "uiStore":"The parts store", "uiYard":"Used engines", "uiBiz":"Your repair shop", "uiGas":"The gas station", "uiDealer":"The dealer",
   "uiCrews":"Rival crews", "uiAuction":"The car auction", "uiCheck":"Car check", "uiCut":"Inside the engine", "uiEngInfo":"The engine",
-  "mode:dyno":"The dyno", "mode:drag":"The drag strip", "mode:pinkslip":"The drag strip", "mode:trip":"Road trip", "mode:pass":"Kestrel Pass"
+  "shop:1":"Your garage", "shop:2":"Your garage", "shop:3":"Your garage", "shop:4":"Your garage", "mode:dyno":"The dyno", "mode:drag":"The drag strip", "mode:pinkslip":"The drag strip", "mode:trip":"Road trip", "mode:pass":"Kestrel Pass"
  },
  "leave": [
   {"file": "96h7-people*", "before": "function tidy(keep){", "places": ["uiMyGarage", "uiDriver", "uiWorkshop", "uiStore", "uiYard", "uiBiz", "uiCrews", "uiAuction", "uiGas", "drive"], "do": "store={};lit={};"},
-  {"file": "96h4-shop-room*", "before": "function outside(){", "places": ["uiMyGarage", "uiWorkshop", "uiStore", "uiYard", "uiBiz", "uiCrews", "uiAuction"], "do": "out=lit=tint=null;outKey=litKey=tintKey='';"},
+  {"file": "96h4-shop-room*", "before": "function outside(){", "places": ["uiMyGarage", "uiWorkshop", "uiStore", "uiYard", "uiBiz", "uiCrews", "uiAuction"], "do": "out=street=tint=null;outKey=streetKey=tintKey='';"},
   {"file": "96j3-gas-scene*", "before": "function ground(im, k, n){", "places": ["uiGas"], "do": "big=null;bigKey='';"},
   {"file": "96h5-my-garage*", "before": "function scaled(r, z){", "places": ["uiMyGarage"], "do": "lit=plate=null;key=plateKey='';"}
  ]

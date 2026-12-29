@@ -69,6 +69,12 @@ function plan(){
 }
 var TOP = [], per = function(){ return /^(i|rot)/.test(core) ? 1 : 2; };
 
+/* the same layers for the engine stand in the shop (96h3): what comes off from above, in order, without touching what is on the bench. A promise of { D, top, steps } or null */
+function layers(e){
+  if (e.unbuilt) e = e.unbuilt; if (!CORE[e.id]) return Promise.resolve(null); return (window.LPK && LPK.need ? LPK.need("eng:" + CORE[e.id]) : Promise.resolve()).then(function(){
+    var D = window.ENG3D && ENG3D[CORE[e.id]]; if (!D) return null; var was = [E, id, core, A, steps, TOP], r; E = e; id = e.id; core = CORE[id]; A = D; plan(); r = { D:D, top:TOP, steps:steps }; E = was[0]; id = was[1]; core = was[2]; A = was[3]; steps = was[4]; TOP = was[5];
+    for (var i = 0; i < r.steps.length; i++) if (r.steps[i].v || !r.steps[i].i){ r.steps = r.steps.slice(0, i); break; } return r; }); }
+
 /* ---------- what you find when you look closely ---------- */
 var MM = function(v, d){ return S.units === "kmh" ? v.toFixed(d || 2) + " mm" : (v / 25.4).toFixed(4).replace(/^0/, "0") + " in"; };
 function look(k){
@@ -170,8 +176,8 @@ function graph(){ var cv = $("eGraph"); if (!cv || !cv.clientWidth) return; var 
 
 /* ---------- the stage ---------- */
 var bg = { key:"", cv:null }, FX = [], shownAt = 0, dust = [], raf = 0, last = 0, drag = null, box = null;
-function back(w, h, D){ var key = w + "x" + h; if (bg.key === key) return bg.cv; var r = window.SHOP_PICS && SHOP_PICS.room ? im(typeof SHOP_PICS.room === "string" ? SHOP_PICS.room : SHOP_PICS.room[0]) : null, cv = bg.cv || (bg.cv = document.createElement("canvas")), i; cv.width = Math.round(w * D); cv.height = Math.round(h * D); var c = cv.getContext("2d"); c.scale(D, D); c.fillStyle = "#12161d"; c.fillRect(0, 0, w, h); var T = h * .70;
-  if (r){ var s = document.createElement("canvas"); s.width = 150; s.height = Math.round(150 * T / w); var q = s.getContext("2d"), k = r.naturalHeight * .62; q.fillStyle = "#7d97ad"; q.fillRect(0, 0, 150, s.height); q.drawImage(r, r.naturalWidth * .20, r.naturalHeight * .02, k * w / T, k, 0, 0, 150, s.height); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.globalAlpha = .62; c.drawImage(s, -6, -6, w + 12, T + 10); c.globalAlpha = 1; bg.key = key; }
+function back(w, h, D){ var key = w + "x" + h; if (bg.key === key) return bg.cv; var r = window.BRICK && (BRICK.has() ? (BRICK.room("room", 0, SHOP_ROOM.sky()) || {}).cv : (BRICK.bring(), null)), cv = bg.cv || (bg.cv = document.createElement("canvas")), i; cv.width = Math.round(w * D); cv.height = Math.round(h * D); var c = cv.getContext("2d"); c.scale(D, D); c.fillStyle = "#12161d"; c.fillRect(0, 0, w, h); var T = h * .70;
+  if (r){ var s = document.createElement("canvas"); s.width = 150; s.height = Math.round(150 * T / w); var q = s.getContext("2d"), k = r.height * .62; q.fillStyle = "#7d97ad"; q.fillRect(0, 0, 150, s.height); q.drawImage(r, r.width * .10, r.height * .12, k * w / T, k, 0, 0, 150, s.height); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.globalAlpha = .62; c.drawImage(s, -6, -6, w + 12, T + 10); c.globalAlpha = 1; bg.key = key; }
   /* a steel bench with the marks of old jobs */
   var g = c.createLinearGradient(0, T, 0, h); g.addColorStop(0, "#69727e"); g.addColorStop(.08, "#4b535e"); g.addColorStop(1, "#262b33"); c.fillStyle = g; c.fillRect(0, T, w, h - T); c.fillStyle = "rgba(255,255,255,.32)"; c.fillRect(0, T, w, 1.4); for (i = 0; i < 90; i++){ var X = pxHash(i) * w, Y = T + 4 + pxHash(i * 3 + 1) * (h - T); c.strokeStyle = i % 3 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.18)"; c.lineWidth = .8; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + 14 + pxHash(i * 7) * 60, Y + (pxHash(i * 5) - .5) * 4); c.stroke(); } for (i = 0; i < 6; i++){ X = pxHash(i * 11 + 4) * w; Y = T + 14 + pxHash(i * 13 + 2) * (h - T - 14); var R = 16 + pxHash(i * 17) * 30; c.save(); c.translate(X, Y); c.scale(1, .35); g = c.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, "rgba(10,8,6,.40)"); g.addColorStop(1, "rgba(10,8,6,0)"); c.fillStyle = g; c.fillRect(-R, -R, R * 2, R * 2); c.restore(); }
   g = c.createRadialGradient(w * .5, h * .30, h * .1, w * .5, h * .45, Math.max(w, h) * .72); g.addColorStop(0, "rgba(255,236,200,.16)"); g.addColorStop(.5, "rgba(20,24,32,0)"); g.addColorStop(1, "rgba(0,0,0,.62)"); c.fillStyle = g; c.fillRect(0, 0, w, h); return cv; }
@@ -226,6 +232,6 @@ function open(part){ if (!can() || window.WORKSHOP && WORKSHOP.run) return; if (
 function shut(){ E = null; A = null; anim = torque = turn = drag = null; auto_ = 0; $("uiEngRoom").classList.remove("tq"); U.close("uiEngRoom"); setTimeout(function(){ if (!isOpen()) forget(); }, 4000); if (window.WORKSHOP && WORKSHOP.refresh) WORKSHOP.refresh(); if (typeof __saveGame === "function") __saveGame(); }
 $("eClose").addEventListener("click", function(){ snd("s_back", { gain:.5 }); if (torque){ torque.q.push(.6); torqueDone(); return; } shut(); });
 addEventListener("keydown", function(e){ if (e.code === "Escape" && isOpen() && !(window.ENGINE_INSIDE && ENGINE_INSIDE.isOpen)){ e.stopImmediatePropagation(); ($("uiEngFail").classList.contains("open") ? $("efClose") : $("eClose")).click(); } }, true);
-return { open:open, close:shut, can:can, render:render, off:off, on:on, all:all, choose:choose, renew:renew, look:look, CORE:CORE, get steps(){ return steps; }, get n(){ return n; }, get ready(){ return !!A; }, get busy(){ return !!(anim || turn || torque); }, get torque(){ return torque; }, pull:pull, get isOpen(){ return isOpen(); } };
+return { open:open, close:shut, can:can, render:render, off:off, on:on, all:all, choose:choose, renew:renew, look:look, CORE:CORE, layers:layers, get steps(){ return steps; }, get n(){ return n; }, get ready(){ return !!A; }, get busy(){ return !!(anim || turn || torque); }, get torque(){ return torque; }, pull:pull, get isOpen(){ return isOpen(); } };
 })();
 </script>
