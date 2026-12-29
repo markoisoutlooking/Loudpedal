@@ -79,6 +79,7 @@ const ROADSIDE = window.ROADSIDE = (() => {
   let paidTow = null;
   const CALLOUT = 80, hurtParts = () => gas() && !S.engBlown ? (S.beltBroken ? [{ id:"belt", name:"Drive belt", bad:1, cost:120, sign:"Snapped", fix(){ S.beltBroken = false; if (S.engDmg <= 4) S.engDmg = 0; } }] : []).concat(ENGINE_PARTS.due().filter(p => p.bad > .2)) : [];
   const LIST = [
+    { id:"train", dead:1, test(){ if (S.trainAt === S.bodyIdx + 1 && S.damage < 60) S.trainAt = 0; return S.trainAt === S.bodyIdx + 1; }, title:"Hit by a train", text:"The frame is bent and the engine is off its mounts. Only a tow truck moves it now.", job:"front" },
     { id:"fuel", dead:1, test:() => S.fuel <= 0, title:() => gas() ? "Out of gas" : "Battery empty", text:() => gas() ? "The tank is dry." : rideWord("The car has no charge left."),
       own:{ item:"can", name:"Pour in your gas can", does:"3 gallons from the trunk", on:gas }, call:{ name:() => gas() ? "Call the gas truck" : "Call the charging van", does:() => gas() ? "Brings you 4 gallons" : "Gives you a 30% charge", cost:45 },
       fix:how => { S.fuel = Math.min(100, S.fuel + (how === "own" ? GAS.CAN : 30)); S.stalled = false; }, done:() => gas() ? "That gets you going. Find a gas station soon." : "That gets you going. Find a charger soon.", at:-0.40, prop:"can" },
@@ -224,6 +225,7 @@ resetRoadLife = function(){ _rsReset(); S.help = null; S.pull = null; S.leaver =
 /* an empty tank cranks but never fires */
 const _rsToggle = toggleEngine;
 toggleEngine = function(){
+  if (S.trainAt === S.bodyIdx + 1 && S.damage >= 60){ say("Nothing left to start. Call a tow truck.", true); if (ROADSIDE.needed()) ROADSIDE.open(); return; }
   if (!S.engineOn && !(S.cranking > 0) && S.fuel <= 0){ initAudio(); audioClunk(0.4); say(eng().electric ? "Nothing. The battery is empty." : "It cranks but won't fire. The tank is empty.", true); if (Math.abs(S.speed) < 1 && ROADSIDE.needed()) ROADSIDE.open(); return; }
   _rsToggle();
 };
