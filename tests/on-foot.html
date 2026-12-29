@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>On foot checks</title>
+<pre id="result">Running…</pre>
+<script>
+/* You can get out of a car, a truck, an electric car and off a bike, walk round it, open what opens, carry what is in the trunk, push it to the side, and get back in with everything as it was.
+   Drivers stop for a person, a hit hurts as much as a real one, and nobody can get out while driving. */
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html", result = document.getElementById("result");
+const frame = document.createElement("iframe"); frame.style.cssText = "width:870px;height:400px;border:0"; frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), assert = (ok, message) => { if (!ok) throw new Error(message); };
+  try {
+    for (let i = 0; i < 100; i++){ try { if (run("typeof S !== 'undefined' && !!window.ONFOOT && !!window.REAL")) break; } catch (error) {} await new Promise(r => setTimeout(r, 50)); }
+    run(`window.__of = {
+      start(i, mode){ ONFOOT.end(); S.bodyIdx = i; S.mode = mode || "drive"; resetMode(false); document.body.classList.remove("ui-home"); S.uiPaused = false; S.carGone = false; S.pull = null; S.hurtNow = null; S.distance = 400; S.lat = .66; S.speed = 0; S.damage = 0; S.fuel = 20; S.flatTire = false; S.trunk = { can:1, spare:1, coolant:1, oil:1 }; S.traffic = []; },
+      step(s){ for (let t = 0; t < s; t += 1 / 60) if (S.pull) S.pull.step(1 / 60); const a = ONFOOT.state(); if (a && !a.warm) a.warm = 1; },
+      say(n){ const b = (ONFOOT.acts || []).find(q => q[0].toLowerCase().includes(n)); if (!b) return false; b[1](); return true; },
+      out(){ ONFOOT.out(); const a = ONFOOT.state(); if (a) a.warm = 1; this.step(4.5); return !!a && a.ph === "walk"; } }`);
+    /* not while driving */
+    run(`__of.start(10); S.speed = 8`); assert(!run("ONFOOT.can()"), "You can get out of a moving car"); run("S.speed = 0"); assert(run("ONFOOT.can()"), "You can't get out of a car that stands still");
+    for (const [i, name, lid] of [[10, "sedan", "trunk"], [7, "truck", "back doors"], [30, "electric hatchback", "hatch"], [4, "pickup", "tailgate"]]){
+      run(`__of.start(${i})`); assert(run("__of.out()"), "Nobody gets out of the " + name); assert(run("S.carGone && document.body.classList.contains('on-foot') && ONFOOT.car.dist === 400"), "The " + name + " doesn't stay where it was");
+      assert(run(`__of.say("open ${lid}")`), "The " + name + " has no " + lid); run("__of.step(12)"); assert(run("ONFOOT.state().d.trunk === 1"), "The " + lid + " of the " + name + " doesn't open");
+      const q = run(`(() => { const p = ONFOOT.state().car, d = Math.abs(S.distance - p.dist); return { d, half:BODIES[${i}].len / 2 }; })()`); assert(q.d > q.half * .8, "You stand inside the " + name + ": " + q.d.toFixed(2));
+      assert(run(`__of.say("open hood")`), "The " + name + " has no hood"); run("__of.step(14)"); assert(run("ONFOOT.state().d.hood === 1"), "The hood of the " + name + " doesn't open");
+      assert(run(`__of.say("get in")`), "No way back into the " + name); run("__of.step(40)"); assert(run("!ONFOOT.on && !S.carGone && !S.pull && S.distance === 400 && S.lat === .66 && !document.body.classList.contains('on-foot')"), "You are not back in the " + name + " as you left it");
+    }
+    /* the pushing: a car rolls to the side, a truck of five tons doesn't */
+    run(`__of.start(10); __of.out(); __of.say("push"); __of.step(40)`); assert(run("ONFOOT.car.lat > tarmacEdge() + .02"), "The sedan isn't off the road: " + run("ONFOOT.car.lat"));
+    run(`__of.start(7); __of.out(); __of.say("push"); __of.step(20)`); assert(run("ONFOOT.car.lat === .66"), "One person pushed a loaded truck");
+    /* bikes stand on their own and are walked by the bars */
+    for (const i of [64, 65]){ run(`__of.start(${i})`); assert(run("__of.out()"), "Nobody gets off bike " + i); assert(run("ONFOOT.state().stand === 1"), "Bike " + i + " isn't on its stand"); run(`__of.say("walk it"); __of.step(30)`); assert(run("ONFOOT.car.lat > tarmacEdge()"), "Bike " + i + " isn't off the road"); run(`__of.say("get on"); __of.step(20)`); assert(run("!ONFOOT.on"), "Nobody gets back on bike " + i); }
+    /* the gas can: out of the trunk, into the tank, and gone from the trunk */
+    run(`__of.start(10); __of.out(); __of.say("open trunk"); __of.step(10)`); run(`ONFOOT.look.find(q => q[0] === "Gas can")[1](); __of.step(2)`); assert(run("trunkN('can') === 0 && ONFOOT.state().hold === 'can'"), "The can isn't in your hands"); run(`__of.say("pour"); __of.step(16)`); assert(run("S.fuel > 25 && !ONFOOT.state().hold"), "The gas isn't in the tank: " + run("S.fuel"));
+    /* a driver who sees you stops; one who can't hurts you; and how bad follows real counts */
+    const seen = run(`(() => { __of.start(10); __of.out(); const c = (spawnTraffic(), S.traffic[S.traffic.length - 1]); S.traffic.length = 0; S.traffic.push(c); c.lat = c.targetLat = ONFOOT.seen().o.lat; c.pers = "normal"; c.dist = S.distance - 60; c.speed = c.cruise = 13; let low = 99; for (let t = 0; t < 12; t += 1 / 60){ TRAFFIC.step(1 / 60, 0); S.pull && S.pull.step(1 / 60); S.time += 1 / 60; low = Math.min(low, c.speed); if (ONFOOT.state().ph === "hit") return { hit:1 }; } return { low, gap:S.distance - c.dist }; })()`); assert(!seen.hit && (seen.low < 6), "A driver doesn't slow for a person: " + JSON.stringify(seen));
+    const hit = run(`(() => { __of.start(10); __of.out(); const c = (spawnTraffic(), S.traffic[S.traffic.length - 1]); S.traffic.length = 0; S.traffic.push(c); c.lat = S.lat; c.dist = S.distance - c.len / 2 - .1; c.speed = 6; __of.step(.1); const a = ONFOOT.state(), ph = a.ph; return { ph, sev:a.r ? a.r.sev : -1 }; })()`); assert(hit.ph === "hit" && hit.sev >= 0, "A car goes through you: " + JSON.stringify(hit));
+    const odds = mph => run(`HARM.odds({ kind:"foot", v:${mph} / 2.237, side:1, what:"car" }).live`), slow = 1 - odds(20), mid = 1 - odds(42), fast = 1 - odds(58); assert(slow < .06 && mid > .35 && mid < .65 && fast > .8, "Being hit isn't as deadly as in real life: " + [slow, mid, fast].map(v => v.toFixed(2)).join(" "));
+    run("ONFOOT.end(); resetMode(false)"); assert(run("!ONFOOT.on && !S.pull && !document.body.classList.contains('on-foot')"), "A new drive starts on foot");
+    result.textContent = "PASS: you get out, walk, open, carry, push and get back in, and the road reacts";
+  } catch (error) { result.textContent = "FAIL: " + error.message; }
+});
+fetch(gameSrc, { cache:"no-store" }).then(r => { if (!r.ok) throw new Error("Could not load the game"); return r.text(); }).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => { result.textContent = "FAIL: " + error.message; });
+</script>

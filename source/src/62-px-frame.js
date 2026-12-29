@@ -115,7 +115,7 @@ function drawPixelRoad(){
   const maxLat = Math.max(0.66, ...laneList.map(l => Math.abs(l)));
   /* a dashboard along the bottom (96l): the whole road, every lane of it, has to stay above it. The lanes also
      move a little closer together, so the far lane does not end up behind the dials */
-  const dashTop = !isHome && !onDyno && window.DASH ? DASH.top() : 0;
+  const dashTop = !isHome && !onDyno && window.DASH ? window.ONFOOT ? ONFOOT.dash(DASH.top()) : DASH.top() : 0;
   if (dashTop){
     const over = roadY0 + (maxLat + ROAD_EDGE) * lanePx - dashTop * VH;
     if (over > 0){ const was = roadY0; lanePx *= 1 - 0.15 * Math.min(1, over / (0.12 * VH)); roadY0 = dashTop * VH - (maxLat + ROAD_EDGE) * lanePx; horizon -= (was - roadY0) * 0.85; }
