@@ -71,7 +71,7 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   c.save(); if (fit !== 1){ c.translate(cx, gy); c.scale(fit, fit); c.translate(-cx, -gy); c.imageSmoothingEnabled = true; } if (slope){ c.translate(cx, gy); c.transform(1, slope, 0, 1, 0, 0); c.translate(-cx, -gy); }
   pxPlant(c, s, at, U, o.ground === undefined ? 1 : o.ground);
   const sag = o.flat && !o.off ? smSag(r, px, wr, wk, o, [spR.rot, spF.rot]) : null;      /* a dead tire: that corner stands on its rim, or on a tire without air (61o) */
-  c.save(); if (sag){ const q = at(s.ax[sag.i], 0, -hw)[1] + U; c.beginPath(); c.rect(x - L, gy - L * 2, L * 3, q - gy + L * 2); c.clip();      /* the tire on the far side still has its air: it stands on the road and does not sink with the corner in front of it */ c.transform(1, sag.m, 0, 1, 0, -sag.m * sag.x); }
+  c.save(); if (sag){ if (!(o.own && o.own.a >= 1)){ const q = at(s.ax[sag.i], 0, -hw)[1] + U; c.beginPath(); c.rect(x - L, gy - L * 2, L * 3, q - gy + L * 2); c.clip(); }      /* the tire on the far side still has its air: it stands on the road and does not sink with the corner in front of it */ c.transform(1, sag.m, 0, 1, 0, -sag.m * sag.x); }
   c.translate(cx, gy + bob); if (pitch) c.transform(1, -pitch, 0, 1, 0, 0); c.translate(-cx, -gy);
   /* exhaust: flames start at the pipe ends and go behind the car when its tail points away */
   const tips = p3Tips(s, a.o.kit).map(q => { const p = at(...q.p), e = at(q.p[0] + q.d[0] * 100, q.p[1] + q.d[1] * 100, q.p[2] + q.d[2] * 100), dx = e[0] - p[0], dy = e[1] - p[1], n = Math.hypot(dx, dy) || 1; return { p, u:[dx / n, dy / n], far:clamp(n / (100 * k), .7, 1), at:q.d[0] < -.9 ? a.o.turn > 0 ? 0 : 1 : q.d[1] < .5 ? 2 : 1, off:q.p[2] < 0 && q.d[1] < .5 }; });
@@ -100,7 +100,7 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
     if (dirt > .1){ c.globalAlpha = dirt * .55; pxDisc(c, 0, 0, Math.round(wr * (off && !sag.soft ? sag.rr : .96)), "#5f4a31"); }
     if (heat > .02){ c.globalAlpha = 1; const h = Math.min(1, heat), dk = o.night ? 1 : .55; [[1.30, .05], [1.14, .06], [.98, .07], [.80, .08], [.62, .09]].forEach(q => pxDisc(c, 0, 0, Math.round(wr * q[0]), "rgba(255," + Math.round(60 + 90 * h) + ",24," + (q[1] * dk * Math.min(1, h * 2.2)).toFixed(3) + ")")); }
     c.restore(); });
-  if (own && o.own.a < 1) o.own.draw(c, own, o.own.a);      /* own: another picture of this very car, with its doors open (99x), melting in over this one */
+  if (own && o.own.a < 1){ c.save(); if (sag) c.transform(1, sag.m, 0, 1, 0, -sag.m * sag.x); o.own.draw(c, own, o.own.a); c.restore(); }      /* own: another picture of this very car, with its doors open (99x), melting in over this one */
   fire(2); c.restore();
   const nose = at(1000, B[1], 0), tail = at(0, s.sill, hT), roofU = s.cab ? (s.cab.rs + s.cab.ws) / 2 : 400;
   const out = { noseX:nose[0], tailX:tail[0], roofY:at(roofU, P3.surf(s, roofU), 0)[1] + bob, beltY:gy - (gy - nose[1]) / .72, exY:tail[1], wxF:px + r.wheels[1][0], wxR:px + r.wheels[0][0], wy:gy - wr,
