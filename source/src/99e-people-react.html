@@ -12,6 +12,8 @@ window.PEOPLE = (function(){
 var AB = Math.abs, R = Math.random, L = window.LIFE, API = { FR:[], hold:{}, looked:0 }, H = function(a, b){ return pxHash(a * 6.11 + b * 4.7 + 1.9); }, EV = [], hornAt = -9, wheelAt = -9;
 API.on = function(f){ EV.push(f); }; function ev(k, p){ for (var i = 0; i < EV.length; i++) try{ EV[i](k, p); }catch(e){ if (!API.err){ API.err = e; console.error(e); } } }
 API.fright = function(d, far, bad){ API.FR.push({ d:d, far:far, bad:bad, t:S.time || 0, id:Math.floor(R() * 1e6) }); if (API.FR.length > 6) API.FR.shift(); };
+/* something to look at, nothing to be afraid of: they stop and turn. key: only that one, for so long */
+API.notice = function(d, far, key, len){ API.FR.push({ d:d, far:far, bad:0, calm:1, key:key, len:len, t:S.time || 0, id:Math.floor(R() * 1e6) }); if (API.FR.length > 6) API.FR.shift(); };
 SOLID.on(function(kind, b, u){ if (u > 4) API.fright((b.o.dist + S.distance) / 2, 12 + u, u > 10 ? 1 : .6); });
 if (window.STUFF) STUFF.on(function(k, q, v){ if (AB(v) > 3 && AB(q.d - S.distance) < 60) API.fright(q.d, 10, .6); });
 /* a walker: where they are held, and what they do. key: who, m: metres along the road, face: which way they walk */
@@ -26,9 +28,9 @@ var MN2 = Math.min;
 function walker(key, m, face, speed){
   var h = API.hold[key], t = S.time || 0; if (h && t - h.t0 > h.len + 60 && AB(m - h.m) > 200){ delete API.hold[key]; h = null; }
   var at = m - (h ? h.back + (t < h.t0 + h.len ? (t - h.t0) * h.v : h.len * h.v) : 0);
-  if (!h || t > h.t0 + h.len){ for (var i = 0; i < API.FR.length; i++){ var f = API.FR[i]; if (t - f.t > .5 || AB(at - f.d) > f.far || h && h.id === f.id) continue; var back = h ? h.back + h.len * h.v : 0; if (AB(back) > 11) break; API.hold[key] = h = { id:f.id, t0:t + H(key.length + at, f.id % 97) * .25, v:speed, len:2.2 + f.bad * 2.6 + H(at, 7) * 2.4, back:back, d:f.d, bad:f.bad, m:m, film:f.bad > .5 && H(at, 9) < .4 }; break; } }
+  var on = h && t <= h.t0 + h.len; { for (var i = 0; i < API.FR.length; i++){ var f = API.FR[i]; if (t - f.t > .5 || (f.key ? f.key !== key : AB(at - f.d) > f.far) || h && h.id === f.id || on && !f.key) continue; var back = h ? h.back + (on ? Math.max(0, t - h.t0) : h.len) * h.v : 0; if (AB(back) > 11) break; API.hold[key] = h = { id:f.id, t0:t + H(key.length + at, f.id % 97) * .25, v:speed, calm:f.calm, len:f.len || 2.2 + f.bad * 2.6 + H(at, 7) * 2.4, back:back, d:f.d, bad:f.bad, m:m, film:f.bad > .5 && H(at, 9) < .4 }; break; } }
   if (!h || t < h.t0 || t > h.t0 + h.len) return { m:h ? m - h.back - (t > h.t0 ? h.len * h.v : 0) : m };
-  var q = t - h.t0; return { m:m - h.back - q * h.v, held:1, q:q, hop:q < .34 ? Math.sin(q / .34 * Math.PI) * .20 * (.5 + h.bad) : 0, away:q > .3 && q < 1.0 && h.bad > .5, step:Math.min(.32, Math.max(0, q - .3) * .5) * h.bad, look:h.d > m - h.back - q * h.v ? 1 : -1, film:h.film && q > 1.1 }; };
+  var q = t - h.t0; return { m:m - h.back - q * h.v, held:1, q:q, hop:h.calm ? 0 : q < .34 ? Math.sin(q / .34 * Math.PI) * .20 * (.5 + h.bad) : 0, away:q > .3 && q < 1.0 && h.bad > .5, step:Math.min(.32, Math.max(0, q - .3) * .5) * h.bad, look:h.d > m - h.back - q * h.v ? 1 : -1, film:h.film && q > 1.1 }; };
 /* people who cross. They wait on the far side only: at the near edge a person stands in front of a car in the near lane and hides it.
    Across the road they walk on to OFF, where their head stays below its wheels */
 var OFF = 4.6;

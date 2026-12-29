@@ -29,7 +29,7 @@ function pace(h, t){ var w = .055 + (h * 31 % 1) * .03, f = h * 977; return { m:
 var DOG = 0;
 var RUN = [[1.25, 10.5, 1, 0, .72], [1.12, 12.5, -1, 3, .66], [1.55, 41, 1, 5, .8], [3.1, 97, -1, 6, .7]];
 L.flow = function(c, E, V, y0, gy, off){
-  if (!L.has("s0_walk")) return; var s = E.ppm * .88, t = V.now, mL = off / E.ppm - 2, mR = (off + E.VW) / E.ppm + 2, wet = E.wet, nt = E.G.lit > .5, n = 0, cap = 11;
+  if (!L.has("s0_walk")) return; var s = E.ppm * .88, t = V.now; if (L.seenAt !== t){ L.seenAt = t; L.seen = []; } var mL = off / E.ppm - 2, mR = (off + E.VW) / E.ppm + 2, wet = E.wet, nt = E.G.lit > .5, n = 0, cap = 11;
   for (var q = 0; q < RUN.length; q++){ var R = RUN[q], sh = t * R[0] * R[2]; for (var i = Math.ceil((mL - sh - 13) / R[1]) - 1; i * R[1] + sh < mR + 13; i++){
     var h = H(i, q * 11 + 1); if (h > R[4] * (nt ? .7 : 1) * (wet ? .75 : 1)) continue; var pc = q === 3 ? { m:0, v:0 } : pace(h, t), m = i * R[1] + H(i, q * 11 + 2) * R[1] * .55 + sh + pc.m; var W = window.PEOPLE ? PEOPLE.walker(q + "_" + i, m, R[2], R[0] * R[2] + pc.v) : { m:m }; m = W.m; if (m < mL - 4 || m > mR + 11) continue; var seen = m >= mL && m <= mR; if (seen && n >= cap) continue; var b = pwBiome(E, m); if (b.side.indexOf(P.people) < 0 || V.clear && V.clear(m) && q !== 0 && !window.CROSSROAD) continue;
     if (q === 3 && wet) continue;
@@ -37,6 +37,7 @@ L.flow = function(c, E, V, y0, gy, off){
     var who = L.cast(q + "_" + i, q === 3 ? JOG : wet ? UM : folk()), w = who.b, k, sp = 1, y = y0 + gy(m * E.ppm) + R[3] * E.z, x = m * E.ppm - off, o = { night:nt, flip:R[2] < 0, who:who };
     if (q === 3){ k = "s" + w + "_jog"; sp = 1.05; } else k = "s" + w + (wet ? "_rain" : "_walk");
     if (!seen){ L.paint(k, who.look, nt, true); continue; }
+    L.seen.push({ key:q + "_" + i, m:m, x:x, y:y, s:s, held:W.held, jog:q === 3, h:h });      /* who is where: somebody on foot can talk to them (99x) */
     if (W.held){ var fl = W.look < 0, kk = W.film && L.has("f" + w + "_film") ? "f" + w + "_film" : W.away && L.has("s" + w + "_away") ? "s" + w + "_away" : "s" + w + "_two"; if (!L.has(kk)) kk = k; n++; L.draw(c, kk, kk === k ? 0 : L.at(kk, t * (W.away ? 1.7 : 1) + h * 9), x, y - W.step * s, s, { night:nt, flip:fl, dy:W.hop * s, who:who }) || L.draw(c, k, 0, x, y - W.step * s, s, { night:nt, flip:fl, dy:W.hop * s, who:who }); continue; }
     n++; L.draw(c, k, L.at(k, sp * (t * R[0] + pc.m * R[2]) / (q === 3 ? 3 : 1.25) / who.h + h * 9), x, y, s, o); if (q === 3 || wet) continue;
     if (h * 97 % 1 < .13){ if (who.dog === undefined) who.dog = DOG++ % 4; var d = "dog" + who.dog, dx = R[2] * 1.25 * s; c.strokeStyle = "rgba(20,22,28,.8)"; c.lineWidth = Math.max(.6, s * .022); c.beginPath(); c.moveTo(x + R[2] * .22 * s, y - .82 * s); c.quadraticCurveTo(x + dx * .5, y - .42 * s, x + dx + R[2] * .25 * s, y - .52 * s); c.stroke(); L.draw(c, d, L.at(d, t * R[0] / 1.2 + h), x + dx, y + 1, s, { night:nt, flip:R[2] < 0, wide:2 }); }

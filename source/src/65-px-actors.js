@@ -3,7 +3,7 @@
     c = (straight ? road : PX.hi).getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false;
     if (straight){ c.fillStyle = indoor ? "#14161c" : pal.sky[0]; c.fillRect(0, 0, RW, RH); }
     /* on foot the camera steps closer (99x): the place is the same picture, seen larger round you, and from here on every length is larger, so cars and people keep their fine pixels */
-    const near = !isHome && !onDyno && window.ONFOOT ? ONFOOT.zoom : 1; let nx = 0, ny = 0;
+    const near = !isHome && !onDyno && window.ONFOOT ? ONFOOT.zoom : 1; let nx = 0, ny = 0; if (window.ONFOOT) ONFOOT.place = (x, y) => [(x / wq - nx) * near, (y / wq - ny) * near];
     if (near > 1.001){ const k = ONFOOT.closer, px = playerX + (VW * .47 - playerX) * k, py = roadY0 + (VH * .67 - roadY0) * k, sc = PX.cv.width / VW; nx = clamp(playerX - px / near, 0, VW - VW / near); ny = clamp(roadY0 - py / near, 0, VH - VH / near); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(PX.cv, nx * sc, ny * sc, VW / near * sc, VH / near * sc, ox, oy, W, H); c.imageSmoothingEnabled = false;
       ppm *= near; lanePx *= near; zoom *= near; roadTopOff *= near; roadBotOff *= near; playerX = (playerX - nx) * near; roadY0 = (roadY0 - ny) * near; horizon = (horizon - ny) * near; pxlCloser(near, nx, ny); PXL.px = playerX; PXL.ppm = ppm; }
     else if (!onDyno) c.drawImage(PX.cv, ox, oy, W, H);
