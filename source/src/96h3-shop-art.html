@@ -36,7 +36,7 @@ function fitted(E, without){
 }
 /* where on the engine a fault sits: a part that comes off, or a spot on the block */
 var ON = { turbo:"exhaust", valves:"cams", gasket:"gasket", plugs:"cover", belt:"timing" }, AT = { pistons:[.12, .10, .70, .30], bearings:[.20, .52, .66, .26], oil:[.10, .76, .74, .22], cooling:[.72, .26, .28, .36], gasket:[.10, .02, .72, .16], valves:[.10, -.16, .72, .26], plugs:[.10, -.22, .72, .22], belt:[.66, .06, .32, .66], turbo:[0, .10, .36, .56], motor:[.04, .06, .90, .86], engine:[.04, .04, .92, .92] };
-function spots(E, k, ox, oy, r, b){ var o = {}; Object.keys(AT).forEach(function(id){ var p = E.q && ON[id] && E.q.steps.slice(E.n).find(function(s){ return s.k === ON[id]; }), z = p && p.pic, a = AT[id]; o[id] = z ? [ox + z[0] * k - r.x, oy + z[1] * k - r.y, z[2] * k, z[3] * k] : [b[0] + a[0] * b[2] - r.x, b[1] + a[1] * b[3] - r.y, a[2] * b[2], a[3] * b[3]]; }); return o; }
+function spots(E, k, ox, oy, r, b){ var o = {}; Object.keys(AT).forEach(function(id){ var p = E.q && ON[id] && E.q.steps.slice(E.n).find(function(s){ return s.k === ON[id]; }), z = p && p.pic, a = AT[id], gone = !p && ON[id] && E.q && E.bench && E.q.steps.slice(0, E.n).find(function(s){ return s.k === ON[id]; }), g = gone && lying(gone); o[id] = g ? [g.x - r.x, g.y - r.y, g.w, g.h] : z ? [ox + z[0] * k - r.x, oy + z[1] * k - r.y, z[2] * k, z[3] * k] : [b[0] + a[0] * b[2] - r.x, b[1] + a[1] * b[3] - r.y, a[2] * b[2], a[3] * b[3]]; }); return o; }
 /* the red stand (BRICK_MORE), sk: how big, with the point that holds the engine on x, y */
 function holder(cx, x, y, sk){ var i = BRICK.more("stand"), m = window.BRICK_MORE && BRICK_MORE.mount; if (i) cx.drawImage(BRICK.lit(BRICK_MORE.stand, SHOP_ROOM.sky()), x - m[0] * sk, y - m[1] * sk, 760 * sk, 760 * sk); }
 /* a part lying on the bench: slot i, inside a box of its own */
@@ -124,6 +124,6 @@ function single(cv, id, bad, t, since){
   if (e > .01){ c.save(); c.translate(cx, cy); c.rotate(Math.sin(t * 1.1) * .045 + (1 - e) * .5); part(id, bad, 0, Math.sin(t * 1.9) * 2, Math.min(f.w / 150, f.h / 144) * Math.max(.05, e), t); c.restore(); }
   for (i = 0; i < 7; i++){ var k = (t * .3 + i / 7) % 1; c.fillStyle = bad > .6 ? "rgba(255,120,60," + .6 * (1 - k) + ")" : "rgba(255,240,200," + .5 * (1 - k) + ")"; c.beginPath(); c.arc(cx + Math.sin(i * 2.4 + t * .6) * R, f.h * .86 - k * f.h * .8, 1.2, 0, 7); c.fill(); }
 }
-return { stand:stand, grab:grab, pull:pull, drop:drop, together:together, get apart(){ return EN.n || 0; }, forget:function(){ EN = { id:"" }; }, room:room, single:single, next:visitor, quality:function(k){ fine = k; } };
+return { stand:stand, grab:grab, pull:pull, drop:drop, together:together, get apart(){ return EN.n || 0; }, get box(){ return EN.at; }, pick:function(){ if (EN.n && !fly){ hold = { back:true }; drop(); } }, forget:function(){ EN = { id:"" }; }, room:room, single:single, next:visitor, quality:function(k){ fine = k; } };
 })();
 </script>

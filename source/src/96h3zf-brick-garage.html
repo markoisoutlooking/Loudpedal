@@ -64,8 +64,8 @@ function behind(c, V, w, h, k, n){
   var u0 = Math.max(0, Math.floor(-X / s)), u1 = Math.min(IW, Math.ceil((w - X) / s)); c.drawImage(r.cv, u0 * W, 0, (u1 - u0) * W, r.cv.height, X + u0 * s, Y, (u1 - u0) * s, 640 * s);
   if (d > 1.12) ["lift", "stand"].forEach(function(q){ var P = BRICK_PICS[n || look].cut[q]; if (!P || V.x(P[0]) > w || V.x(P[0] + P[2]) < 0) return; var z = room(q, n, k); if (z) c.drawImage(z.cv, V.x(P[0]), V.y(P[1]), P[2] * s, P[3] * s); });
   /* more roof above it and more floor below it, when the screen is tall */
-  if (Y > 0){ c.save(); c.translate(0, Y * 2); c.scale(1, -1); c.drawImage(r.cv, u0 * W, 0, (u1 - u0) * W, Math.min(300, Y / s + 1) * W, X + u0 * s, Y, (u1 - u0) * s, Math.min(300 * s, Y + s)); c.restore(); var g = c.createLinearGradient(0, 0, 0, Y); g.addColorStop(0, "rgba(6,7,9,.92)"); g.addColorStop(1, "rgba(6,7,9,.10)"); c.fillStyle = g; c.fillRect(0, 0, w, Y + 1); }
-  if (end < h){ var m = Math.min(200, (h - end) / s + 4); c.save(); c.translate(0, end * 2 - 1); c.scale(1, -1); c.drawImage(r.cv, u0 * W, (640 - m) * W, (u1 - u0) * W, m * W, X + u0 * s, end - m * s, (u1 - u0) * s, m * s); c.restore(); } return true;
+  if (Y > 0){ var tall = 34 * s, y = Y, e = 0; for (; y > -tall && e < 40; e++, y -= tall){ c.save(); if (e % 2){ c.drawImage(r.cv, u0 * W, 0, (u1 - u0) * W, 34 * W, X + u0 * s, y - tall, (u1 - u0) * s, tall + .7); } else { c.translate(0, y); c.scale(1, -1); c.drawImage(r.cv, u0 * W, 0, (u1 - u0) * W, 34 * W, X + u0 * s, -.7, (u1 - u0) * s, tall + .7); } c.restore(); } var g = c.createLinearGradient(0, Math.max(0, Y - 260 * s), 0, Y); g.addColorStop(0, "rgba(6,7,9,.96)"); g.addColorStop(1, "rgba(6,7,9,.06)"); c.fillStyle = g; c.fillRect(0, 0, w, Y + 1); }
+  if (end < h){ var m = Math.min(300, (h - end) / s + 4); c.save(); c.translate(0, end * 2 - 1); c.scale(1, -1); c.drawImage(r.cv, u0 * W, (640 - m) * W, (u1 - u0) * W, m * W, X + u0 * s, end - m * s, (u1 - u0) * s, m * s); c.restore(); } return true;
 }
 /* what lives in it: the stove, the neon, the clock and dust in the light. a: how strong */
 var CLOCK = [null, [1018, 182], [1018, 182], [1034, 182], [1190, 255]];
@@ -74,7 +74,7 @@ function live(c, V, w, h, gy, k, t, a, n){
   n = n || look; var s = V.s, X, Y, i, dark = 1 - (lamps ? .35 : 0) - (/night|storm/.test(k) ? 0 : .25);
   c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = a;
   if (n < 3){ X = V.x(972); Y = V.y(386); var f = .5 + .22 * Math.sin(t * 9) * Math.sin(t * 5.3) + .16 * Math.sin(t * 17 + 1); if (X > -90 && X < w + 90){ glow(c, X, Y, 30 * s, "255,120,40", .55 * f); glow(c, X, V.y(436), 78 * s, "255,110,40", .20 * f * dark + .04); } }
-  if (n === 4 && lamps){ X = V.x(944); if (X > -200 && X < w + 200){ var on = t % 11 < .5 && pxHash(Math.floor(t * 18)) > .5 ? 0 : 1; glow(c, X, V.y(182), 150 * s, "255,70,40", on * (.10 + .02 * Math.sin(t * 31))); } }
+  if (n === 4 && lamps){ X = V.x(944); if (X > -200 && X < w + 200){ var on = t % 11 < .5 && pxHash(Math.floor(t * 18)) > .5 ? 0 : 1; glow(c, X, V.y(182), 150 * s, "255,70,40", on * (.045 + .015 * Math.sin(t * 31))); } }
   /* dust, only where it is seen: in the light */
   for (i = 0; i < 26; i++){ var p = (pxHash(i) + t * (.004 + pxHash(i + 40) * .010)) % 1, v = (pxHash(i + 9) + t * .012 * (1 + pxHash(i + 3))) % 1; c.fillStyle = "rgba(255,240,206," + (.26 * Math.sin(v * Math.PI)).toFixed(2) + ")"; c.fillRect(p * w + Math.sin(t * .5 + i) * 6, gy * (.1 + v * .9), 1, 1); }
   c.restore();
