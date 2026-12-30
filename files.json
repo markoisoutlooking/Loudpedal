@@ -2,7 +2,7 @@
  "files": [
   {
    "as": "index.html",
-   "bytes": 8456310
+   "bytes": 8492935
   },
   {
    "as": "packs/engine-1b5b6756.json",
@@ -59,6 +59,26 @@
   {
    "as": "packs/people-43bc00f1.json",
    "bytes": 130076
+  },
+  {
+   "as": "packs/brick-1-aca84dcf.json",
+   "bytes": 418936
+  },
+  {
+   "as": "packs/brick-2-65be2fd2.json",
+   "bytes": 362124
+  },
+  {
+   "as": "packs/brick-3-fba69574.json",
+   "bytes": 505480
+  },
+  {
+   "as": "packs/brick-4-fea17dba.json",
+   "bytes": 452124
+  },
+  {
+   "as": "packs/brick-more-4fdb6c71.json",
+   "bytes": 176112
   },
   {
    "as": "packs/garage-4c7ccb7e.json",
@@ -1139,7 +1159,11 @@
   {
    "as": "img/desert_n-043dd77a.webp",
    "bytes": 116730
+  },
+  {
+   "as": "voice.js",
+   "bytes": 57742
   }
  ],
- "total": 86562728
+ "total": 88514091
 }
