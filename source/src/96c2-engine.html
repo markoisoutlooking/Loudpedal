@@ -5,7 +5,7 @@ body.rl-cock #startBtn:not(.on){ bottom:calc(140px + var(--bo)) !important; }
 #startBtn canvas{ width:108px; height:108px; image-rendering:pixelated; flex:none; } #startBtn.on canvas{ display:none; }
 #startBtn:not(.on) #startLabel{ font-size:16px; font-weight:800; line-height:22px; padding:0 10px; background:#0d1016d9; border-radius:3px; white-space:nowrap; }
 /* nothing to turn on a blown engine, and the action button stays clear of the key */
-body.eng-dead #startBtn:not(.on){ display:none !important; } body.eng-off:not(.eng-dead):not(.rl-cock) #contextBtn{ bottom:calc(150px + var(--bo)) !important; top:auto !important; }
+body.eng-dead #startBtn:not(.on){ display:none !important; } body.eng-off:not(.eng-dead):not(.rl-cock):not(.cd-on) #contextBtn{ bottom:calc(150px + var(--bo)) !important; top:auto !important; }
 </style>
 <script>
 /* ================================================================

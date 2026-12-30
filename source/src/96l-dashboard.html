@@ -205,6 +205,6 @@ function frame(now){
 $("cameraBtn").addEventListener("click", function(e){ if (!on || S.camera !== "chase"){ clear = false; return; } clear = !clear; if (clear){ e.stopImmediatePropagation(); say("See-through controls."); } }, true);
 addEventListener("DOMContentLoaded", function(){ wire(); requestAnimationFrame(frame); if (document.fonts && document.fonts.load) document.fonts.load('italic 800 16px "Barlow Race"', "A").then(function(){ key = ""; }, function(){}); });
 /* top(): how far down the screen the road may reach, 0 to 1, or 0 when nothing is in the way */
-var tall = 0, clear = false; window.DASH = { place:function(){ return place; }, size:function(){ return [W, H, OX, pic ? pic[0] : 0, pic ? pic[1] : 0]; }, clear:function(){ return clear; }, scale:function(){ return on ? scale : 0; },  on:function(){ return on; }, top:function(){ return tall; }, repaint:function(){ key = ""; } };
+var tall = 0, clear = false; window.DASH = { place:function(){ return place; }, size:function(){ return [W, H, OX, pic ? pic[0] : 0, pic ? pic[1] : 0]; }, clear:function(){ return clear; }, scale:function(){ return on ? scale : 0; },  on:function(){ return on; }, top:function(){ return tall; }, repaint:function(){ key = ""; }, fit:fit };
 })();
 </script>
