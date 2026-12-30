@@ -54,7 +54,8 @@ function scrollers(){ var l = []; [].forEach.call(document.styleSheets, function
 function cue(i){ return cues[i] || (cues[i] = B.appendChild(Object.assign(document.createElement("div"), { className:"fit-more" }))); }
 function look(){
   fit(); if (!sel) sel = scrollers() || "#none"; var n = 0, rot = B.classList.contains("rot"), list = document.querySelectorAll(sel);
-  for (var i = 0; i < list.length && n < 4; i++){ var e = list[i]; if (!e.clientHeight || e.scrollHeight - e.clientHeight - e.scrollTop < 14) continue; if (e.checkVisibility && !e.checkVisibility({ opacityProperty:true, visibilityProperty:true })) continue;
+  for (var i = 0; i < list.length && n < 4; i++){ var e = list[i]; if (e.closest("#uiModes,#uiCareer")) continue;      /* the cards there have a bar of their own */
+    if (!e.clientHeight || e.scrollHeight - e.clientHeight - e.scrollTop < 14) continue; if (e.checkVisibility && !e.checkVisibility({ opacityProperty:true, visibilityProperty:true })) continue;
     var r = e.getBoundingClientRect(), x = rot ? r.top : r.left, w = rot ? r.height : r.width, y = rot ? innerWidth - r.left : r.bottom; if (w < 120 || e.clientHeight < 60) continue;
     /* is it the box on top there, or does another screen lie over it? */
     var px = r.left + r.width / 2, py = r.top + r.height / 2, top = document.elementFromPoint(px, py); if (top && !e.contains(top) && !top.contains(e)) continue;

@@ -1,0 +1,4 @@
+const N=require('@napi-rs/canvas'),fs=require('fs'),C=require('./cards3.js').CARDS2;const mk=(a,b)=>N.createCanvas(a,b);const LD={};
+exports.load=async id=>{id=C.pics(id);if(LD[id])return LD[id];const d=__dirname+'/art2/'+id+'/',m=JSON.parse(fs.readFileSync(d+'meta.json')),A={im:{},m:{}};for(const f of fs.readdirSync(d))if(f.endsWith('.png'))A.im[f.slice(id.length+1,-4)]=await N.loadImage(d+f);for(const k in m)A.m[k.slice(id.length+1)]=m[k];return LD[id]=A};
+exports.mk=mk;exports.C=C;
+if(require.main===module)(async()=>{const W=330,out=process.argv[2],ids=process.argv.slice(3),n=4,o=mk((W+4)*n,162*ids.length),x=o.getContext('2d');for(let r=0;r<ids.length;r++){const id=ids[r];try{const A=await exports.load(id),T=C.T(id);for(let i=0;i<n;i++){const c=mk(W,158);C.draw(id,c.getContext('2d'),W,A,mk,T*(i+.35)/n);x.drawImage(c,i*(W+4),r*162)}}catch(e){console.log(id,e.stack.split('\n').slice(0,3).join('|'))}}fs.writeFileSync(out,o.toBuffer('image/png'))})();
