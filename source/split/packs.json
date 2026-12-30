@@ -8,7 +8,7 @@
   {"name":"dyno", "files":["61l-dyno-pics*"], "for":["mode:dyno"]},
   {"name":"dyno-sounds", "files":["96g1-*"], "soft":true, "for":["mode:dyno"]},
   {"name":"people", "files":["96h3z-*"], "keys":"atlas", "keep":true, "for":["drive","uiMyGarage","uiDriver","uiWorkshop","uiStore","uiYard","uiDealer","uiGas","uiBiz","uiCrews","uiAuction","mode:dyno","mode:drag","mode:pinkslip"]},
-  {"name":"shop-room", "files":["96h3z-*"], "keys":"day|night"},
+  {"name":"shop-room", "files":["96h3z-*"], "keys":"room.*|day|night"},
   {"name":"shop-store", "files":["96h3z-*"], "keys":"store.*|shelf|stand.*", "for":["uiStore"]},
   {"name":"nav", "files":["96h3y-*"], "keys":"nav_.*", "css":true},
   {"name":"parts-engines", "files":["96h3y-*"], "keys":"engine_.*", "for":["uiStore","uiWorkshop","uiYard","uiBiz"]},

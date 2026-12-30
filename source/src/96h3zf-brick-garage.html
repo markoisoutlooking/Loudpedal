@@ -23,7 +23,7 @@ var KEY = "carsim.garage.v1", IW = 1920, FLOOR = 455, PM = 104, MID = 1115, own 
   { name:"Full workshop", cost:18000, say:"White tiles, red cabinets, air and oil on reels." },
   { name:"Showpiece", cost:60000, say:"Checkered floor, neon, trophies and a sofa." } ];
 /* erased together with the game's own save */
-try{ var d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && localStorage.getItem("carsim.save.v1")){ own = Math.max(1, Math.min(4, d.own | 0 || 1)); look = Math.max(1, Math.min(own, d.look | 0 || 1)); lamps = d.lamps !== false; } }catch(e){}
+try{ if (!localStorage.getItem("carsim.save.v1")) localStorage.removeItem(KEY); var d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d){ own = Math.max(1, Math.min(4, d.own | 0 || 1)); look = Math.max(1, Math.min(own, d.look | 0 || 1)); lamps = d.lamps !== false; } }catch(e){}
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify({ own:own, look:look, lamps:lamps })); }catch(e){} }
 function cost(n){ var a = 0; for (var i = own + 1; i <= n; i++) a += LV[i].cost; return a; }
 function buy(n){ if (n <= own || !LV[n] || !spendMoney(cost(n), "the garage")) return false; own = look = n; save(); return true; }
@@ -46,8 +46,10 @@ var WARM = [null, [222, 200, 168], [236, 220, 194], [240, 243, 250], [240, 236, 
 function thing(k){ var a = DAY[k] || DAY.day, b = WARM[look], s = lamps ? (SKY[k] || SKY.day)[1] : 0, on = lamps ? s * s * .92 : 0; return "#" + a.map(function(v, i){ return ("0" + Math.round(Math.max(v, v + (b[i] - v) * on)).toString(16)).slice(-2); }).join(""); }
 /* one picture with the light of the hour on it; the last four are kept */
 var turn = 0;
+/* its pictures are on the screen: a phone short of memory must not put them away, and if it did while the game was hidden they come back */
+function keep(n){ var p = window.LPK && LPK.packs && LPK.packs["brick-" + n]; if (!p) return; if (p.st === 0) LPK.need("shop:" + n); p.used = performance.now(); }
 function room(name, n, k){
-  n = n || look; var P = window.BRICK_PICS && BRICK_PICS[n], cut = name !== "room" && P ? P.cut[name] : null; if (!P || name !== "room" && !cut) return null; var a = im(cut ? cut[4] : P.sun), b = im(cut ? cut[5] : P.lamp); if (!a || !b) return null;
+  n = n || look; keep(n); var P = window.BRICK_PICS && BRICK_PICS[n], cut = name !== "room" && P ? P.cut[name] : null; if (!P || name !== "room" && !cut) return null; var a = im(cut ? cut[4] : P.sun), b = im(cut ? cut[5] : P.lamp); if (!a || !b) return null;
   var id = name + n, key = [k, lamps ? 1 : 0].join(), v = made[id]; if (v && v.key === key){ v.at = ++turn; return v; }
   if (!v){ var ids = Object.keys(made); if (ids.length > 3){ ids.sort(function(p, q){ return made[p].at - made[q].at; }); v = made[ids[0]]; delete made[ids[0]]; } else v = { cv:document.createElement("canvas") }; made[id] = v; }
   var S = SKY[k] || SKY.day, w = a.naturalWidth, h = a.naturalHeight, c = v.cv.getContext("2d"); v.key = key; v.at = ++turn; v.box = cut ? cut.slice(0, 4) : [0, 0, IW, 640]; if (v.cv.width !== w || v.cv.height !== h){ v.cv.width = w; v.cv.height = h; }

@@ -11,6 +11,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 frame.addEventListener("load", async function(){
   const run = code => this.contentWindow.eval(code), good = [], is = (ok, what) => { if (!ok) throw new Error(what); good.push(what); };
   const until = async (code, what) => { for (let i = 0; i < 300; i++){ try{ if (run(code)) return; }catch(e){} await wait(50); } throw new Error("Never came: " + what); };
+  const names = () => Object.getOwnPropertyNames(this.contentWindow), names0 = new Set(names());
   const shots = n => run(`for (let i = 0; i < ${n || 4}; i++) WORKSHOP.frame(performance.now() / 1000 + i * .05, .05)`);
   try {
     await until("window.BRICK && window.WORKSHOP && window.ENGINE_ROOM && ENGINE_ROOM.layers && window.SHOP_ROOM", "the game");
@@ -43,6 +44,10 @@ frame.addEventListener("load", async function(){
     /* the dyno: a car, a truck like 4x4 and a bike on the rollers, in every garage, and the reading inside the glass */
     { let end = 0; for (const l of [1, 2, 3, 4]){ run(`BRICK.own = 4; BRICK.use(${l}); WORKSHOP.open()`); for (const i of [3, 13, 65]){ run(`SHOP_ART.next(${i})`); shots(3); end = Math.max(end, run("SHOP_ART.tube")); } }
       is(end > .1 && end < .94, "the dyno's number stays inside its screen"); }
+    /* every tag of the engine stand can be picked, also the ones with no part of their own to light up */
+    run('BRICK.use(1); equipBody(0, true); S.engBlown = false; WORKSHOP.open("engine")'); shots(8); { const tags = [...this.contentWindow.document.querySelectorAll("#wTags .w-tag")]; for (let i = 0; i < tags.length; i++){ this.contentWindow.document.querySelectorAll("#wTags .w-tag")[i].click(); shots(3); } is(tags.length > 3, "every tag on the engine stand can be picked"); }
+    /* a name that was never declared stops a real phone, but a simulated one only leaves it lying around */
+    const left = names().filter(k => !names0.has(k) && !/^__/.test(k)); is(!left.length, "no undeclared names: " + left.join(", "));
     result.textContent = "PASS: " + good.length + " checks on the brick garage";
   } catch (e) { result.textContent = "FAIL: " + e.message; }
 });
