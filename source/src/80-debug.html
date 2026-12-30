@@ -22,7 +22,7 @@ function status(){
 }
 function openDebug(){
   prevPaused = !!S.uiPaused;
-  $("uiDebug").classList.add("open");
+  $("uiDebug").classList.add("open"); if (window.FAULTS) $("dbgFaults").textContent = FAULTS.text();
   S.uiPaused = true;
   var cond = $("condSelect"); if (cond) $("dbgCond").value = cond.value;
   status();

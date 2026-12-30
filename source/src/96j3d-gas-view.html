@@ -6,13 +6,14 @@
    headlights, windows and lamps. Another country for every map (LIVE_VIEW.spot).
      GAS_VIEW.draw(c, w, hz, t, o)   the picture is w dots wide; the ground of the lot (96j3) starts at hz + 14 and hides the rest
        o: { seed, open: the parts that show, [x, y, w, h] each, when the station's own picture hides the rest, still (less motion asked for), folk(x, y, K, dir, step, n): draws one walker }
+     GAS_VIEW.reset(soft)   start afresh; soft: on canvases that do without the graphics chip
      GAS_VIEW.shadow(t)   how much a cloud dims the lot just now, 0 to 1
    What stands still is painted once for each light and place, one step a frame so the screen never waits; each frame only copies it.
    ===================================================================== */
 window.GAS_VIEW = (function(){
 "use strict";
 var TAU = Math.PI * 2, P = 2, X0 = -40, made = {}, key = "", B = null;
-var mk = function(w, h){ var c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+var soft = false, mk = function(w, h){ var c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); if (!c.getContext("2d", soft ? { willReadFrequently:true } : undefined)) throw new Error("no canvas " + c.width + "x" + c.height); return c; };
 var H = function(i){ var s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }, cl = function(v, a, b){ return v < a ? a : v > b ? b : v; }, sm = function(a, b, v){ v = cl((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 var hex = function(h){ return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }, mx = function(a, b, k){ return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }, css = function(a, o){ return "rgb" + (o === undefined ? "(" : "a(") + (a[0] | 0) + "," + (a[1] | 0) + "," + (a[2] | 0) + (o === undefined ? ")" : "," + o + ")"); };
 /* smooth noise that repeats after pw dots sideways */
@@ -79,7 +80,7 @@ function house(c, x, y, s, i, L, far, wins){ var hz = hex(L.haze), f = function(
 /* ---------- everything that stands still, for one light, one place and one size ---------- */
 var BR = -62, ST = -4;                /* where the wheels stand, from hz: on the bridge, on the street beside the lot */
 function build(w, hz, k, place, seed){
-  var L = LIGHT[k], h = hz + 16, o = { L:L, k:k, w:w, hz:hz, h:h, place:place, wins:[], trees:[], poles:[], seed:seed }, sky = mk(w * P, h * P), s = sky.getContext("2d"), far = mk(w * P, h * P), c = far.getContext("2d"), near = mk(w * P, h * P), e = near.getContext("2d"), i, x, n = L.n, HZ = hex(L.haze); [s, c, e].forEach(function(q){ q.scale(P, P); });
+  var L = LIGHT[k], h = hz + 16, o = { L:L, k:k, w:w, hz:hz, h:h, place:place, wins:[], trees:[], poles:[], seed:seed }, sky = mk(w * P, h * P), s = sky.getContext("2d"), far = mk(w * P, h * P), c = far.getContext("2d"), near = mk(w * P, h * P), e = near.getContext("2d"), i, x, y, q, n = L.n, HZ = hex(L.haze); [s, c, e].forEach(function(q){ q.scale(P, P); });
   var g = s.createLinearGradient(0, hz - 190, 0, hz - 20); L.sky.forEach(function(q, j){ g.addColorStop(j / 3, q); }); s.fillStyle = g; s.fillRect(0, 0, w, h);
   if (k === "night") for (i = 0; i < 170; i++){ s.fillStyle = "rgba(222,232,255," + (.15 + H(i + 40) * .7) + ")"; var z = .3 + H(i + 90) * .6; s.fillRect(H(i) * w, H(i + 300) * (hz - 60), z, z); }
   /* the sun or the moon stands to the right, where the roof of the station ends */
@@ -178,6 +179,6 @@ function draw(c, w, hz, t, o){
 }
 /* a cloud goes over the sun: once in a while, slowly */
 function shadow(t){ var k = cond(); return k === "day" || k === "sunset" ? sm(.45, .95, .5 + .5 * Math.sin(t * .17 + 4) * Math.sin(t * .071 + 1.3)) : 0; }
-return { draw:draw, shadow:shadow, get at(){ return B; } };
+return { draw:draw, shadow:shadow, reset:function(s){ soft = !!s; key = ""; B = null; made = {}; cars = {}; lamps = {}; }, get at(){ return B; } };
 })();
 </script>

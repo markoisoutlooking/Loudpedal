@@ -33,7 +33,7 @@ frame.addEventListener("load", async function(){
       const c = document.createElement("canvas"); c.width = 520; c.height = 198; const g = c.getContext("2d", { willReadFrequently:true }), spot = LIVE_VIEW.spot, cond = S.cond, shot = t => { GAS_VIEW.draw(g, 520, 181, t, { seed:2 }); return g.getImageData(0, 0, 520, 190).data.slice(); }, off = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 16) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) > 18) n++; return n / (a.length / 16); };
       try { for (const [k, p] of [["day", "country"], ["night", "city"], ["sunset", "coast"], ["rain", "hills"], ["storm", "city"], ["fog", "country"], ["snow", "hills"], ["day", "desert"]]){ S.cond = k; LIVE_VIEW.spot = () => p; for (let i = 0; i < 34; i++) shot(9 + i * .03); const a = shot(20), b = shot(21.5); ok(a.some((v, i) => i % 4 !== 3 && v > 20), k + " in the " + p + " is black"); ok(off(a, b) > (k === "fog" ? .01 : .03), k + " in the " + p + " stands still: " + off(a, b).toFixed(3)); } }
       catch (e){ ok(false, "the background fails: " + e.message); } finally { LIVE_VIEW.spot = spot; S.cond = cond; }
-      GASUI.close(); return bad.join("; ");
+      GASUI.close(); return bad;
     })()`);
     show(bad.length ? "FAIL: " + bad.length + " faults. " + bad.slice(0, 12).join("; ") : "PASS: every sign says Route 9 Gas, three people work there in their own clothes, and the background is painted and moves in every place and light.");
   } catch (error) {
