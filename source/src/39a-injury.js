@@ -200,7 +200,7 @@ var HARM = (() => {
   const skull = q => q.inj.some(i => i.a === "head" && i.lv === 3), threat = q => !!q && (skull(q) || q.inj.some(i => inside(i) && HURT[kindOf(i.a)][i.lv - 1][2] >= .1));
   /* 0 all right, 1 something is wrong, 2 going downhill, 3 out */
   function stage(){ const q = me.raw; if (!threat(q)) return 0; const l = lostOf(spilt(q)), h = skull(q) ? q.min : 0; return l >= 30 || h >= 60 ? 3 : l >= 21 || h >= 40 ? 2 : l >= 11 || h >= 20 ? 1 : 0; }
-  function refuse(r){ me.wait = null; me.raw = { inj:r.inj.map(i => ({ a:i.a, lv:i.lv, x:i.x, at:i.at })), min:(me.raw ? me.raw.min : 0) + 3, lot:r.lot === undefined ? 0 : r.lot, kind:r.kind, what:r.what, v:r.v, dv:r.dv, car:r.car, mode:r.mode || S.mode, seed:r.seed, gear:r.gear, told:0 }; save(); }
+  function refuse(r){ me.wait = null; me.raw = { inj:r.inj.map(i => ({ a:i.a, lv:i.lv, x:i.x, at:i.at })), min:(me.raw ? me.raw.min : 0) + 3, lot:r.lot === undefined ? 0 : r.lot, kind:r.kind, what:r.what, ram:r.ram, v:r.v, dv:r.dv, car:r.car, mode:r.mode || S.mode, seed:r.seed, gear:r.gear, told:0 }; save(); }
   function worse(r){ const q = me.raw, all = r.inj.slice(); q.inj.forEach(i => { const had = all.find(j => j.a === i.a); if (!had) all.push(i); else if (had.lv < i.lv){ had.lv = i.lv; had.x = Math.max(had.x, i.x || 0); } }); r.inj = all.sort((a, b) => b.lv - a.lv || (b.x || 0) - (a.x || 0)); Object.assign(r, chance(r.inj, r.mode, 0, spilt(q))); me.raw = null; }
   /* the same crash, looked at now. how: "out" they passed out and somebody calls, "self" they get to the hospital by themselves */
   function later(how, mins){ const q = me.raw; if (!q) return null; q.min += mins || 0; if (skull(q) && q.min >= 60) q.inj.forEach(i => { if (i.a === "head" && i.lv === 3) i.lv = 4; });
@@ -209,7 +209,7 @@ var HARM = (() => {
   function bleed(dt){ const q = me.raw; if (!q) return 0; if (!threat(q)){ me.raw = null; save(); return 0; } if (off()) return 0; q.min += dt * PER * (soft() ? .5 : 1); dirty += dt * .02; return stage(); }
   /* can they get up and drive off: awake, nothing worse than serious, and what they stand and hold on with still works */
   function able(r){ const bike = r.gear && r.gear.bike, no = re => r.inj.some(i => re.test(i.a) && i.lv >= 3); if (r.died || r.awake === false || r.sev > 3) return false; return !no(/^(back|neck)/) && !(bike ? no(/^(leg|foot|hips|handR|armR)/) : no(/^(leg|foot)L/) && no(/^(leg|foot)R/) || no(/^(arm|hand)L/) && no(/^(arm|hand)R/)); }
-  const slim = r => { const o = {}; for (const k of ["inj", "sev", "iss", "rts", "lost", "help", "awake", "live", "gear", "kind", "v", "dv", "what", "seed", "when", "car", "mode", "died", "care", "lot", "self", "late", "end"]) if (r[k] !== undefined) o[k] = r[k]; return JSON.parse(JSON.stringify(o)); };
+  const slim = r => { const o = {}; for (const k of ["inj", "sev", "iss", "rts", "lost", "help", "awake", "live", "gear", "kind", "v", "dv", "what", "ram", "seed", "when", "car", "mode", "died", "care", "lot", "self", "late", "end"]) if (r[k] !== undefined) o[k] = r[k]; return JSON.parse(JSON.stringify(o)); };
   function pend(r){ me.wait = r ? slim(r) : null; save(); }
 
   /* ---- the bill ----
