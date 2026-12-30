@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The brick garage</title>
+<!-- the shop's four levels, the lift you work yourself and the engine that comes apart on its stand. ?game= another build -->
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const frame = document.createElement("iframe"), result = document.getElementById("result");
+frame.title = "Game under test"; frame.style.cssText = "position:fixed;left:-3000px;top:0;width:870px;height:302px;border:0;opacity:0;pointer-events:none";
+const wait = ms => new Promise(r => setTimeout(r, ms));
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), good = [], is = (ok, what) => { if (!ok) throw new Error(what); good.push(what); };
+  const until = async (code, what) => { for (let i = 0; i < 300; i++){ try{ if (run(code)) return; }catch(e){} await wait(50); } throw new Error("Never came: " + what); };
+  const names = () => Object.getOwnPropertyNames(this.contentWindow), names0 = new Set(names());
+  const shots = n => run(`for (let i = 0; i < ${n || 4}; i++) WORKSHOP.frame(performance.now() / 1000 + i * .05, .05)`);
+  try {
+    await until("window.BRICK && window.WORKSHOP && window.ENGINE_ROOM && ENGINE_ROOM.layers && window.SHOP_ROOM", "the game");
+    /* the page under test is out of sight and has no sizes of its own */
+    run('for (const [k, v] of [["clientWidth", 870], ["clientHeight", 402], ["offsetWidth", 870], ["offsetHeight", 402], ["offsetLeft", 0]]) Object.defineProperty(HTMLElement.prototype, k, { configurable:true, get(){ return this.id === "wTags" ? k === "offsetLeft" ? 12 : k.includes("Width") ? 136 : 330 : this.id === "wAll" && k === "offsetHeight" ? 50 : this.id === "wLv" && k === "offsetHeight" ? 96 : v; } });');
+    /* paying for it */
+    is(run("BRICK.level === 1 && BRICK.own === 1"), "a new game starts in the old garage");
+    is(run("S.money = 10; !BRICK.buy(2) && BRICK.own === 1 && S.money === 10"), "without the money nothing changes");
+    const c = run("BRICK.LV.slice(1).map(q => q.cost)"); is(c[0] === 0 && c[1] > 0 && c[2] > c[1] && c[3] > c[2], "every level costs more than the last");
+    is(run("S.money = 50000; BRICK.cost(3)") === c[1] + c[2], "a level's price has the ones before it in it");
+    is(run("BRICK.buy(3) && S.money") === 50000 - c[1] - c[2], "it takes exactly that");
+    is(run("BRICK.level === 3 && BRICK.own === 3 && !BRICK.use(4) && BRICK.use(1) && BRICK.level === 1 && BRICK.own === 3"), "a level you paid for stays yours, and you can go back to an older look");
+    const kept = JSON.parse(run('localStorage.getItem("carsim.garage.v1")')); is(kept.own === 3 && kept.look === 1, "it is saved");
+    /* every level has all its pictures */
+    for (let n = 1; n < 5; n++){ run(`BRICK.bring(${n})`); await until(`BRICK.has(${n})`, "level " + n); is(run(`(P => !!P.cut.lift && !!P.cut.stand && !!P.post && P.near.length === 8 && P.far.length === 8)(BRICK_PICS[${n}])`), "level " + n + " has its room, its lift and the arms at 8 heights"); }
+    /* what goes on which lift */
+    is(run("[7, 35, 36].every(i => BRICK.heavy(i))"), "trucks and buses go on columns"); is(run("[0, 30].every(i => !BRICK.heavy(i)) && BODIES.every((b, i) => !BIKES.of(b.style) || !BRICK.heavy(i))"), "cars and bikes don't");
+    is(run("BRICK.raise(BRICK.LOW) === 0 && BRICK.raise(1.9) > 1.5"), "the wheels stay down until the pads reach the sills");
+    /* every view, with a car, a truck, an electric car and a bike, by day and by night */
+    for (const i of [0, 7, 30, 64]) for (const sky of ["day", "night"]){
+      run(`S.cond = "${sky}"; S.ownedBodies[${i}] = true; equipBody(${i}, true); WORKSHOP.open()`); await until('document.getElementById("uiWorkshop").classList.contains("open") && BRICK.has()', "the shop"); shots(); is(run("WORKSHOP.view") === "room", "body " + i + " in the room, " + sky);
+      run('WORKSHOP.open("repair")'); run("WORKSHOP.lift = 1.5"); shots(8); if (i === 0){ run("WORKSHOP.lift = .35"); shots(12); is(Math.abs(run("WORKSHOP.lift") - .35) < .06, "the lift stays where you leave it"); }
+      run('WORKSHOP.open("engine")'); shots(); run("WORKSHOP.doUp(2)"); shots(); is(run("WORKSHOP.view") === "up", "body " + i + " on the upgrade page, " + sky); run("WORKSHOP.close()");
+    }
+    /* the engine comes apart by finger, and nothing about the car changes */
+    run('S.ownedBodies[0] = true; equipBody(0, true); WORKSHOP.open("engine")'); const was = run("JSON.stringify(CARS.now())"), id = run("eng().id");
+    let off = 0; for (let k = 0; k < 200 && off < 3; k++){ shots(2); const b = run("SHOP_ART.box"); if (b && b.w > 0){ const x = b.x + b.w / 2, y = b.y + b.h / 2; if (run(`SHOP_ART.grab(${x}, ${y})`)){ run(`SHOP_ART.pull(${x + 40}, ${y + 60})`); shots(1); run("SHOP_ART.drop()"); shots(24); off = run("SHOP_ART.apart"); } } await wait(40); }
+    is(off === 3, "three parts come off"); const b2 = run("SHOP_ART.box"); is(run(`SHOP_ART.grab(${b2.x + b2.w / 2}, ${b2.y + b2.h / 2}); SHOP_ART.drop()`) === "tap", "a tap takes nothing off");
+    run("SHOP_ART.pick(0)"); shots(24); is(run("SHOP_ART.apart") === 2, "a tap on the bench puts the last one back"); is(run("JSON.stringify(CARS.now())") === was && run("eng().id") === id, "the engine in the car is the same as before");
+    /* the dyno: a car, a truck like 4x4 and a bike on the rollers, in every garage, and the reading inside the glass */
+    { let end = 0; for (const l of [1, 2, 3, 4]){ run(`BRICK.own = 4; BRICK.use(${l}); WORKSHOP.open()`); for (const i of [3, 13, 65]){ run(`SHOP_ART.next(${i})`); shots(3); end = Math.max(end, run("SHOP_ART.tube")); } }
+      is(end > .1 && end < .94, "the dyno's number stays inside its screen"); }
+    /* every tag of the engine stand can be picked, also the ones with no part of their own to light up */
+    run('BRICK.use(1); equipBody(0, true); S.engBlown = false; WORKSHOP.open("engine")'); shots(8); { const tags = [...this.contentWindow.document.querySelectorAll("#wTags .w-tag")]; for (let i = 0; i < tags.length; i++){ this.contentWindow.document.querySelectorAll("#wTags .w-tag")[i].click(); shots(3); } is(tags.length > 3, "every tag on the engine stand can be picked"); }
+    /* a name that was never declared stops a real phone, but a simulated one only leaves it lying around */
+    const left = names().filter(k => !names0.has(k) && !/^__/.test(k)); is(!left.length, "no undeclared names: " + left.join(", "));
+    result.textContent = "PASS: " + good.length + " checks on the brick garage";
+  } catch (e) { result.textContent = "FAIL: " + e.message; }
+});
+fetch(gameSrc, { cache:"no-store" }).then(r => { if (!r.ok) throw new Error("Could not load the game"); return r.text(); }).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href, head = 'var q={};Object.defineProperty(window,"localStorage",{value:{getItem:k=>k in q?q[k]:null,setItem:(k,v)=>{q[k]=String(v)},removeItem:k=>{delete q[k]}}});window.requestAnimationFrame=()=>0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>'); document.body.appendChild(frame);
+}).catch(e => { result.textContent = "FAIL: " + e.message; });
+</script>

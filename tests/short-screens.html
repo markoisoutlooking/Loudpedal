@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Every place you pull into has a picture on a phone's short screen</title>
+<pre id="result">Running…</pre>
+<script>
+/* the Claude app leaves the game about 818x274 to 944x316 on a phone. A place that is empty there fails here */
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const SIZES = [[818, 274, 2.6], [876, 294, 2.8], [944, 316, 3]];
+const frame = document.createElement("iframe"); frame.style.cssText = "width:818px;height:274px;border:0"; frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), nap = ms => new Promise(done => setTimeout(done, ms));
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){ await nap(50); try { ready = run("typeof S !== 'undefined' && !!window.GASUI && !!window.CAR_CHECK && !!window.WORKSHOP && !!window.REAL && !!REAL.R"); } catch (error) {} }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); };
+    run(`(() => {
+      /* a name that nobody declared stops the script on every phone. Some test tools let it through, so here it stops there too */
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(n => { if (!(n in window)) Object.defineProperty(window, n, { configurable:true, get(){ throw new ReferenceError(n + " is not defined"); }, set(){ throw new ReferenceError(n + " is not defined"); } }); });
+      say = () => {}; S.money = 200000; BODIES.forEach((b, i) => { S.ownedBodies[i] = true; }); window.__at = ""; window.__bad = [];
+      const no = t => { t = __at + ": " + t; if (!__bad.includes(t)) __bad.push(t); }; addEventListener("error", e => no(e.message));
+      const P = window.CanvasRenderingContext2D ? CanvasRenderingContext2D.prototype : Object.getPrototypeOf(document.createElement("canvas").getContext("2d")), el = P.ellipse, ar = P.arc;      /* a phone stops the whole picture at a radius below zero */
+      if (el) P.ellipse = function(x, y, a, b){ if (a < 0 || b < 0){ no("a radius below zero"); return; } return el.apply(this, arguments); };
+      if (ar) P.arc = function(x, y, a){ if (a < 0){ no("a radius below zero"); return; } return ar.apply(this, arguments); };
+      const eye = document.createElement("canvas"); eye.width = 32; eye.height = 18; const E = eye.getContext("2d", { willReadFrequently:true });
+      window.__colors = id => { let best = 0; document.getElementById(id).querySelectorAll("canvas").forEach(q => { if (q.width * q.height < 60000) return; E.clearRect(0, 0, 32, 18); E.drawImage(q, 0, 0, 32, 18); const d = E.getImageData(0, 0, 32, 18).data, a = new Set(); for (let i = 0; i < d.length; i += 4) a.add((d[i] >> 4) + "," + (d[i + 1] >> 4) + "," + (d[i + 2] >> 4) + "," + (d[i + 3] >> 6)); best = Math.max(best, a.size); }); return best; };
+      /* where nothing lays the page out (no real browser), the sizes are given by hand */
+      window.__size = (W, H, r) => { if (document.documentElement.clientWidth === W && innerWidth === W && document.body.getBoundingClientRect().width === W) return;
+        const at = { gsCanvas:[Math.round(W * .58), H], gPanel:[Math.round(W * .42), H - 50, Math.round(W * .58), 50], gRail:[86, H - 50, 0, 50], gHead:[W, 48], wTags:[136, H - 60, 10, 50], wAll:[200, 46] };
+        [["innerWidth", W], ["innerHeight", H], ["devicePixelRatio", r]].forEach(([k, v]) => Object.defineProperty(window, k, { configurable:true, get(){ return v; } }));
+        [["clientWidth", 0, W], ["clientHeight", 1, H], ["offsetWidth", 0, W], ["offsetHeight", 1, H], ["offsetLeft", 2, 0], ["offsetTop", 3, 0]].forEach(([k, n, v]) => Object.defineProperty(HTMLElement.prototype, k, { configurable:true, get(){ const a = at[this.id]; return a ? a[n] || 0 : v; } })); };
+    })()`);
+    const PLACES = [["the gas station", "GASUI.open()", "uiGas"], ["the garage", "(window.MY_GARAGE || window.MYGARAGE).open()", "uiMyGarage"], ["the workshop", "WORKSHOP.open()", "uiWorkshop"], ["the parts store", "PARTS_STORE.open()", "uiStore"], ["the dealer", "DEALER.open()", "uiDealer"], ["the check-up", "CAR_CHECK.open('hood', '', true)", "uiCheck"], ["the crews", "CREWS.open()", "uiCrews"], ["the auction", "AUCTION.open()", "uiAuction"], ["the engine yard", "USED_ENGINES.open()", "uiYard"], ["your own shop", "MY_SHOP.open()", "uiBiz"]];
+    const RIDES = ["superbike", "pickup2", "sedan"];
+    for (let k = 0; k < SIZES.length; k++){
+      const [W, H, r] = SIZES[k]; frame.style.width = W + "px"; frame.style.height = H + "px"; await nap(60); run(`__size(${W}, ${H}, ${r}); equipBody(BODIES.findIndex(b => b.style === "${RIDES[k]}"), true); REAL.sit(); dispatchEvent(new Event("resize"))`);
+      for (const [name, open, id] of PLACES){
+        const at = `${name} at ${W}x${H} with the ${RIDES[k]}`; run(`__at = ${JSON.stringify(at)}; S.pull = null; S.speed = 0; ${open}`); window.__at = at; let n = 0;
+        for (let i = 0; i < 80 && n <= 24; i++){ await nap(50); n = run(`document.getElementById("${id}").classList.contains("open") ? __colors("${id}") : 0`); }
+        ok(n > 24, at + ": the picture is empty (" + n + " colors)"); run(`__ui.close("${id}")`); await nap(60);
+      }
+    }
+    run("__bad").forEach(t => ok(false, t));
+    show(bad.length ? "FAIL: " + bad.length + " faults. " + bad.slice(0, 12).join("; ") : "PASS: all ten places have a picture on the three short screens, with a bike, a truck and a car, and nothing stops drawing.");
+  } catch (error) {
+    show("FAIL: " + error.stack);
+  }
+});
+fetch(gameSrc, { cache:"no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 40);window.cancelAnimationFrame = clearTimeout;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>

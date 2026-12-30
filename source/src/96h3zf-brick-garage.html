@@ -1,0 +1,104 @@
+<script>
+/* =====================================================================
+   THE BRICK GARAGE. The shop is one long room that you can do up: four
+   levels, from the old garage as you found it to a showpiece. Every level
+   is a ray traced picture of 1920 x 640 dots, 104 dots a metre on the line
+   where the cars stand (y = 455), in two halves: daylight only and its own
+   lamps only. They are added up here for the hour, the weather and the
+   light switch, so the lamps warm the room at night and hardly show at noon.
+     BRICK.level, own    the look you use now, and the best one you paid for
+     buy(n), use(n)      pay for a level, or go back to one you have
+     bring(n)            load a level's pictures (pack "shop:n"), a promise
+     room(name, n)       the picture with its light on: "room", or the
+                         sharper bits "lift" and "stand"
+     behind, live, lift  what SHOP_ROOM (96h4) and the workshop (96i) draw
+   Pictures: BRICK_PICS[n] (96h3zb), BRICK_MORE (96h3zc). Saved in
+   carsim.garage.v1. Models and scripts: project folder, not in the repo.
+   ===================================================================== */
+window.BRICK = (function(){
+"use strict";
+var KEY = "carsim.garage.v1", IW = 1920, FLOOR = 455, PM = 104, MID = 1115, own = 1, look = 1, lamps = true, LV = [null,
+  { name:"Old brick garage", cost:0, say:"Tin lamps, worn wood and a stove. It works." },
+  { name:"Cleaned up", cost:4500, say:"Fresh green paint, a sealed floor and new lamps." },
+  { name:"Full workshop", cost:18000, say:"White tiles, red cabinets, air and oil on reels." },
+  { name:"Showpiece", cost:60000, say:"Checkered floor, neon, trophies and a sofa." } ];
+/* erased together with the game's own save */
+try{ if (!localStorage.getItem("carsim.save.v1")) localStorage.removeItem(KEY); var d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d){ own = Math.max(1, Math.min(4, d.own | 0 || 1)); look = Math.max(1, Math.min(own, d.look | 0 || 1)); lamps = d.lamps !== false; } }catch(e){}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify({ own:own, look:look, lamps:lamps })); }catch(e){} }
+function cost(n){ var a = 0; for (var i = own + 1; i <= n; i++) a += LV[i].cost; return a; }
+function buy(n){ if (n <= own || !LV[n] || !spendMoney(cost(n), "the garage")) return false; own = look = n; save(); return true; }
+function use(n){ if (n < 1 || n > own) return false; look = n; save(); return true; }
+
+/* ---------- pictures ---------- */
+var IM = new Map(), made = {};
+function im(u){ var i = u && IM.get(u); if (!u) return null; if (!i){ i = new Image(); i.src = u; IM.set(u, i); } return i.complete && i.naturalWidth ? i : null; }
+function all(n){ var P = window.BRICK_PICS && BRICK_PICS[n]; return P ? [P.sun, P.lamp].concat([P.post].concat(P.near || [], P.far || []).filter(Boolean).map(function(q){ return q[4]; })) : null; }
+function has(n){ var l = all(n || look); return !!l && l.slice(0, 2).every(im); }
+function bring(n){ n = n || look; return (window.LPK && LPK.need ? LPK.need("shop:" + n) : Promise.resolve()).then(function(){ return Promise.all((all(n) || []).map(function(u){ im(u); var i = IM.get(u); return i.decode ? i.decode().catch(function(){}) : null; })); }); }
+function more(k){ return window.BRICK_MORE ? im(BRICK_MORE[k]) : null; }
+function forget(){ IM.clear(); Object.keys(made).forEach(function(k){ made[k].cv.width = made[k].cv.height = 1; }); made = {}; tints = {}; }
+if (window.LPK && LPK.onLeave) LPK.onLeave(["uiWorkshop", "uiBiz"], forget);
+
+/* ---------- light: what is left of the day in here, and how much the lamps add ---------- */
+var SKY = { day:["#ffffff", .62], desert:["#fff1da", .60], sunset:["#e39c78", .86], rain:["#929fb1", .88], storm:["#566279", .96], snow:["#d2ddec", .74], fog:["#adb7bf", .84], night:["#28304c", 1] };
+/* a car, a person and a tool in the room: the same light on them */
+var WARM = [null, [222, 200, 168], [236, 220, 194], [240, 243, 250], [240, 236, 240]], DAY = { day:[255, 255, 255], desert:[255, 248, 238], sunset:[226, 178, 158], rain:[176, 186, 200], storm:[126, 138, 162], snow:[228, 235, 246], fog:[196, 203, 210], night:[84, 94, 134] };
+function thing(k){ var a = DAY[k] || DAY.day, b = WARM[look], s = lamps ? (SKY[k] || SKY.day)[1] : 0, on = lamps ? s * s * .92 : 0; return "#" + a.map(function(v, i){ return ("0" + Math.round(Math.max(v, v + (b[i] - v) * on)).toString(16)).slice(-2); }).join(""); }
+/* one picture with the light of the hour on it; the last four are kept */
+var turn = 0;
+/* its pictures are on the screen: a phone short of memory must not put them away, and if it did while the game was hidden they come back */
+function keep(n){ var p = window.LPK && LPK.packs && LPK.packs["brick-" + n]; if (!p) return; if (p.st === 0) LPK.need("shop:" + n); p.used = performance.now(); }
+function room(name, n, k){
+  n = n || look; keep(n); var P = window.BRICK_PICS && BRICK_PICS[n], cut = name !== "room" && P ? P.cut[name] : null; if (!P || name !== "room" && !cut) return null; var a = im(cut ? cut[4] : P.sun), b = im(cut ? cut[5] : P.lamp); if (!a || !b) return null;
+  var id = name + n, key = [k, lamps ? 1 : 0].join(), v = made[id]; if (v && v.key === key){ v.at = ++turn; return v; }
+  if (!v){ var ids = Object.keys(made); if (ids.length > 3){ ids.sort(function(p, q){ return made[p].at - made[q].at; }); v = made[ids[0]]; delete made[ids[0]]; } else v = { cv:document.createElement("canvas") }; made[id] = v; }
+  var S = SKY[k] || SKY.day, w = a.naturalWidth, h = a.naturalHeight, c = v.cv.getContext("2d"); v.key = key; v.at = ++turn; v.box = cut ? cut.slice(0, 4) : [0, 0, IW, 640]; if (v.cv.width !== w || v.cv.height !== h){ v.cv.width = w; v.cv.height = h; }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "copy"; c.drawImage(a, 0, 0); if (S[0] !== "#ffffff"){ c.globalCompositeOperation = "multiply"; c.fillStyle = S[0]; c.fillRect(0, 0, w, h); }
+  if (lamps){ c.globalCompositeOperation = "screen"; c.globalAlpha = S[1]; c.drawImage(b, 0, 0, w, h); c.globalAlpha = 1; } c.globalCompositeOperation = "destination-in"; c.drawImage(a, 0, 0); c.globalCompositeOperation = "source-over"; return v;
+}
+
+/* ---------- the room on the screen. V: SHOP_ROOM.fit. The view outside is there already ---------- */
+/* window and door in the picture; the street picture lies on the same dots */
+var HOLES = [[118, 164, 126, 150], [1402, 158, 400, 262]], OUT = [100, 100, 1740, 340];
+function behind(c, V, w, h, k, n){
+  var r = room("room", n, k), s = V.s; if (!r) return false; var W = r.cv.width / IW, X = V.x(0), Y = V.y(0), end = V.y(640), d = c.getTransform().a * s; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  /* only what is in sight */
+  var u0 = Math.max(0, Math.floor(-X / s)), u1 = Math.min(IW, Math.ceil((w - X) / s)); c.drawImage(r.cv, u0 * W, 0, (u1 - u0) * W, r.cv.height, X + u0 * s, Y, (u1 - u0) * s, 640 * s);
+  if (d > 1.12) ["lift", "stand"].forEach(function(q){ var P = BRICK_PICS[n || look].cut[q]; if (!P || V.x(P[0]) > w || V.x(P[0] + P[2]) < 0) return; var z = room(q, n, k); if (z) c.drawImage(z.cv, V.x(P[0]), V.y(P[1]), P[2] * s, P[3] * s); });
+  /* more roof above it and more floor below it, when the screen is tall */
+  if (Y > 0){ var tall = 34 * s, y = Y, e = 0; for (; y > -tall && e < 40; e++, y -= tall){ c.save(); if (e % 2){ c.drawImage(r.cv, u0 * W, 0, (u1 - u0) * W, 34 * W, X + u0 * s, y - tall, (u1 - u0) * s, tall + .7); } else { c.translate(0, y); c.scale(1, -1); c.drawImage(r.cv, u0 * W, 0, (u1 - u0) * W, 34 * W, X + u0 * s, -.7, (u1 - u0) * s, tall + .7); } c.restore(); } var g = c.createLinearGradient(0, Math.max(0, Y - 260 * s), 0, Y); g.addColorStop(0, "rgba(6,7,9,.96)"); g.addColorStop(1, "rgba(6,7,9,.06)"); c.fillStyle = g; c.fillRect(0, 0, w, Y + 1); }
+  if (end < h){ var m = Math.min(300, (h - end) / s + 4); c.save(); c.translate(0, end * 2 - 1); c.scale(1, -1); c.drawImage(r.cv, u0 * W, (640 - m) * W, (u1 - u0) * W, m * W, X + u0 * s, end - m * s, (u1 - u0) * s, m * s); c.restore(); } return true;
+}
+/* what lives in it: the stove, the neon, the clock and dust in the light. a: how strong */
+var CLOCK = [null, [1018, 182], [1018, 182], [1034, 182], [1190, 255]];
+function glow(c, x, y, r, col, a){ var g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, "rgba(" + col + "," + a + ")"); g.addColorStop(1, "rgba(" + col + ",0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+function live(c, V, w, h, gy, k, t, a, n){
+  n = n || look; var s = V.s, X, Y, i, dark = 1 - (lamps ? .35 : 0) - (/night|storm/.test(k) ? 0 : .25);
+  c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = a;
+  if (n < 3){ X = V.x(972); Y = V.y(386); var f = .5 + .22 * Math.sin(t * 9) * Math.sin(t * 5.3) + .16 * Math.sin(t * 17 + 1); if (X > -90 && X < w + 90){ glow(c, X, Y, 30 * s, "255,120,40", .55 * f); glow(c, X, V.y(436), 78 * s, "255,110,40", .20 * f * dark + .04); } }
+  if (n === 4 && lamps){ X = V.x(944); if (X > -200 && X < w + 200){ var on = t % 11 < .5 && pxHash(Math.floor(t * 18)) > .5 ? 0 : 1; glow(c, X, V.y(182), 150 * s, "255,70,40", on * (.045 + .015 * Math.sin(t * 31))); } }
+  /* dust, only where it is seen: in the light */
+  for (i = 0; i < 26; i++){ var p = (pxHash(i) + t * (.004 + pxHash(i + 40) * .010)) % 1, v = (pxHash(i + 9) + t * .012 * (1 + pxHash(i + 3))) % 1; c.fillStyle = "rgba(255,240,206," + (.26 * Math.sin(v * Math.PI)).toFixed(2) + ")"; c.fillRect(p * w + Math.sin(t * .5 + i) * 6, gy * (.1 + v * .9), 1, 1); }
+  c.restore();
+  /* the clock tells the real time */
+  var q = CLOCK[n]; X = V.x(q[0]); Y = V.y(q[1]); if (X > -20 && X < w + 20 && s > .3){ var D = new Date(), m = D.getMinutes() + D.getSeconds() / 60, H = (D.getHours() % 12 + m / 60) / 12 * Math.PI * 2; c.save(); c.lineCap = "round"; c.strokeStyle = "#1a1512"; [[H, 7, 1.7], [m / 60 * Math.PI * 2, 11, 1.1]].forEach(function(e){ c.lineWidth = Math.max(.6, e[2] * s); c.beginPath(); c.moveTo(X, Y); c.lineTo(X + Math.sin(e[0]) * e[1] * s, Y - Math.cos(e[0]) * e[1] * s); c.stroke(); }); c.restore(); }
+}
+
+/* ---------- the two-post lift. hm: how high its pads are, in metres. "far" goes behind the car, "near" and "post" in front ---------- */
+var LOW = .16, HIGH = 1.95, tints = {}, tintKey = "";
+function lit(u, k){ var i = im(u), col = thing(k), key = col; if (!i || col === "#ffffff") return i; if (tintKey !== key){ tintKey = key; tints = {}; } var id = u.length + u.slice(-60), v = tints[id]; if (v) return v; v = tints[id] = document.createElement("canvas"); v.width = i.naturalWidth; v.height = i.naturalHeight; var c = v.getContext("2d"); c.drawImage(i, 0, 0); c.globalCompositeOperation = "multiply"; c.fillStyle = col; c.fillRect(0, 0, v.width, v.height); c.globalCompositeOperation = "destination-in"; c.drawImage(i, 0, 0); return v; }
+function lift(c, V, hm, which, k, n){
+  var P = window.BRICK_PICS && BRICK_PICS[n || look]; if (!P || !P.post) return; hm = Math.max(LOW, Math.min(HIGH, hm)); var f = (hm - LOW) / (HIGH - LOW) * 7, i = Math.round(f), q = which === "post" ? P.post : P[which][i], dy = which === "post" ? 0 : (i - f) * (HIGH - LOW) / 7 * PM * (which === "near" ? 1.05 : .93), p = lit(q[4], k); if (p) c.drawImage(p, V.x(q[0]), V.y(q[1] + dy), q[2] * V.s, q[3] * V.s);
+}
+/* a soft shadow on the floor, and how much a level's floor mirrors */
+function shade(c, x, y, rx, ry, a){ c.save(); c.translate(x, y); c.scale(1, ry / rx); var g = c.createRadialGradient(0, 0, rx * .1, 0, 0, rx); g.addColorStop(0, "rgba(4,5,8," + a + ")"); g.addColorStop(.72, "rgba(4,5,8," + a * .72 + ")"); g.addColorStop(1, "rgba(4,5,8,0)"); c.fillStyle = g; c.fillRect(-rx, -rx, rx * 2, rx * 2); c.restore(); }
+function shiny(n){ return [0, .035, .09, .17, .15][n || look]; }
+/* the car's wheels leave the floor when the pads reach its sills */
+function raise(hm){ return Math.max(0, hm - .20); }
+/* what weighs more than two posts can hold goes up on a column at every wheel */
+function heavy(i){ var b = BODIES[i === undefined ? S.bodyIdx : i]; return !BIKES.of(b.style) && (b.len > 6.1 || /truck|bus|van|armou?r|monster|semi/i.test(b.style) && b.len > 5.6 || /monster/i.test(b.style + b.name)); }
+function column(c, x, gy, m, up, k, back){ var a = more("col"), b = more("colc"); if (!a || !b) return; a = lit(BRICK_MORE.col, k); b = lit(BRICK_MORE.colc, k); var z = m / 215.7 * (back ? .92 : 1), w = 210 * z, h = 550 * z, y = gy - (1.2 + 1.275) * 215.7 * z - (back ? .10 * m : 0); c.drawImage(a, x - w / 2, y, w, h); c.drawImage(b, x - w / 2, y - up * (back ? .92 : 1), w, h); }
+
+return { get level(){ return look; }, get own(){ return own; }, get lamps(){ return lamps; }, set lamps(v){ lamps = !!v; save(); }, LV:LV, cost:cost, buy:buy, use:use, has:has, bring:bring, more:more, room:room, thing:thing, behind:behind, live:live, HOLES:HOLES, OUT:OUT, lift:lift, raise:raise, shade:shade, shiny:shiny, heavy:heavy, column:column, lit:lit, im:im, forget:forget, PM:PM, MID:MID, FLOOR:FLOOR, LOW:LOW, HIGH:HIGH, set own(v){ own = Math.max(1, Math.min(4, v)); look = Math.min(look, own); save(); } };
+})();
+</script>

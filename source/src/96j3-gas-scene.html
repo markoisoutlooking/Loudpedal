@@ -30,7 +30,7 @@ window.GAS_SCENE = function(X){
 "use strict";
 var W = X.W, T, tm = 0, dt = 0, h = 0, gy = 0, hz = 0, g = null, Z = 2, SND = GAS_AUDIO, still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 var H1 = function(i){ return pxHash(i * 1.37 + 2.9); }, ease = function(v, a, r){ return v + (a - v) * (1 - Math.exp(-dt * r)); }, sm = function(a, b, v){ v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, ev = X.ev;
-var mk = function(w, q){ var c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(q)); return c; };
+var SOFT = "carsim.soft.v1", soft = false, mk = function(w, q){ var c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(q)); if (!c.getContext("2d", soft ? { willReadFrequently:true } : undefined)) throw new Error("no canvas " + c.width + "x" + c.height); return c; };
 var R = function(x, y, w, q, f){ g.fillStyle = f; g.fillRect(x, y, w, q); }, pic = {};
 function img(n){ var i = pic[n], P = window.GAS_PICS; if (!i && P && P[n]){ i = pic[n] = new Image(); i.src = P[n]; } return i && i.complete && i.naturalWidth ? i : null; }
 function add(f){ g.save(); g.globalCompositeOperation = "lighter"; f(); g.restore(); }
@@ -119,6 +119,28 @@ function aim(x, y, k){ cam.tx = x; cam.ty = y; cam.tk = still ? 1 : k; }
 function look(first, left, right, bottom){ var r = first ? 999 : 2.3; cam.k = ease(cam.k, cam.tk, r); cam.x = ease(cam.x, cam.tx, r); cam.y = ease(cam.y, cam.ty, r); var a = W / 2 / cam.k, b = h / 2 / cam.k; cam.x = clamp(cam.x, left + a, Math.max(left + a, right - a)); cam.y = Math.min(cam.y, Math.max(h - b, bottom - b)); cam.y = Math.max(cam.y, b); g.setTransform(Z * cam.k, 0, 0, Z * cam.k, Z * (W / 2 - cam.x * cam.k), Z * (h / 2 - cam.y * cam.k)); }
 
 function paper(){ if (receipt > 0 || ev() || !(T.sum > 0)) return; receipt = .001; SND.play("g_print", { gain:.35, pan:-.4, delay:.4 }); }
+/* ---------- when something fails ----------
+   The picture is made of parts, and each one stands by itself: when one of them fails, the others are still drawn. The one that
+   failed is tried again a little later, and why it failed stands small at the foot of the picture and in the debug menu (06) */
+var bad = {}, why = "", scenery = 0;      /* scenery: 0 the road and town of GAS_VIEW, 1 the older view of 61q, 2 only a sky */
+function view(){ g.setTransform(Z * cam.k, 0, 0, Z * cam.k, Z * (W / 2 - cam.x * cam.k), Z * (h / 2 - cam.y * cam.k)); }
+function part(n, f){
+  var b = bad[n]; if (b && tm < b.at) return false; var keep = g;
+  try{ f(); if (b && tm - b.at > 6){ delete bad[n]; if (!Object.keys(bad).length) why = ""; } return true; }
+  catch(e){ g = keep; for (var i = 0; i < 24; i++) g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; view(); b = b || (bad[n] = { n:0 }); b.n++; b.at = tm + Math.min(8, .25 * Math.pow(2, b.n)); why = window.FAULTS ? FAULTS.note("gas station", n, e) : n + ": " + e; return false; }
+}
+/* nothing but a sky with the light of the hour, painted straight on the screen */
+function sky(k){ var q = { day:["#5e9bd3", "#dfe8ea"], dusk:["#8a5f86", "#ffd08a"], night:["#0c1530", "#2b3a5c"], grey:["#727e89", "#a6b0b6"] }[k], e = g.createLinearGradient(0, hz - 180, 0, hz); e.addColorStop(0, q[0]); e.addColorStop(1, q[1]); g.fillStyle = e; g.fillRect(-60, -60, 560, hz + 62); }
+/* Some phones lose what is drawn without a word: no error, only an empty picture. So it is looked at a few times after you pull in.
+   Empty twice: from then on it is drawn on a canvas of its own that does without the graphics chip, and so are the next visits, for two weeks */
+var eye = null, looks = 0, empty = 0, lookAt = 0, second = null; try{ if (Date.now() - (+localStorage.getItem(SOFT) || 0) < 12096e5){ soft = true; if (window.GAS_VIEW) GAS_VIEW.reset(true); } }catch(e){}
+function isEmpty(cv){ if (!eye){ eye = document.createElement("canvas"); eye.width = 24; eye.height = 14; } var c = eye.getContext("2d", { willReadFrequently:true }), all = {}, i, d; c.clearRect(0, 0, 24, 14); c.drawImage(cv, 0, 0, 24, 14); d = c.getImageData(0, 0, 24, 14).data; for (i = 0; i < d.length; i += 4) all[(d[i] >> 4) + "," + (d[i + 1] >> 4) + "," + (d[i + 2] >> 4) + "," + (d[i + 3] >> 6)] = 1; return Object.keys(all).length < 7; }
+function check(cv){
+  if (looks > 5 || tm < lookAt || fade || !img(kind())) return; lookAt = tm + 1.2; looks++; try{ if (!isEmpty(cv)){ empty = 0; return; } }catch(e){ if (window.FAULTS) FAULTS.note("gas station", "look", e); return; }
+  if (++empty < 2){ lookAt = tm + .12; return; } empty = 0; looks = Math.min(looks, 3); why = window.FAULTS ? FAULTS.note("gas station", soft ? "still empty" : "empty", "nothing of the picture arrived") : "empty"; if (soft) scenery = 2; soft = true; try{ localStorage.setItem(SOFT, Date.now()); }catch(e){} lv = big = null; bigKey = ""; carC = carR = null; carKey = fitKey = ""; prof = null; brands = {}; snap = null; hoseM = null; if (window.GAS_VIEW) GAS_VIEW.reset(true);
+}
+function stand(cv){ if (!second){ second = document.createElement("canvas"); second.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none"; second.getContext("2d", { willReadFrequently:true }); if (cv.parentNode) cv.parentNode.insertBefore(second, cv.nextSibling); } if (second.width !== cv.width || second.height !== cv.height){ second.width = cv.width; second.height = cv.height; } return second; }
+function tellWhy(){ if (!why) return; g.font = "600 6px 'Barlow Game',sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "rgba(8,10,14,.62)"; var t = why.slice(0, 150), w = Math.min(W, g.measureText(t).width + 8); g.fillRect(0, h - 10, w, 10); g.fillStyle = "rgba(236,240,245,.92)"; g.fillText(t, 4, h - 4.6, W - 8); }
 /* ---------- the lot ---------- */
 var lv = null, lvAt = -1, receipt = 0, hoseM = null, lensIn = 0, wipe = null, clickAt = -9, bellAt = -9, bells = 0, wasIn = false, wasT = null;
 function lot(){
@@ -129,30 +151,34 @@ function lot(){
   if (A0) aim(A0[0], A0[1], A0[2]); else if (T.in) aim(220 + T.x * 34, h / 2, 1.0); else if (T.go) aim(236, h / 2, 1.0); else if (T.pour > 0) aim(cx + L * .24, gy - 64, 1.5); else if (m.latch && m.job) aim((fx + cl + glass[1]) / 2, gy - 70, 1.22); else if (T.nozzle > .8 && (T.want || m.has)) aim(fx - 12, fy - 2, 1.72); else if (m.has) aim((m.px + fx) / 2 + 20, gy - 70, 1.22); else aim(220, h / 2, 1.0);
   look(T !== wasT, -40, 480, hz + 190); wasT = T;
   /* sky, town and traffic: a picture of its own, so a moving camera never has to paint it again */
-  var GV = window.GAS_VIEW, lw = 520, lh = hz + (GV ? 16 : 2); R(-40, hz + 1, 520, h - hz, n > .5 ? "#15182a" : "#8f8e87"); if (!lv || lv.height !== Math.round(lh * 2)){ lv = mk(lw * 2, Math.round(lh * 2)); lvAt = -1; }
+  var GV = window.GAS_VIEW, lw = 520, lh = hz + (GV ? 16 : 2); R(-40, hz + 1, 520, h - hz, n > .5 ? "#15182a" : "#8f8e87"); 
   /* what of it shows once the station stands in front: the strip under the roof, the way out on the left, the sky on the right */
   var open = GV && img(k) && hz > 70 ? [[0, Math.max(0, hz - 123), 520, Math.min(hz, 123) - 61], [0, hz - 61, 252, 77], [392, 0, 128, Math.max(0, hz - 123)]] : null;
-  if (tm - lvAt > .030){ lvAt = tm; var lc = lv.getContext("2d"), sd = Math.floor(pxHash(S.fuelStationAt || 1) * 9); lc.setTransform(2, 0, 0, 2, 0, 0); if (!GV) lc.clearRect(0, 0, lw, lh); if (!GV || !GV.draw(lc, lw, hz, tm, { seed:sd, still:still, folk:stroller, open:open })) LIVE_VIEW.draw(lc, 0, 0, lw, lh, tm, { road:.955, len:78, seed:sd }); }
-  g.imageSmoothingEnabled = true; x = -40 + (cam.x - 220) * .25; if (!open) g.drawImage(lv, x, 0, lw, lh); else open.forEach(function(o, i){ var up = i === 1 ? 1 : 0, dn = i === 2 ? 1 : 0; if (o[3] > 0) g.drawImage(lv, o[0] * 2, (o[1] - up) * 2, o[2] * 2, (o[3] + up + dn) * 2, x + o[0], o[1] - up, o[2], o[3] + up + dn); });          /* one dot over each other, so no line shows between them */
-  var im = img(k); if (im){ var big = ground(im, k, n); g.imageSmoothingEnabled = cam.k > 1.002; g.drawImage(big, -40, hz - 300, 520, 490); if (h > hz + 188) g.drawImage(im, 0, im.naturalHeight - 6, im.naturalWidth, 4, -40, hz + 187, 520, h - hz - 186); }
+  if (scenery === 0 && bad.view && bad.view.n > 1) scenery = 1; if (scenery === 1 && bad.old && bad.old.n > 1) scenery = 2;
+  if (scenery > 1 || !part(scenery ? "old" : "view", function(){
+    var F = scenery ? null : GV; if (!lv || lv.height !== Math.round(lh * 2)){ lv = null; lv = mk(lw * 2, Math.round(lh * 2)); lvAt = -1; }
+    if (tm - lvAt > (soft ? .10 : .030)){ var lc = lv.getContext("2d"), sd = Math.floor(pxHash(S.fuelStationAt || 1) * 9); lc.setTransform(2, 0, 0, 2, 0, 0); if (!F) lc.clearRect(0, 0, lw, lh); if (!F || !F.draw(lc, lw, hz, tm, { seed:sd, still:still, folk:stroller, open:open })) LIVE_VIEW.draw(lc, 0, 0, lw, lh, tm, { road:.955, len:78, seed:sd }); lvAt = tm; }
+    g.imageSmoothingEnabled = true; x = -40 + (cam.x - 220) * .25; if (!open) g.drawImage(lv, x, 0, lw, lh); else open.forEach(function(o, i){ var up = i === 1 ? 1 : 0, dn = i === 2 ? 1 : 0; if (o[3] > 0) g.drawImage(lv, o[0] * 2, (o[1] - up) * 2, o[2] * 2, (o[3] + up + dn) * 2, x + o[0], o[1] - up, o[2], o[3] + up + dn); });          /* one dot over each other, so no line shows between them */
+  })){ if (!scenery && GV && bad.view && bad.view.n){ GV.reset(soft); lv = null; } sky(k); }
+  var im = img(k); if (im){ if (!part("station", function(){ var B = ground(im, k, n); g.imageSmoothingEnabled = cam.k > 1.002; g.drawImage(B, -40, hz - 300, 520, 490); })){ bigKey = ""; big = null; g.imageSmoothingEnabled = true; g.drawImage(im, -40, hz - 300, 520, 490); } if (h > hz + 188) g.drawImage(im, 0, im.naturalHeight - 6, im.naturalWidth, 4, -40, hz + 187, 520, h - hz - 186); }
   else { p = at(-1.6, 3.9, -8); q = at(9, 0, -8); R(p[0], p[1], q[0] - p[0], q[1] - p[1], X.shade("#e6dcc8", -n * .5)); p = at(-9, 5.5, 3); R(-40, 0, 520, Math.max(0, hz - 119), X.shade("#dfe4e8", -n * .4)); }
-  if (cn === "snow") snowLie();
-  signs(n); if (cn === "night") cat(); shopLife(n);
-  if (cn !== "night" && !wet) birdsDraw();
+  if (cn === "snow") part("snow", snowLie);
+  part("signs", function(){ signs(n); }); if (cn === "night") part("cat", cat); part("shop", function(){ shopLife(n); });
+  if (cn !== "night" && !wet) part("birds", birdsDraw);
   /* the hose across the drive that rings the bell */
   p = at(-3.9, 0, 5); q = at(-3.9, 0, -.86); var jump = tm - bellAt < .25 ? Math.sin((tm - bellAt) * 60) * 1.2 : 0; g.lineCap = "round"; g.strokeStyle = "#0c0e13"; g.lineWidth = 2.4; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo((p[0] + q[0]) / 2 + jump, (p[1] + q[1]) / 2 - Math.abs(jump), q[0], q[1]); g.stroke(); g.strokeStyle = "#4a525e"; g.lineWidth = 1; g.stroke();
   [r.wxF, r.wxR].forEach(function(w0, j){ var on = cl + w0 > at(-3.9, 0, .3)[0]; if (T.in && on && bells <= j){ bells = j + 1; bellAt = tm; SND.play("g_bell", { gain:.75, rate:j ? 1.01 : 1, pan:-.3 }); } }); if (!T.in) bells = 2;
-  pump(n); holster(); if (H) FH.person(true);
+  part("pump", function(){ pump(n); holster(); }); if (H) part("hands", function(){ FH.person(true); });
   /* the car, its shadow, and the lamps on and around it */
   g.fillStyle = "rgba(6,8,12," + (n > .3 ? .5 : .34) + ")"; g.beginPath(); g.ellipse(cx, gy + 7, L * .52, 8, 0, 0, 7); g.fill(); if (H && H.bike && H.stand > 0) prop(cl); putCar(cl, wet ? .24 : n > .3 ? .15 : cn === "fog" || cn === "snow" ? .10 : .05);
   if (H && H.bike && H.rider > 0 && H.rider < 1){ var keep = carC, k0 = carKey; carC = carR || mk((L + PAD * 2) * Z, CH * Z); if (carC.width !== keep.width) carC = mk(keep.width, keep.height); carR = carC; paintCar({ rot:T.wheel, dirt:S.dirtLevel || 0 }, carC); g.save(); g.globalAlpha = H.rider; putCar(cl, 0); g.restore(); carC = keep; carKey = k0; }
-  flap(fx, fy, fill, n);
-  if (moving || T.go > 0) tail(cl, r, n);
-  hose(fx, fy, r); if (H){ FH.person(false); FH.over(); } worker(cx, cl, fx, fy, r, glass, n); wipeDraw(cl, glass);
+  part("filler", function(){ flap(fx, fy, fill, n); });
+  if (moving || T.go > 0) part("exhaust", function(){ tail(cl, r, n); });
+  part("hose", function(){ hose(fx, fy, r); }); if (H) part("hands", function(){ FH.person(false); FH.over(); }); part("worker", function(){ worker(cx, cl, fx, fy, r, glass, n); wipeDraw(cl, glass); });
   if (GV){ var dim = GV.shadow(tm); if (dim > .01){ g.fillStyle = "rgba(12,20,40," + .17 * dim + ")"; g.fillRect(-60, -60, 560, h + 120); } }                                                     /* a cloud goes over the sun */
-  toss(cl, r); fly(0); if (n > .25) lamps(n); weather(cn, n, wet); ringsDraw();
+  part("air", function(){ toss(cl, r); fly(0); if (n > .25) lamps(n); weather(cn, n, wet); ringsDraw(); });
   if (cn === "storm"){ var e = tm % 4.3, f = Math.floor(tm / 4.3); if (e < .35 && pxHash(Math.floor(tm * 20) * 1.731 + 4.1) > .3){ g.fillStyle = "rgba(205,218,255,.16)"; g.fillRect(-60, 0, 560, h + 40); } if (e < .1 && lot.th !== f){ lot.th = f; } }
-  lens(fx);
+  part("lens", function(){ lens(fx); });
 }
 function snowLie(){ var i, a, b; g.fillStyle = "#f4f8fc"; [[-1.7, 8.9, 3.86, -7.6], [-3.95, -2.05, 5.76, -10.9], [-.15, 1.35, 4.56, -8.9], [3.9, 5.9, 4.68, -8.7]].forEach(function(q, k){ a = at(q[0], q[2], q[3]); b = at(q[1], q[2], q[3]); for (i = a[0]; i < b[0]; i += 2) g.fillRect(i, a[1] - 2.4 - H1(Math.floor(i / 6) + k * 9) * 1.6, 2, 3.4 + H1(Math.floor(i / 6) + k * 9) * 1.6); }); a = at(0, 0, -5.6)[1]; b = at(0, 0, -18)[1]; for (i = 0; i < 150; i++){ var y = b + H1(i) * (a - b), w = 10 + H1(i + 7) * 36; g.globalAlpha = .55; g.fillRect(-50 + H1(i + 3) * 215, y, w, 1.6); } g.globalAlpha = 1; }
 /* ROUTE, the road sign with the 9, GAS: px high, around x, y. off: the letter that is out just now (its tube is old), -1 for none */
@@ -165,7 +191,7 @@ function write(x, y, px, col, back, off){
 }
 /* everything on the signs, and the things on the roof that turn */
 function signs(n){
-  var p, q, i, lit = n > .15, k;
+  var p, q, i, x, lit = n > .15, k;
   p = at(1.86, 3.36, -7.61); brand(p[0], p[1] + .4, p[2] * .575, "#fffaf0", "#5c0b07", n > .5 && Math.sin(tm * 31) * Math.sin(tm * 2.3) > .62 ? 1 : -1); if (lit) add(function(){ glow(p[0], p[1], 46, "255,200,170", .20 + .10 * n); });
   p = at(5.12, 3.36, -7.61); word("FOOD", p[0] - 2, p[1] - 3.6, 7.4, "#ffd23a", "left"); word("ICE  COFFEE", p[0] - 2, p[1] + 4, 5.6, "#fff", "left"); p = at(-1.35, 3.36, -7.61); word("24 HOURS", p[0], p[1] + .4, 6.6, "#ffd23a", "left");
   /* neon in the windows */
@@ -423,20 +449,21 @@ function air(){ var n = dark(), c = cond(), wet = /rain|storm/.test(c), out = pl
 /* ---------- one frame ---------- */
 var place = "lot", fade = 0, wants = "lot", shown = "";
 function frame(cv, d, now){
-  T = X.T(); dt = d; tm = now; var cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !window.SHOP_ROOM) return; h = Math.round(ch / cw * W); gy = Math.round(h * .80); hz = gy - 92; Z = clamp(Math.ceil(cw * (window.devicePixelRatio || 1) / W), 2, 3); if (cv.width !== W * Z || cv.height !== h * Z){ cv.width = W * Z; cv.height = h * Z; } g = cv.getContext("2d");
+  T = X.T(); dt = d; tm = now; var cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !window.SHOP_ROOM) return; h = Math.round(ch / cw * W); gy = Math.round(h * .80); hz = gy - 92; Z = soft ? 2 : clamp(Math.ceil(cw * (window.devicePixelRatio || 1) / W), 2, 3); if (cv.width !== W * Z || cv.height !== h * Z){ cv.width = W * Z; cv.height = h * Z; } if (soft) cv = stand(cv); g = cv.getContext("2d");
   wants = T.wash ? "wash" : X.page() === "shop" ? "store" : "lot"; if (wants !== place){ fade += dt * 5; if (fade >= 1){ fade = 1; if (place === "store") carryOut(); place = wants; if (place === "wash"){ var m = T.man; m.has = m.latch = m.back = false; m.job = ""; m.nx = undefined; m.ny = undefined; m.px = HOME; T.nozzle = 0; T.inCar = false; wipe = null; } if (place === "store"){ SND.play("g_chime", { gain:.5 }); bag = 0; } bits = []; rings = []; } } else fade = Math.max(0, fade - dt * 4);
   if (T.wash && place === "wash" && fade < .5) T.wash += dt; var first = shown !== place; shown = place; g.setTransform(Z, 0, 0, Z, 0, 0); g.globalAlpha = 1; g.imageSmoothingQuality = "low"; fitCar(); if (typeof pxSolidTick === "function") pxSolidTick();          /* the car's own picture is finished here too, not only on the road */ if (receipt > 0 && receipt < 3) receipt += dt;
   if (place === "store") store(first); else if (place === "wash") washRoom(first); else { if (first){ wasT = null; carKey = ""; prof = prof; } lot(); if (tm - (frame.snap || -9) > 1){ frame.snap = tm; if (!snap) snap = mk(88, 50); var s = snap.getContext("2d"); s.imageSmoothingEnabled = true; var q = cv.width * 50 / 88; s.drawImage(cv, 0, clamp(cv.height * .80 - q * .72, 0, Math.max(0, cv.height - q)), cv.width, q, 0, 0, 88, 50); } }
   g.setTransform(Z, 0, 0, Z, 0, 0); 
   if (place === "lot" && T.hand && FH && !fade) FH.hands(g, cv.width / cw);
   g.setTransform(Z, 0, 0, Z, 0, 0); if (fade > 0){ var f = fade * fade * (3 - 2 * fade); if (wants === "wash" || place === "wash"){ g.fillStyle = "#1f5fa8"; for (var i = 0; i < 11; i++){ var H0 = h * 1.12 * clamp(f * 1.5 - H1(i) * .5, 0, 1); g.fillRect(i * 40, 0, 41, H0); g.fillStyle = i % 2 ? "#2f7de0" : "#1f5fa8"; } } else { g.fillStyle = "rgba(6,8,12," + f + ")"; g.fillRect(0, 0, W, h); } }
+  if (place === "lot"){ tellWhy(); check(cv); }
   air();
 }
 /* back at the car: what was bought goes into the trunk */
 function carryOut(){ (T.bought || []).forEach(function(id, i){ if (id !== "drink") T.toss.push({ id:id, t:-.35 - i * .30 }); }); T.bought = []; T.buy = []; bag = 0; }
 return { hand:FH, frame:frame, load:function(all){ img(kind()); img((ev() ? "volt" : "pump") + (dark() > .3 ? "n" : "")); if (all) ["store", "wash", "gback", "gfront"].forEach(img); },
-  start:function(){ shift++; guest = null; kp = null; nextAt = .4; birds = null; bits = []; rings = []; receipt = 0; lid0 = null; lensIn = 0; wipe = null; hoseM = null; bells = 0; place = "lot"; fade = 0; shown = ""; wasT = null; SND.ready(); }, stop:function(){ SND.tick(true); }, long:LONG,
+  start:function(){ shift++; guest = null; kp = null; nextAt = .4; birds = null; bits = []; rings = []; receipt = 0; lid0 = null; lensIn = 0; wipe = null; hoseM = null; bells = 0; place = "lot"; fade = 0; shown = ""; wasT = null; bad = {}; why = ""; scenery = 0; looks = empty = 0; lookAt = tm + .2; SND.ready(); }, stop:function(){ SND.tick(true); }, long:LONG,
   click:function(){ clickAt = tm; SND.play("g_click", { gain:.9 }); }, sip:function(){ sips = 2.6; }, tap:function(){ if (place === "wash" && T.wash < 10) T.wash = 10; else if (birds) birds.forEach(function(b, i){ if (!b.a && !b.gone) b.a = .001 + i * .02; }); },
-  get place(){ return place; }, torn:function(){ hoseM = null; }, get busy(){ return !!(T && (T.man.has || T.man.latch)); }, out:function(){ if (T) T.man.out = true; }, guests:function(){ return nGuest; }, get cam(){ return cam; } };
+  get place(){ return place; }, torn:function(){ hoseM = null; }, get busy(){ return !!(T && (T.man.has || T.man.latch)); }, out:function(){ if (T) T.man.out = true; }, guests:function(){ return nGuest; }, get cam(){ return cam; }, get faults(){ return { bad:Object.keys(bad), why:why, soft:soft, scenery:scenery, canvas:second }; } };
 };
 </script>
