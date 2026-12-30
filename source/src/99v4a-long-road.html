@@ -1,0 +1,107 @@
+<script>
+/* =====================================================================
+   THE LONG ROAD: the road ahead seen from above, 1 km of it, under the
+   sign. It makes nothing up that you could drive into: bends (30), lights,
+   crossings and gaps come from where the game keeps them, the cars from
+   AROUND (99v4), and the ground from the land you are driving through
+   (biomes in 61c). Trees and houses are the kinds that stand there, not
+   the exact ones.
+     LONG.draw(c, x, y, w, h, dpr, o)   o = { marks, go, small }
+     LONG.plate(c, x, y, size, kind, icon)  a place: its lamp on a small sign
+     LONG.you(c, x, y, L, dpr)          your car on its white plate
+   One picture pixel of land is one CSS pixel. Each column of it is one spot
+   of the road, so a frame costs w x h pixels and never leaves a hole.
+   Near your car 1 m is about 1 px, at 1 km about 0.05.
+   ===================================================================== */
+window.LONG = (function(){
+"use strict";
+var MX = Math.max, MN = Math.min, FL = Math.floor, RD = Math.round, AB = Math.abs, ZB = 42, SEE = 1000, API = {}, still = false;
+try{ still = matchMedia("(prefers-reduced-motion:reduce)").matches; }catch(e){}
+var H = function(a, b){ return pxHash(a * 12.7 + b * 3.1 + 7.7); }, ash = function(g){ return Math.log(g + Math.sqrt(g * g + 1)); };
+/* ---------- which way the road points: right is + ---------- */
+var RT = null, RN = 648;
+function ringTurn(d){ var i, n, a, p, q, L = RING.L; if (!RT){ RT = []; for (i = 0; i <= RN; i++){ p = NAV.xy(i / RN * L - 45); q = NAV.xy(i / RN * L + 45); a = Math.atan2(q[1] - p[1], q[0] - p[0]); if (i) a += RD((RT[i - 1] - a) / (2 * Math.PI)) * 2 * Math.PI; RT.push(a); } } n = d / L * RN; var lap = FL(n / RN); n -= lap * RN; i = FL(n); return RT[i] + (RT[i + 1] - RT[i]) * (n - i) + lap * (RT[RN] - RT[0]); }
+function bends(a, b){ var o = [], add = function(from, to){ for (var i = 0, d = from, q; i < 12; i++){ q = nextBend(d); if (!q || q.start > to) return; o.push(q); d = q.end + 1; } }; if (window.LP_ROADS && LP_ROADS.on) LP_ROADS.segs.forEach(function(s){ if (s.to > a && s.from < b) add(MX(a, s.from), MN(b, s.to)); }); else add(MX(0, a), b); return o; }
+function turned(B, d){ var a = 0; for (var i = 0; i < B.length; i++){ var b = B[i], t = MX(0, MN(1, (d - b.start) / (b.end - b.start))); a += b.dir * (b.safe > 40 ? .8 : b.safe > 30 ? 1.3 : 2.1) * t * t * (3 - 2 * t); } return a; }
+/* ---------- the land, from the biome itself ---------- */
+var LOOK = new Map(), TINT = [1, 1, 1], lk = "", NT = 0, KIND = null, SNOW = 0;
+function ink(h, m){ var n = parseInt((h || "#808080").slice(1, 7), 16), f = function(v, t){ return MN(255, v * t * (m || 1)); }; return (255 << 24 | f(n & 255, TINT[2]) << 16 | f(n >> 8 & 255, TINT[1]) << 8 | f(n >> 16, TINT[0])) >>> 0; }
+var css = function(v){ return "rgb(" + (v & 255) + "," + (v >> 8 & 255) + "," + (v >> 16 & 255) + ")"; };
+function light(){ var n = WEA.night(), s = S.cond === "sunset", w = MX(WEA.gloom || 0, WEA.fog || 0), sn = API.snow() ? 1 : 0, k = (n ? "n" : s ? "s" : "d") + RD(w * 5) + sn; if (k === lk) return; lk = k; NT = n; SNOW = sn; LOOK.clear(); TINT = n ? [.50, .58, .80] : s ? [1.02, .87, .80] : [1 - .20 * w, 1 - .17 * w, 1 - .11 * w]; }
+var TREES = { oak:"#5c7f3a", oakD:"#46692f", poplar:"#557a38", pine:"#2f5a36", pineD:"#264c2f", aut:"#b8792e", autR:"#a84a2c", birch:"#8aa05a", birchA:"#c9a040", cyp:"#3a5a34", olive:"#7c8a58", palm:"#5f8a40", blossom:"#d59ab0", cactus:"#5c7f4a", scrub:"#8a8a55", scrubT:"#7f8250", bush:"#64863f", bushD:"#4d7034", heath:"#8a6a80", reed:"#8f9a58", tuft:"#7d9450", plant:"#5f8a48" };
+var ROOFS = { house:["#a5503a","#7c858f"], village:["#a5503a","#8a6a50"], town:["#a4553f","#7f8791","#8a6a50"], villa:["#c96a4a","#d8c8a8"], chalet:["#7a5a40"], barn:["#9a3a2c"], shed:["#8d969c","#6f8794"], block:["#a4553f","#c0a06a","#7f8791","#5f7d8e","#b8b2a2"], tower:["#7f8791","#5f7d8e","#b8b2a2","#8a94a0"], hangar:["#9aa4aa"], boxes:["#b0562e","#2f6f9a","#5a8a4a"], tanks:["#c9ccc8"], huts:["#e5e0d2","#c96a4a","#4a98ac"], tents:["#e5e0d2","#c8322a","#2f6fb5"] };
+function look(b){
+  var v = LOOK.get(b); if (v) return v; if (!KIND){ KIND = new Map(); for (var n in PWS.P) KIND.set(PWS.P[n], n); }
+  var hx = function(g, i){ var a = !g ? "#7f9a55" : g.cs ? g.cs[(i || 0) % g.cs.length] : i && g.c2 || g.c; return SNOW && !(g && g.k === "water") ? i ? "#cfd9e3" : "#dde5ec" : a; }, wet = function(g){ return !!g && g.k === "water"; }, kinds = function(l){ return (l || []).map(function(p){ return KIND.get(p); }); }, o = b.o || [], g = b.g || [], R = b.road || {};
+  v = { verge:ink(hx(b.verge)), near:ink(hx(b.near)), a:[0, 1, 2, 3].map(function(i){ return ink(hx(g[3], i)); }), b:[0, 1, 2, 3].map(function(i){ return ink(hx(g[2], i)); }), ra:[0, 1].map(function(i){ return ink(hx((b.fg || [])[0], i)); }), rb:[0, 1].map(function(i){ return ink(hx((b.fg || [])[1] || (b.fg || [])[0], i)); }), wa:wet(g[3]), wb:wet(g[2]), foam:ink("#cfe6ea"), rock:b.name === "cliff" ? ["#8b8478","#7c766b","#989083"].map(function(c){ return [ink(c, 1.12), ink(c, .86)]; }) : null, lip:ink("#57524a"),
+    town:!!b.lots, n:b.n ? MX(b.n[3], b.n[2] * .8) : .4, left:kinds(o[3]).concat(kinds(o[2])), right:kinds((b.fo || [])[0]).concat(kinds((b.fo || [])[1])), tar:ink(SNOW ? "#8d949c" : R.c || "#565b64", NT ? 1.25 : 1.05), dirt:R.k === "dirt" || R.k === "mud" || R.k === "salt", plain:R.dash === 0, race:R.kerb === "race", edge:ink(R.e1 || "#e9e6d8"), white:ink("#e9e6d8"), red:ink("#c8322a"), paint:ink("#dcd8c6") };
+  if (v.town){ v.left = ["block"]; v.n = .95; } LOOK.set(b, v); return v; }
+function at(d){ var E = PWS.PW.cur, b = null; try{ b = E ? PWS.biome(E, d) : PWS.at(S.mode, d); }catch(e){} return b ? look(b) : null; }
+/* ---------- what stands along the road right now ---------- */
+var RF = { garage:["#c8322a","#7e1c17"], store:["#e39a24","#8c5c10"], shop:["#4a8fd0","#24507c"], dealer:["#e8e4d6","#98958a"], mine:["#55a05c","#2c6033"], auction:["#9a6ab0","#583a68"], crews:["#e8c82a","#8c7610"], gas:["#f2f0e8","#c8322a"] };
+function facts(M, back, front){
+  var d = S.distance, m = S.mode, F = { X:[], P:[], T:[], B:bends(d - back, d + front), W:[], toll:-1e9, fin:-1e9, d:d }, i, q; if (/^(city|taxi|delivery)$/.test(m) || window.LP_ROADS && LP_ROADS.on) for (i = cityLightIdx(d - back), q = i + 9; i < q; i++){ var a = cityLightDist(i); if (a < d + front) F.X.push({ at:a, st:cityLightPhase(i).state }); }
+  M.forEach(function(k){ if (k.id === "toll") F.toll = d + k.gap; if (k.id === "fin") F.fin = d + k.gap; if (k.ring && k.side) F.P.push({ at:d + k.gap, c:RF[k.id] || RF.gas }); });
+  if (m === "train") for (i = FL((d - back) / 640), q = i + 3; i < q; i++) F.T.push(i * 640 + 320); if (m === "drawbridge") F.W = [S.bridgeWas, S.bridgeGapAt].filter(Boolean);
+  F.B.forEach(function(b){ var v = bendSafe(b); b.hot = S.speed > v * 1.12 ? 2 : S.speed > v * .92 ? 1 : 0; }); F.warn = [0, ink("#ffb52e", 1.5), ink("#ff453a", 1.5)]; F.go = ink("#ffd21f", 1.6); F.dark = ink("#24272c"); F.lot = ink("#6b7078"); return F; }
+/* ---------- the picture ---------- */
+var BUF = {}; function buf(w, h){ var k = w + "x" + h, b = BUF[k]; if (b) return b; var v = document.createElement("canvas"); v.width = w; v.height = h; var g = v.getContext("2d"), I = g.createImageData(w, h); return BUF[k] = { v:v, g:g, I:I, p:new Uint32Array(I.data.buffer), w:w, h:h, cy:new Float32Array(w), hf:new Float32Array(w), g_:new Float32Array(w), a:new Float32Array(w) }; }
+var block = function(d, t, ppm){ var st = t ? ppm < .22 ? 96 : ppm < .5 ? 48 : 24 : 57, b = FL(d / st); return [b * st, d / st - b, st]; };
+function land(b, F, cx, k, o){
+  var w = b.w, h = b.h, p = b.p, d0 = F.d, x, y, i, g, R = RING.on() && !nextBend(d0) || false, trip = window.LP_ROADS && LP_ROADS.on, ed = tarmacEdge(), LN = lanesForMode(), base = R ? ringTurn : trip ? function(d){ return curveAt(d) * .3; } : BEND_MODES[S.mode] ? function(){ return 0; } : function(d){ return curveAt(d) * .42; }, turn = function(d){ return base(d) + turned(F.B, d); }, a0 = turn(d0), H0 = o.half || (LN.length > 3 ? 11 : 9.5), mid = h / 2, off = 0, mx = 1;
+  for (x = cx; x < w; x++){ g = b.g_[x] = ZB * Math.sinh((x - cx) / k); b.a[x] = off; off += Math.sin(.42 * Math.tanh((turn(d0 + g) - a0) * .55 / .42)); } off = 0; for (x = cx - 1; x >= 0; x--){ g = b.g_[x] = ZB * Math.sinh((x - cx) / k); off -= Math.sin(.42 * Math.tanh((turn(d0 + g) - a0) * .55 / .42)); b.a[x] = off; }
+  /* a long turn would leave the frame: lean the far end back, so the bends stay and the road does too */
+  var lean = b.a[w - 1] / (w - 1 - cx); for (x = cx; x < w; x++){ var u = (x - cx) / (w - cx); b.a[x] -= lean * (x - cx) * u; } for (x = 0; x < w; x++) mx = MX(mx, AB(b.a[x])); var room = (mid - H0 - 1.5) / mx; if (room > 1) room = 1; for (x = 0; x < w; x++){ b.cy[x] = mid + b.a[x] * room; b.hf[x] = H0 * (1 - .40 * MX(0, (x - cx) / (w - cx))); }
+  var L = null, cell = 1e9, hs = 0;
+  for (x = 0; x < w; x++){
+    g = b.g_[x]; var d = d0 + g, ppm = k / Math.sqrt(ZB * ZB + g * g), c = FL(d / 20); if (c !== cell){ cell = c; L = at(d) || L; } if (!L) return false; var L1 = L, N1 = d - c * 20 > 13 && at(d + 8) || L, N0 = d - c * 20 < 7 && at(d - 8) || L, near = N1 !== L ? N1 : N0 !== L ? N0 : null, mix = near ? (N1 !== L ? (d - c * 20 - 13) / 14 : (7 - d + c * 20) / 14) : 0;
+    var f = FL(d / 68), fi = [FL(H(f, 0) * 4), FL(H(f, 5) * 4), FL(H(f, 1) * 2), FL(H(f, 6) * 2)], hw = b.hf[x], cy = b.cy[x], cross = 0, lot = null, hot = 0, toll = AB(d - F.toll) < 1.6, fin = AB(d - F.fin) < 2.4, tun = S.mode === "tunnel" && d > 60 && d % 700 < 430, rail = 0, gap = 0;
+    for (i = 0; i < F.X.length; i++){ g = AB(d - F.X[i].at); if (g < 5) cross = 1; else if (g < 8.6 && g > 6) cross = 2; } for (i = 0; i < F.P.length; i++) if (AB(d - F.P[i].at) < 15) lot = F.P[i]; for (i = 0; i < F.B.length; i++) if (d > F.B[i].start && d < F.B[i].end) hot = F.B[i].hot; for (i = 0; i < F.T.length; i++){ g = d - F.T[i]; if (AB(g) < 3) rail = AB(AB(g) - 1.1) < MX(.45, .5 / ppm) ? 2 : 1; } for (i = 0; i < F.W.length; i++) if (d > F.W[i] - 1 && d < F.W[i] + 9) gap = 1;
+    var dash = !L.plain && !L.dirt && ppm > .28 && ((d % 13) + 13) % 13 < 5.5, roof = [null, null], y0 = cy - hw, y1 = cy + hw;
+    if (!cross && !tun && !rail && !gap) for (var s = 0; s < 2; s++){ var T = L.town, q = block(d, T, ppm), bi = q[0] / q[2], names = s && !T ? null : L.left, n = names && names[FL(H(bi, 40 + s) * names.length)], cs = ROOFS[n]; if (!cs || q[1] < .08 || q[1] > .92 || !s && (T ? false : L.wa) || H(bi, 20 + s) > (T ? .92 : L.n)) continue; var m = q[0] + q[2] / 2, bad = 0; for (i = 0; i < F.X.length; i++) if (AB(m - F.X[i].at) < 17) bad = 1; if (!s) for (i = 0; i < F.P.length; i++) if (AB(m - F.P[i].at) < 15 + q[2] / 2) bad = 1; if (bad) continue; var top = T ? 4.5 : 6, dp = T ? 13 : 7 + H(bi, 30) * 3; roof[s] = [top, top + dp, ink(cs[FL(H(bi, 44 + s) * cs.length)], q[1] > .84 ? .62 : 1)]; }
+    var lane = []; if (dash && !cross) for (i = 0; i < LN.length - 1; i++) lane.push(RD(cy + (LN[i] + LN[i + 1]) / 2 / ed * hw - .5));
+    var yt = RD(y0), yb = RD(y1);
+    for (y = 0; y < h; y++){ var v, e;
+      if (y < yt || y >= yb){ s = y < yt ? 0 : 1; e = s ? y - yb : yt - 1 - y; L = near && H(FL(d / 2.5), y) < mix ? near : L1;
+       
+        if (tun) v = e < 1 ? F.dark : L.lip; else if (gap) v = ink("#3f7f9c"); else if (cross === 1) v = L.tar; else if (rail) v = rail === 2 ? ink("#b8bcc0") : ink("#6a5a48", c & 1 ? 1 : .9); else if (e < 1.6) v = s ? L.near : L.verge; else if (lot && !s) v = AB(d - lot.at) < 10 && e > 4 && e < 14 ? ink(lot.c[e < 5 || e > 12.9 ? 1 : 0]) : F.lot;
+        else if (L.rock && !s) v = e < 3 ? L.lip : L.rock[FL(H(FL(d / 5), FL(e / 4)) * 3)][e > 9 ? 1 : 0];
+        else if ((g = roof[s]) && e >= g[0] && e < g[1]) v = e < g[0] + 1 ? shade(g[2], .66) : e < (g[0] + g[1]) / 2 ? shade(g[2], 1.14) : g[2];
+        else if (s) v = e < 9 ? L.ra[fi[2]] : L.rb[fi[3]]; else v = e < (L.wb ? 4.5 : 9) ? L.wa && e < 3 ? L.foam : L.a[fi[0]] : L.wb && !L.wa && e < 5.6 ? L.foam : L.b[fi[1]]; L = L1; }
+      else { v = L.tar; e = MN(y - yt, yb - 1 - y);
+        if (gap) v = ink("#2f6a86"); else if (tun) v = e < 1 ? ink(((d / 14) & 1) ? "#ffd890" : "#5a5f66", 1.2) : F.dark; else if (rail) v = rail === 2 ? ink("#d3d6d8") : ink("#5a5048"); else if (toll) v = ((y - yt) >> 1) & 1 ? L.red : L.white; else if (fin) v = ((y - yt >> 1) + (d - F.fin > 0 ? 1 : 0)) & 1 ? L.white : F.dark; else if (cross === 1) v = L.tar; else if (cross === 2) v = (y - yt) % 3 < 2 ? L.white : L.tar;
+        else if (e < 1){ v = hot ? F.warn[hot] : L.race ? ((d / 6) & 1) ? L.red : L.white : L.dirt ? shade(L.tar, .8) : y < cy ? L.edge : L.white; if (o.go && y < cy && x > cx && b.g_[x] < o.go) v = F.go; }
+        else if (o.go && y < cy && e < 2 && x > cx && b.g_[x] < o.go) v = F.go; else if (lane.indexOf(y) >= 0) v = L.paint; else if (L.dirt && (y - yt === RD(hw * .7) || yb - 1 - y === RD(hw * .7))) v = shade(L.tar, .84); }
+      p[y * w + x] = v; } }
+  b.g.putImageData(b.I, 0, 0); greens(b, F, cx, k); return true; }
+function shade(v, m){ return (255 << 24 | MN(255, (v >> 16 & 255) * m) << 16 | MN(255, (v >> 8 & 255) * m) << 8 | MN(255, (v & 255) * m)) >>> 0; }
+/* where a road metre is in the picture */
+function spot(b, cx, k, g){ var x = cx + k * ash(g / ZB), i = MX(0, MN(b.w - 1.01, x)), n = FL(i), u = i - n; return { x:x, y:b.cy[n] + (b.cy[n + 1] - b.cy[n]) * u, h:b.hf[n], a:Math.atan2(b.cy[MN(b.w - 1, n + 2)] - b.cy[MX(0, n - 2)], 4) }; }
+/* trees from above: drawn once for each colour and size, then stamped */
+var TR = ["..aa..", ".abba.", "abbcba", "aabbba", ".aaba.", "..dd.."], ST = {}, stk = "";
+function stamp(c, z){ var k = c + z, o = ST[k]; if (stk !== lk){ ST = {}; stk = lk; o = null; } if (o) return o; o = ST[k] = document.createElement("canvas"); o.width = o.height = 6; var g = o.getContext("2d"), C = { a:css(ink(c, .74)), b:css(ink(c, 1.08)), c:css(ink(c, 1.45)), d:"rgba(0,0,0,.26)" }; if (z){ TR.forEach(function(r, j){ for (var i = 0; i < 6; i++) if (r[i] !== "."){ g.fillStyle = C[r[i]]; g.fillRect(i, j, 1, 1); } }); } else { g.fillStyle = C.a; g.fillRect(2, 2, 3, 3); g.fillStyle = C.c; g.fillRect(2, 2, 1, 1); } return o; }
+function greens(b, F, cx, k){ var g = b.g, d0 = F.d, i = FL((d0 + b.g_[0]) / 9), end = (d0 + 420) / 9, s, L = null, j; for (; i < end; i++){ var D = i * 9 + H(i, 60) * 6; if (!L || !(i & 1)) L = at(D) || L; if (!L) return; if (S.mode === "tunnel" && D > 60 && D % 700 < 430) continue; var gp = D - d0, z = 1 / Math.sqrt(1 + gp * gp / 16900); if (H(i, 90) > z * 1.5) continue; var no = 0; for (j = 0; j < F.X.length; j++) if (AB(F.X[j].at - D) < 9) no = 1; for (j = 0; j < F.T.length; j++) if (AB(F.T[j] - D) < 6) no = 1; for (j = 0; j < F.W.length; j++) if (AB(F.W[j] + 4 - D) < 9) no = 1; if (no) continue;
+    for (s = 0; s < 2; s++){ var l = s ? L.right : L.left, n = l[FL(H(i, 50 + s) * l.length)], c = TREES[n]; if (!s && (L.rock || L.wa)) continue; if (L.town){ c = "#4c7a3c"; if (H(i, 70 + s) > .22) continue; } if (!c || !L.town && H(i, 70 + s) > (s ? .4 : L.n)) continue; if (!s && F.P.some(function(q){ return AB(q.at - D) < 19; })) continue; var q = spot(b, cx, k, gp), u = q.h + (L.town ? 3 : 4 + H(i, 80 + s) * 7); if (!s && L.wb && u > q.h + 5) continue; g.drawImage(stamp(c, z > .5 ? 1 : 0), RD(q.x) - 3, RD(q.y + (s ? u : -u)) - 3); } } }
+/* ---------- on top, in full sharpness ---------- */
+var pics = {}; API.pic = function(c, k, x, y, s){ var P = window.SIGN_PICS || {}, q = pics[k]; if (!q){ if (!P[k]) return false; q = pics[k] = new Image(); q.src = P[k]; } if (!q.complete || !q.naturalWidth) return false; var n = q.naturalHeight, f = still ? 0 : FL((S.time || 0) * 10.7) % RD(q.naturalWidth / n); c.imageSmoothingEnabled = true; c.drawImage(q, f * n, 0, n, n, x, y, s, s); return true; };
+var PL = { service:"#1d56a0", place:"#1f6b45", dest:"#ffd21f", job:"#c96a08", alarm:"#b3170f" };
+API.plate = function(c, x, y, s, kind, icon){ c.fillStyle = "#0a0d12"; c.fillRect(x - s / 2 - 1.5, y - s / 2 - 1.5, s + 3, s + 3); c.fillStyle = PL[kind] || PL.place; c.fillRect(x - s / 2 - .7, y - s / 2 - .7, s + 1.4, s + 1.4); return API.pic(c, icon, x - s / 2 - .4, y - s / 2 - .4, s + .8); };
+API.you = function(c, x, y, L, D){ var h = L * .29; c.fillStyle = "#fff"; c.strokeStyle = "rgba(10,12,16,.85)"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x - L * .58, y - h); c.lineTo(x + L * .56, y - h); c.lineTo(x + L * .86, y); c.lineTo(x + L * .56, y + h); c.lineTo(x - L * .58, y + h); c.closePath(); c.stroke(); c.fill(); AROUND.top(c, AROUND.me(), x, y, L, D); };
+function lamp(c, x, y, st, z){ c.fillStyle = "#0a0d12"; c.fillRect(x - 2.6 * z, y - 2.6 * z, 5.2 * z, 5.2 * z); c.fillStyle = ["#ff453a","#ffb52e","#35d07f"][st]; c.fillRect(x - 1.7 * z, y - 1.7 * z, 3.4 * z, 3.4 * z); }
+API.draw = function(c, x0, y0, W, HH, D, o){
+  o = o || {}; light(); var w = RD(W), h = RD(HH), b = buf(w, h), M = o.marks || NAV.marks(), cx = RD(w * .22), k = (w - cx - 14) / ash(SEE / ZB), F = facts(M, ZB * Math.sinh(cx / k) + 20, 1400), ed = tarmacEdge(), sz = o.small ? .72 : 1; if (!land(b, F, cx, k, o)) return false;
+  var P = function(g){ return spot(b, cx, k, g); }, Y = function(q, l){ return q.y + MX(-ed, MN(ed, l)) / ed * q.h; }, q, a; c.save(); c.translate(x0, y0); c.imageSmoothingEnabled = false; c.drawImage(b.v, 0, 0, W, HH);
+  F.X.forEach(function(j){ var g = j.at - S.distance - 7; q = P(g); if (q.x < 0 || q.x > W) return; a = MX(.6, 1 / Math.sqrt(1 + g * g / 8500)) * sz; lamp(c, q.x, q.y - q.h - 2.5, j.st, a); lamp(c, q.x, q.y + q.h + 2.5, j.st, a); });
+  F.T.forEach(function(t){ q = P(t - S.distance - 5); if (q.x < 0 || q.x > W) return; lamp(c, q.x, q.y - q.h - 2.5, S.trainPassing > 0 ? 0 : 2, .8 * sz); lamp(c, q.x, q.y + q.h + 2.5, S.trainPassing > 0 ? 0 : 2, .8 * sz); if (S.trainPassing > 0 && S.trainPassing < 5.3){ q = P(t - S.distance); c.fillStyle = "#c8322a"; c.fillRect(q.x - 2.2, 0, 4.4, HH); c.fillStyle = "#f2f0e8"; for (a = (S.time * 60 | 0) % 12 - 12; a < HH; a += 12) c.fillRect(q.x - 2.2, a, 4.4, 2); } });
+  /* signs lie under the cars, never on yours */
+  if (!o.small) M.slice().reverse().forEach(function(m){ q = P(m.gap); if (q.x < -8 || m.gap > SEE + 90 || q.x > W + 8) return; var y = m.side === 2 ? MN(HH - 8.5, q.y + q.h + 7) : MX(8.5, q.y - q.h - 7); API.plate(c, MX(8.5, MN(W - 8.5, q.x)), y, 13, m.kind, m.icon); });
+  /* what lies on the road */
+  (S.things || []).forEach(function(t){ if (t.gone || t.hit || !/^(cone|barrier|crate|tyre|spikes|rock|log)$/.test(t.kind)) return; var g = t.dist - S.distance; if (g < -40 || g > 300) return; q = P(g); c.fillStyle = "#0a0d12"; a = MX(1.6, 2.6 * sz * (1 - g / 500)); c.fillRect(q.x - a / 2 - .5, Y(q, t.lat) - a / 2 - .5, a + 1, a + 1); c.fillStyle = t.kind === "spikes" ? "#d3d6d8" : t.kind === "tyre" ? "#3a4049" : "#f2691f"; c.fillRect(q.x - a / 2, Y(q, t.lat) - a / 2, a, a); });
+  /* the cars round you: the same ones as on the road, in their lanes */
+  AROUND.list(150, 320).sort(function(m, n){ return AB(n.gap) - AB(m.gap); }).forEach(function(e){ if (e.k === "parked" || AB(e.lat) > ed + .1) return; q = P(e.gap); var L = (14 - 7 * MN(1, AB(e.gap) / 240)) * MX(.8, MN(1.9, e.len / 4.6)) * sz; if (q.x < -L || q.x > W + L) return; c.save(); c.translate(q.x, Y(q, e.lat)); c.rotate(q.a); AROUND.top(c, e, 0, 0, L, D); c.restore(); });
+  q = P(0); a = 17 * sz; c.translate(q.x, Y(q, S.lat || 0)); c.rotate(q.a); if (headlightsOn(NT || S.inTunnel)){ var G = c.createLinearGradient(a * .5, 0, a * 2.8, 0); G.addColorStop(0, "rgba(255,240,190,.55)"); G.addColorStop(1, "rgba(255,240,190,0)"); c.fillStyle = G; c.beginPath(); c.moveTo(a * .5, -a * .16); c.lineTo(a * 2.8, -a * .6); c.lineTo(a * 2.8, a * .6); c.lineTo(a * .5, a * .16); c.fill(); } API.you(c, 0, 0, a, D); c.restore(); API.last = b; return true; };
+/* for tests: what the picture tells about the road right now. API.last is the picture itself */
+API.facts = function(){ return facts(NAV.marks(), 60, 1400); }; API.at = at; API.look = look; API.still = still; API.snow = function(){ return S.cond === "snow" || WEA.cover() > .5; };
+return API;
+})();
+</script>

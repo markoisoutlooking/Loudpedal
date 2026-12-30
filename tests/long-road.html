@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Long road checks: the mini map tells the truth about the road, in every mode that has one</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.title = "Game under test"; frame.style.cssText = "position:absolute;left:-2000px;width:870px;height:302px";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 160 && !ready; i++){ await new Promise(done => setTimeout(done, 50)); try { ready = run("typeof S !== 'undefined' && !!window.LONG && !!window.AROUND && !!window.CROSS && !!PWS.PW.cur"); } catch (error) {} }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = run(`(() => {
+      const bad = [], ok = (v, t) => { if (!v) bad.push(t); }, g = document.createElement("canvas").getContext("2d"); g.canvas.width = 255; g.canvas.height = 43; document.body.classList.remove("ui-home");
+      const px = (x, y) => Array.from(g.getImageData(x, y, 1, 1).data).slice(0, 3).join();
+      for (const m of ["drive","city","highway","mountain","coast","desert","rally","touge","police","train","hill","tunnel","drawbridge"]){
+        S.mode = m; resetMode(false); S.traffic = []; S.things = []; const d0 = S.distance; let prev = null, jump = 0, out = 0;
+        for (let i = 0; i < 700; i++){ S.distance = d0 + i; if (!LONG.draw(g, 0, 0, 255, 43, 1, {})){ ok(false, m + ": no land"); break; } const b = LONG.last; for (let x = 0; x < 255; x += 6){ if (b.cy[x] - b.hf[x] < -.5 || b.cy[x] + b.hf[x] > 43.5) out++; if (prev) jump = Math.max(jump, Math.abs(prev[x] - b.cy[x])); } prev = Float32Array.from(b.cy); }
+        ok(jump < 1, m + ": the road jumps " + jump.toFixed(1) + " px"); ok(!out, m + ": the road leaves its frame"); S.distance = d0;
+      }
+      /* the lights on the map are the lights on the road, and a car shows where it is */
+      S.mode = "city"; resetMode(false); S.traffic = []; S.time = 40; LONG.facts().X.forEach(x => ok(cityLightPhase(Math.round((x.at - CITY_LIGHT_OFF) / CITY_BLOCK)).state === x.st, "a light on the map differs from the road"));
+      S.mode = "drive"; resetMode(false); S.traffic = []; LONG.draw(g, 0, 0, 255, 43, 1, {}); S.traffic = [{ dist:S.distance + 55, lat:-.66, len:12, style:"bus", color:"#ff2020", speed:0, phase:0, yaw:0 }]; LONG.draw(g, 0, 0, 255, 43, 1, {}); let seen = 0; for (let x = 100; x < 145; x++) for (let y = 8; y < 24; y++){ const q = px(x, y).split(","); if (q[0] > 150 && q[1] < 90) seen++; } ok(seen > 8, "a red bus 55 m ahead is not on the map"); S.traffic = [];
+      return bad;
+    })()`);
+    show(bad.length ? "FAIL\n" + bad.join("\n") : "PASS");
+  } catch (error) { show("FAIL\n" + error.stack); }
+});
+frame.src = gameSrc; document.body.appendChild(frame);
+</script>

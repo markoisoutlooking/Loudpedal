@@ -24,8 +24,7 @@
   {"name":"strip-sounds", "files":["97k0-*"], "soft":true, "for":["mode:drag","mode:pinkslip","uiCrews"]},
   {"name":"crew-sounds", "files":["97l0-*"], "soft":true, "for":["uiCrews"]},
   {"name":"pass-sounds", "files":["97m0-*"], "soft":true, "for":["mode:pass"]},
-  {"name":"auction-sounds", "files":["97n0-*"], "for":["uiAuction"]},
-  {"name":"cards", "files":["97h-*","97h2-*","97p-*"], "css":true}
+  {"name":"auction-sounds", "files":["97n0-*"], "for":["uiAuction"]}
  ],
  "places": {},
  "next": {

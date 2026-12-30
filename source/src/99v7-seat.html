@@ -56,11 +56,8 @@ function paint(q, E){
 /* handlebars and gloves lie over the same picture as the dials, and turn round the steering head */
 function bars(q, dark, at){ var A = SEAT_AT["bars" + q.k], g; pct(wheel, 0, 0, W, H); wheel.style.transformOrigin = "43.3% 88%"; wheel.width = 1440; wheel.height = 660; g = wheel.getContext("2d"); g.drawImage(CHECK_TINT(q.wheel, q.wm, S.look.paint), 0, 0); if (dark){ g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(5,8,20," + dark + ")"; g.fillRect(0, 0, 1440, 660); }
   mir.height = mir2.height = Math.round(240 * (A.a1[1] - A.a0[1]) * H / ((A.a1[0] - A.a0[0]) * W)); at(mir, A.a0, A.a1); at(mir2, A.b0, A.b1); }
-/* the screen in the dash: the streets around you, as you pass them, and the clock */
-function screen(){ var g = scr.getContext("2d"), w = scr.width, h = scr.height, on = S.engineOn || (S.keyPos || 0) > 0, d = S.distance || 0, X = w * .42, i, y, bend = function(y){ return Math.sin((d * .4 + (h - y)) * .021) * 7; }; g.fillStyle = on ? "#17222c" : "#0b0d10"; g.fillRect(0, 0, w, h); if (!on) return;
-  g.fillStyle = "#22343a"; for (i = Math.floor(d / 90) - 1; i < d / 90 + 4; i++){ y = h * .72 - (i * 90 - d) * .4; g.fillRect(PWS.H(i, 5) * w * .3, y - 16, 14 + PWS.H(i, 6) * 18, 10); g.fillRect(w * .6 + PWS.H(i, 7) * 20, y - 10, 12 + PWS.H(i, 8) * 16, 12); g.fillStyle = "#41525e"; g.fillRect(0, y, w, 2); g.fillStyle = "#22343a"; }
-  for (y = 0; y < h; y += 2){ g.fillStyle = "#6d7f8c"; g.fillRect(X + bend(y) - 4, y, 9, 2); g.fillStyle = y < h * .72 ? "#4fa3ff" : "#6d7f8c"; g.fillRect(X + bend(y) - 1, y, 3, 2); }
-  y = h * .72; g.fillStyle = "#fff"; g.beginPath(); g.moveTo(X + bend(y) + .5, y - 7); g.lineTo(X + bend(y) + 6, y + 5); g.lineTo(X + bend(y) + .5, y + 2); g.lineTo(X + bend(y) - 5, y + 5); g.fill();
+/* the screen in the dash: the long road of the guide (99v4a), and the clock */
+function screen(){ var g = scr.getContext("2d"), w = scr.width, h = scr.height; g.fillStyle = "#0b0d10"; g.fillRect(0, 0, w, h); if (!(S.engineOn || (S.keyPos || 0) > 0)) return; LONG.draw(g, 0, 0, w, h, 1, { small:1, half:h * .19 });
   var t = new Date(); g.fillStyle = "rgba(10,14,18,.78)"; g.fillRect(w - 42, 0, 42, 15); g.fillStyle = "#eef2f4"; g.font = "700 13px 'Barlow Game',sans-serif"; g.textAlign = "right"; g.textBaseline = "middle"; g.fillText((t.getHours() % 12 || 12) + ":" + ("0" + t.getMinutes()).slice(-2), w - 4, 8.5); }
 var st = 0, turn = 0, roll = 0, mt = 0, tf = "";
 /* every frame, after the road (61u, called in 64) */

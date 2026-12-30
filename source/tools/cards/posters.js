@@ -1,0 +1,3 @@
+/* small still pictures for the moment before the moving ones are there */
+const {load,mk,C}=require('./play3.js'),fs=require('fs');(async()=>{const o={};for(const id of Object.keys(C.X)){const A=await load(id),c=mk(260,158);C.draw(id,c.getContext('2d'),260,A,mk,C.T(id)*(id==='w_storm'?.51:id==='auction'?.1:id==='freeroam'||id==='stunt'?.62:.3),'');o[id]='data:image/webp;base64,'+(await (()=>{const s=mk(198,120),q=s.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(c,0,0,198,120);return s})().encode('webp',34)).toString('base64');}
+fs.writeFileSync('posters.json',JSON.stringify(o));console.log(Object.keys(o).length,JSON.stringify(o).length)})()
