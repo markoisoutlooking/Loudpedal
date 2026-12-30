@@ -190,7 +190,7 @@ function step(dt){
   for (k in A.want){ var w = A.want[k], q = A.d[k]; if (q !== w && (A.fade >= 1 || A.bike)){ var sp = k === "trunk" && A.m && A.m.H.trunk2 ? .75 : k === "hood" || k === "trunk" ? 1.35 : 1.7; A.d[k] = clamp(q + Math.sign(w - q) * dt * sp, 0, 1); if (w < q && A.d[k] === 0) snd(k, 0); } }
   if (A.reach > 0) A.reach -= dt;
   /* somebody drove into it: it rolls on against its handbrake and stands again */
-  if (A.ph !== "push" && c.speed){ c.dist += c.speed * dt; c.speed = Math.max(0, c.speed - 6 * dt); if (!c.speed) A.room = reach(c.dist, 0) || A.room; }
+  if (A.ph !== "push" && c.speed){ var dx = c.speed * dt; c.dist += dx; if (A.ph === "walk" && A.act && !/talk|pick|drop/.test(A.act.id)) new Set(A.path.concat(A.act.to)).forEach(function(q){ q.x += dx; });      /* you walk after it */ c.speed = Math.max(0, c.speed - 6 * dt); if (!c.speed) A.room = reach(c.dist, 0) || A.room; }
   if (A.ph === "out") getOut(dt); else if (A.ph === "in") getIn(dt); else if (A.ph === "walk") walk(dt); else if (A.ph === "do"){ face(A.face, dt, 8); doing(dt); } else if (A.ph === "push") pushing(dt); else if (A.ph === "hit") thrown(dt);
   if (!A) return; if (A.ph !== "hit" && A.ph !== "out" && A.ph !== "in") struck(); if (A) goods(dt); if (A) doors(); if (A && (stepAt += dt) > .25){ stepAt = 0; ui(); looking(); } else if (A && lookMore && A.warm) looking(); }
 /* out of the seat: the door swings, the legs come round, and up. The body goes from the seat to the ground beside it */

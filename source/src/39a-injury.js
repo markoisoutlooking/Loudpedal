@@ -163,7 +163,7 @@ var HARM = (() => {
   /* ---- onto the driver ---- */
   const nameOf = i => HURT[kindOf(i.a)][i.lv - 1][0], sided = i => { const m = /[LR]$/.test(i.a) && (i.a.slice(-1) === "L" ? "left" : "right"), n = nameOf(i); return m ? n.replace(/\b(shoulder|collarbone|upper arm|wrist|knee|thigh bone|ankle|shin|Arm|Hand|Thigh|Lower leg)\b/, w => (/^[A-Z]/.test(w) ? m[0].toUpperCase() + m.slice(1) + " " + w.toLowerCase() : m + " " + w)) : n; };
   function take(c){
-    if (off() && !c.force) return null; const r = judge(c), bike = r.gear.bike, t = me.t; r.when = Date.now(); r.car = (BODIES[S.bodyIdx] || {}).name || ""; r.mode = c.mode || S.mode; if (c.kind === "foot"){ r.car = "the street"; r.by = r.what; r.what = "thing"; }
+    if (off() && !c.force) return null; const r = judge(c), bike = r.gear.bike, t = me.t; r.when = Date.now(); r.car = (BODIES[S.bodyIdx] || {}).name || ""; r.mode = c.mode || S.mode; if (c.kind === "foot"){ r.car = "the street"; r.ram = r.what; r.what = "thing"; }
     t.crashes++; if (bike) t.falls[c.kind] = (t.falls[c.kind] || 0) + 1; if (c.v > t.worst && c.kind !== "foot"){ t.worst = c.v; t.worstCar = r.car; }
     if (me.raw) worse(r);      /* they were already bleeding from the last one */
     r.lot = c.lot === undefined ? Math.random() : c.lot; r.died = r.sev >= 3 && !soft() && !DBG.god && r.lot >= r.live;
