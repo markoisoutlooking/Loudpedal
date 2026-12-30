@@ -52,7 +52,7 @@ const money = n => "$" + Math.round(n).toLocaleString("en-US"), home = () => doc
 const speed = v => S.units === "kmh" ? Math.round(v * 3.6) + " km/h" : Math.round(v * 2.237) + " mph", pct = p => p > .995 ? "99%" : p >= .1 ? Math.round(p * 100) + "%" : p >= .01 ? (p * 100).toFixed(1).replace(".0", "") + "%" : (p * 100).toFixed(1) + "%";
 const LEVEL = ["", "Minor", "Moderate", "Serious", "Severe", "Critical", "Beyond help"], TINT = ["", "#ffe08a", "#ffb52e", "#ff8a35", "#ff4a38", "#ff3527", "#ff3527"];
 const days = n => { n = Math.max(1, Math.ceil(n)); return n + (n === 1 ? " day" : " days"); }, nameNow = () => H.me.name || "Driver " + H.me.n;
-const FALL = { low:"Low side", high:"High side", over:"Over the bars", land:"Bad landing", tip:"Tip-over", front:"Front hit", side:"Side hit", rear:"Hit from behind", roll:"Rollover", spin:"Spin" }, INTO = { road:"", car:" into a car", truck:" into a truck", rail:" into the guard rail", post:" into a post", wall:" into a wall", thing:"" };
+const FALL = { low:"Low side", high:"High side", over:"Over the bars", land:"Bad landing", tip:"Tip-over", front:"Front hit", side:"Side hit", rear:"Hit from behind", roll:"Rollover", spin:"Spin", foot:"On foot, hit by a car" }, INTO = { road:"", car:" into a car", truck:" into a truck", rail:" into the guard rail", post:" into a post", wall:" into a wall", thing:"" };
 const told = r => FALL[r.kind] + " at " + speed(r.v) + (r.gear && r.gear.bike && r.kind !== "over" ? "" : INTO[r.what] || "");
 
 /* the film itself is XRAY (98u1a), the rooms are WARD (98u1c) */

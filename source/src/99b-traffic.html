@@ -17,7 +17,7 @@ var AB = Math.abs, MX = Math.max, MN = Math.min, R = Math.random, API = { said:n
 var EV = []; API.on = function(f){ EV.push(f); }; function ev(k, c){ for (var i = 0; i < EV.length; i++) try{ EV[i](k, c); }catch(e){ if (!API.err){ API.err = e; console.error(e); } } }
 var od = function(b){ return b.me ? S.distance : b.o.dist; }, ol = function(b){ return b.me ? S.lat : b.o.lat || 0; }, ov = function(b){ return b.me ? S.speed : b.o.speed || 0; };
 function look(){
-  OBS = SOLID.bodies().slice(); var b = BODIES[S.bodyIdx] || {}, i, o; YOU.hl = (b.len || 4.6) / 2; YOU.hw = (b.w || 1) * .205; OBS.push(YOU);
+  OBS = SOLID.bodies().slice(); var b = BODIES[S.bodyIdx] || {}, i, o; YOU.hl = (b.len || 4.6) / 2; YOU.hw = (b.w || 1) * .205; if (window.ONFOOT && ONFOOT.on){ YOU.hl = .3; YOU.hw = .1; if (o = ONFOOT.seen()) OBS.push(o); } else OBS.push(YOU);      /* on foot you are a person on the road, and your car a thing that stands there */
   for (i = 0; i < S.things.length; i++){ o = S.things[i]; if (o.gone || o.hit || !o.solid && !o.warn || o.kind === "block" || o.kind === "broken" || o.kind === "oil" || AB(o.lat) > 1.5) continue; OBS.push({ k:"thing", o:o, hl:(o.len || 1) / 2, hw:MN(.24, (o.w || .2) * .5) }); }
   for (i = 0; i < S.peds.length; i++){ o = S.peds[i]; if (o.state === "cross" && AB(o.lat) < 1.1) OBS.push({ k:"ped", o:o, hl:.5, hw:.10 }); }
   if (window.STUFF) STUFF.obstacles(OBS);
@@ -60,14 +60,16 @@ API.step = function(dt, me){
   for (i = 0; i < T.length; i++) if (T[i].dist > S.distance - 32) front++;
   S.trafficTimer -= dt; if (front < want && S.trafficTimer <= 0){ spawnTraffic(); S.trafficTimer = (S.mode === "rushhour" ? .55 : 1.15) * (want > 10 ? .4 : 1); }
   /* life behind you too: when you are slow, cars come up from behind */
-  spawnBack -= dt; if (spawnBack <= 0){ spawnBack = 2.5 + R() * 3; if (want > 2 && me < 11 && T.length < want + 4 && S.distance > 130 && !S.help && !S.pull){ var n0 = T.length; spawnTraffic(-92 - R() * 14); if (T.length > n0){ c = T[T.length - 1]; if (!room2(c)) T.pop(); else c.speed = MN(c.cruise, 13); } } }
+  spawnBack -= dt; if (spawnBack <= 0){ spawnBack = 2.5 + R() * 3; if (want > 2 && me < 11 && T.length < want + 4 && S.distance > 130 && !S.help && (!S.pull || window.ONFOOT && ONFOOT.on)){ var n0 = T.length; spawnTraffic(-92 - R() * 14); if (T.length > n0){ c = T[T.length - 1]; if (!room2(c)) T.pop(); else c.speed = MN(c.cruise, 13); } } }
   if (thinkNow) look();
+  var WK = window.ONFOOT && ONFOOT.on ? ONFOOT.seen() : null;      /* you, out on the road */
   for (i = T.length - 1; i >= 0; i--){
     c = T[i]; var P = TRAFFIC_PERS[c.pers] || TRAFFIC_PERS.normal; c.wheelSpin += c.speed * dt / .33; c.honkCooldown -= dt; c.hitCooldown = 1; c.changeTimer -= dt; c.changeCooldown = MX(0, (c.changeCooldown || 0) - dt); c._loc = city; if (!c._sb) SOLID.bodies(); var rel = c.dist - S.distance;
     if (thinkNow && c._sb && rel < 330) think(c, P);
     /* the speed it would like */
     var d = c.cruise, v = c.speed; if (S.mode === "rushhour") d *= 1 - .45 * (P.calm ? .45 : 1) * (1 - Math.sin(S.time * .35 + c.phase + c.dist * .012)); if (S.mode === "mountain" || S.mode === "touge") d = MN(d, 13 - AB(curveAt(c.dist)) * 2.2); if (wet) d *= .88; if (ice) d *= .72; else if (seasonNow() === "winter") d *= .92; if (S.cond === "fog") d *= .90;
     if (c.yieldT > S.time) d = MN(d, 5.5); if (c.parkT) d = AB(c.lat) > EDGE - .32 || S.time - c.parkT > 7 ? 0 : MN(d, 5.5); if (c.horn === "hurry" && S.time - c.hornAt < 5 && S.time - c.hornAt > .5) d *= 1.25; if (hurt && AB(c.dist - crashAt) < 45 && S.speed < 6 && c.dist < S.distance + 6) d = MN(d, 7);
+    if (WK){ var wr = WK.o.dist - c.dist, wl = AB(WK.o.lat - c.lat); if (wr > -3 && wr < 14 + v * 2.8 && wl < 1.05) d = MN(d, MX(4.5, 4.5 + (wl - .35) * 21)); }      /* somebody on foot: slower, the closer they stand to the way past */
     if (c.taxiStop > 0) d = 0; c._want = d;
     /* what is in front: gap from bumper to bumper, now */
     var truck = c.style === "truck" || c.style === "bus", am = (truck ? 1.2 : 2.6) * P.accel, bm = (truck ? 3.0 : 3.8) * (P.soft || 1), s0 = 1.9 + P.gap * .7, Th = (truck ? 1.5 : .95) * P.gap + (wet ? .25 : 0) + (ice ? .8 : 0), acc, L = c._lead, gap = 1e9, lv = 0;
@@ -78,6 +80,7 @@ API.step = function(dt, me){
     /* someone signals into this lane just ahead: let them in */
     if (thinkNow){ c.let = 0; for (var j = 0; j < T.length; j++){ var o = T[j]; if (o !== c && o.signalTimer > 0 && o.pendingLat !== undefined && AB(o.pendingLat - c.lat) < .3 && o.dist > c.dist + 1 && o.dist - c.dist < 24) c.let = 1; } if (S.signal && Math.sign(c.lat - S.lat) === S.signal && AB(c.lat - S.lat) < 1.05 && AB(c.lat - S.lat) > .3 && rel < 1 && rel > -28) c.let = 1; }
     if (c.let && v > 3) acc = MN(acc, -1.3); if (c.horn === "brake" && S.time - c.hornAt > .3 && S.time - c.hornAt < 1) acc = MN(acc, -3.2);
+    if (WK && L && L.o === WK.o && acc < -5 && c.honkCooldown <= 0 && gap < 60){ c.honkCooldown = 5; if (typeof honk === "function") honk(.8, truck); ev("walker", c); }
     var lim = (truck ? 5.6 : 8.4) * mu; acc = clamp(acc, -lim, am); var jerk = acc < c.accel ? 34 : 7; c.accel += clamp(acc - c.accel, -jerk * dt, jerk * dt); if (c.speed < .3 && c.accel < 0 && acc > 0) c.accel = 0; c.speed = MX(0, v + c.accel * dt); c.dist += c.speed * dt; c.brakeLight = c.accel < -.5 || c.speed < .4;
     /* taxis stop at the curb now and then */
     if (c.pers === "taxi" && (city || S.mode === "rushhour")){ c.taxiTimer = (c.taxiTimer === undefined ? 12 + R() * 20 : c.taxiTimer) - dt; if (c.taxiStop > 0){ c.taxiStop -= dt; if (c.taxiStop <= 0){ c.taxiTimer = 25 + R() * 25; c.hug = .001; } } else if (c.taxiTimer <= 0 && near(LANES, c.lat) === LANES.length - 1 && AB(c.targetLat - c.lat) < .02 && !c.atRed && AB(rel) > 14){ c.taxiStop = 4 + R() * 3; c.hug = .2; c.fromLat = c.lat; c.targetLat = LANES[LANES.length - 1] + .2; c.signal = 1; } }

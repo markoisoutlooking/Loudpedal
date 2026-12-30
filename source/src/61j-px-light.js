@@ -67,7 +67,7 @@ function pxlCars(q){
   for (const o of S.movers || []) add(o, o.len, { cop:!!o.siren, blink:BLINK.car(o), ph:o.phase, yaw:o.yaw || 0 });
   for (const o of PXA.all("cops")) add(o, COP_LEN, { cop:!o.wreck, dead:o.wreck, brake:o.brake, ph:o.phase });
   for (const o of S.things) if (!o.gone && (o.kind === "block" || o.kind === "copside")) add(o, 4.9, { cop:o.kind === "block" || !!S.chase, ph:o.dist }); else if (!o.gone && o.kind === "broken") add(o, 4.8, { dead:true, amber:true, blink:BLINK.car(o) });
-  const b = BODIES[S.bodyIdx]; const hdx = window.HOMEFX && document.body.classList.contains("ui-home") ? HOMEFX.hero.dx * q.VW : 0; out.push({ hero:1, x:q.playerX + hdx, L:b.len * q.ppm * (1 + (S.lat || 0) * .10), gy:q.roadY0 + (S.lat || 0) * q.lanePx, air:(S.airY || 0) * q.ppm * .7, lat:S.lat || 0, yaw:S.wreck ? S.wreck.yaw || 0 : S.pull && S.pull.big ? S.pull.big.dir : S.airborne ? 0 : S.yaw || 0, rolls:!!(S.wreck && S.wreck.kind === "roll"), brake:(S.brake || 0) > .08, amber:!!S.hazard, sig:S.signal || 0, rev:effGear() < 0, blink:BLINK.me(), off:!headlightsOn(true) || !!(S.wreck && S.wreck.kind === "roll") || !!(S.pull && S.pull.dark), one:P3D.mine(), lamp:S.look.lampCol, tailC:S.look.tailCol, far:S.look.lampFx === "far" });
+  const b = BODIES[S.bodyIdx], P = window.ONFOOT && ONFOOT.car /* you got out: it stands over there */, at = P ? P.lat : S.lat || 0; const hdx = window.HOMEFX && document.body.classList.contains("ui-home") ? HOMEFX.hero.dx * q.VW : P ? (P.dist - q.dist) * q.ppm : 0; out.push({ hero:1, x:q.playerX + hdx, L:b.len * q.ppm * (1 + at * .10), gy:(P ? q.ground(P.dist) : q.roadY0) + at * q.lanePx, air:(S.airY || 0) * q.ppm * .7, lat:at, yaw:S.wreck ? S.wreck.yaw || 0 : S.pull && S.pull.big ? S.pull.big.dir : S.airborne ? 0 : S.yaw || 0, rolls:!!(S.wreck && S.wreck.kind === "roll"), brake:(S.brake || 0) > .08, amber:!!S.hazard, sig:S.signal || 0, rev:effGear() < 0, blink:BLINK.me(), off:!headlightsOn(true) || !!(S.wreck && S.wreck.kind === "roll") || !!(S.pull && S.pull.dark), one:P3D.mine(), lamp:S.look.lampCol, tailC:S.look.tailCol, far:S.look.lampFx === "far" });
   return out;
 }
 
@@ -182,6 +182,8 @@ function pxlNature(c, q, E, V, n){
 function pxlToFrame(k){
   for (const p of PXL.pts){ p.x /= k; p.r /= k; } for (const b of PXL.beams){ b.x /= k; b.len /= k; } for (const o of PXL.cars){ o.x /= k; o.gy /= k; o.L /= k; if (o.air) o.air /= k; }
 }
+/* the same when the camera steps closer (65): k times larger, seen from the corner x0, y0 */
+function pxlCloser(k, x0, y0){ for (const p of PXL.pts){ p.x = (p.x - x0) * k; p.r *= k; } for (const b of PXL.beams){ b.x = (b.x - x0) * k; b.len *= k; } for (const o of PXL.cars){ o.x = (o.x - x0) * k; o.gy = (o.gy - y0) * k; o.L *= k; if (o.air) o.air *= k; } }
 /* light on a car at screen x: [brightness 0..1, tint r, g, b, tint strength] */
 function pxlAt(x, lat, hero, base, self){
   let k = base, r = 0, g = 0, b = 0, w = 0;
@@ -243,7 +245,7 @@ pxCarFine = function(c, x, gy, L, style, color, o){
   const fade = o.fade === undefined ? 1 : o.fade, dark = n >= .03, gloss = PX.low || L < 18 || inT || dark && !PXL.dusk && !PXL.wet || !dark && o.flame || !o.plume && (window.__fpsNow || 60) < 48 ? 0 : PXL.gloss || 0;      /* a flame in daylight reaches out of the car's own picture: that car goes without */      /* a phone that is behind keeps it for your own car only */
   if (!dark && !gloss && fade > .99 || !(L > 0) || S.mode === "dyno" || S.mode === "mechanic") return pxCarFineRaw(c, x, gy, L, style, color, o);
   /* the car's own picture has to hold all of it: the box the drawing really fills (pxSolidBox in 61g, kept per body) with a margin for pitch and bounce, never less than before */
-  const bx = pxlBox(style, o), D = PX.fine || 1, ox = Math.min(Math.floor(x - L * .32) - 2, Math.floor(x + bx.l * L) - 4), oy = Math.min(Math.floor(gy - L * .82) - 4, Math.floor(gy - bx.h * L) - 6), w = Math.max(Math.floor(x - L * .32) + Math.ceil(L * 1.44) + 2, Math.ceil(x + bx.r * L) + 4) - ox, h = Math.floor(gy - L * .82) + Math.ceil(L * .96) + 2 - oy;
+  const bx = o.own ? { l:-.75, r:1.45, h:1.1 } : pxlBox(style, o), D = PX.fine || 1, ox = Math.min(Math.floor(x - L * .32) - 2, Math.floor(x + bx.l * L) - 4), oy = Math.min(Math.floor(gy - L * .82) - 4, Math.floor(gy - bx.h * L) - 6), w = Math.max(Math.floor(x - L * .32) + Math.ceil(L * 1.44) + 2, Math.ceil(x + bx.r * L) + 4) - ox, h = Math.floor(gy - L * .82) + Math.ceil(L * .96) + 2 - oy;
   let P = PXL.pool[PXL.used]; if (!P) P = PXL.pool[PXL.used] = document.createElement("canvas"); PXL.used = Math.min(PXL.used + 1, 23);
   if (P.width < w * D || P.height < h * D){ P.width = pxlStep(w * D + 31, 32); P.height = pxlStep(h * D + 31, 32); }
   const g = P.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w * D, h * D); g.imageSmoothingEnabled = false; g.setTransform(D, 0, 0, D, 0, 0);
