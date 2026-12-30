@@ -137,7 +137,7 @@ function drive(dt){
   if (T.wash && SC && T.wash > SC.long){ T.wash = 0; S.dirtLevel = 0; snd("ok"); if (window.__saveGame) __saveGame(); render(); }
   T.wheel += T.v * dt * 18; flowTick(dt);
 }
-function loop(now){ raf = isOpen() ? requestAnimationFrame(loop) : 0; if (!raf) return; now = (now || performance.now()) / 1000; frame(Math.min(.06, Math.max(0, now - last))); last = now; }
+function loop(now){ raf = isOpen() ? requestAnimationFrame(loop) : 0; if (!raf) return; now = (now || performance.now()) / 1000; var d = Math.min(.06, Math.max(0, now - last)); last = now; frame(d); }
 function frame(dt){ tm += dt; drive(dt); if (!isOpen()) return; if (scene()) SC.frame($("gsCanvas"), dt, tm); live(); }
 /* one finger on the picture: the step you are at, else it scares the birds or hurries the wash */
 (function(){ var cv = $("gsCanvas"), at = function(e){ var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / (r.width || 1) * cv.width, (e.clientY - r.top) / (r.height || 1) * cv.height]; }, fin = null;

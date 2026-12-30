@@ -88,7 +88,7 @@ function stands(c, E1, L, x, y, k, t){
 }
 /* the pictures go again when you have been away from the strip for a while */
 var used = 0; setInterval(function(){ if (used && now() - used > 40){ used = 0; sheets.length = 0; job = null; } }, 8000);
-try{ P.stand.anim = stands; }catch(e){}
+/* stands() is not hooked up: it named a table it could not reach, so it never ran. PWS.kit.P.stand.anim = stands turns it on, look at it first */
 /* one person anywhere else, moving smoothly. h: how tall, in pixels */
 function person(c, x, y, h, id, pose, t, dir){ var P = POSE[pose], k = h / 96; c.save(); c.fillStyle = "rgba(4,6,12,.38)"; c.beginPath(); c.ellipse(x, y, 15 * k, 2.8 * k, 0, 0, 7); c.fill(); c.translate(x, y - (P.hop ? Math.abs(Math.sin(t * P.fps * .7)) * P.hop * k : 0)); c.scale(dir < 0 ? -k : k, k); body(c, id, pose, t * P.fps / P.n % 1); c.restore(); }
 return { person:person, row:row, act:act, POSE:POSE, sheets:sheets, work:work, event:E, get ready(){ return sheets.filter(Boolean).length; } };
