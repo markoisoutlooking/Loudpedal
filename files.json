@@ -2,7 +2,7 @@
  "files": [
   {
    "as": "index.html",
-   "bytes": 8530279
+   "bytes": 8713397
   },
   {
    "as": "packs/engine-1b5b6756.json",
@@ -485,8 +485,20 @@
    "bytes": 1122860
   },
   {
-   "as": "packs/cards-1ed673f3.json",
-   "bytes": 848292
+   "as": "packs/cards-roads-fbfe97f1.json",
+   "bytes": 682820
+  },
+  {
+   "as": "packs/cards-races-4c68a54e.json",
+   "bytes": 506808
+  },
+  {
+   "as": "packs/cards-jobs-2ecf1926.json",
+   "bytes": 1549996
+  },
+  {
+   "as": "packs/cards-weather-abf46353.json",
+   "bytes": 262400
   },
   {
    "as": "packs/win-aa557acb.json",
@@ -583,30 +595,6 @@
   {
    "as": "img/nav_6-291d3ba3.webp",
    "bytes": 13756
-  },
-  {
-   "as": "img/trip-0468308b.webp",
-   "bytes": 27830
-  },
-  {
-   "as": "img/myshop-b547a4bb.webp",
-   "bytes": 26394
-  },
-  {
-   "as": "img/bench-c8a2e103.webp",
-   "bytes": 47496
-  },
-  {
-   "as": "img/crews-b22308cf.webp",
-   "bytes": 27432
-  },
-  {
-   "as": "img/auction-1bbe2b67.webp",
-   "bytes": 21480
-  },
-  {
-   "as": "img/pass-cccc476c.webp",
-   "bytes": 30196
   },
   {
    "as": "img/again-a0359f6a.webp",
@@ -1161,9 +1149,57 @@
    "bytes": 116730
   },
   {
+   "as": "img/drive_s-39b5f534.webp",
+   "bytes": 162564
+  },
+  {
+   "as": "img/drive_s_n-a4a5a05a.webp",
+   "bytes": 138404
+  },
+  {
+   "as": "img/city_s-0aead58a.webp",
+   "bytes": 138166
+  },
+  {
+   "as": "img/city_s_n-32bd3a6d.webp",
+   "bytes": 140184
+  },
+  {
+   "as": "img/rushhour_s-1072fbd9.webp",
+   "bytes": 139900
+  },
+  {
+   "as": "img/rushhour_s_n-34f1d861.webp",
+   "bytes": 139624
+  },
+  {
+   "as": "img/highway_s-d79826dd.webp",
+   "bytes": 146126
+  },
+  {
+   "as": "img/highway_s_n-84bec044.webp",
+   "bytes": 138306
+  },
+  {
+   "as": "img/mountain_s-8e4466ad.webp",
+   "bytes": 180614
+  },
+  {
+   "as": "img/mountain_s_n-f793cb13.webp",
+   "bytes": 146094
+  },
+  {
+   "as": "img/coast_s-e7ac4eec.webp",
+   "bytes": 123892
+  },
+  {
+   "as": "img/coast_s_n-5c4188ba.webp",
+   "bytes": 110148
+  },
+  {
    "as": "voice.js",
    "bytes": 57742
   }
  ],
- "total": 88551435
+ "total": 92411479
 }
