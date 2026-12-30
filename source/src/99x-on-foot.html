@@ -80,7 +80,7 @@ var facing = function(){ return -geo().turn; };      /* which way the car points
 
 /* where you stand for each thing, and which way you look */
 function places(){
-  var g = geo(), s = g.s, k = g.k, hw = g.hw, H = A.m ? A.m.H : {}, D = A.m ? A.m.C.cut : null, out = {}, f = facing(), into = f + PI / 2, away = f - PI / 2; if (A.key === geoKey && A.places) return A.places; A.key = geoKey;
+  var g = geo(), s = g.s, k = g.k, hw = g.hw, H = A.m ? A.m.H : {}, D = A.m ? A.m.C.cut : null, out = {}, f = facing(), into = f + PI / 2, away = f - PI / 2, key = geoKey + "|" + A.car.dist.toFixed(3); if (A.key === key && A.places) return A.places; A.key = key;
   var add = function(id, X, Z, yaw, name){ var p = spot(X, Z); p.yaw = yaw; p.name = name; out[id] = p; };
   if (A.bike){ add("seat", 430, hw + .34 * k, into, "seat"); out.seat.yaw = .9; return A.places = out; }
   var mid = function(q){ return (D.at(q[0], 150) + D.at(q[1], 150)) / 2; };
@@ -138,18 +138,19 @@ function doing(dt){
   var a = A.act; if (!a) return done(); var id = a.id, t = A.t; A.v = 0;
   if (/^(hood|trunk|d[2-5])$/.test(id) && (A.hold || a.down)){      /* hands full: down with it first, and up again after */
     target(t < .6 ? "squat" : "stand", 8); if (A.hold && t > .45){ a.re = { k:A.hold, x:S.distance - .34, z:S.lat * U + .10, u:0, y:0, v:0 }; A.left.push(a.re); A.hold = null; a.down = 1; play("metal_drop", .4); } if (t > .95){ a.down = 0; A.t = 0; } return; }
-  if (/^(hood|trunk|d[2-5])$/.test(id)){ var on = !A.want[id], up = id === "hood" || id === "trunk" && !/doors|gate/.test(A.m.C.cut.trunk), T = up ? 1.15 : .85; var q = A.d[id], hold = up ? handsUp(q) : "grab"; target(!A.did ? up ? on ? "bow" : handsUp(1) : "grab" : q !== A.want[id] || t < T ? hold : "stand", up ? 12 : 9); if (!A.did && t > (up && on ? .42 : .30)){ A.did = 1; looks(6); A.want[id] = on ? 1 : 0; A.act.on = on; if (on) snd(id, 1); } if (A.did && t > T && q === A.want[id]){ var open = A.act.on, re = A.act.re, next = A.act.then; done(); if (next) return ask(next); if (re && A.left.indexOf(re) >= 0) pick(re); if (open) look(id); } return; }
+  if (/^(hood|trunk|d[2-5])$/.test(id)){ var on = !A.want[id], up = id === "hood" || id === "trunk" && !/doors|gate/.test(A.m.C.cut.trunk), T = up ? 1.15 : .85; var q = A.d[id], hold = up ? handsUp(q) : "grab"; target(!A.did ? up ? on ? "bow" : handsUp(1) : "grab" : q !== A.want[id] || t < T ? hold : "stand", up ? 12 : 9); if (!A.did && t > (up && on ? .42 : .30)){ A.did = 1; looks(6); A.want[id] = on ? 1 : 0; A.act.on = on; if (on) snd(id, 1); } if (A.did && t > T && q === A.want[id]){ var open = A.act.on, re = A.act.re, next = A.act.then; done(); if (re && A.left.indexOf(re) >= 0){ pick(re, 1); if (next && A.act) A.act.then = next; } else if (next) return ask(next); if (open) look(id); } return; }
   if (id === "talk"){ target(t < .9 ? "wave" : "stand", 7); if (!A.did && t > .5){ A.did = 1; PEOPLE.notice(S.distance, 0, a.more.key, 6); A.talk = { key:a.more.key, t:S.time + .5, say:words() }; } if (t > 1.6) done(); return; }
   if (id === "use") return A.use.run(t, dt);
-  if (id === "pick"){ target(t < .75 ? "squat" : "stand", 8); if (!A.did && t > .5){ A.did = 1; A.left.splice(A.left.indexOf(a.more.q), 1); A.hold = a.more.q.k; play("metal_drop", .3); } if (t > 1.1) done(); return; }
+  if (id === "pick"){ target(t < .75 ? "squat" : "stand", 8); if (!A.did && t > .5){ A.did = 1; A.left.splice(A.left.indexOf(a.more.q), 1); A.hold = a.more.q.k; play("metal_drop", .3); } if (t > 1.1){ var then = a.then; done(); if (then) ask(then); } return; }
   if (id === "drop"){ target(t < .7 ? "squat" : "stand", 8); if (!A.did && t > .45){ A.did = 1; A.left.push({ k:A.hold, x:S.distance + .42 * Math.cos(A.yaw), z:S.lat * U - .42 * Math.sin(A.yaw), u:0, y:0, v:0 }); A.hold = null; play("metal_drop", .4); } if (t > 1.05) done(); return; }
   done(); }
 /* both hands on a lid, as high as it stands */
 function handsUp(q){ var k = ez(q), p = P.lift[0].slice(); p[0] = .34 * (1 - k); p[1] = -.30 * k; p[6] = .95 + 1.30 * k; p[8] = .85 + 1.25 * k; p[7] = p[9] = .46; return B.pose(p, Object.assign({}, P.lift[1], { yaw:A.yaw })); }
 function done(){ if (!A) return; A.act = null; A.ph = "walk"; A.t = 0; ui(); var l = A.later; A.later = null; if (l && S.time - l[2] < 2) api.press(l[0], l[1]); }      /* a tap while the hands were busy counts after it */
-/* take something out of the trunk, or put it back */
-function take(k){ if (!A || A.hold || !trunkN(k)) return; trunkAdd(k, -1); A.hold = k; A.t = 0; A.reach = .7; play(k === "spare" ? "metal_drop" : "fluid", .4); look("trunk"); ui(); }
-function back(){ if (!A || !A.hold) return; if (trunkN(A.hold) >= TRUNK[A.hold].max) return; trunkAdd(A.hold, 1); A.hold = null; A.reach = .7; play("metal_drop", .4); look("trunk"); ui(); }
+/* take something out of the trunk, or put it back. With the engine behind you the trunk is in front */
+var store = function(){ return A.m.mid ? "hood" : "trunk"; };
+function take(k){ if (!A || A.hold || !trunkN(k)) return; trunkAdd(k, -1); A.hold = k; A.t = 0; A.reach = .7; play(k === "spare" ? "metal_drop" : "fluid", .4); look(store()); ui(); }
+function back(){ if (!A || !A.hold) return; if (trunkN(A.hold) >= TRUNK[A.hold].max) return; trunkAdd(A.hold, 1); A.hold = null; A.reach = .7; play("metal_drop", .4); look(store()); ui(); }
 /* what you hold can be put to work where it belongs: the same repairs as 58, only you walk there with it */
 function uses(){
   if (!A.hold || A.bike) return null; var g = geo(), k = g.k, L = ROADSIDE.LIST, c = function(id){ var q = L.find(function(q){ return q.id === id; }); return q; }, H = A.m.H, pl = places();
@@ -162,16 +163,19 @@ function job(ps, T, sound, c){ return function(t, dt){ target(t < T ? ps : "stan
 /* ---------- pushing it out of the way ---------- */
 var kg = function(){ return effMass(); };
 function shoulder(){ var e = tarmacEdge(), R = roadSides(A.car.dist), hw = A.bike ? .05 : .205; return Math.min(R.nearWall ? R.near - .04 : 9, e + (A.bike ? .22 : .16)); }
+/* where you may go, said once in words when you want further */
+function tooFar(x, pad){ if (x <= A.room.hi + (pad || 0) && x >= A.room.lo - (pad || 0)) return false; say(A.room.why || "Far enough from the " + (A.bike ? "bike" : "car") + "."); return true; }
 function mayPush(){ if (A.car.lat > shoulder() - .12) return ""; if (A.bike) return "Walk it aside"; return "Push it aside"; }
 function pushing(dt){
   var c = A.car, m = kg(), heavy = m > 3400, hurt = A.hurt.bad > 2 || A.hurt.arm; if (heavy || hurt && !A.bike){ if (A.t < .1) play("step1", .2); target("bow", 7); if (A.t > .9){ say(heavy ? "It won't move. It weighs " + weightWords(m) + ". Call a tow truck." : "You can't push with that injury. Call a tow truck.", true); c.speed = 0; done(); } return; }
   var up = (pxElev(c.dist + 3) - pxElev(c.dist - 3)) / 6 * 9.81, F0 = A.bike ? 190 : 430, a = (F0 * (A.t < .5 ? A.t * 2 : 1) - m * (9.81 * .013 + up)) / m, top = A.bike ? 1.15 : clamp(1.35 - m / 3600, .45, 1.1), left = A.to - c.lat; if (A.bike) a = 1.1;
   if (a <= 0 && c.speed < .05 && A.t > 1.4){ say("Too steep to push up here.", true); c.speed = 0; done(); return; }
+  if (left >= .05 && tooFar(Math.max(S.distance, c.dist + BODIES[A.i].len / 2))){ c.speed = 0; c.yaw = 0; done(); return; }
   c.speed = clamp(c.speed + a * dt, 0, top); if (left < .05) c.speed = Math.max(0, c.speed - dt * 1.4); c.dist += c.speed * dt;
   /* the front wheels lead it over: it only moves across while it rolls */
   var over = clamp(left * 1.1 + .06, 0, A.bike ? .52 : .40) * c.speed * dt / U * 1.0; c.lat = Math.min(A.to, c.lat + over * (A.bike ? 1.3 : 1.15)); var y = left > .03 ? A.bike ? 0 : -.10 * clamp(c.speed / .5, 0, 1) : 0; c.yaw += (y - c.yaw) * (1 - Math.exp(-dt * 2)); if (AB(c.yaw) < .004) c.yaw = 0;
   var p = places()[A.bike ? "seat" : "tail"], z = p.z; S.distance = p.x; S.lat = z / U; A.v = c.speed; A.yaw = near(A.yaw, A.bike ? 0 : p.yaw); A.step += dt * Math.max(c.speed, .5) / 1.05 * 6.28319 * .9; A.cur = B.mix(A.cur, gait(Math.sin(A.step), Math.cos(A.step), { v:.9, push:!A.bike, bars:A.bike, leg:A.hurt.leg }, A.yaw), 1 - Math.exp(-dt * 14)); foot();
-  if (left < .05 && c.speed < .06 || A.stop){ A.stop = 0; c.speed = 0; c.yaw = 0; play("step2", .2); if (left < .1){ say(A.bike ? "Off the road, on its stand." : "Off the road. Handbrake on."); if (A.car.lat > tarmacEdge() - .12 && !A.hazard) S.hazard = !A.bike; } done(); } }
+  if (left < .05 && c.speed < .06 || A.stop){ A.stop = 0; c.speed = 0; c.yaw = 0; play("step2", .2); if (left < .1){ say(A.bike ? "Off the road, on its stand." : "Off the road. Handbrake on."); if (A.car.lat > tarmacEdge() - .12 && !A.hazard) S.hazard = !A.bike; } done(); A.room = reach(c.dist, 0) || A.room; } }
 var weightWords = function(m){ return S.units === "kmh" ? (m / 1000).toFixed(1) + " tons" : (Math.round(m * 2.2046 / 100) * 100).toLocaleString("en-US") + " pounds"; };
 
 /* ---------- each step of the game ---------- */
@@ -185,6 +189,8 @@ function step(dt){
   var some = A.sink > 0; for (var k in A.want) if (A.want[k] || A.d[k] > 0) some = true; A.fade = clamp((A.fade || 0) + (some ? A.warm ? 7 : 0 : -3) * dt, 0, 1);
   for (k in A.want){ var w = A.want[k], q = A.d[k]; if (q !== w && (A.fade >= 1 || A.bike)){ var sp = k === "trunk" && A.m && A.m.H.trunk2 ? .75 : k === "hood" || k === "trunk" ? 1.35 : 1.7; A.d[k] = clamp(q + Math.sign(w - q) * dt * sp, 0, 1); if (w < q && A.d[k] === 0) snd(k, 0); } }
   if (A.reach > 0) A.reach -= dt;
+  /* somebody drove into it: it rolls on against its handbrake and stands again */
+  if (A.ph !== "push" && c.speed){ c.dist += c.speed * dt; c.speed = Math.max(0, c.speed - 6 * dt); if (!c.speed) A.room = reach(c.dist, 0) || A.room; }
   if (A.ph === "out") getOut(dt); else if (A.ph === "in") getIn(dt); else if (A.ph === "walk") walk(dt); else if (A.ph === "do"){ face(A.face, dt, 8); doing(dt); } else if (A.ph === "push") pushing(dt); else if (A.ph === "hit") thrown(dt);
   if (!A) return; if (A.ph !== "hit" && A.ph !== "out" && A.ph !== "in") struck(); if (A) goods(dt); if (A) doors(); if (A && (stepAt += dt) > .25){ stepAt = 0; ui(); looking(); } else if (A && lookMore && A.warm) looking(); }
 /* out of the seat: the door swings, the legs come round, and up. The body goes from the seat to the ground beside it */
@@ -241,7 +247,7 @@ api.seen = function(){ if (!A || A.sink > .5 || A.el > .5) return null; var o = 
 
 /* ---------- hit by a car ---------- */
 function struck(){
-  var L = S.traffic.concat(S.cops || [], S.movers || [], S.opponents || []), z = S.lat; for (var i = 0; i < L.length; i++){ var t = L[i], hl = (t.len || 4.6) / 2, v = t.speed || 0; if (v < 1.1 || t.dist > S.distance + hl || S.distance - t.dist > hl + .22 || z < t.lat - .38 || z > t.lat + .04) continue; return hit(t, v); } }
+  var L = S.traffic.concat(S.cops || [], S.movers || [], S.opponents || [], A.ph === "push" ? [] : A.car), z = S.lat; for (var i = 0; i < L.length; i++){ var t = L[i], hl = (t.len || 4.6) / 2, v = t.speed || 0; if (v < 1.1 || t.dist > S.distance + hl || S.distance - t.dist > hl + .22 || z < t.lat - .38 || z > t.lat + (t === A.car ? 0 : .04) || t === A.car && S.distance < t.dist + hl / 2) continue; return hit(t, v); } }
 function hit(t, v){
   var m = A.man, c = A.car, x0 = S.distance; if (A.hold){ A.left.push({ k:A.hold, x:x0, z:S.lat * U, u:v * .7, y:.9, v:1.5 }); A.hold = null; } look(null); A.act = null; A.path = []; A.go = 0;
   /* the bumper takes the legs, the rest follows over the hood: the body turns about its middle */
@@ -350,6 +356,7 @@ var UIx = null, was = "";
 function dom(){ if (UIx) return; var host = $("roadCanvas").parentNode; UIx = document.createElement("div"); UIx.id = "ofUi"; UIx.innerHTML = '<div id="ofWalk"><button aria-label="Walk left"><i></i></button><button aria-label="Walk right"><i></i></button></div><div id="ofDo"></div><div id="ofLook" role="dialog" aria-label="A closer look"><canvas id="ofPic" width="450" height="264"></canvas><p></p><div class="t"></div></div>'; host.appendChild(UIx);
   [].forEach.call(UIx.querySelectorAll("#ofWalk button"), function(b, i){ var on = function(e){ e.preventDefault(); e.stopPropagation(); if (!A || A.ph === "push" && (A.stop = 1) || A.ph !== "walk") return; b.classList.add("held"); A.act = null; A.path = []; A.go = i ? 1 : -1; look(null); try{ b.setPointerCapture(e.pointerId); }catch(q){} }, off = function(){ b.classList.remove("held"); if (A && A.go === (i ? 1 : -1)) A.go = 0; }; b.addEventListener("pointerdown", on); ["pointerup", "pointercancel", "lostpointercapture"].forEach(function(n){ b.addEventListener(n, off); }); });
   addEventListener("keydown", function(e){ if (!A || S.uiPaused) return; var d = e.key === "ArrowRight" || e.key === "d" ? 1 : e.key === "ArrowLeft" || e.key === "a" ? -1 : 0; if (d && A.ph === "walk"){ A.act = null; A.path = []; A.go = d; } }); addEventListener("keyup", function(e){ if (A && /^(ArrowRight|ArrowLeft|a|d)$/.test(e.key)) A.go = 0; });
+  ["blur", "pagehide"].forEach(function(n){ addEventListener(n, function(){ if (A) A.go = 0; }); }); document.addEventListener("visibilitychange", function(){ if (A && document.hidden) A.go = 0; });
   $("roadCanvas").addEventListener("pointerdown", tap); }
 var cap = function(s){ return s.charAt(0).toUpperCase() + s.slice(1); };
 function ui(){
@@ -360,14 +367,14 @@ function ui(){
     if (near && !A.hold && mayPush()) l.push([mayPush(), function(){ ask("push"); }]); l.push([A.bike ? "Get on" : "Get in", function(){ ask("in"); }, A.hold ? 0 : 1]); }
   else if (A.ph === "push") l.push(["Stop", function(){ A.stop = 1; }]);
   var k = l.map(function(q){ return q[0] + (q[2] || ""); }).join("|"); api.acts = l; if (k === was) return; was = k; var box = $("ofDo"); box.innerHTML = ""; l.forEach(function(q, i){ var b = document.createElement("button"); b.textContent = q[0]; if (q[2]) b.className = "hot"; b.addEventListener("pointerdown", function(e){ e.preventDefault(); e.stopPropagation(); play("ui_tap", .4); var a = api.acts[i]; if (a) a[1](); }); box.appendChild(b); }); }
-function pick(q){ ask("pick", { q:q, at:{ x:q.x - .35, z:q.z + .02, yaw:0 } }); }
+function pick(q, own){ if (!own && tooFar(q.x, 1)) return; ask("pick", { q:q, at:{ x:q.x - .35, z:q.z + .02, yaw:0 } }); }
 /* ---------- the people on the sidewalk ---------- */
 var folk = function(){ var e = api.env, L = window.LIFE; return e && api.place && L && L.seen && AB((L.seenAt || 0) - e.now) < 1 ? L.seen : []; };
 function words(){
   var car = A.bike ? "bike" : BODIES[A.i].style === "truck" ? "truck" : "car", on = AB(A.car.lat) < tarmacEdge() - .12, L = []; if (A.hurt.bad > 1.2 || A.hurt.arm) return "You look hurt. Do you want me to call someone?"; if (S.fuel < 1 && !eng().electric) return "Out of gas? Somebody will stop."; if (S.flatTire) return "Oh, that tire is done."; if (S.stalled || S.engDmg > 60) return "That " + car + " isn't going anywhere, is it?";
   if (on) L.push("You can't leave that there.", "Is it broken? You're blocking the lane.", "Careful, they drive fast here."); if (A.want.hood) L.push("My dad always looked under the hood too.", "Is it the battery?"); if (A.want.trunk) L.push("Need a hand with that?"); if (WEA.rain > .2) L.push("Get out of the rain!", "Awful weather, isn't it?"); if (PX.dark) L.push("Put your lights on, nobody sees you.", "Late, isn't it?"); if (S.damage > 35) L.push("What happened to your " + car + "?"); if (A.hold) L.push("That looks heavy."); if (L.length < 3) L.push("Nice " + car + ".", "Hello!", "Lost? The city is that way.", "I had one just like it."); return L[Math.floor(Math.random() * L.length)]; }
 /* you walk over, they wait for you, and answer */
-function talk(p){ var x = p.m + (S.distance < p.m ? -.75 : .75), z = -Math.min(roadSides(x).far - .02, tarmacEdge() + .30) * U; PEOPLE.notice(S.distance, 0, p.key, 5 + AB(x - S.distance) + AB(z - S.lat * U)); A.face = S.distance < p.m ? 0 : PI; ask("talk", { at:{ x:x, z:z, yaw:S.distance < p.m ? .7 : 2.4 }, key:p.key }); }
+function talk(p){ var x = p.m + (S.distance < p.m ? -.75 : .75), z = -Math.min(roadSides(x).far - .02, tarmacEdge() + .30) * U; if (tooFar(x)) return; PEOPLE.notice(S.distance, 0, p.key, 5 + AB(x - S.distance) + AB(z - S.lat * U)); A.face = S.distance < p.m ? 0 : PI; ask("talk", { at:{ x:x, z:z, yaw:S.distance < p.m ? .7 : 2.4 }, key:p.key }); }
 /* they look when somebody walks past close by, or does something worth a look */
 function looks(far){ if (window.PEOPLE && PEOPLE.notice && S.time - (A.lookAt || -9) > 5){ A.lookAt = S.time; PEOPLE.notice(S.distance, far || 5); } }
 function speech(c){ var q = A.talk; if (!q || S.time - q.t > 4.2) return; var p = folk().find(function(f){ return f.key === q.key; }); if (!p) return; var w = api.place(p.x, p.y), k = clamp((S.time - q.t) * 6, 0, 1); bubble(c, w[0] + 6, w[1] - 1.82 * p.s * (api.place(1, 0)[0] - api.place(0, 0)[0]) - 8, q.say.slice(0, Math.ceil(q.say.length * k))); }
