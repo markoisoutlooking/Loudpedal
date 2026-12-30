@@ -1,0 +1,21 @@
+<script>
+/* =====================================================================
+   WHAT WENT WRONG. A picture that fails on somebody's phone says why here,
+   so a screenshot is enough to find it. Kept in carsim.faults.v1, newest first.
+     FAULTS.note(place, part, e)   remember an error once, and count it after that. Returns it in a few words
+     FAULTS.text()                 the list for the debug menu
+   Errors nobody caught land here too. No names, no place in the world: only the error, what you drove and the screen.
+   ===================================================================== */
+window.FAULTS = (function(){
+"use strict";
+var KEY = "carsim.faults.v1", L = [], saved = 0;
+try{ L = JSON.parse(localStorage.getItem(KEY) || "[]"); if (!Array.isArray(L)) L = []; }catch(e){}
+function keep(){ var t = Date.now(); if (t - saved < 1500) return; saved = t; try{ localStorage.setItem(KEY, JSON.stringify(L)); }catch(e){} }
+/* the error, and the two functions it came from */
+function short(e){ var m = String(e && e.name ? e.name + ": " + e.message : e).slice(0, 90), s = String(e && e.stack || "").split("\n").filter(function(q){ return /:\d+:\d+/.test(q); }).slice(0, 2).map(function(q){ var a = /at ([\w.$]+) /.exec(q) || /^([\w.$]+)@/.exec(q), n = /:(\d+:\d+)\)?\s*$/.exec(q); return (a ? a[1] : "") + "@" + (n ? n[1] : ""); }); return m + (s.length ? " (" + s.join(", ") + ")" : ""); }
+function now(){ var o = ""; try{ o = BODIES[S.bodyIdx].style + ", " + S.mode + ", " + S.cond; }catch(e){} return o + ", " + window.innerWidth + "x" + window.innerHeight + " at " + (window.devicePixelRatio || 1); }
+function note(place, part, e){ var w = part + ": " + short(e), q = L.find(function(f){ return f.p === place && f.w === w; }); if (q){ q.n++; q.t = Date.now(); } else { L.unshift({ p:place, w:w, n:1, t:Date.now(), at:now() }); L.length = Math.min(L.length, 12); saved = 0; if (window.console) console.warn("picture", place, w); } keep(); return w; }
+window.addEventListener("error", function(e){ if (e && (e.error || e.message)) note("page", "error", e.error || e.message); });
+return { note:note, get list(){ return L; }, clear:function(){ L = []; saved = 0; keep(); }, text:function(){ return L.length ? L.map(function(f){ return f.p + ", " + f.w + " · " + f.n + " times · " + f.at; }).join("\n") : "None."; } };
+})();
+</script>
