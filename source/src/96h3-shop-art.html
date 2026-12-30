@@ -2,49 +2,69 @@
 /* =====================================================================
    THE SHOP AS A PLACE. SHOP_ART draws the smooth things for the garage
    (96i): the engine on its stand, and what stands in the shop room.
+   On the stand your own engine comes apart by finger: grab() move() drop()
+   take what the finger does, and the parts lie on the bench below it.
    Everything here works in CSS pixels on one canvas.
    ===================================================================== */
 window.SHOP_ART = (function(){
 "use strict";
-var fine = 1, shelf = null, beat = 0, RED = "#c22d25", YEL = "#ffd21f", box = null, view = null, c = null, K = null;
-/* the running engine on a canvas of its own, with nothing behind it */
-function engine(host, w, h){
-  if (!box){ box = document.createElement("canvas"); box.style.cssText = "position:absolute;left:-4000px;top:0;visibility:hidden"; view = { cv:box, bare:true, fill:true }; }
-  if (box.parentNode !== host) host.appendChild(box); var W = Math.round(w) + "px", H = Math.round(h) + "px"; if (box.style.width !== W) box.style.width = W; if (box.style.height !== H) box.style.height = H;
-  view.demo = !S.engBlown; drawEngineBay(view); return view.areas || {};
-}
+var fine = 1, c = null, K = null;
 function start(cv){
   var w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, window.devicePixelRatio || 1) * fine, W = Math.round(w * d), H = Math.round(h * d); if (!w) return null;
   if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; } if (c !== cv.getContext("2d")){ c = cv.getContext("2d"); K = engKit(c); }
   c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); return { w:w, h:h };
 }
 function glow(x, y, r, a){ var g = c.createRadialGradient(x, y, 4, x, y, r); g.addColorStop(0, "rgba(255,232,185," + a + ")"); g.addColorStop(1, "rgba(255,232,185,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
-/* a red stand on casters; the engine hangs in it */
-function rig(x, y, w, h){
-  var fy = y + h - 10, t = Math.max(5, w * .022), a = x + w * .24, b = x + w * .75;
-  c.fillStyle = "rgba(4,6,10,.45)"; c.beginPath(); c.ellipse(x + w / 2, y + h - 2, w * .44, 6, 0, 0, 7); c.fill();
-  K.tube([[a, fy], [a, y + h * .66]], t, RED); K.tube([[b, fy], [b, y + h * .66]], t, RED); K.tube([[x + w * .10, fy], [x + w * .90, fy]], t * .9, RED); K.barH(a - t, y + h * .845, b - a + t * 2, t * .9, RED, 1);
-  [.12, .5, .88].forEach(function(k){ K.wheel(x + w * k, y + h - 4, t * .62, 4, "#3a414b"); });
-}
 /* what comes out of the pipe tells what is wrong inside */
-function smoke(x, y, s, t){
+function smoke(x, y, s, t, to){
+  var o = c; if (to) c = to; puffs(x, y, s, t); c = o;
+}
+function puffs(x, y, s, t){
   if (eng().electric) return; var p = ENGINE_PARTS.state(), col = p.pistons > .3 ? "130,160,225" : p.gasket > .4 || p.cooling ? "235,240,245" : p.plugs > .5 || S.engBlown ? "44,46,52" : S.engDmg > 20 ? "140,144,152" : null; if (!col) return;
   for (var i = 0; i < 10; i++){ var q = (t * .35 + i / 10) % 1; c.fillStyle = "rgba(" + col + "," + .26 * (1 - q) + ")"; c.beginPath(); c.arc(x + q * 34 * s + Math.sin(i * 5 + t) * 6 * s, y - q * 44 * s, (4 + q * 17) * s, 0, 7); c.fill(); }
 }
 /* one part, about 120 wide around x, y */
 function part(id, bad, x, y, s, t){ c.save(); c.translate(x, y); c.scale(s, s); if (id === "engine") PART_ART.item(K, "engine", eng().id, t); else ENGINE_ART.part(K, id, bad, t, eng()); c.restore(); }
 
+/* ---------- the engine that is in the car, in the layers of the engine room (98e1). n parts are off, in the order they come off ---------- */
+var EN = { id:"" }, hold = null, fly = null;
+function mine(){ var e = eng(); if (EN.id !== e.id){ var me = EN = { id:e.id, q:null, n:0, key:"" }; fly = hold = null; if (window.ENGINE_ROOM && ENGINE_ROOM.layers) ENGINE_ROOM.layers(e).then(function(q){ if (!q) return; q.steps = q.steps.slice(0, 7); q.top.concat(q.steps.map(function(p){ return p.fly; })).forEach(function(p){ if (p) BRICK.im(p[4]); }); var a = q.top.filter(Boolean), x = Math.min.apply(null, a.map(function(p){ return p[0]; })), y = Math.min.apply(null, a.map(function(p){ return p[1]; })); q.all = [x, y, Math.max.apply(null, a.map(function(p){ return p[0] + p[2]; })) - x, Math.max.apply(null, a.map(function(p){ return p[1] + p[3]; })) - y]; me.q = q; }); } return EN; }
+/* what is still on it, as one picture; without: the part in your hand */
+function fitted(E, without){
+  var q = E.q, off = q.steps.slice(0, E.n + (without ? 1 : 0)), l = q.top.filter(function(p, i){ return p && !off.some(function(s){ return s.i === i; }); }), key = l.length + "/" + E.id, i; if (E.key === key && E.cv) return E.cv; if (!l.every(function(p){ return BRICK.im(p[4]); })) return E.cv || null;
+  var cv = E.cv || (E.cv = document.createElement("canvas")), g; cv.width = q.D.z[0]; cv.height = q.D.z[1]; g = cv.getContext("2d"); for (i = 0; i < l.length; i++) g.drawImage(BRICK.im(l[i][4]), l[i][0], l[i][1], l[i][2], l[i][3]); E.key = key; return cv;
+}
+/* where on the engine a fault sits: a part that comes off, or a spot on the block */
+var ON = { turbo:"exhaust", valves:"cams", gasket:"gasket", plugs:"cover", belt:"timing" }, AT = { pistons:[.12, .10, .70, .30], bearings:[.20, .52, .66, .26], oil:[.10, .76, .74, .22], cooling:[.72, .26, .28, .36], gasket:[.10, .02, .72, .16], valves:[.10, -.16, .72, .26], plugs:[.10, -.22, .72, .22], belt:[.66, .06, .32, .66], turbo:[0, .10, .36, .56], motor:[.04, .06, .90, .86], engine:[.04, .04, .92, .92] };
+function spots(E, k, ox, oy, r, b){ var o = {}; Object.keys(AT).forEach(function(id){ var p = E.q && ON[id] && E.q.steps.slice(E.n).find(function(s){ return s.k === ON[id]; }), z = p && p.pic, a = AT[id], gone = !p && ON[id] && E.q && E.bench && E.q.steps.slice(0, E.n).find(function(s){ return s.k === ON[id]; }), g = gone && lying(gone); o[id] = g ? [g.x - r.x, g.y - r.y, g.w, g.h] : z ? [ox + z[0] * k - r.x, oy + z[1] * k - r.y, z[2] * k, z[3] * k] : [b[0] + a[0] * b[2] - r.x, b[1] + a[1] * b[3] - r.y, a[2] * b[2], a[3] * b[3]]; }); return o; }
+/* the red stand (BRICK_MORE), sk: how big, with the point that holds the engine on x, y */
+function holder(cx, x, y, sk){ var i = BRICK.more("stand"), m = window.BRICK_MORE && BRICK_MORE.mount; if (i) cx.drawImage(BRICK.lit(BRICK_MORE.stand, SHOP_ROOM.sky()), x - m[0] * sk, y - m[1] * sk, 760 * sk, 760 * sk); }
+/* a part lying on the bench: slot i, inside a box of its own */
+function slot(i){ var B = EN.bench, w = B.w / Math.max(5, EN.q.steps.length); return { x:B.x + w * (i + .5), y:B.y + B.h * .74, w:w * 1.02, h:B.h + 10 }; }
+function lying(p){ var f = p.fly || p.pic, q = slot(EN.q.steps.indexOf(p)), k = Math.min(q.w / f[2], q.h / f[3]); return { x:q.x - f[2] * k / 2, y:q.y - f[3] * k, w:f[2] * k, h:f[3] * k }; }
+
 /* ---------- the engine stand. tags: [{ id, bad, x, y, on }], where each tag's line starts.
    fx: { sel, since: the picked part and when, fixed, fixedAt: a part just made new } ---------- */
 function stand(cv, host, r, tags, t, tone, fx){
-  var f = start(cv); if (!f) return {}; var h = r.h * .86, a = engine(host, r.w, h), hang = Math.sin(t * .9) * .6; fx = fx || {}; glow(r.x + r.w / 2, r.y + r.h * .42, Math.max(r.w, r.h) * .62, .26);
-  /* the hoist that holds it: two chains from the ceiling */
-  [.36, .66].forEach(function(k, n){ var X = r.x + r.w * k, y0 = -4, y1 = r.y + h * .10; for (var y = y0, i = 0; y < y1; y += 7, i++){ c.beginPath(); c.ellipse(X + hang * (y1 - y) / 80, y + 3.5, i % 2 ? 1.1 : 2.6, 4.6, 0, 0, 7); c.lineWidth = 1.5; c.strokeStyle = i % 2 ? "#6d7783" : "#aab4c0"; c.stroke(); } if (!n) return; });
-  K.barH(r.x + r.w * .31, r.y + h * .075, r.w * .40, 6, "#f2b91e", 1); rig(r.x, r.y, r.w, r.h); c.drawImage(box, r.x, r.y, r.w, h); smoke(r.x + r.w * .93, r.y + r.h * .55, r.w / 440, t);
-  /* the red stand shines back from the floor */
-  c.save(); c.globalAlpha = .16; c.beginPath(); c.rect(r.x, r.y + r.h, r.w, 60); c.clip(); c.translate(0, (r.y + r.h) * 2 - 6); c.scale(1, -1); rig(r.x, r.y, r.w, r.h); c.restore();
-  /* the picked part lights up where it sits */
-  var z0 = a[fx.sel], q0 = tags.find(function(q){ return q.on; }); if (z0){ var g = c.createRadialGradient(r.x + z0[0] + z0[2] / 2, r.y + z0[1] + z0[3] / 2, 4, r.x + z0[0] + z0[2] / 2, r.y + z0[1] + z0[3] / 2, Math.max(z0[2], z0[3]) * .62), rgb = q0 && q0.bad > .6 ? "255,70,50" : q0 && q0.bad > .25 ? "255,205,40" : "70,220,130"; c.save(); c.globalCompositeOperation = "lighter"; g.addColorStop(0, "rgba(" + rgb + "," + (.20 + .10 * Math.sin(t * 4)) + ")"); g.addColorStop(1, "rgba(" + rgb + ",0)"); c.fillStyle = g; c.fillRect(r.x, r.y, r.w, h); c.restore(); }
+  var f = start(cv); if (!f || r.w < 60 || r.h < 40) return {}; fx = fx || {}; var E = mine(), q = E.q, bh = q ? Math.min(64, f.h * .19) : 0, h = r.h, a, i, b, k, ox, oy, p; glow(r.x + r.w / 2, r.y + r.h * .42, Math.max(r.w, r.h) * .62, .16); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  if (q){
+    var A = q.all, B = q.D.top[0], low = f.h - bh - 6, high = r.y - 4; k = Math.min((r.w - 30) / A[2], (low - high) / A[3]); ox = r.x + r.w * .54 - (A[0] + A[2] / 2) * k; oy = low - (A[1] + A[3]) * k; var mv = hold && hold.on, pic = fitted(E, mv || fly && !fly.out && fly.p === q.steps[E.n]); b = [ox + B[0] * k, oy + B[1] * k, B[2] * k, B[3] * k]; E.at = { k:k, ox:ox, oy:oy, x:ox + A[0] * k, y:oy + A[1] * k, w:A[2] * k, h:A[3] * k };
+    holder(c, b[0] + b[2] * .06, b[1] + b[3] * .46, B[2] * k / 236); if (pic) c.drawImage(pic, ox, oy, pic.width * k, pic.height * k); a = spots(E, k, ox, oy, r, b);
+    /* the next part that comes off breathes a little light */
+    var nx = q.steps[E.n], sel = q.steps.slice(E.n).find(function(s){ return s.k === ON[fx.sel]; }), shine = function(s, al){ var z = s && s.pic && BRICK.im(s.pic[4]); if (!z) return; c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = al; c.drawImage(z, ox + s.pic[0] * k, oy + s.pic[1] * k, s.pic[2] * k, s.pic[3] * k); c.restore(); }; if (sel) shine(sel, .16 + .14 * Math.sin(t * 4)); else if (nx && !hold && !fly && t % 4 < 1) shine(nx, .20 * Math.sin(t % 4 * Math.PI));
+    smoke(ox + A[0] * k + 14, oy + (A[1] + A[3] * .55) * k, r.w / 440, t);
+    /* the steel bench and what lies on it */
+    var T = f.h - bh; E.bench = { x:r.x + 4, y:T, w:f.w - r.x - 10, h:bh }; var g = c.createLinearGradient(0, T, 0, f.h); g.addColorStop(0, "#7d8691"); g.addColorStop(.10, "#565e69"); g.addColorStop(1, "#262b33"); c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(0, T - 5, f.w, 5); c.fillStyle = g; c.fillRect(0, T, f.w, bh); c.fillStyle = "rgba(255,255,255,.38)"; c.fillRect(0, T, f.w, 1.4); for (i = 0; i < 40; i++){ var X = pxHash(i) * f.w, Y = T + 5 + pxHash(i * 3 + 1) * (bh - 8); c.fillStyle = i % 3 ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.20)"; c.fillRect(X, Y, 14 + pxHash(i * 7) * 50, 1); }
+    for (i = 0; i < E.n; i++){ if (fly && fly.p === q.steps[i]) continue; p = q.steps[i]; var z = lying(p), zi = BRICK.im((p.fly || p.pic)[4]); if (!zi) continue; c.fillStyle = "rgba(4,6,10,.42)"; c.beginPath(); c.ellipse(z.x + z.w / 2, z.y + z.h - 2, z.w * .46, 4, 0, 0, 7); c.fill(); c.drawImage(zi, z.x, z.y, z.w, z.h); }
+    if (!E.n && !hold && !fly){ c.font = "700 14.5px 'Barlow Game',sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "rgba(255,255,255,.82)"; c.fillText("Drag the engine apart. The parts land here.", r.x + (f.w - r.x) / 2, T + bh * .55, f.w - r.x - 20); }
+    /* the part in your hand, or on its way */
+    p = hold && hold.on ? hold.p : fly && fly.p; if (p){ var F = p.fly || p.pic, W = F[2] * k, H = F[3] * k, x0 = ox + F[0] * k, y0 = oy + F[1] * k, z1, u; if (p.k === "pistons") y0 -= H * .2;
+      if (hold && hold.on){ var d = Math.hypot(hold.dx, hold.dy), sh = Math.min(1, d / 60); z1 = { x:x0 + hold.dx, y:y0 + hold.dy, w:W, h:H }; hold.at = z1; u = sh; } else { fly.t = Math.min(1, fly.t + Math.min(.05, t - (fly.last || t)) * 3.4); fly.last = t; u = 1 - Math.pow(1 - fly.t, 3); var to = fly.out ? lying(p) : { x:x0, y:y0, w:W, h:H }, fr = fly.from; z1 = { x:fr.x + (to.x - fr.x) * u, y:fr.y + (to.y - fr.y) * u - Math.sin(u * Math.PI) * 18, w:fr.w + (to.w - fr.w) * u, h:fr.h + (to.h - fr.h) * u }; }
+      var im = BRICK.im(F[4]); c.save(); c.shadowColor = "rgba(0,0,0,.55)"; c.shadowBlur = 14; c.shadowOffsetY = 10 * u; if (im) c.drawImage(im, z1.x, z1.y, z1.w, z1.h); c.restore(); if (fly && fly.t >= 1){ if (fly.done) fly.done(); fly = null; } }
+  } else {      /* an electric motor stays in one piece, and so does any engine until its layers are here */
+    var e = PART_ART.sprite("engine", eng().id); if (e){ k = Math.min(r.w * .62 / e.width, r.h * .80 / e.height); var ew = e.width * k, eh = e.height * k; b = [r.x + r.w * .56 - ew / 2, r.y + r.h * .47 - eh / 2 + Math.sin(t * 40) * (S.engBlown ? 0 : .3), ew, eh]; holder(c, b[0] + ew * .10, b[1] + eh * .52, ew / 250); c.drawImage(e, b[0], b[1], ew, eh); smoke(b[0] + 12, b[1] + eh * .55, r.w / 440, t); a = spots(E, 0, 0, 0, r, b); } else a = {}; E.at = null; }
+  /* a spot that has no part of its own to light up */
+  var z0 = a[fx.sel], q0 = tags.find(function(q){ return q.on; }); if (z0 && !(q && q.steps.slice(E.n).some(function(s){ return s.k === ON[fx.sel]; }))){ g = c.createRadialGradient(r.x + z0[0] + z0[2] / 2, r.y + z0[1] + z0[3] / 2, 4, r.x + z0[0] + z0[2] / 2, r.y + z0[1] + z0[3] / 2, Math.max(z0[2], z0[3]) * .62); var rgb = q0 && q0.bad > .6 ? "255,70,50" : q0 && q0.bad > .25 ? "255,205,40" : "70,220,130"; c.save(); c.globalCompositeOperation = "lighter"; g.addColorStop(0, "rgba(" + rgb + "," + (.20 + .10 * Math.sin(t * 4)) + ")"); g.addColorStop(1, "rgba(" + rgb + ",0)"); c.fillStyle = g; c.fillRect(r.x, r.y, r.w, h); c.restore(); }
   tags.forEach(function(q){ var z = a[q.id]; if (!z) return; var X = r.x + z[0] + Math.min(z[2] * .5, 40), Y = r.y + z[1] + z[3] / 2; c.lineWidth = q.on ? 2 : 1.1; c.strokeStyle = q.on ? "#ffd21f" : "rgba(255,255,255,.30)";
     c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x + 9, q.y); c.lineTo(X, Y); c.stroke(); if (q.on){ var k = (t * .9) % 1; c.beginPath(); c.arc(q.x + 9 + (X - q.x - 9) * k, q.y + (Y - q.y) * k, 2.6, 0, 7); c.fillStyle = "#fff6c8"; c.fill(); c.globalAlpha = 1 - k; c.beginPath(); c.arc(X, Y, 6 + k * 20, 0, 7); c.lineWidth = 2; c.stroke(); c.globalAlpha = 1; } c.beginPath(); c.arc(X, Y, q.on ? 5.5 + Math.sin(t * 5) : 3.4, 0, 7); c.fillStyle = tone(q.bad); c.fill(); c.lineWidth = 1.5; c.strokeStyle = "#07090c"; c.stroke(); });
   /* the part comes out of the engine and flies over to the panel */
@@ -54,35 +74,68 @@ function stand(cv, host, r, tags, t, tone, fx){
   return a;
 }
 
+/* ---------- the finger on the stand. grab gives true when it is on the engine or on the bench; drop gives "tap" when nothing was pulled ---------- */
+function grab(x, y){
+  var E = EN, q = E.q, i, z; if (!q || !E.at || fly) return false; if (E.bench && y > E.bench.y - 26) for (i = E.n - 1; i >= 0; i--){ z = lying(q.steps[i]); if (x > z.x - 4 && x < z.x + z.w + 4){ hold = { back:true }; return true; } }
+  if (x < E.at.x - 14 || x > E.at.x + E.at.w + 14 || y < E.at.y - 14 || y > E.at.y + E.at.h + 6) return false; hold = { p:q.steps[E.n], x:x, y:y, dx:0, dy:0, on:false }; return true; }
+function pull(x, y){ if (!hold || hold.back || !hold.p) return; hold.dx = x - hold.x; hold.dy = y - hold.y; if (!hold.on && Math.hypot(hold.dx, hold.dy) > 10){ hold.on = true; if (window.sfx) sfx(hold.p.bolts ? "impact_gun" : "ratchet", { gain:.5 }); } }
+function drop(){
+  var H = hold, E = EN, p; hold = null; if (!H || !E.q) return ""; var snd = function(n){ if (window.sfx) sfx(n, { gain:.6 }); };
+  if (H.back){ p = E.q.steps[E.n - 1]; fly = { p:p, out:false, t:0, from:lying(p), done:function(){ E.n--; snd(p.bolts ? "ratchet" : "metal_drop"); } }; return "back"; }
+  if (!H.on) return "tap"; if (!H.at) H.at = { x:E.at.x + E.at.w / 2 + H.dx - 30, y:E.at.y + E.at.h / 2 + H.dy - 30, w:60, h:60 }; if (Math.hypot(H.dx, H.dy) > 44){ fly = { p:H.p, out:true, t:0, from:H.at, done:function(){ snd("metal_drop"); } }; E.n++; return "off"; } fly = { p:H.p, out:false, t:.4, from:H.at, done:function(){ snd("metal_drop"); } }; return "slip"; }
+function together(){ EN.n = 0; hold = fly = null; }
+
 /* ---------- the shop room: what stands in it, drawn on the room itself. first: the counter and the dyno, then the engine ---------- */
 function room(cx, at, t, px, first){
   var RM = SHOP_ROOM, K = RM.kit(cx), c = cx, q = function(v){ return v / px; }, V, s, i, k; if (!RM.lit) return; var glow = function(x, y, r, col, a){ c.save(); c.globalCompositeOperation = "lighter"; var g = c.createRadialGradient(x, y, .5, x, y, r); g.addColorStop(0, "rgba(" + col + "," + a + ")"); g.addColorStop(1, "rgba(" + col + ",0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.restore(); }, star = function(x, y, z){ c.beginPath(); c.moveTo(x, y - z); c.lineTo(x + z * .2, y); c.lineTo(x, y + z); c.lineTo(x - z * .2, y); c.moveTo(x - z, y); c.lineTo(x, y + z * .2); c.lineTo(x + z, y); c.lineTo(x, y - z * .2); c.fill(); };
+  if (first && !at.parts) return at.dyno ? dyno(c, at.dyno.V, px, t, glow) : null;
   if (first){
     V = at.parts.V; s = V.s / px; var X = function(v){ return q(V.x(v)); }, Y = function(v){ return q(V.y(v)); };
     /* one thing on the shelves at a time catches the light; the till counts */
-    var L = [[968, 118], [1002, 118], [1036, 118], [1104, 118], [984, 160], [1026, 160], [1070, 160], [972, 200], [1040, 200], [1108, 200], [1156, 104], [1196, 104], [1240, 104], [1160, 190], [1196, 190], [1262, 190], [1168, 262], [1226, 262], [1066, 350], [1150, 350], [1236, 350]], n = L[Math.floor(t / 1.2) * 7 % L.length]; k = Math.sin(t / 1.2 % 1 * Math.PI); glow(X(n[0]), Y(n[1]), 34 * s, "255,240,205", .55 * k); c.fillStyle = "rgba(255,255,255," + k + ")"; star(X(n[0] + 9), Y(n[1] - 12), 9 * s * k); star(X(n[0] - 12), Y(n[1] + 6), 6 * s * k); glow(X(1300), Y(257), 22 * s, "110,255,160", .35 + .15 * Math.sin(t * 5)); return dyno(c, at.dyno.V, px, t, glow); }
+    var L = [[540, 205], [600, 205], [668, 205], [736, 205], [780, 205], [532, 231], [590, 231], [655, 231], [716, 231], [775, 231], [545, 261], [610, 261], [690, 261], [760, 261], [530, 291], [600, 291], [672, 291], [742, 291], [552, 322], [628, 322], [700, 322]], n = L[Math.floor(t / 1.2) * 5 % L.length]; k = Math.sin(t / 1.2 % 1 * Math.PI); glow(X(n[0]), Y(n[1]), 26 * s, "255,240,205", .42 * k); c.fillStyle = "rgba(255,255,255," + .9 * k + ")"; star(X(n[0] + 7), Y(n[1] - 8), 7 * s * k); star(X(n[0] - 9), Y(n[1] + 4), 4.5 * s * k); return at.dyno ? dyno(c, at.dyno.V, px, t, glow) : null; }
   /* your own engine on the red stand */
-  V = at.stand.V; s = V.s / px; var gy = q(at.stand.y + at.stand.h) + 3, mid = q(at.stand.x + at.stand.w / 2), a = SHOP_PICS.at.engstand, H = Math.min(270 * s, gy - 60), w = H * a[2] / a[3], x = mid - w / 2, y = gy - H, A = RM.atlas(), e = PART_ART.sprite("engine", eng().id), z = a[2] / w, sh = Math.sin(t * 38) * .35; if (!A || !e) return; c.fillStyle = "rgba(4,6,10,.45)"; c.beginPath(); c.ellipse(mid, gy - 2, w * .5, 4, 0, 0, 7); c.fill(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
-  /* NEW STAND */ c.drawImage(A, a[0], a[1], a[2], a[3], x, y, w, H);
-  var ew = w * 1.02, eh = ew * e.height / e.width; if (eh > H * .74){ ew *= H * .74 / eh; eh = H * .74; } var ex = x + w * .30, ey = y + H * .70 - eh + sh; c.save(); c.fillStyle = "rgba(4,6,10,.35)"; c.drawImage(e, ex, ey, ew, eh); c.restore(); glow(ex + ew * .4, ey + eh * .55, ew * .34, "255,110,40", .10 + .08 * Math.sin(t * 3)); smokeAt(c, ex + ew * .1, ey + eh * .5, w / 300, t);
+  V = at.stand.V; s = V.s / px; var gy = q(V.gy) + 5 * s, mid = q(V.x(176)), sk = .40 * s, m = window.BRICK_MORE && BRICK_MORE.mount, e = PART_ART.sprite("engine", eng().id), sh = Math.sin(t * 38) * .25; if (!m || !e) return;
+  BRICK.shade(c, mid, gy - 12 * s, 96 * s, 13 * s, .6); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; var x = mid - (378 - m[0]) * sk, y = gy - (712 - m[1]) * sk; holder(c, x, y, sk);
+  var ew = 268 * sk, eh = ew * e.height / e.width; if (eh > 270 * sk){ ew *= 270 * sk / eh; eh = 270 * sk; } var ex = x - ew * .10, ey = y - eh * .52 + sh; c.drawImage(e, ex, ey, ew, eh); var o = c; smoke(ex + ew * .06, ey + eh * .55, s * .9, t, o);
 }
-function smokeAt(cx, x, y, s, t){ var o = c; c = cx; smoke(x, y, s, t); c = o; }
 /* ---------- the dyno: a customer's car on the rollers, pulling to the red line again and again ---------- */
 var guest = null;
-function visitor(){ var i = Math.floor(Math.random() * BODIES.length), n = 0; while (n++ < 40 && (i === S.bodyIdx || /van|bus|truck|pickup|semi|wagon/i.test(BODIES[i].style + BODIES[i].name) || factoryEngine(i) === "ev")) i = (i + 7) % BODIES.length; guest = { i:i, paint:["#e5352b", "#f2b91e", "#2f7fd0", "#3fae5a", "#7a3fd0", "#e9eef4"][Math.floor(Math.random() * 6)], spin:0, hp:__tune.power(ENGINES.find(function(e){ return e.id === BODIES[i].sig; }) || eng()).pp }; }
+function visitor(want){ var i = want >= 0 ? want : Math.floor(Math.random() * BODIES.length), n = 0; while (!(want >= 0) && n++ < 40 && (i === S.bodyIdx || /van|bus|truck|pickup|semi|wagon/i.test(BODIES[i].style + BODIES[i].name) || factoryEngine(i) === "ev")) i = (i + 7) % BODIES.length; guest = { i:i, paint:["#e5352b", "#f2b91e", "#2f7fd0", "#3fae5a", "#7a3fd0", "#e9eef4"][Math.floor(Math.random() * 6)], spin:0, hp:__tune.power(ENGINES.find(function(e){ return e.id === BODIES[i].sig; }) || eng()).pp }; }
+/* the picture on the dyno's screen, drawn flat on its own canvas and laid into the glass: GLASS is the glass in dots of the room's picture, left top, right top, right bottom, left bottom.
+   The old garages have a picture tube with one color and a bulge, the later two a color screen. The light the glass catches is in the room's picture and stays on top */
+var GLASS = [1770.2, 225.5, 1881, 224.7, 1881, 289, 1770.2, 289], tubeCv = null, bentCv = null, tubeEnd = 0;
+function tubeOn(c, X, Y, s, reach, F, hp, t, glow){
+  var W = 440, H = 256, L = BRICK.level, one = [null, "96,255,150", "255,186,72"][L] || "", hot = one || "255,104,74", cool = one || "92,214,255", ink = one ? "rgb(" + one + ")" : "#f2f8ff", Q = function(k){ return .42 + Math.sin(Math.min(1, k * 1.5) * 1.57) * .30 - Math.max(0, k - .6) * .5; }, night = /night|storm/.test(SHOP_ROOM.sky()) || BRICK.lamps, i, u;
+  if (!tubeCv){ tubeCv = document.createElement("canvas"); tubeCv.width = W; tubeCv.height = H; }
+  var g = tubeCv.getContext("2d"), x0 = 26, x1 = W - 26, y0 = H - 24, y1 = 108; g.globalCompositeOperation = "source-over"; g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  var bg = g.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, W * .6); bg.addColorStop(0, "rgba(" + cool + "," + (one ? .16 : .24) * (night ? 1.7 : 1) + ")"); bg.addColorStop(1, "rgba(" + cool + ",.06)"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.lineWidth = 1.5; g.strokeStyle = "rgba(" + cool + ",.22)"; g.beginPath(); for (i = 0; i <= 8; i++){ u = x0 + (x1 - x0) * i / 8; g.moveTo(u, y1); g.lineTo(u, y0); } for (i = 0; i <= 4; i++){ u = y1 + (y0 - y1) * i / 4; g.moveTo(x0, u); g.lineTo(x1, u); } g.stroke();
+  g.lineWidth = 3; g.strokeStyle = "rgba(" + cool + ",.6)"; g.beginPath(); g.moveTo(x0, y1 - 6); g.lineTo(x0, y0); g.lineTo(x1, y0); for (i = 0; i <= 8; i++){ u = x0 + (x1 - x0) * i / 8; g.moveTo(u, y0); g.lineTo(u, y0 + 7); } g.stroke();
+  [[Q, cool, .75], [F, hot, 1]].forEach(function(z){ var at = function(k){ return [x0 + k * (x1 - x0), y0 - z[0](k) * (y0 - y1) * .92]; }, p = at(reach); [[13, .16], [7, .30], [3.4, z[2]]].forEach(function(l){ g.beginPath(); for (i = 0; i <= 40; i++){ var q = at(reach * i / 40); g.lineTo(q[0], q[1]); } g.lineWidth = l[0]; g.lineJoin = "round"; g.strokeStyle = "rgba(" + z[1] + "," + l[1] + ")"; g.stroke(); });
+    var d = g.createRadialGradient(p[0], p[1], 1, p[0], p[1], 20); d.addColorStop(0, "#fff"); d.addColorStop(.25, "rgba(" + z[1] + ",.8)"); d.addColorStop(1, "rgba(" + z[1] + ",0)"); g.fillStyle = d; g.fillRect(p[0] - 20, p[1] - 20, 40, 40); });
+  g.textBaseline = "alphabetic"; g.textAlign = "left"; g.font = "800 88px 'Barlow Race','Barlow Game',sans-serif"; var n = String(hp), nw = g.measureText(n).width; g.fillStyle = "rgba(" + (one || "150,220,255") + ",.20)"; [[-3, 0], [3, 0], [0, -3], [0, 3]].forEach(function(d){ g.fillText(n, 28 + d[0], 88 + d[1]); }); g.fillStyle = ink; g.fillText(n, 28, 88); g.font = "800 44px 'Barlow Race','Barlow Game',sans-serif"; g.fillStyle = "rgba(" + cool + ",.95)"; g.fillText("hp", 28 + nw + 12, 88); tubeEnd = (40 + nw + g.measureText("hp").width) / W;
+  if (one){ g.fillStyle = "rgba(0,0,0,.30)"; for (i = 0; i < H; i += 5) g.fillRect(0, i, W, 2); u = (t * .22 % 1.3 - .15) * H; bg = g.createLinearGradient(0, u - 30, 0, u + 30); bg.addColorStop(0, "rgba(" + one + ",0)"); bg.addColorStop(.5, "rgba(" + one + ",.10)"); bg.addColorStop(1, "rgba(" + one + ",0)"); g.fillStyle = bg; g.fillRect(0, u - 30, W, 60); }
+  bg = g.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, W * .60); bg.addColorStop(0, "rgba(0,0,0,0)"); bg.addColorStop(1, "rgba(0,0,0,.75)"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  /* a tube's picture bends with its glass: laid over in upright slices */
+  var N = 44, bend = one ? .035 : .006, G = GLASS, x = X(G[0]), w = X(G[2]) - x; if (!bentCv){ bentCv = document.createElement("canvas"); bentCv.width = W; bentCv.height = H; }
+  var B = bentCv.getContext("2d"); B.fillStyle = "#000"; B.fillRect(0, 0, W, H); for (i = 0; i < N; i++){ var pinch = H * (.012 + bend * Math.pow(2 * (i + .5) / N - 1, 2)); B.drawImage(tubeCv, i * W / N, 0, W / N, H, i * W / N, pinch, W / N, H - pinch * 2); }
+  c.save(); c.beginPath(); c.moveTo(x, Y(G[1])); c.lineTo(x + w, Y(G[3])); c.lineTo(x + w, Y(G[5])); c.lineTo(x, Y(G[7])); c.closePath(); c.clip(); c.fillStyle = "rgba(3,7,9,.42)"; c.fillRect(x, Y(222), w, 70 * s); c.globalCompositeOperation = "screen"; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(bentCv, x, Y(G[3]), w, Y(G[7]) - Y(G[3]));
+  c.restore();
+  /* its light on the hood over it, the frame and the desk below */
+  var li = (night ? .25 : .13) * (.85 + .15 * reach), col = one || "110,190,255"; glow(X(1825), Y(257), 74 * s, col, li * .55); c.save(); c.beginPath(); c.rect(X(1748), Y(298), 146 * s, 40 * s); c.clip(); glow(X(1822), Y(306), 62 * s, col, li); c.restore();
+}
 function dyno(c, V, px, t, glow){
-  if (!guest) visitor(); var RM = SHOP_ROOM, K = RM.kit(c), s = V.s / px, X = function(v){ return V.x(v) / px; }, Y = function(v){ return V.y(v) / px; }, cyc = t % 7, rise = cyc < 4.6 ? Math.pow(cyc / 4.6, 1.25) : cyc < 5.2 ? 1 - Math.abs(Math.sin(cyc * 30)) * .03 : Math.max(0, 1 - (cyc - 5.2) / 1.1), run = cyc < 5.2, dt = clamp(t - (guest.t || t), 0, .06), i, k; guest.t = t; guest.spin += dt * (3 + rise * 60);
+  if (!guest) visitor(); var bike = BIKES.of(BODIES[guest.i].style), RM = SHOP_ROOM, K = RM.kit(c), s = V.s / px, X = function(v){ return V.x(v) / px; }, Y = function(v){ return V.y(v) / px; }, cyc = t % 7, rise = cyc < 4.6 ? Math.pow(cyc / 4.6, 1.25) : cyc < 5.2 ? 1 - Math.abs(Math.sin(cyc * 30)) * .03 : Math.max(0, 1 - (cyc - 5.2) / 1.1), run = cyc < 5.2, dt = clamp(t - (guest.t || t), 0, .06), i, k; guest.t = t; guest.spin += dt * (3 + rise * 60);
   /* the rollers turn */
-  c.save(); c.globalCompositeOperation = "lighter"; [[1431, 424, 92, 11], [1426, 441, 100, 14], [1698, 424, 92, 11], [1698, 441, 100, 14]].forEach(function(r){ c.save(); c.beginPath(); c.rect(X(r[0]), Y(r[1]), r[2] * s, r[3] * s); c.clip(); for (i = 0; i < 4; i++){ k = (guest.spin * .35 + i / 4) % 1; c.fillStyle = "rgba(235,245,255," + (.10 + .30 * rise) * Math.sin(k * Math.PI) + ")"; c.fillRect(X(r[0]), Y(r[1] + k * r[3]), r[2] * s, 2.4 * s); } c.restore(); }); c.restore();
-  /* the big screen on the wall, live */
-  var sx = X(1768), sy = Y(141), sw = 146 * s, hh = 86 * s, reach = run ? clamp(rise, .03, 1) : 1, F = function(k){ return Math.pow(k, .92) * (k > .86 ? 1 - (k - .86) * .8 : 1); }, Q = function(k){ return .42 + Math.sin(Math.min(1, k * 1.5) * 1.57) * .30 - Math.max(0, k - .6) * .5; }; K.rr(sx - 3 * s, sy - 3 * s, sw + 6 * s, hh + 6 * s, 2 * s, "#14171c", .8); c.fillStyle = K.lin(0, sy, 0, sy + hh, ["#0a2f44", "#051a27"]); c.fillRect(sx, sy, sw, hh); c.strokeStyle = "rgba(90,200,240,.25)"; c.lineWidth = .5; for (i = 1; i < 6; i++){ c.beginPath(); c.moveTo(sx + sw * i / 6, sy); c.lineTo(sx + sw * i / 6, sy + hh); c.moveTo(sx, sy + hh * i / 6); c.lineTo(sx + sw, sy + hh * i / 6); c.stroke(); }
-  [[F, "#ff5540"], [Q, "#55d0ff"]].forEach(function(z){ c.beginPath(); for (i = 0; i <= 24; i++){ k = reach * i / 24; c.lineTo(sx + 2 + k * (sw - 4), sy + hh - 2 - z[0](k) * hh * .62); } c.lineWidth = 1.3; c.strokeStyle = z[1]; c.stroke(); glow(sx + 2 + reach * (sw - 4), sy + hh - 2 - z[0](reach) * hh * .62, 6 * s + 2, "255,255,255", .7); }); c.font = "800 " + Math.max(7, 30 * s) + "px 'Barlow Race','Barlow Game',sans-serif"; c.textAlign = "left"; c.textBaseline = "top"; c.fillStyle = "#fff"; c.fillText(Math.round(guest.hp * (run ? F(clamp(rise, 0, 1)) : 1)) + " hp", sx + 3 * s + 1, sy + 3 * s); glow(sx + sw / 2, sy + hh / 2, sw, "60,170,230", .16);
-  /* the car, wheels on the rollers, strapped and shaking */
-  var dots = RM.scale(c), night = /night|storm/.test(RM.sky()), z = RM.car(430 * s * dots, { i:guest.i, paint:guest.paint, rot:Math.floor(guest.spin * 1.7) % 6, lit:true }), k1 = 257 * s / Math.max(1, z.at.wxF - z.at.wxR), most = 440 * s / (z.cv.width - z.m * 2); k1 = Math.min(k1, most); var jx = Math.sin(t * 61) * rise * .5, jy = Math.sin(t * 47) * rise * .5 - rise * .8, fl = Y(447), x1 = Math.min(X(1608) - (z.at.wxR + z.at.wxF) / 2 * k1, X(1880) - (z.cv.width - z.m) * k1) + jx, y1 = fl - z.h * k1 + jy, wr = (z.h - z.at.wy) * k1, P = function(v){ return x1 + v * k1; };
-  c.fillStyle = "rgba(2,4,8,.5)"; c.beginPath(); c.ellipse(X(1608), fl + 2 * s, 200 * s, 8 * s, 0, 0, 7); c.fill();
+  c.save(); c.globalCompositeOperation = "lighter"; [[1397, 431, 68, 5], [1393, 441, 74, 6], [1651, 431, 68, 5], [1655, 441, 74, 6]].slice(0, bike ? 2 : 4).forEach(function(r){ c.save(); c.beginPath(); c.rect(X(r[0]), Y(r[1]), r[2] * s, r[3] * s); c.clip(); for (i = 0; i < 4; i++){ k = (guest.spin * .35 + i / 4) % 1; c.fillStyle = "rgba(235,245,255," + (.10 + .30 * rise) * Math.sin(k * Math.PI) + ")"; c.fillRect(X(r[0]), Y(r[1] + k * r[3]), r[2] * s, 1.6 * s); } c.restore(); }); c.restore();
+  /* the console's screen, live */
+  var F = function(k){ return Math.pow(k, .92) * (k > .86 ? 1 - (k - .86) * .8 : 1); }; tubeOn(c, X, Y, s, run ? clamp(rise, .03, 1) : 1, F, Math.round(guest.hp * (run ? F(clamp(rise, 0, 1)) : 1)), t, glow);
+  /* the car, wheels on the rollers, strapped and shaking. A bike is its own size, with its back wheel on the back rollers */
+  var dots = RM.scale(c), night = /night|storm/.test(RM.sky()), z = RM.car(430 * s * dots, { i:guest.i, paint:guest.paint, rot:Math.floor(guest.spin * 1.7) % 6, lit:true }), k1 = (bike ? 161 : 266) * s / Math.max(1, z.at.wxF - z.at.wxR), most = 452 * s / (z.cv.width - z.m * 2); k1 = Math.min(k1, most); var jx = Math.sin(t * 61) * rise * .5, jy = Math.sin(t * 47) * rise * .5 - rise * .8, fl = Y(447), x1 = (bike ? X(1431) - z.at.wxR * k1 : Math.min(X(1561) - (z.at.wxR + z.at.wxF) / 2 * k1, X(1814) - (z.cv.width - z.m) * k1)) + jx, y1 = fl - z.h * k1 + jy, wr = (z.h - z.at.wy) * k1, P = function(v){ return x1 + v * k1; };
+  BRICK.shade(c, X(bike ? 1512 : 1561), fl + 1 * s, (bike ? 118 : 226) * s, 11 * s, .7);
   var ex = (z.at.ex || [])[0]; if (ex){ var EX = P(ex[0]), EY = y1 + ex[1] * k1; for (i = 0; i < 8; i++){ k = (t * (1 + rise) + i / 8) % 1; c.fillStyle = "rgba(200,212,226," + .24 * rise * (1 - k) + ")"; c.beginPath(); c.arc(EX - k * 70 * s, EY - k * 34 * s, (4 + k * 22) * s, 0, 7); c.fill(); } if (cyc > 5.15 && cyc < 6 && pxHash(Math.floor(t * 22)) > .4){ var n = (22 + pxHash(Math.floor(t * 40)) * 34) * s; c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = K.rad(EX - n * .3, EY, n, ["#fff8e0", "#ffc24a", "rgba(255,90,20,.7)", "rgba(255,60,10,0)"]); c.beginPath(); c.ellipse(EX - n * .5, EY, n, n * .34, 0, 0, 7); c.fill(); c.restore(); } }
   c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(z.cv, x1, y1, z.cv.width * k1, z.cv.height * k1);
-  if (rise > .35) [z.at.wxR, z.at.wxF].forEach(function(v){ c.save(); c.globalAlpha = (rise - .35) * .55; c.beginPath(); c.arc(P(v), y1 + z.at.wy * k1, wr * .60, 0, 7); c.fillStyle = K.rad(P(v), y1 + z.at.wy * k1, wr * .62, ["#d5dce4", "#7d8794", "#c3ccd6", "#3a414b"]); c.fill(); c.restore(); });
+  if (rise > .35) (bike ? [z.at.wxR] : [z.at.wxR, z.at.wxF]).forEach(function(v){ c.save(); c.globalAlpha = (rise - .35) * .55; c.beginPath(); c.arc(P(v), y1 + z.at.wy * k1, wr * .60, 0, 7); c.fillStyle = K.rad(P(v), y1 + z.at.wy * k1, wr * .62, ["#d5dce4", "#7d8794", "#c3ccd6", "#3a414b"]); c.fill(); c.restore(); });
   glow(P(z.at.noseX), y1 + z.at.beltY * k1, 90 * s, "255,245,212", night ? .5 : .25);
 }
 /* a part on its own little canvas, for the panel */
@@ -93,6 +146,6 @@ function single(cv, id, bad, t, since){
   if (e > .01){ c.save(); c.translate(cx, cy); c.rotate(Math.sin(t * 1.1) * .045 + (1 - e) * .5); part(id, bad, 0, Math.sin(t * 1.9) * 2, Math.min(f.w / 150, f.h / 144) * Math.max(.05, e), t); c.restore(); }
   for (i = 0; i < 7; i++){ var k = (t * .3 + i / 7) % 1; c.fillStyle = bad > .6 ? "rgba(255,120,60," + .6 * (1 - k) + ")" : "rgba(255,240,200," + .5 * (1 - k) + ")"; c.beginPath(); c.arc(cx + Math.sin(i * 2.4 + t * .6) * R, f.h * .86 - k * f.h * .8, 1.2, 0, 7); c.fill(); }
 }
-return { stand:stand, room:room, single:single, next:visitor, quality:function(k){ fine = k; } };
+return { stand:stand, grab:grab, pull:pull, drop:drop, together:together, get apart(){ return EN.n || 0; }, get box(){ return EN.at; }, pick:function(){ if (EN.n && !fly){ hold = { back:true }; drop(); } }, forget:function(){ EN = { id:"" }; }, room:room, single:single, next:visitor, get tube(){ return tubeEnd; }, quality:function(k){ fine = k; } };
 })();
 </script>

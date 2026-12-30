@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The gas station still shows when a part of its picture fails on somebody's phone</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.GASUI && !!window.GAS_CREW && !!window.GAS_VIEW && !!window.FOLK && !!SHOP_ROOM.atlas()"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    /* the station's pictures come with its first visit */
+    run("S.mode = 'drive'; S.cond = 'day'; GASUI.open()");
+    for (let i = 0; i < 100 && !run("!!(GASUI.state() && GASUI.scene() && SHOP_ROOM.atlas())"); i++) await new Promise(done => setTimeout(done, 50));
+    const bad = run(`(() => {
+      /* a name that nobody declared stops the script on every phone. Some test tools let it through, so here it stops there too */
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(n => { if (!(n in window)) Object.defineProperty(window, n, { configurable:true, get(){ throw new ReferenceError(n + " is not defined"); }, set(){ throw new ReferenceError(n + " is not defined"); } }); });
+      const bad = [], ok = (v, t) => { if (!v && !bad.includes(t)) bad.push(t); }, A = GASUI.scene(), wait = () => GASUI.frame(.05), see = n => { for (let i = 0; i < n; i++) try { wait(); } catch (e){ ok(false, "a frame stops: " + e.message); } };
+      const N = window.FAULTS || { clear(){}, text:() => "", list:[] }, main = document.getElementById("gsCanvas"), eye = document.createElement("canvas"); eye.width = 32; eye.height = 18; const E = eye.getContext("2d", { willReadFrequently:true });
+      /* how many different colors one part of the picture has: left is the pump, right the car, top the sky, foot the line that says why */
+      const colors = (q, x, y, w, h) => { E.clearRect(0, 0, 32, 18); E.drawImage(q, q.width * x, q.height * y, q.width * w, q.height * h, 0, 0, 32, 18); const d = E.getImageData(0, 0, 32, 18).data, a = new Set(); for (let i = 0; i < d.length; i += 4) a.add((d[i] >> 4) + "," + (d[i + 1] >> 4) + "," + (d[i + 2] >> 4) + "," + (d[i + 3] >> 6)); return a.size; };
+      const shows = (q, t) => { ok(colors(q, .05, .3, .2, .5) > 30, t + ": the pump is gone"); ok(colors(q, .4, .55, .5, .35) > 30, t + ": what you drive is gone"); ok(colors(q, .0, .0, .25, .3) > 4, t + ": there is no sky"); }, again = () => { GASUI.close(); S.pull = null; N.clear(); GASUI.open(); }, F = () => A.faults || { bad:[], why:"" };
+      see(40); shows(main, "as it is"); ok(!F().why && !F().bad.length && !F().soft, "something fails by itself: " + F().why); ok(!N.list.length, "a fault is noted by itself: " + N.text());
+      /* the road and town behind it fail: the older view takes over, and it says why */
+      const view = GAS_VIEW.draw, old = LIVE_VIEW.draw, shield = GAS_CREW.shield; let asked = 0;
+      GAS_VIEW.draw = () => { asked++; throw new TypeError("made to fail"); }; again(); see(1); shows(main, "the first frame without its background"); see(60); shows(main, "without its background"); ok(asked > 1, "it is not tried again"); ok(F().scenery === 1, "the older view does not take over"); ok(/made to fail/.test(F().why) && /made to fail/.test(N.text()), "nobody can read why: " + F().why);
+      LIVE_VIEW.draw = () => { throw new Error("made to fail too"); }; again(); see(80); shows(main, "without either background"); ok(F().scenery === 2, "no plain sky"); LIVE_VIEW.draw = old;
+      /* it fails once: it comes back */
+      let left = 1; GAS_VIEW.draw = function(){ if (left-- > 0) throw new Error("only once"); return view.apply(this, arguments); }; again(); see(240); ok(F().scenery === 0 && !F().bad.length && !F().why, "a fault that is over stays: " + F().why); shows(main, "after one fault"); GAS_VIEW.draw = view;
+      GAS_CREW.shield = () => { throw new Error("sign made to fail"); }; again(); see(40); shows(main, "without its signs"); GAS_CREW.shield = shield;
+      /* the phone can't make the big canvases */
+      const P = HTMLCanvasElement.prototype, get = P.getContext; P.getContext = function(t, a){ return this.width === 1040 || this.width === 520 * main.width / 440 ? null : get.call(this, t, a); }; if (GAS_VIEW.reset) GAS_VIEW.reset(); again(); see(60); shows(main, "without big canvases"); P.getContext = get;
+      /* a phone that loses everything drawn after another canvas, without an error: what the player's screenshot showed */
+      const C = main.getContext("2d"), was = {}; let lost = false; ["fillRect", "fill", "stroke", "fillText", "drawImage", "strokeRect"].forEach(k => { was[k] = C[k]; C[k] = function(q){ if (k === "drawImage" && q instanceof HTMLCanvasElement && q.width === 1040) lost = true; if (!lost) return was[k].apply(this, arguments); }; }); const fresh = () => { lost = false; };
+      GASUI.close(); C.clearRect(0, 0, main.width, main.height); GASUI.open(); for (let i = 0; i < 60; i++){ fresh(); see(1); } ok(F().soft && F().canvas && F().canvas.isConnected, "an empty picture is not noticed"); if (F().canvas) shows(F().canvas, "on a phone that loses the picture"); ok(/nothing of the picture arrived/.test(N.text()), "an empty picture is not noted"); Object.keys(was).forEach(k => { C[k] = was[k]; });
+      if (F().canvas){ again(); see(30); shows(F().canvas, "the next visit"); ok(!F().why, "the line stays on the next visit"); ok(F().canvas.width === main.width, "a finger points somewhere else than the picture shows"); }
+      GASUI.close(); return bad;
+    })()`);
+    show(bad.length ? "FAIL: " + bad.length + " faults. " + bad.slice(0, 12).join("; ") : "PASS: whatever part of the gas station fails, the pump, the car and a sky are still drawn, it says why, and an empty picture is drawn another way.");
+  } catch (error) {
+    show("FAIL: " + (error.stack || error));
+  }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>
