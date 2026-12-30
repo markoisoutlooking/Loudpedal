@@ -2,7 +2,7 @@
  "files": [
   {
    "as": "index.html",
-   "bytes": 8713397
+   "bytes": 8802831
   },
   {
    "as": "packs/engine-1b5b6756.json",
@@ -595,6 +595,14 @@
   {
    "as": "img/nav_6-291d3ba3.webp",
    "bytes": 13756
+  },
+  {
+   "as": "img/getout-a8778e33.webp",
+   "bytes": 23584
+  },
+  {
+   "as": "img/getoff-2293eb6e.webp",
+   "bytes": 25912
   },
   {
    "as": "img/again-a0359f6a.webp",
@@ -1201,5 +1209,5 @@
    "bytes": 57742
   }
  ],
- "total": 92411479
+ "total": 92550409
 }

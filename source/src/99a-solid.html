@@ -92,7 +92,7 @@ function keepOn(L, dt){
   for (var i = 0; i < L.length; i++){ var b = L[i], rel = b.o.dist - S.distance, dl = (b.o.lat || 0) - S.lat; if (AB(rel) < b.hl + me.hl - .05 && AB(dl) < b.hw + me.hw){ if (b.fixed || back > .2){ var s = rel < 0 ? -1 : 1; S.distance = b.o.dist - s * (b.hl + me.hl); S.speed *= .4; } else b.o.lat = S.lat - side * (b.hw + me.hw); rec(me, b).dl = (b.o.lat || 0) - S.lat; } } }
 var CALM = { dyno:1, mechanic:1 };
 API.step = function(dt){
-  if (API.off || CALM[S.mode] || S.replayActive || S.pull) return; var L = bodies(), h = hero(), i, j, p, air = S.airborne && (S.airY || 0) > .9, helped = !!S.help, d = S.distance;
+  if (API.off || CALM[S.mode] || S.replayActive || S.pull && !(window.ONFOOT && ONFOOT.on)) return; var L = bodies(), h = hero(), i, j, p, air = window.ONFOOT && ONFOOT.on || S.airborne && (S.airY || 0) > .9, helped = !!S.help, d = S.distance;
   for (i = 0; i < L.length; i++) rub(L[i], dt);
   L.sort(function(a, b){ return a.o.dist - b.o.dist; });
   for (p = 0; p < 2; p++){ var any = false;

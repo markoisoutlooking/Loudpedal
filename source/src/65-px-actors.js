@@ -2,7 +2,13 @@
   { const T = c.getTransform(), W = VW * fine, H = VH * fine, ox = straight ? Math.round((RW - W) / 2) : 0, oy = straight ? Math.round((RH - H) / 2) : 0; c.restore();
     c = (straight ? road : PX.hi).getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false;
     if (straight){ c.fillStyle = indoor ? "#14161c" : pal.sky[0]; c.fillRect(0, 0, RW, RH); }
-    if (!onDyno) c.drawImage(PX.cv, ox, oy, W, H);
+    /* on foot the camera steps closer (99x): the place is the same picture, seen larger round you, and from here on every length is larger, so cars and people keep their fine pixels */
+    const near = !isHome && !onDyno && window.ONFOOT ? ONFOOT.zoom : 1; let nx = 0, ny = 0; if (window.ONFOOT) ONFOOT.place = (x, y) => [(x / wq - nx) * near, (y / wq - ny) * near];
+    if (near > 1.001){ const k = ONFOOT.closer, px = playerX + (VW * .47 - playerX) * k, py = roadY0 + (VH * .67 - roadY0) * k, sc = PX.cv.width / VW; nx = clamp(playerX - px / near, 0, VW - VW / near); ny = clamp(roadY0 - py / near, 0, VH - VH / near); /* first in whole steps with hard edges, then the rest of the way: the place keeps its pixels and none is wider than its neighbor */
+      const m = Math.max(2, Math.round(fine * near / sc)), x0 = Math.floor(nx * sc), y0 = Math.floor(ny * sc), w0 = Math.min(PX.cv.width - x0, Math.ceil(VW / near * sc) + 2), h0 = Math.min(PX.cv.height - y0, Math.ceil(VH / near * sc) + 2), mag = PX.mag || (PX.mag = document.createElement("canvas")); if (mag.width < w0 * m || mag.height < h0 * m){ mag.width = w0 * m; mag.height = h0 * m; }
+      const g = mag.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(PX.cv, x0, y0, w0, h0, 0, 0, w0 * m, h0 * m); c.imageSmoothingEnabled = true; c.drawImage(mag, (nx * sc - x0) * m, (ny * sc - y0) * m, VW / near * sc * m, VH / near * sc * m, ox, oy, W, H); c.imageSmoothingEnabled = false;
+      ppm *= near; lanePx *= near; zoom *= near; roadTopOff *= near; roadBotOff *= near; playerX = (playerX - nx) * near; roadY0 = (roadY0 - ny) * near; horizon = (horizon - ny) * near; pxlCloser(near, nx, ny); PXL.px = playerX; PXL.ppm = ppm; }
+    else { PX.mag = null; if (!onDyno) c.drawImage(PX.cv, ox, oy, W, H); }
     /* at speed what is near the camera and off the road smears: the strip in front of the road and the verge behind it, drawn again a little further along. The lanes stay sharp */
     const fast = isHome || onDyno || PX.low || (PX.coarse || 0) > 1 ? 0 : clamp((Math.abs(S.speed || 0) - 31) / 34, 0, 1);
     if (fast > 0){ const hill = () => Math.max(...[0, .5, 1].map(u => Math.abs(groundAt(dist + (u * VW - playerX) / ppm) - roadY0))), dy = hill(), smear = (y0, y1, far, a) => { y0 = Math.max(0, Math.round(y0 * wq)); y1 = Math.min(PX.cv.height, Math.round(y1 * wq)); if (y1 - y0 < 2) return; const s = H / PX.cv.height; for (const d of [-1, 1.6]){ c.globalAlpha = a / (1 + Math.abs(d) * .35); c.drawImage(PX.cv, 0, y0, PX.cv.width, y1 - y0, ox + Math.round(d * far * fast) * fine, oy + y0 * s, W, (y1 - y0) * s); } c.globalAlpha = 1; };
@@ -64,15 +70,17 @@
   /* ---------- traffic (far lane first) ---------- */
   const blinkT = S.time || now;
   const still = (PX.late || []).map(q => ({ lat:q[5], pic:q })), wreck = window.RESCUE && !isHome && RESCUE.wreck(); if (wreck) still.push(wreck);      /* what stands still is sorted in with what drives */
-  const sorted = PXA.all("traffic").concat(still).sort((a, b) => (a.lat || 0) - (b.lat || 0));
+  const outside = window.ONFOOT && ONFOOT.on && !isHome && !onDyno ? ONFOOT : null; rlEnv.dt = dt; if (outside){ outside.env = rlEnv; outside.sees(ppm, lanePx); }      /* you got out (99x): your car stands in its place among the others */
+  const sorted = PXA.all("traffic").concat(still, outside ? [{ mine:1, lat:outside.car.lat, dist:outside.car.dist }] : []).sort((a, b) => (a.lat || 0) - (b.lat || 0));
   const heroLat = S.lat || 0;
   if (S.mode === "fire" && S.incidentDist && !isHome && !onDyno){ const fx = onX(S.incidentDist), hk = Math.min(ppm * 11 / 132, (yOf(S.incidentDist, 0) - roadTopOff) / 116); if (fx > -90 * hk && fx < VW + 90 * hk) PXFIRE.house(c, fx, yOf(S.incidentDist, 0) - roadTopOff - 3, hk, now, 1 - (S.fireOut || 0) / 4.5, night, S.spraying && S.sprayLeft > 0 && Math.abs(S.distance - S.incidentDist) < 40); }
   smMarks(c, rlEnv); if (window.BURN && !isHome && !onDyno) BURN.ground(c, rlEnv); if (window.STRIP && !isHome && !onDyno) STRIP.back(c, rlEnv, roadTopOff, roadBotOff); drawThings(false); drawPeds(false);
   if (window.LIFE && !isHome && !onDyno){ rlEnv.top = roadTopOff; rlEnv.bot = roadBotOff; LIFE.road(c, rlEnv, "back", null); }
   if (window.CREWS && !isHome && !onDyno){ rlEnv.top = roadTopOff; rlEnv.bot = roadBotOff; CREWS.road(c, rlEnv, false); if (window.PASS) PASS.draw(c, rlEnv, false); }
   const drawTraffic = nearSide => { for (const t of sorted){
-    if (((t.lat || 0) > heroLat + 0.05) !== nearSide) continue;
-    if (t.pic){ const [cv, x, y, ax, ay, , up = 1] = t.pic; c.drawImage(cv, x / wq - ax / fine, y / wq - ay * up / fine, cv.width / fine, cv.height * up / fine); continue; }
+    if (((t.lat || 0) > heroLat + (t.mine ? 0.35 : 0.05)) !== nearSide) continue;
+    if (t.mine){ outside.draw(c, rlEnv); continue; }
+    if (t.pic){ const [cv, x, y, ax, ay, , up = 1] = t.pic, z = outside ? outside.zoom : 1, p = outside ? outside.place(x, y) : [x / wq, y / wq]; c.drawImage(cv, p[0] - ax / fine * z, p[1] - ay * up / fine * z, cv.width / fine * z, cv.height * up / fine * z); continue; }
     const rel = t.dist - dist;
     if (rel < -30 || rel > 900) continue;
     const look = { finish:t.finish, dirt:t.dirt, spoiler:t.spoiler, roofCargo:t.roofCargo };
@@ -166,6 +174,7 @@
   if (tilt){ c.restore(); if (hero.ex) hero.ex = hero.ex.map(q => { const p = turned(q[0], q[1]); return [p[0], p[1], q[2] * tc - q[3] * ts, q[2] * ts + q[3] * tc]; }); }
   if (S.mode === "fire" && S.incidentDist && S.spraying && S.sprayLeft > 0 && Math.abs(S.speed) < 1.2 && Math.abs(S.distance - S.incidentDist) < 40){ const fx = onX(S.incidentDist), fy = yOf(S.incidentDist, 0) - roadTopOff, hk = Math.min(ppm * 11 / 132, (yOf(S.incidentDist, 0) - roadTopOff) / 116); PXFIRE.jet(c, hero.tailX + (hero.noseX - hero.tailX) * (fx > heroX ? .60 : .22), hero.roofY - heroL * .035, fx, fy - 38 * hk, now, Math.max(1, Math.round(heroL / 190))); }
   if (window.PLACE_ROAD && !isHome && !onDyno) PLACE_ROAD.draw(c, rlEnv, true);
+  if (outside) outside.person(c, rlEnv);
   if (onDyno) dynoFront(c, dynoAt, hero);
   if (HF) HF.front(c);
   if (lift) c.restore();

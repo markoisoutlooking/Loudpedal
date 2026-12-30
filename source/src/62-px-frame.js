@@ -89,9 +89,9 @@ function drawPixelRoad(){
   RUSH.frame(dt, now, isHome || onDyno || S.mode === "mechanic");      /* speed you can see: 61t */
   const HF = isHome && window.HOMEFX || null; if (HF) HF.tick(now, homePortrait);          /* 98p: car changes on the main screen */
   const metres = homePortrait ? 17 : isHome ? Math.min(view.metres, HF ? HF.metres : 19) : view.metres; /* portrait home: car big in its band */
-  const ppm = (VW / metres) * camZoom;       /* pixels per metre: the same at every speed */
+  let ppm = (VW / metres) * camZoom;       /* pixels per metre: the same at every speed */
   PX.scrollPx = (S.distance || 0) * VW / PX_VIEWS.wide.metres;      /* clouds and their shadows: the same in every view */
-  const zoom = Math.max(0.45, Math.min(1.15, 34 / view.metres)) *
+  let zoom = Math.max(0.45, Math.min(1.15, 34 / view.metres)) *
     Math.sqrt(VH / view.vh) * Math.sqrt(camZoom);         /* scenery scale */
   let lanePx = view.lanePx * (VH / view.vh) * (0.82 + 0.18 * camZoom);
   const dist = S.distance || 0;
@@ -106,7 +106,7 @@ function drawPixelRoad(){
       PX.homeFit = { x:(b.offsetLeft + b.offsetWidth / 2) / cw, w:b.offsetWidth / cw, y:clamp(y1 / ch, 0.4, 0.75), h:Math.max(60, y1 - y0) / ch }; }
   }
   const homeFit = isHome && (HF && HF.fit || PX.homeFit) || { x:homePortrait ? 0.50 : 0.68, w:0.44, y:0.60, h:0.2 };
-  const playerX = isHome ? VW / 2 + (homeFit.x - 0.5) * RW / fitScale
+  let playerX = isHome ? VW / 2 + (homeFit.x - 0.5) * RW / fitScale
     : onDyno ? dynoAt.x : VW * (view.playerX + RUSH.lead() - (S.camera === "bumper" || S.camera === "hood" ? 0.04 : 0));
   let horizon = VH * (isHome ? (homePortrait ? 0.34 : 0.40)
     : view.horizon - (S.camera === "roof" ? 0.07 : document.body.classList.contains("rl-cock") ? 0.085 : 0));
@@ -116,13 +116,13 @@ function drawPixelRoad(){
   const maxLat = Math.max(0.66, ...laneList.map(l => Math.abs(l)));
   /* a dashboard along the bottom (96l): the whole road, every lane of it, has to stay above it. The lanes also
      move a little closer together, so the far lane does not end up behind the dials */
-  const dashTop = !isHome && !onDyno && window.DASH ? DASH.top() : 0;
+  const dashTop = !isHome && !onDyno && window.DASH ? window.ONFOOT ? ONFOOT.dash(DASH.top()) : DASH.top() : 0;
   if (dashTop){
     const over = roadY0 + (maxLat + ROAD_EDGE) * lanePx - dashTop * VH;
     if (over > 0){ const was = roadY0; lanePx *= 1 - 0.15 * Math.min(1, over / (0.12 * VH)); roadY0 = dashTop * VH - (maxLat + ROAD_EDGE) * lanePx; horizon -= (was - roadY0) * 0.85; }
   }
-  const roadTopOff = (maxLat + ROAD_EDGE) * lanePx;
-  const roadBotOff = (maxLat + ROAD_EDGE) * lanePx;
+  let roadTopOff = (maxLat + ROAD_EDGE) * lanePx;
+  let roadBotOff = (maxLat + ROAD_EDGE) * lanePx;
   const elevHere = pxElev(dist);
   const groundAt = (wx) => roadY0 - (pxElev(wx) - elevHere) * ppm * 0.55;
   const calm = isHome || !!S.uiPaused || !!S.photoMode, shake = calm ? 0 : ((S.shake || 0) + (onDyno ? 0 : FEEL.cam())) * 3;      /* nothing shakes on the start screen, in a menu or in a photo */
