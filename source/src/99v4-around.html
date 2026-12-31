@@ -55,7 +55,8 @@ function pic(e, L, turn, tilt){
   if (!(JOB && JOB.s === s && JOB.id === id) && !JOBS.some(function(q){ return q.s === s && q.id === id; })){ JOBS.push({ s:s, id:id, L:L, turn:turn, tilt:tilt }); if (JOBS.length > 10) JOBS.shift(); }
   return b; }
 /* a few milliseconds of painting, at most once a frame */
-function work(){ var t = performance.now(); if (t - last < 8) return; last = t; var end = t + 3.5; while (performance.now() < end){ if (!JOB){ JOB = JOBS.pop(); if (!JOB) return; if (JOB.s.pic.has(JOB.id)){ JOB = null; continue; } JOB.g = P3.slices(JOB.s.a.s, JOB.s.a.color, JOB.L, opt(JOB.s, JOB.turn, JOB.tilt)); } var r = JOB.g.next(); if (r.done){ keep(JOB.s, JOB.id, r.value, JOB.L, JOB.turn, JOB.tilt); JOB = null; } } }
+function work(){ var t = performance.now(); if (t - last < 8) return; last = t; if (JOB || JOBS.length) SPARE.run(3.5, 1.5, go); }
+function go(ms){ var end = performance.now() + ms; while (performance.now() < end){ if (!JOB){ JOB = JOBS.pop(); if (!JOB) return; if (JOB.s.pic.has(JOB.id)){ JOB = null; continue; } JOB.g = P3.slices(JOB.s.a.s, JOB.s.a.color, JOB.L, opt(JOB.s, JOB.turn, JOB.tilt)); } var r = JOB.g.next(); if (r.done){ keep(JOB.s, JOB.id, r.value, JOB.L, JOB.turn, JOB.tilt); JOB = null; } } }
 /* ---------- a car from any side ---------- */
 API.view = function(c, e, turn, x, y, ppm, o){
   o = o || {}; work(); while (turn > PI) turn -= 2 * PI; while (turn < -PI) turn += 2 * PI; var r = pic(e, ppm * e.len, turn, o.tilt || .10), s3 = setOf(e).a.s, z = ppm * e.len / r.L, t = r.turn, ca = Math.cos(t), sa = Math.sin(t), k = r.k, m = r.at(500, 0, 0), now = S.time || 0, hw = P3.T(s3, "hw", 500) + (s3.wz || 0);

@@ -3,8 +3,8 @@
    faceHD(x, y, z, A, N) paints the nose; anything it leaves is plain body. */
 const p3Poke = (s, kit) => s.hd && kit ? kit.fender === "wide" ? 17 : kit.fender === "bolt" ? 11 : 0 : 0;
 /* a round lamp: chrome ring, dark bowl, lens with a glint */
-const lampRound = (A, dx, dy, r, o) => { const d = Math.hypot(dx, dy); if (d > r) return null; if (d > r*.86) return (o && o.ring) || (dy > 0 ? A.CH[0] : A.CH[3]); if (d > r*.72) return A.BLK[5];
-  if (Math.hypot(dx + r*.24, dy - r*.26) < r*.20) return A.LAMP.on; return d < r*.30 ? A.CH[1] : dy > r*.12 ? A.hex("#c4d5e0") : dy > -r*.25 ? A.hex("#93a9b8") : A.hex("#6c8292"); };
+const lampRound = (A, dx, dy, r, o) => { const d = P3.hyp(dx, dy); if (d > r) return null; if (d > r*.86) return (o && o.ring) || (dy > 0 ? A.CH[0] : A.CH[3]); if (d > r*.72) return A.BLK[5];
+  if (P3.hyp(dx + r*.24, dy - r*.26) < r*.20) return A.LAMP.on; return d < r*.30 ? A.CH[1] : dy > r*.12 ? A.hex("#c4d5e0") : dy > -r*.25 ? A.hex("#93a9b8") : A.hex("#6c8292"); };
 const slats = (A, v, step, a, b) => A.BLK[((v % step) + step) % step < step*.42 ? a : b];
 
 carDef("muscle", { hd:1, turn:.64, len:4.9, W:1.90, r:71, ax:[205,798], lean:12, leanR:8, sill:58, wheel:"slot", cowl:640, deck:-9, seat:470, flare:.045, chromeTrim:1, rockerTrim:1,
@@ -14,7 +14,7 @@ carDef("muscle", { hd:1, turn:.64, len:4.9, W:1.90, r:71, ax:[205,798], lean:12,
   skin:(x, y, z, N, A) => { if (N[1] < .6 && z > 90){ const p = [[298,168],[338,176],[328,128],[312,112]]; if (A.inPoly(p, x, y)) return A.distPoly(p, x, y) < A.ln*1.4 && x > 316 ? undefined : A.BLK[6]; } },
   cabSkin:(x, y, z, N, A) => { if (N[1] < .72 && z > 60 && A.inPoly([[262,222],[340,262],[372,268],[372,222]], x, y)) return (x + y*.35) % 19 < 8 ? A.BLK[5] : undefined; },
   faceHD:(x, v, z, A, N) => { const az = Math.abs(z), H = 158; for (const c of [.83, .585]){ const q = lampRound(A, az - c*H, v - 151, 20); if (q) return q; }
-    if (v > 128 && v < 177 && az < H*.97){ if (v > 173 || v < 131) return A.BLK[3]; if (az < H*.45 && Math.hypot(z, (v-152)*1.4) < 13) return A.CH[Math.abs(z) < 5 ? 1 : 4]; return slats(A, v, 8, 4, 6); }
+    if (v > 128 && v < 177 && az < H*.97){ if (v > 173 || v < 131) return A.BLK[3]; if (az < H*.45 && P3.hyp(z, (v-152)*1.4) < 13) return A.CH[Math.abs(z) < 5 ? 1 : 4]; return slats(A, v, 8, 4, 6); }
     if (v < 100){ for (const c of [.70]){ const q = lampRound(A, az - c*H, v - 84, 11); if (q) return q; } if (v < 70 && az < H*.55) return A.BLK[6]; if (az > 8 && az < 50) return A.tone(P3.ramp(darkCol(A.colour) ? "#f0f0ea" : "#15181e"), 3.4); } },
   add:mirror(592,210,164,"steel") });
 
@@ -40,15 +40,15 @@ carDef("supercar", { hd:1, turn:.64, len:4.6, W:2.03, r:77, ax:[178,790], sill:3
 carDef("pickup", { hd:1, turn:.64, len:5.4, W:2.03, r:80, ax:[196,802], lean:3, sill:92, wheel:"suv", plan:"flat", clad:9, bed:[24,336,252], tw:58,
   sh:[[0,250],[336,250],[640,246],[830,246],[960,242],[1000,236]], crease:[[0,196],[196,204],[400,190],[640,190],[802,206],[1000,196]], top:[[0,254],[340,254],[640,254],[740,262],[900,260],[970,252],[1000,240]], cowl:716, deck:-9, roof:[[342,250],[346,326],[358,352],[392,361],[520,363],[584,354],[646,304],[722,248]], ws:578, rs:356, tumble:.28, inset:.92, round:13, panes:[[364,478,6],[492,704,6]], doors:[342,484,698], grab:[376,508], grabY:26, seat:552, rear3:"boot", under:18, archR:[98,100], archF:[98,100],
   bumpers:[{front:1,y0:112,y1:146,out:18,wrap:64},{front:0,y0:114,y1:140,out:14,wrap:40}], marks:[[4,24,180,244,RED],[952,968,172,186,AMB],[668,712,214,226,"vent"]], tail:[180,244],
-  faceHD:(x, v, z, A, N) => { const az = Math.abs(z), H = 172; if (v > 172 && v < 236 && az > 120 && az < 168){ const e = Math.min(v-172, 236-v, az-120, 168-az); if (e < 3) return A.BLK[4]; if (az > 156) return A.hex(AMB); if (Math.hypot(az-138, (v-219)) < 11 || Math.hypot(az-138, v-190) < 11) return A.LAMP.on; return A.hex("#8fa3b2"); }
-    if (v > 154 && v < 240 && az < 116){ const e = Math.min(v-154, 240-v, 116-az); if (e < 7) return A.CH[v > 200 ? 0 : 2]; if (Math.hypot(z, (v-198)*1.7) < 24) return Math.hypot(z, (v-198)*1.7) < 19 ? A.CH[4] : A.CH[0]; const b = (v-160) % 25; return b > 14 ? A.CH[b > 21 ? 0 : 2] : A.BLK[6]; }
+  faceHD:(x, v, z, A, N) => { const az = Math.abs(z), H = 172; if (v > 172 && v < 236 && az > 120 && az < 168){ const e = Math.min(v-172, 236-v, az-120, 168-az); if (e < 3) return A.BLK[4]; if (az > 156) return A.hex(AMB); if (P3.hyp(az-138, (v-219)) < 11 || P3.hyp(az-138, v-190) < 11) return A.LAMP.on; return A.hex("#8fa3b2"); }
+    if (v > 154 && v < 240 && az < 116){ const e = Math.min(v-154, 240-v, 116-az); if (e < 7) return A.CH[v > 200 ? 0 : 2]; if (P3.hyp(z, (v-198)*1.7) < 24) return P3.hyp(z, (v-198)*1.7) < 19 ? A.CH[4] : A.CH[0]; const b = (v-160) % 25; return b > 14 ? A.CH[b > 21 ? 0 : 2] : A.BLK[6]; }
     if (v < 112) return A.BLK[v > 100 ? 4 : 6]; },
   skin:BED(22,336,166), add:adds(A => { A.box(654,676,256,294,188,216,"black"); A.box(654,676,256,294,-216,-188,"black"); for (const d of [1,-1]){ A.prism([[18,248],[338,248],[338,257],[18,257]], d>0?166:-187, d>0?187:-166, "black"); A.tube([[296,84,d*198],[694,84,d*198]], 9, "pipe"); A.box(1016,1020,120,134,d*118-(d>0?0:26),d*118+(d>0?26:0),"lampw"); } A.box(1019,1021,118,134,-60,60,"black"); }) });
 
 carDef("suv", { hd:1, turn:.64, len:4.6, W:1.92, r:86, ax:[196,800], lean:0, leanR:0, sill:102, wheel:"steelie", rimCol:"#39404b", plan:"flat", clad:24, tw:62, cowl:646, deck:-9,
   sh:[[0,268],[100,270],[640,268],[800,264],[960,262],[1000,258]], crease:[[0,206],[400,206],[640,204],[1000,200]], top:[[0,272],[640,272],[700,282],[930,278],[985,270],[1000,262]], roof:[[6,268],[8,342],[14,392],[34,404],[300,407],[540,404],[566,396],[600,342],[640,270]], ws:562, rs:18, tumble:.13, inset:.95, round:12, pillar:12, panes:[[40,176,10],[206,356,10],[376,612,10]], doors:[192,366,620], grab:[212,386], grabY:36, seat:520, rear3:"hatch", under:22, archR:[104,104], archF:[104,104],
   bumpers:[{front:1,y0:112,y1:144,out:26,wrap:26,part:"black"},{front:0,y0:112,y1:140,out:16,wrap:30,part:"black"}], marks:[[956,972,176,188,AMB],[4,20,180,196,RED],[4,20,200,214,AMB]], tail:[178,214], cabSkin:(x, y, z, N, A) => N[1] < .6 && z > 60 && y > 384 && y < 389 ? A.look(5.6, x, y, z, N) : undefined,
-  faceHD:(x, v, z, A, N) => { const az = Math.abs(z), q = lampRound(A, az - 142, v - 214, 24, { ring:A.BLK[4] }); if (q) return q; const m = Math.hypot(az - 142, v - 172); if (m < 9) return A.hex(AMB); if (v > 154 && v < 250 && az < 108) return Math.min(v-154, 250-v, 108-az) < 4 ? A.BLK[3] : slats(A, v, 12, 3, 6); if (Math.abs(az - 114) < A.ln) return A.look(6, x, v, z, N); if (v < 150) return A.BLK[5]; },
+  faceHD:(x, v, z, A, N) => { const az = Math.abs(z), q = lampRound(A, az - 142, v - 214, 24, { ring:A.BLK[4] }); if (q) return q; const m = P3.hyp(az - 142, v - 172); if (m < 9) return A.hex(AMB); if (v > 154 && v < 250 && az < 108) return Math.min(v-154, 250-v, 108-az) < 4 ? A.BLK[3] : slats(A, v, 12, 3, 6); if (Math.abs(az - 114) < A.ln) return A.look(6, x, v, z, N); if (v < 150) return A.BLK[5]; },
   add:adds(mirror(604,286,190,"black"), RAILS(70,520,410,140), A => { for (const d of [1,-1]) A.tube([[306,88,d*196],[690,88,d*196]], 9, "black"); A.tube([[720,262,184],[660,290,190],[622,330,184],[588,398,166],[586,436,164]], 8, "black"); A.box(574,600,430,452,150,178,"black"); for (const z of [-46,46]) A.box(1024,1034,96,112,z-7,z+7,"#e2382c"); A.box(1024,1040,118,138,-34,34,"steel"); }) });
 
 /* ---------- bolt-on parts for the redrawn cars ---------- */

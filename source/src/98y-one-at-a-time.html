@@ -7,9 +7,9 @@ body.nav-on.cd-on #contextBtn{ transition:opacity .16s; } body.nav-on.cd-on.msg-
 #rcBtn,#realChip{ transition:opacity .16s, margin-top .2s; } body.one-warn #stageMsg:not(.msg-first){ opacity:0 !important; } body.one-warn #rcBtn,body.one-msg #rcBtn{ opacity:0 !important; pointer-events:none; }
 body.one-warn #realChip,body.one-msg #realChip,body.one-rc #realChip{ opacity:0 !important; } body.one-warn #phoneX.on{ translate:calc(100% + 24px) 0 !important; opacity:0 !important; }
 /* the rear camera has the left side to itself: what else hangs there waits until you stop backing up */
-body:has(#backupView.show) :is(#leftHud,#rideBox,#rescueBox,#passHud){ visibility:hidden !important; }
+body:is(.hx-rear,#_.on) :is(#leftHud,#rideBox,#rescueBox,#passHud){ visibility:hidden !important; }
 /* a full screen page covers the start screen: nothing of it may shine through while the page fades in */
-body:has(#uiMyGarage.open,#uiGarage.open,#uiWorkshop.open,#uiStore.open,#uiDealer.open,#uiCheck.open,#uiUpClose.open,#uiYard.open,#uiAuction.open,#uiGas.open,#uiSettings.open,#uiCareer.open,#uiModes.open) #uiHome.open{ visibility:hidden; }
+body:is(.hx-page,#_.open) #uiHome.open{ visibility:hidden; }
 </style>
 <script>
 /* ONE POP-UP AT A TIME, WHERE THERE IS ROOM.

@@ -44,10 +44,16 @@ const RUSH = window.RUSH = (function(){
   }
   /* metres to pixels of blur. Clear below 40 mph */
   const blur = ppm => { const u = clamp((st.v - 18) / 30, 0, 1); return st.d = st.on && st.q && !still && !(PX.coarse > 1) ? st.v * ppm * u * u * (3 - 2 * u) / 125 : 0; };
-  const steps = (d, most) => { const o = []; let s = d / 2, sg = 1; while (s >= 0.7 && o.length < most){ o.push(Math.max(1, Math.round(s)) * sg); s /= 2; sg = -1; } return o; };
+  const steps = (d, most) => { const o = []; let s = d / 2, sg = 1; while (s >= 1 && o.length < most){ o.push(Math.max(1, Math.round(s)) * sg); s /= 2; sg = -1; } return o; };
+  const rows = () => Math.min(main.height, Math.ceil(main.height * (PX.seen || 1)) + 1);      /* the rest lies under the dash */
   /* a full picture smears in place: the average of 2, 4, 8 or 16 copies of itself */
-  function smear(c, cv, y, h, d){ y = Math.max(0, Math.round(y)); h = Math.min(cv.height - y, Math.round(h)); if (h < 2) return; const W = cv.width, L = steps(d, st.q === 2 ? 4 : 3); if (!L.length) return;
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; c.globalAlpha = 0.5; c.imageSmoothingEnabled = false; for (const s of L){ const a = Math.abs(s); c.drawImage(cv, s < 0 ? a : 0, y, W - a, h, s < 0 ? 0 : a, y, W - a, h); } c.restore(); }
+  function smear(c, cv, y, h, d){ y = Math.max(0, Math.round(y)); h = Math.min((cv.width === main.width && cv.height === main.height ? rows() : cv.height) - y, Math.round(h)); if (h < 2) return; const W = cv.width, L = steps(d, st.q === 2 ? 4 : 3); if (!L.length) return;
+    /* over to a second picture and back. Drawn onto itself, the browser first copies the whole canvas, every step */
+    if (T.width !== W || T.height < h){ T.width = W; T.height = Math.max(h, T.height); } const g = T.getContext("2d", { alpha:false }), n = L.length >> 1; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.imageSmoothingEnabled = false; taps(g, cv, L.slice(0, n), y, 0, W, h);
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; c.imageSmoothingEnabled = false; taps(c, T, L.slice(n), 0, y, W, h); c.restore(); }
+  const T = document.createElement("canvas");
+  /* the average of a picture at every sum of these steps: the first as it is, the next at a half, at a third, ... */
+  function taps(g, from, L, y0, y1, W, h){ let O = [0]; for (const s of L) O = O.concat(O.map(o => o + s)); O.forEach((o, i) => { const a = Math.abs(o); g.globalAlpha = 1 / (i + 1); g.drawImage(from, o < 0 ? a : 0, y0, W - a, h, o < 0 ? 0 : a, y1, W - a, h); }); g.globalAlpha = 1; }
   /* the ground, once it is painted and before anything stands on it: the hills behind move less, what is nearest moves most */
   function ground(c, E, V){
     if (c.canvas !== main || st.skip || !blur(E.ppm)) return;
@@ -60,12 +66,13 @@ const RUSH = window.RUSH = (function(){
   /* what stands beside the road goes on a layer of its own, or the sky behind it would smear too */
   function layer(c){
     if (c.canvas !== main || st.skip || st.d < 2 || st.q < 2) return c; if (A1.width !== main.width || A1.height !== main.height){ A1.width = A2.width = main.width; A1.height = A2.height = main.height; }
-    const n = A1.getContext("2d"); n.setTransform(1, 0, 0, 1, 0, 0); n.globalAlpha = 1; n.globalCompositeOperation = "source-over"; n.clearRect(0, 0, A1.width, A1.height); n.imageSmoothingEnabled = false; n.setTransform(c.getTransform()); N = { c, n }; return n;
+    const n = A1.getContext("2d"); n.setTransform(1, 0, 0, 1, 0, 0); n.globalAlpha = 1; n.globalCompositeOperation = "source-over"; n.clearRect(0, 0, A1.width, rows()); n.imageSmoothingEnabled = false; n.setTransform(c.getTransform()); N = { c, n }; return n;
   }
   function close(c){
     if (!N) return c; const back = N.c; let a = A1, b = A2; N = null;
-    for (const s of steps(st.d, 4)){ const g = b.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.globalAlpha = 0.5; g.globalCompositeOperation = "copy"; g.drawImage(a, 0, 0); g.globalCompositeOperation = "lighter"; g.drawImage(a, s, 0); const t = a; a = b; b = t; }
-    back.save(); back.setTransform(1, 0, 0, 1, 0, 0); back.globalAlpha = 1; back.drawImage(a, 0, 0); back.restore(); return back;
+    /* two steps in one go: the picture at 0, at the first step, at the second and at both. The same smear with half as many changes of canvas, which cost a phone the most */
+    const L = steps(st.d, 4), W = a.width, h = rows(); for (let i = 0; i < L.length; i += 2){ const at = i + 1 < L.length ? [0, L[i], L[i+1], L[i] + L[i+1]] : [0, L[i]], g = b.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0, 0, W, h); g.globalAlpha = 1 / at.length; g.globalCompositeOperation = "lighter"; for (const s of at) g.drawImage(a, 0, 0, W, h, s, 0, W, h); const t = a; a = b; b = t; }
+    back.save(); back.setTransform(1, 0, 0, 1, 0, 0); back.globalAlpha = 1; back.drawImage(a, 0, 0, W, h, 0, 0, W, h); back.restore(); return back;
   }
   /* one picture of something that stands still, drawn after the layer was closed */
   function past(c, im, x, y, w, h){ if (st.seat){ c.drawImage(im, x, y, w, h); return; } const d = st.d / (PX.wq || 1), n = d < 3 ? 1 : 5; if (n > 1) c.globalAlpha *= 0.34; for (let i = 0; i < n; i++) c.drawImage(im, x + (n > 1 ? d * (i / (n - 1) - 0.5) : 0), y, w, h); }

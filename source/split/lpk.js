@@ -160,6 +160,8 @@ function sweep(){ var h = here(), live = {}, t = now(); leave.forEach(function(q
 function start(){ tidy().then(function(){ setInterval(function(){ sweep(); if (now() - began > 5000 && ++beat % 4 === 0) ahead(); }, 1000); }); began = now(); }
 if (document.readyState === "complete") start(); else window.addEventListener("load", function(){ setTimeout(start, 0); });
 
-window.LPK = { hold:hold, need:need, cancel:cancel, fetch:function(n){ return load(P[n]); }, onDrop:function(n, f){ if (P[n]) P[n].drops.push(f); }, onLeave:function(l, f){ leave.push({ pl:[].concat(l), f:f, on:false, t:0 }); }, packs:P, manifest:M, here:here, set idle(v){ IDLE = v; }, set cap(v){ CAP = v; }, set stall(v){ STALL = v; }, stats:stats, why:why, get held(){ return held; }, get waiting(){ return !!cur; }, paint:paint,
+/* the sound behind a stand-in, for code that reads or changes the samples themselves (45d) */
+function real(b){ var q = b && b.__lpk, r = q && q.p.snd.get(q.i); return !q ? b : r && !r.then ? r : null; }
+window.LPK = { hold:hold, need:need, real:real, cancel:cancel, fetch:function(n){ return load(P[n]); }, onDrop:function(n, f){ if (P[n]) P[n].drops.push(f); }, onLeave:function(l, f){ leave.push({ pl:[].concat(l), f:f, on:false, t:0 }); }, packs:P, manifest:M, here:here, set idle(v){ IDLE = v; }, set cap(v){ CAP = v; }, set stall(v){ STALL = v; }, stats:stats, why:why, get held(){ return held; }, get waiting(){ return !!cur; }, paint:paint,
   report:function(){ var o = {}; for (var k in P){ var p = P[k], s = 0; p.snd.forEach(function(b){ if (!b.then) s += b.length * b.numberOfChannels * 4; }); o[k] = { state:["out", "coming", "in"][p.st], disk:p.disk, file:p.size, pictures:p.imgs.size, sounds:Math.round(s / 1024) + " KB" }; } return o; } };
 })();

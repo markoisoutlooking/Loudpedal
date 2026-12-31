@@ -83,6 +83,12 @@ Can't open pull requests? Give the changed files and the same notes to the owner
 - The carsim.* save keys and the order of the cars list. Old saves must load.
 - The yellow Race poster start screen, and the 40 original car designs.
 - Size: the game is 76 MB in 281 files. Keep it from growing: put small packs together (area 6) before you add new ones. `source/split/README.md` explains packs.
+- Frame rate (`tests/faster-frames.html`). A phone has 16 ms for a frame, so in what runs every frame:
+  - No `:has()` in the styles: the browser then restyles the whole page at every small change. Set a class instead (`MARKS` in `99z3-marks.html`).
+  - Never paint a canvas onto itself: all of it is copied first. Go over a second, small one (`rush()` in `61u`, `taps()` in `61t`, `pwStrip` in `61c`).
+  - Work that can wait goes through `SPARE.run()` (`60-px-base.js`), which shares out what is left of the frame.
+  - Nothing is painted behind the dash: `DASH.solid()` says where it starts. A dash that lets you see through must say so in `hides()` (`96l-dashboard.html`).
+  - A sound you cut or loop yourself needs `LPK.real(buffer)` first. Until then the buffer is a stand-in of 32 samples.
 - One ring road: every place has one fixed spot on a 9.7 km loop, kept in `36d-ring.js`. Ask `RING` where a place is, and never keep distances of your own. `99v3-nav.html` and `source/tools/mapgen.js` share the points of the loop, so change both.
 
 ## How to write code and draw screens

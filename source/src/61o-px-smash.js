@@ -221,7 +221,8 @@ const smFx = window.smFx = (() => {
   var ORDER = null;
   function order(){ if (ORDER) return ORDER; const o = [0, 12, 6, 18, 3, 9, 15, 21].map(n => "s" + n).concat([4, 8, 12, 2, 6, 10, 14, 0].map(n => "r" + n)); for (let n = 0; n < 24; n++) if (!o.includes("s" + n)) o.push("s" + n); for (let n = 0; n < 16; n++) if (!o.includes("r" + n)) o.push("r" + n); return ORDER = o; }
   function work(L, ms){
-    const s = sized(L); if (s.full) return; const end = performance.now() + ms;
+    const s = sized(L); if (s.full) return; if (ms < 9) SPARE.run(ms, 0.8, m => go(s, m)); else go(s, ms); }      /* 9 ms: the crash is happening now */
+  function go(s, ms){ const end = performance.now() + ms;
     while (performance.now() < end){ if (!job){ const n = S.wreck && next(s), key = n ? n[0] : order().find(k => old(s, k)); if (!key){ s.full = 1; return; } const o = opt(s, key); if (n && n[1]) o.draft = 1; job = { key, v:ver(s, key), d:s.a.o.damage, q:o.draft, g:P3.slices(s.a.s, s.a.color, s.L, o) }; } const r = job.g.next(); if (r.done){ keep(s, job.key, r.value, job.v, job.d, job.q); job = null; } }
   }
   function keep(s, key, r, v, d, q){ r.ver = v; r.dmg = d; r.draft = q || 0; return s.pic[key] = r; }

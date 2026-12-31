@@ -112,8 +112,10 @@ function buildGearGrid(){
   document.querySelectorAll("[data-gear]").forEach(b =>
     bindTap(b, ()=>requestGear(+b.dataset.gear)));
 }
+var gearSeen = "", gearEls = [];
 function refreshGearUI(){
-  const g = effGear();
+  /* nothing changed since the last frame and it's still the same buttons: nothing to do */
+  const g = effGear(), els = [$("gearGrid").firstChild, $("ratioChips").firstChild], now = [g, S.gear, S.auto, S.autoSel, S.pendingGear].join(); if (now === gearSeen && els[0] === gearEls[0] && els[1] === gearEls[1]) return; gearSeen = now; gearEls = els;
   document.querySelectorAll("[data-gear]").forEach(b=>{
     const bg = +b.dataset.gear;
     const active = S.auto ? (S.autoSel<0 ? bg===-1 : S.autoSel===0 ? bg===0 : bg===S.gear)
@@ -242,7 +244,7 @@ document.addEventListener("keydown", initAudio);
 /* ================================================================
    Road scene (canvas pseudo-3D)
    ================================================================ */
-const road = $("roadCanvas"), rctx = road.getContext("2d");
+const road = $("roadCanvas"), rctx = road.getContext("2d", { alpha:false });
 let roadW = 800, roadH = 410;
 function resizeRoad(){
   /* clientWidth/Height are layout size; getBoundingClientRect would swap
@@ -683,7 +685,7 @@ function loop(now){
   requestAnimationFrame(loop);
   const rawDt = Math.min(Math.max((now - lastT)/1000, 0), 0.10);
   lastT = now;
-  frame++;
+  frame++; SPARE.begin();
   if (typeof pollGamepad === "function") pollGamepad();
   if (S.uiPaused || S.photoMode) S.shake = 0;      /* the physics fades a shake out, and it stands still here: the start screen kept shaking after a crash */
   if (S.uiPaused){ simAcc = 0; simPrev = simCurr = null;
@@ -723,9 +725,9 @@ function loop(now){
   restoreInterp(saved);
   refreshHUD(frame % 3 !== 0);   /* gauges every frame, stat cards at 1/3 rate */
   updateAudio();
-  if ((frame % 9) === 0) drawTorqueCurve();
-  if ((frame % 18) === 0 && typeof drawGearGraph === "function") drawGearGraph();
+  if ((frame % 9) === 0 && $("drawer").classList.contains("open")){ drawTorqueCurve(); if ((frame % 18) === 0 && typeof drawGearGraph === "function") drawGearGraph(); }   /* only while the page they are on is open */
   if (typeof megaFrame === "function") megaFrame(dt);
+  SPARE.end();
 }
 
 

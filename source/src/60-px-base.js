@@ -8,6 +8,14 @@
    ================================================================ */
 const PX = { cv: document.createElement("canvas"), parts: [], lastT: 0, shakeX: 0, shakeY: 0,
              scrollPx: 0 };
+/* ---- time for work that can wait: pictures of cars, places and people that will be needed soon. All of it shares what a frame has left, so a phone
+   that is behind drives first and paints a little at a time. begin() and end() are called by loop() in 30.
+   run(want, least, fn): fn gets its milliseconds, want when there is room and never under least ---- */
+const SPARE = { pool:6, base:8, used:0, t:0,
+  begin(){ this.t = performance.now(); this.used = 0; this.pool = (window.__fpsNow || 60) < 50 ? 0 : 12.5 - this.base; },
+  end(){ const d = Math.min(40, performance.now() - this.t - this.used); this.base += (d - this.base) * 0.08; },
+  run(want, least, fn){ const t = performance.now(); fn(Math.max(least, Math.min(want, this.pool))); const d = performance.now() - t; this.used += d; this.pool -= d; } };
+PX.cv.getContext("2d", { alpha:false });      /* the world has no holes: laid on the screen as it is, without mixing */
 function pxHash(n){ let x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 const PX_SHADE_CACHE = new Map();
 function pxShade(hex, f){
