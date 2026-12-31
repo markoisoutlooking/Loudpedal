@@ -16,6 +16,7 @@ drawRoad = function(){
   if (h >= 1) return drawPixelRoad();
   const l = [road, PX.cv, PX.hi].filter(Boolean).map(v => { const g = v.getContext("2d"); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(0, 0, v.width, Math.ceil(v.height * h)); g.clip(); return g; });
   try{ drawPixelRoad(); } finally{ for (const g of l) g.restore(); }
+  const b = Math.ceil(12 * (window.devicePixelRatio || 1)); rctx.save(); rctx.setTransform(1, 0, 0, 1, 0, 0); rctx.globalAlpha = 1; rctx.globalCompositeOperation = "source-over"; rctx.fillStyle = "#101216"; rctx.fillRect(0, road.height - b, road.width, b); rctx.restore();      /* the dash shakes a little: under its lower edge it is dark, not a bit of old road */
 };
 /* seed opening traffic so the first frame already has cars to chase */
 if (!S.traffic.length && S.mode === "drive"){

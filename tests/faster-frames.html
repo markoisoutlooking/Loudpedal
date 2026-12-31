@@ -15,7 +15,7 @@ frame.addEventListener("load", async function(){
     run(`self.__self = []; { const P = CanvasRenderingContext2D.prototype, f = P.drawImage; P.drawImage = function(im){ if (im === this.canvas) __self.push(S.mode + (DSEAT.on() ? " seat" : "")); return f.apply(this, arguments); }; }`);
     for (const [mode, seat] of [["mountain", 0], ["highway", 0], ["city", 0], ["highway", 1]]){
       run(`driveNow("${mode}"); if (window.OUT && OUT.skip) OUT.skip();`); await wait(300);
-      if (seat) for (let i = 0; i < 14 && !run("DSEAT.on()"); i++){ run(`document.getElementById("cameraBtn").click(); drawRoad()`); await wait(120); }
+      if (seat){ for (let i = 0; i < 100 && !run("DSEAT.on()"); i++){ run(`S.camera = "seat"; DSEAT.check()`); await wait(100); } assert(run("DSEAT.on()"), "The driver's seat never opened"); }
       for (let i = 0; i < 12; i++){ run(`S.engineOn = true; S.speed = 45; S.distance += 9; drawRoad()`); await wait(20); }
     }
     const self = run("JSON.stringify([...new Set(__self)])"); assert(self === "[]", "A canvas is painted onto itself, which copies all of it first: " + self);
