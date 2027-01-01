@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cars stop, corner and roll like measured ones</title>
+<pre id="result">Running…</pre>
+<script>
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html";
+const save = JSON.stringify({ v:1, eng:0, body:0, auto:true, units:"mph", sound:false, mode:"drive", cond:"day", records:{}, snd:{}, s:{ money:60000, engFactory:true, engSecond:true, ownedEngines:{ i4t:true, dsl:true, v8:true }, ownedBodies:{ 0:true } } });
+const show = text => { document.getElementById("result").textContent = text; };
+const frame = document.createElement("iframe");
+frame.hidden = true;
+frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code);
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++){
+      await new Promise(done => setTimeout(done, 50));
+      try { ready = run("typeof S !== 'undefined' && !!window.REAL && !!REAL.R && !!window.BOXES && !!window.FOLK"); } catch (error) {}
+    }
+    if (!ready) throw new Error("The game did not finish loading");
+    const bad = run(`(() => {
+      const bad = [], near = (v, a, b, t) => { if (!(v >= a && v <= b)) bad.push(t + ": " + (+v).toFixed(2) + ", should be " + a + " to " + b); };
+      say = () => {}; seasonGrip = () => 1; WEA.tick = () => {}; spawnTraffic = () => {}; SOLID.off = true;
+      const dry = { gloom:0, rain:0, snow:0, fog:0, dust:0, wet:0, pool:0, cover:0, oil:0, wind:0, lead:0, trail:0, art:0, steam:0, front:"", light:"day" }, sky = o => WEA.show(Object.assign({}, dry, o)); sky();
+      const at = style => BODIES.findIndex(b => b.style === style), sit = (style, tires) => { equipBody(at(style), true); S.tireSet = tires || "street"; S.tireTemp = 60; S.tireWear = 0; };
+      /* a stop from v, straight out of the brake rules, in g */
+      const stop = (abs, mode) => { S.mode = mode || "drive"; S.absOn = abs; S.speed = 15; S.brakeTemp = S.brakeTempR = 60; const K = CHASSIS.kit(), c = CHASSIS.spec(S.bodyIdx), o = CHASSIS.brakes(1, 15, K, 60, 60, Math.min(1.05, gripFactor()), c.nose, abs); S.mode = "drive"; return o; };
+      const skid = () => CHASSIS.skid(1.04 * gripFactor());
+      /* ABS against locked wheels: 10% shorter on dry road, longer on gravel (NHTSA, SAE 1999-01-1287) */
+      sit("sedan"); let a = stop(true), l = stop(false); near(a.g / l.g, 1.04, 1.25, "ABS against locked wheels, dry"); if (!l.lockF) bad.push("A full pedal without ABS doesn't lock the wheels");
+      a = stop(true, "offroad"); l = stop(false, "offroad"); near(l.g / a.g, 1.1, 1.45, "Locked wheels against ABS on gravel");
+      /* a full pedal on packed snow: about .3 g on street tires, more on winter tires, half on summer tires (Edmunds) */
+      sky({ cover:1 }); for (const [t, lo, hi] of [["street", .24, .36], ["winter", .29, .42], ["sport", .12, .22]]){ sit("sedan", t); near(stop(true).g, lo, hi, "Stopping on snow, " + t + " tires, g"); } sky();
+      /* sideways pull: tall and heavy ones hold less */
+      const g = {}; for (const [s, lo, hi] of [["sedan", .80, .93], ["suv", .68, .82], ["pickup2", .70, .83], ["van2", .60, .76], ["bus", .45, .64], ["supercar", 1, 1.16], ["trackhyper", 1.15, 1.4]]){ sit(s); g[s] = skid(); near(g[s], lo, hi, s + " sideways, g"); }
+      /* a bend asks for v squared over its radius, and the car leans by it */
+      sit("sedan"); setMode("touge"); for (let n = 0; n < 5; n++) physics(1 / 120); S.pull = null; let b = null; for (let d = 100; d < 9000; d = b.end + 1){ b = nextBend(d); if (b.name === "Hairpin") break; }
+      const v = bendSafe(b); near(bendPull(b, v), .5, .9, "The pull in a hairpin at the speed on the sign, g"); near(bendPull(b, v * 1.2) / bendPull(b, v), 1.43, 1.45, "Twenty percent faster in a bend");
+      const wide = f => { Object.assign(S, { distance:b.start - 5, lat:0, latVel:0, yaw:0, yawVel:0, slideA:0, _attitude:0, steer:0, wreck:null, hurtNow:null, looseUntil:-9, airborne:false, engineOn:true }); let m = 0, q = 0; for (let n = 0; n < 900 && S.distance < b.end && !S.wreck; n++){ S.speed = v * f; S.steerBtn = clamp(-S.lat * 2 - S.latVel * .2 + bendAt(S.distance) * .55, -1, 1); S.damage = 0; physics(1 / 120); m = Math.max(m, Math.abs(S.lat)); q = Math.max(q, Math.abs(S.latAccel) / 9.81); } S.steerBtn = 0; return [m, q]; };
+      wide(1); const ok = wide(1), over = wide(1.4);      /* the first try lets the change of place settle */ near(ok[0], 0, .6, "Off the middle in a hairpin at the sign's speed"); near(ok[1], .45, 1.1, "What the body feels there, g"); near(over[0], 1, 9, "Off the middle forty percent too fast");
+      /* a car weighs what the dealer says, and another engine only changes that by the difference */
+      for (const s of ["kei", "hyperion", "bus"]){ sit(s); S.rollCage = S.convertible = false; S.weightStage = 0; near(effMass() / (BODIES[S.bodyIdx].massKg + (S.pipeFit ? S.pipeFit.kg : 0)), .97, 1.03, "Weight of the " + s + " against the papers"); }
+      /* engine braking grows with the size of the engine */
+      const E = id => ENGINES.find(e => e.id === id), br = id => engDrag(E(id), 4000) / E(id)._l; near(engDrag(E("bbv8"), 4000) / engDrag(E("na4"), 4000), 2.5, 4.5, "Big block against a small four, off the gas"); if (engDrag(E("v8"), E("v8").idle)) bad.push("An idling engine is held back twice");
+      for (const b of BODIES) if (!(b.massKg > 0)) bad.push(b.name + " has no weight");
+      return bad;
+    })()`);
+    show(bad.length ? "FAIL: " + bad.length + " faults. " + bad.slice(0, 12).join("; ") : "PASS: brakes, snow, gravel, corners, bends, weight and engine braking are within what was measured on real cars");
+  } catch (error) { show("FAIL: " + error.message); }
+});
+fetch(gameSrc, { cache: "no-store" }).then(response => {
+  if (!response.ok) throw new Error("Could not load the game");
+  return response.text();
+}).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  const head = 'Object.defineProperty(window,"localStorage",{value:{getItem:k=>k==="carsim.save.v1"?' + JSON.stringify(save).replace(/</g, "\\u003c") + ':null,setItem:()=>{},removeItem:()=>{}}});window.__raf = []; window.requestAnimationFrame = f => window.__raf.push(f);';
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>' + head + '<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => show("FAIL: " + error.message));
+</script>

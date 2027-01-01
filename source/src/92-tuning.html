@@ -320,7 +320,7 @@ var count = function(){ return window.carGears ? carGears() : 6; };       /* som
 function gearSpeeds(t){ return sandbox(t || now(), function(){ var o = [0]; S.speed = 60; for (var g = 1; g <= count(); g++) o.push(eng().redline * 2 * Math.PI / 60 * WHEEL_R / effRatio(g)); return o; }); }
 function stats(t){
   return sandbox(t || now(), function(){
-    var E = eng(), m = effMass(), cd = 0.5 * 1.225 * effCdA(), roll = 0.011 * m * 9.81, lift = CHASSIS.spec(S.bodyIdx).lift, shift = 0;
+    var E = eng(), m = effMass(), cd = 0.5 * 1.225 * effCdA(), roll = rollDrag() * m * 9.81, lift = CHASSIS.spec(S.bodyIdx).lift, shift = 0;
     var top = count(), slow = window.carShift ? carShift() : 1, v = 0, x = 0, g = 1, dt = 1 / 60, wait = 0, boost = 0, t60 = 0, q = 0, since = 9, load = 0, ct = 32, hp = 0, k = 9.5493 / WHEEL_R, spent = false;
     for (var n = 0; n < 60 * 60; n++){
       S.speed = v; var R = effRatio(g), wr = v * k * R, rpm = Math.max(wr, Math.min(E.electric ? 2500 : E.idle + (E.redline - E.idle) * 0.30, E.redline * 0.5)), F = 0;
@@ -346,9 +346,9 @@ function stats(t){
     S.chargeTemp = 40;
     for (var j = 10; j <= 40; j++){ var r3 = E.redline * j / 40; hp = Math.max(hp, pullAt(E, r3, boostAt(E, r3)) * r3 / 9549 * 1.341); }
     var stop = CHASSIS.sim(26.82).m;
-    S.speed = 30; var lat = 1.04 * gripFactor() * S.mod.lat;
+    S.speed = 30; var lat = CHASSIS.skid(1.04 * gripFactor() * S.mod.lat);
     var o = { hp:Math.round(hp), kg:Math.round(m), t60:t60 || 60, q:q || 60, top:v * 2.23694, stop:stop * 3.28084, lat:lat };
-    var P = clamp(100 * Math.log(26 / o.q) / Math.log(26 / 8), 0, 110) * 0.45 + clamp((o.top - 60) / 1.9, 0, 110) * 0.15 + clamp((lat - 0.7) / 0.014, 0, 110) * 0.27 + clamp((205 - o.stop) / 1.3, 0, 110) * 0.13;
+    var P = clamp(100 * Math.log(26 / o.q) / Math.log(26 / 8), 0, 110) * 0.45 + clamp((o.top - 60) / 1.9, 0, 110) * 0.15 + clamp((lat - 0.5) / 0.0157, 0, 110) * 0.27 + clamp((205 - o.stop) / 1.3, 0, 110) * 0.13;
     o.pts = Math.round(100 + P * 8.5); o.cls = o.pts >= 850 ? "X" : o.pts >= 730 ? "S" : o.pts >= 610 ? "A" : o.pts >= 490 ? "B" : o.pts >= 370 ? "C" : "D";
     return o;
   });

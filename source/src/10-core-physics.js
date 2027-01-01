@@ -75,6 +75,14 @@ function peakStats(eng){
   return { pt:Math.round(pt), ptRpm, pp:Math.round(pp), ppRpm };
 }
 
+/* how hard an engine turns over with the throttle shut, in Nm: friction and the vacuum it pulls, by its size and its revs.
+   About 2 bar at 2,000 rpm and 3 at 6,000 on every liter. A diesel has no throttle to pull against, a rotary has no valves */
+function engDrag(E, rpm){
+  if (E.electric) return 0;
+  const liters = E._l || (E._l = parseFloat(E.short) * (E.rotors ? 1.3 : 1) || 2), bar = (E.diesel ? 1.2 : E.rotors ? 1.1 : 1.6) + rpm * (E.diesel ? 0.0004 : 0.00022);
+  return 7.96 * liters * bar * (onBike() ? 1 : window.stockPow ? stockPow(E, S.bodyIdx) : 1) * clamp((rpm - E.idle - 200) / 600, 0, 1);      /* at idle the engine computer already feeds it */
+}
+
 /* ---------------- State ---------------- */
 const S = {
   engIdx:0, auto:false, units:"mph", sound:true,
@@ -774,7 +782,7 @@ function physicsCore(dt){
   }
   /* friction + pumping loss = engine braking when you lift off */
   const friction = S.engineOn
-    ? engLoss(E, S.rpm) + 14*wBear + S.rpm*0.0035*(S.cold || 0) + (autoThrottle < 0.05 ? S.rpm*0.011 : 0)
+    ? Math.max(engLoss(E, S.rpm), autoThrottle < 0.05 ? engDrag(E, S.rpm) : 0) + 14*wBear + S.rpm*0.0035*(S.cold || 0)
     : 26 + S.rpm*0.02;
 
   /* clutch torque transfer (slip across the plates) */
@@ -891,7 +899,7 @@ function physicsCore(dt){
   S.pushUse = tractionCap > 0 ? clamp(Math.abs(driveForce) / tractionCap, 0, 1) : 0;   // share of the driven tires used up by power
 
   const drag = 0.5 * 1.225 * effCdA() * S.speed * Math.abs(S.speed);
-  const rolling = Math.abs(S.speed) > 0.05 ? Math.sign(S.speed) * 0.011 * effMass() * 9.81 : 0;
+  const rolling = Math.abs(S.speed) > 0.05 ? Math.sign(S.speed) * rollDrag() * effMass() * 9.81 : 0;
   /* brakes: heat, fade, lock-up and ABS are worked out per axle in 34-chassis.js */
   let brakeForce = CHASSIS.brakeStep(dt);
   if (S.handbrake) brakeForce += Math.max(0.10, 0.46 * Math.min(1, gripFactor())) * effMass() * 9.81;

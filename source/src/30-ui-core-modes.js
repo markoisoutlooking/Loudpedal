@@ -938,28 +938,28 @@ const BODIES = [
   { name:"Velocity Coupe",massF:1.00, cdF:1.00, w:1.00, h:1.00, style:"coupe",    len:4.65, price:42000,  tier:"Sport",   massKg:1350, drive:"rwd", grip:1.02, lane:0.75, brake:1.05, roll:0.95, sig:"i4t",    trait:"Balanced, bark on lift",           snd:{exh:1.12,intake:1.05,cabin:0.95,lope:0.35,label:"coupe bark"} },
   { name:"Dustline Muscle",massF:1.10,cdF:1.08, w:1.07, h:0.98, style:"muscle",   len:4.95, price:58000,  tier:"Sport",   massKg:1750, drive:"rwd", grip:0.94, lane:0.92, brake:0.92, roll:1.15, sig:"v8",     trait:"Big V8 lope, tail-happy",          snd:{exh:1.30,intake:0.85,cabin:0.80,lope:1.0,label:"muscle V8 lope"} },
   { name:"Apex Supercar", massF:0.94, cdF:0.88, w:1.10, h:0.84, style:"supercar", len:4.55, price:38000,  tier:"Sport",   massKg:1400, drive:"rwd", grip:1.15, lane:0.65, brake:1.22, roll:0.72, sig:"v10",    trait:"Low, wide, 42:58 balance",         snd:{exh:1.18,intake:1.20,cabin:0.88,lope:0.25,label:"supercar V10"} },
-  { name:"Iron Pickup",   massF:1.22, cdF:1.28, w:1.05, h:1.26, style:"pickup",   len:5.30, price:64000,  tier:"Work",    massKg:2200, drive:"awd", grip:0.90, lane:1.00, brake:0.88, roll:1.25, sig:"dsl",    trait:"Deep diesel, tall ride",           snd:{exh:1.22,intake:0.75,cabin:0.82,lope:0.55,label:"pickup deepest"} },
+  { name:"Iron Pickup",   massF:1.22, cdF:1.66, w:1.05, h:1.26, style:"pickup",   len:5.30, price:64000,  tier:"Work",    massKg:2200, drive:"awd", grip:0.90, lane:1.00, brake:0.88, roll:1.25, sig:"dsl",    trait:"Deep diesel, tall ride",           snd:{exh:1.22,intake:0.75,cabin:0.82,lope:0.55,label:"pickup deepest"} },
   { name:"Ronin JDM",     massF:0.90, cdF:0.95, w:0.97, h:0.96, style:"jdm",      len:4.45, price:46000,  tier:"Sport",   massKg:1250, drive:"rwd", grip:1.04, lane:0.72, brake:1.02, roll:0.90, sig:"rotary", trait:"Light, revvy, rotary brap",        snd:{exh:1.15,intake:1.15,cabin:0.90,lope:0.7,label:"JDM rotary"} },
   { name:"Police Interceptor",massF:1.08,cdF:1.02,w:1.03,h:1.04, style:"police",  len:4.90, price:95000,  tier:"Special", massKg:1800, drive:"awd", grip:1.00, lane:0.85, brake:1.10, roll:1.00, sig:"scv8",   trait:"Blower whine, pursuit spec",       snd:{exh:1.08,intake:1.0,cabin:0.92,lope:0.4,label:"police blower"} },
-  { name:"Courier Box",   massF:1.85, cdF:1.85, w:1.16, h:1.62, style:"truck",    len:6.80, price:15000,  tier:"Work",    massKg:4500, drive:"rwd", grip:0.78, lane:1.35, brake:0.64, roll:1.45, sig:"dslv8",    trait:"Huge box, air-brake sigh",         snd:{exh:0.95,intake:0.65,cabin:0.75,lope:0.5,label:"box air"} },
+  { name:"Courier Box",   massF:1.85, cdF:5.00, w:1.16, h:1.62, style:"truck",    len:6.80, price:15000,  tier:"Work",    massKg:4500, drive:"rwd", grip:0.78, lane:1.35, brake:0.64, roll:1.45, sig:"dslv8",    trait:"Huge box, air-brake sigh",         snd:{exh:0.95,intake:0.65,cabin:0.75,lope:0.5,label:"box air"} },
   { name:"Lowrider",      massF:1.12, cdF:1.10, w:1.04, h:0.94, style:"lowrider", len:5.15, price:88000,  tier:"Special", massKg:1800, drive:"rwd", grip:0.88, lane:1.02, brake:0.90, roll:1.30, sig:"v8",     trait:"Glasspack crackle, hydraulics",    snd:{exh:1.28,intake:0.80,cabin:0.85,lope:0.85,label:"lowrider glasspack"} },
-  { name:"Monster Truck", massF:1.65, cdF:1.70, w:1.22, h:1.55, style:"monster",  len:5.10, price:180000, tier:"Special", massKg:2800, drive:"awd", grip:0.96, lane:1.15, brake:0.80, roll:1.50, sig:"scv8",   trait:"Open headers, crushes cars",       snd:{exh:1.45,intake:0.90,cabin:0.70,lope:0.9,label:"monster headers"} },
+  { name:"Monster Truck", massF:1.65, cdF:3.20, w:1.22, h:1.55, style:"monster",  len:5.10, price:180000, tier:"Special", massKg:2800, drive:"awd", grip:0.96, lane:1.15, brake:0.80, roll:1.50, sig:"scv8",   trait:"Open headers, crushes cars",       snd:{exh:1.45,intake:0.90,cabin:0.70,lope:0.9,label:"monster headers"} },
   { name:"Metro Sedan",   massF:1.02, cdF:0.97, w:1.00, h:1.00, style:"sedan",    len:4.78, price:6500,   tier:"Starter", massKg:1450, drive:"fwd", grip:0.95, lane:0.88, brake:0.98, roll:1.08, sig:"i6",    trait:"Quiet, smooth, easy",              snd:{exh:0.72,intake:0.80,cabin:1.15,lope:0.1,label:"sedan quiet"} },
   { name:"Metro Wagon",   massF:1.05, cdF:1.00, w:1.00, h:1.03, style:"wagon",    len:4.72, price:11000,  tier:"Starter", massKg:1550, drive:"awd", grip:0.97, lane:0.90, brake:0.98, roll:1.10, sig:"dsl",    trait:"Long roof, diesel torque",         snd:{exh:0.85,intake:0.80,cabin:1.05,lope:0.3,label:"wagon diesel"} },
-  { name:"Crossover",     massF:1.14, cdF:1.14, w:1.03, h:1.18, style:"crossover",len:4.62, price:14000,  tier:"Family",  massKg:1650, drive:"awd", grip:0.94, lane:0.95, brake:0.95, roll:1.22, sig:"v6",    trait:"Muted, tall hatch stance",         snd:{exh:0.78,intake:0.82,cabin:1.10,lope:0.12,label:"crossover muted"} },
-  { name:"Trail SUV",     massF:1.28, cdF:1.30, w:1.06, h:1.34, style:"suv",      len:4.88, price:24000,  tier:"Family",  massKg:2100, drive:"awd", grip:0.92, lane:1.05, brake:0.90, roll:1.35, sig:"v6t",    trait:"Boxy, heavy, goes anywhere",       snd:{exh:0.98,intake:0.78,cabin:0.95,lope:0.4,label:"boxy truck"} },
-  { name:"Minivan",       massF:1.18, cdF:1.22, w:1.04, h:1.28, style:"minivan",  len:5.05, price:16000,  tier:"Family",  massKg:1900, drive:"fwd", grip:0.90, lane:1.02, brake:0.92, roll:1.28, sig:"v6",    trait:"Soft, sliding door, big glass",    snd:{exh:0.70,intake:0.75,cabin:1.18,lope:0.08,label:"minivan soft"} },
-  { name:"Courier Van",   massF:1.30, cdF:1.38, w:1.05, h:1.42, style:"van",      len:5.20, price:9000,   tier:"Work",    massKg:2400, drive:"fwd", grip:0.86, lane:1.10, brake:0.86, roll:1.32, sig:"dsl",    trait:"Cargo clatter, slab sides",        snd:{exh:0.90,intake:0.70,cabin:0.78,lope:0.45,label:"cargo clatter"} },
+  { name:"Crossover",     massF:1.14, cdF:1.24, w:1.03, h:1.18, style:"crossover",len:4.62, price:14000,  tier:"Family",  massKg:1650, drive:"awd", grip:0.94, lane:0.95, brake:0.95, roll:1.22, sig:"v6",    trait:"Muted, tall hatch stance",         snd:{exh:0.78,intake:0.82,cabin:1.10,lope:0.12,label:"crossover muted"} },
+  { name:"Trail SUV",     massF:1.28, cdF:1.58, w:1.06, h:1.34, style:"suv",      len:4.88, price:24000,  tier:"Family",  massKg:2100, drive:"awd", grip:0.92, lane:1.05, brake:0.90, roll:1.35, sig:"v6t",    trait:"Boxy, heavy, goes anywhere",       snd:{exh:0.98,intake:0.78,cabin:0.95,lope:0.4,label:"boxy truck"} },
+  { name:"Minivan",       massF:1.18, cdF:1.34, w:1.04, h:1.28, style:"minivan",  len:5.05, price:16000,  tier:"Family",  massKg:1900, drive:"fwd", grip:0.90, lane:1.02, brake:0.92, roll:1.28, sig:"v6",    trait:"Soft, sliding door, big glass",    snd:{exh:0.70,intake:0.75,cabin:1.18,lope:0.08,label:"minivan soft"} },
+  { name:"Courier Van",   massF:1.30, cdF:1.90, w:1.05, h:1.42, style:"van",      len:5.20, price:9000,   tier:"Work",    massKg:2400, drive:"fwd", grip:0.86, lane:1.10, brake:0.86, roll:1.32, sig:"dsl",    trait:"Cargo clatter, slab sides",        snd:{exh:0.90,intake:0.70,cabin:0.78,lope:0.45,label:"cargo clatter"} },
   { name:"Taxi",          massF:1.04, cdF:0.99, w:1.00, h:1.00, style:"taxi",     len:4.78, price:28000,  tier:"Special", massKg:1500, drive:"rwd", grip:0.95, lane:0.88, brake:1.00, roll:1.10, sig:"dsl",    trait:"Checker band, rattly idle",        snd:{exh:0.88,intake:0.85,cabin:0.88,lope:0.5,label:"taxi rattly"} },
-  { name:"Pickup",        massF:1.18, cdF:1.24, w:1.04, h:1.22, style:"pickup2",  len:5.15, price:18000,  tier:"Work",    massKg:2050, drive:"rwd", grip:0.90, lane:1.00, brake:0.90, roll:1.24, sig:"v8",     trait:"Work bed, V8 rumble",              snd:{exh:1.15,intake:0.82,cabin:0.85,lope:0.6,label:"pickup V8"} },
-  { name:"Cargo Van XL",  massF:1.34, cdF:1.42, w:1.06, h:1.46, style:"van2",     len:5.45, price:15000,  tier:"Work",    massKg:2550, drive:"rwd", grip:0.84, lane:1.14, brake:0.84, roll:1.36, sig:"dsl",    trait:"Bigger box, more clatter",         snd:{exh:0.92,intake:0.68,cabin:0.74,lope:0.5,label:"cargo clatter"} },
+  { name:"Pickup",        massF:1.18, cdF:1.66, w:1.04, h:1.22, style:"pickup2",  len:5.15, price:18000,  tier:"Work",    massKg:2050, drive:"rwd", grip:0.90, lane:1.00, brake:0.90, roll:1.24, sig:"v8",     trait:"Work bed, V8 rumble",              snd:{exh:1.15,intake:0.82,cabin:0.85,lope:0.6,label:"pickup V8"} },
+  { name:"Cargo Van XL",  massF:1.34, cdF:2.15, w:1.06, h:1.46, style:"van2",     len:5.45, price:15000,  tier:"Work",    massKg:2550, drive:"rwd", grip:0.84, lane:1.14, brake:0.84, roll:1.36, sig:"dsl",    trait:"Bigger box, more clatter",         snd:{exh:0.92,intake:0.68,cabin:0.74,lope:0.5,label:"cargo clatter"} },
   { name:"Drift Special", massF:0.92, cdF:0.98, w:1.02, h:0.95, style:"drift",    len:4.55, price:72000,  tier:"Sport",   massKg:1280, drive:"rwd", grip:0.98, lane:0.70, brake:1.06, roll:0.88, sig:"rot4", trait:"Angle kit, slides on command",     snd:{exh:1.22,intake:1.18,cabin:0.82,lope:0.75,label:"drift rotary"} },
   { name:"GT Coupe",      massF:1.02, cdF:0.92, w:1.04, h:0.96, style:"gt",       len:4.80, price:110000, tier:"Exotic",  massKg:1520, drive:"rwd", grip:1.10, lane:0.68, brake:1.18, roll:0.82, sig:"flat6",  trait:"Flat-6 howl, grand tourer",        snd:{exh:1.16,intake:1.22,cabin:0.98,lope:0.2,label:"GT flat-6"} },
   { name:"Track Special", massF:0.88, cdF:0.90, w:1.08, h:0.88, style:"track",    len:4.60, price:165000, tier:"Exotic",  massKg:1180, drive:"rwd", grip:1.20, lane:0.60, brake:1.30, roll:0.65, sig:"fpv8",  trait:"Wing, slicks, no compromise",      snd:{exh:1.28,intake:1.30,cabin:0.72,lope:0.3,label:"track flat-6"} },
   { name:"Vanta",         massF:0.90, cdF:0.84, w:1.11, h:0.82, style:"vanta",    len:4.70, price:320000, tier:"Exotic",  massKg:1320, drive:"awd", grip:1.22, lane:0.58, brake:1.34, roll:0.62, sig:"v12",    trait:"Blacked-out V12 weapon",           snd:{exh:1.30,intake:1.28,cabin:0.80,lope:0.3,label:"Vanta V10"} },
   { name:"Hyperion",      massF:0.86, cdF:0.80, w:1.13, h:0.80, style:"hyperion", len:4.85, price:650000, tier:"Exotic",  massKg:1240, drive:"awd", grip:1.28, lane:0.54, brake:1.42, roll:0.58, sig:"w16",   trait:"The endgame. Sixteen cylinders",       snd:{exh:1.38,intake:1.34,cabin:0.76,lope:0.45,label:"Hyperion W16"} },
   { name:"Kei City",      massF:0.62, cdF:0.92, w:0.82, h:1.22, style:"kei",      len:3.40, price:3800,   tier:"Starter", massKg:720,  drive:"fwd", grip:0.88, lane:0.66, brake:0.92, roll:1.18, sig:"i3t",    trait:"Tiny, tall, sips fuel, parks anywhere", snd:{exh:0.66,intake:0.95,cabin:0.80,lope:0.15,label:"kei buzz"} },
-  { name:"Classic",       massF:1.02, cdF:1.12, w:1.00, h:0.96, style:"classic",  len:4.85, price:18500,  tier:"Special", massKg:1480, drive:"rwd", grip:0.86, lane:0.96, brake:0.82, roll:1.22, sig:"bbv8",     trait:"Chrome, fins, whitewalls, soft ride", snd:{exh:1.18,intake:0.72,cabin:0.78,lope:0.8,label:"classic V8 burble"} },
+  { name:"Classic",       massF:1.02, cdF:1.20, w:1.00, h:0.96, style:"classic",  len:4.85, price:18500,  tier:"Special", massKg:1480, drive:"rwd", grip:0.86, lane:0.96, brake:0.82, roll:1.22, sig:"bbv8",     trait:"Chrome, fins, whitewalls, soft ride", snd:{exh:1.18,intake:0.72,cabin:0.78,lope:0.8,label:"classic V8 burble"} },
   { name:"Roadster",      massF:0.86, cdF:0.96, w:1.00, h:0.86, style:"roadster", len:4.20, price:34000,  tier:"Sport",   massKg:1120, drive:"rwd", grip:1.06, lane:0.68, brake:1.10, roll:0.84, sig:"na4",    trait:"Open top, light, wind in your ears", snd:{exh:1.10,intake:1.30,cabin:0.62,lope:0.25,label:"roadster open intake"} },
   { name:"Rally Hatch",   massF:0.94, cdF:1.04, w:1.04, h:1.02, style:"rally",    len:4.35, price:52000,  tier:"Sport",   massKg:1300, drive:"awd", grip:1.08, lane:0.66, brake:1.12, roll:0.92, sig:"i5t",    trait:"Mudflaps, roof vent, gravel spec",   snd:{exh:1.24,intake:1.28,cabin:0.74,lope:0.45,label:"rally anti-lag bark"} },
   { name:"Luxury Sedan",  massF:1.16, cdF:0.94, w:1.04, h:0.98, style:"luxury",   len:5.15, price:58000,  tier:"Family",  massKg:1850, drive:"awd", grip:0.98, lane:0.90, brake:1.06, roll:1.02, sig:"ttv8",     trait:"Long, quiet, chrome everywhere",     snd:{exh:0.68,intake:0.70,cabin:1.30,lope:0.12,label:"luxury hush"} },
@@ -967,13 +967,13 @@ const BODIES = [
   { name:"EV Hatch",      massF:1.08, cdF:0.86, w:1.00, h:1.04, style:"evhatch",  len:4.45, price:69000,  tier:"Family",  massKg:1620, drive:"awd", grip:1.00, lane:0.78, brake:1.08, roll:1.00, sig:"ev",     trait:"Silent, instant, light-bar nose",    snd:{exh:0.30,intake:0.55,cabin:1.25,lope:0,label:"EV whisper"} },
   { name:"Drift Pickup",  massF:1.04, cdF:1.16, w:1.06, h:1.02, style:"driftpickup",len:5.05,price:82000, tier:"Sport",   massKg:1650, drive:"rwd", grip:0.94, lane:0.72, brake:1.00, roll:1.06, sig:"bbv8",     trait:"Bed, wing, angle for days",          snd:{exh:1.34,intake:1.00,cabin:0.76,lope:0.85,label:"drift truck headers"} },
   { name:"Dune Buggy",    massF:0.70, cdF:1.30, w:1.08, h:1.10, style:"buggy",    len:3.85, price:96000,  tier:"Special", massKg:950,  drive:"rwd", grip:0.92, lane:0.64, brake:0.94, roll:1.20, sig:"flat4t",  trait:"Cage, knobbies, exposed engine",     snd:{exh:1.30,intake:1.35,cabin:0.58,lope:0.4,label:"buggy open exhaust"} },
-  { name:"Armored SUV",   massF:1.72, cdF:1.34, w:1.10, h:1.30, style:"armored",  len:5.05, price:145000, tier:"Special", massKg:3400, drive:"awd", grip:0.90, lane:1.18, brake:0.84, roll:1.38, sig:"dslv8",    trait:"Slab sides, tiny glass, unstoppable",snd:{exh:0.92,intake:0.62,cabin:1.05,lope:0.35,label:"armored diesel thrum"} },
+  { name:"Armored SUV",   massF:1.72, cdF:2.00, w:1.10, h:1.30, style:"armored",  len:5.05, price:145000, tier:"Special", massKg:3400, drive:"awd", grip:0.90, lane:1.18, brake:0.84, roll:1.38, sig:"dslv8",    trait:"Slab sides, tiny glass, unstoppable",snd:{exh:0.92,intake:0.62,cabin:1.05,lope:0.35,label:"armored diesel thrum"} },
   { name:"Limo",          massF:1.42, cdF:1.06, w:1.04, h:0.96, style:"limo",     len:6.40, price:128000, tier:"Special", massKg:2400, drive:"rwd", grip:0.92, lane:1.30, brake:0.92, roll:1.16, sig:"v8",     trait:"Stretch it. Three doors a side",     snd:{exh:0.74,intake:0.68,cabin:1.28,lope:0.18,label:"limo velvet V8"} },
-  { name:"Food Truck",    massF:1.78, cdF:1.70, w:1.12, h:1.52, style:"foodtruck",len:6.10, price:88000,  tier:"Work",    massKg:3800, drive:"rwd", grip:0.80, lane:1.38, brake:0.67, roll:1.44, sig:"dsl",    trait:"Serving hatch, awning, smells great",snd:{exh:0.96,intake:0.66,cabin:0.72,lope:0.5,label:"food truck clatter"} },
-  { name:"City Bus",      massF:3.40, cdF:2.60, w:1.18, h:1.85, style:"bus",      len:10.20,price:112000, tier:"Work",    massKg:9000, drive:"rwd", grip:0.74, lane:1.65, brake:0.54, roll:1.55, sig:"dslv8",    trait:"Forty seats, air brakes, huge",      snd:{exh:1.05,intake:0.60,cabin:0.80,lope:0.55,label:"bus air-brake sigh"} },
+  { name:"Food Truck",    massF:1.78, cdF:5.20, w:1.12, h:1.52, style:"foodtruck",len:6.10, price:88000,  tier:"Work",    massKg:3800, drive:"rwd", grip:0.80, lane:1.38, brake:0.67, roll:1.44, sig:"dsl",    trait:"Serving hatch, awning, smells great",snd:{exh:0.96,intake:0.66,cabin:0.72,lope:0.5,label:"food truck clatter"} },
+  { name:"City Bus",      massF:3.40, cdF:6.20, w:1.18, h:1.85, style:"bus",      len:10.20,price:112000, tier:"Work",    massKg:9000, drive:"rwd", grip:0.74, lane:1.65, brake:0.54, roll:1.55, sig:"dslv8",    trait:"Forty seats, air brakes, huge",      snd:{exh:1.05,intake:0.60,cabin:0.80,lope:0.55,label:"bus air-brake sigh"} },
   { name:"Track Hyper",   massF:0.84, cdF:0.86, w:1.14, h:0.78, style:"trackhyper",len:4.95,price:520000, tier:"Exotic",  massKg:1150, drive:"rwd", grip:1.34, lane:0.50, brake:1.50, roll:0.52, sig:"v10",    trait:"Fin, diffuser, slicks, no mercy",    snd:{exh:1.42,intake:1.40,cabin:0.68,lope:0.3,label:"track hyper V10 scream"} },
   { name:"Electric Hyper",massF:0.98, cdF:0.78, w:1.13, h:0.80, style:"evhyper",  len:4.90, price:780000, tier:"Exotic",  massKg:1480, drive:"awd", grip:1.36, lane:0.48, brake:1.52, roll:0.50, sig:"ev",     trait:"Silent missile. Instant everything", snd:{exh:0.36,intake:0.70,cabin:1.10,lope:0,label:"electric hyper whine"} },
-  { name:"Vintage",       massF:0.98, cdF:1.24, w:0.98, h:1.00, style:"vintage",  len:4.70, price:390000, tier:"Exotic",  massKg:1320, drive:"rwd", grip:0.82, lane:1.02, brake:0.74, roll:1.30, sig:"i8",     trait:"Running boards, spare wheel, history",snd:{exh:1.08,intake:0.66,cabin:0.70,lope:0.95,label:"vintage straight-eight"} }
+  { name:"Vintage",       massF:0.98, cdF:1.45, w:0.98, h:1.00, style:"vintage",  len:4.70, price:390000, tier:"Exotic",  massKg:1320, drive:"rwd", grip:0.82, lane:1.02, brake:0.74, roll:1.30, sig:"i8",     trait:"Running boards, spare wheel, history",snd:{exh:1.08,intake:0.66,cabin:0.70,lope:0.95,label:"vintage straight-eight"} }
 ];
 function bodyDef(){ return BODIES[S.bodyIdx] || BODIES[1]; }
 function bodyOwned(i){ return !!(S.ownedBodies && S.ownedBodies[i]); }
@@ -1017,10 +1017,11 @@ Object.assign(S, {
   oilTemp:70, celReason:"", celFlash:false, limp:false, sigTurnAcc:0, sigLat0:0, sigSince:0
 });
 
-const effMass = () => onBike() ? bikeMass() : ((BODIES[S.bodyIdx].massKg || eng().mass * BODIES[S.bodyIdx].massF)
-    + (eng().mass - 1400) * 0.35) *
+/* the engine it left the factory with: another one makes the car heavier or lighter by the difference, and doesn't change its shape in the wind */
+const stockEng = () => { const id = BODIES[S.bodyIdx].sig; return stockEng[id] || (stockEng[id] = ENGINES.find(e => e.id === id) || ENGINES[0]); };
+const effMass = () => onBike() ? bikeMass() : (BODIES[S.bodyIdx].massKg + (eng().mass - stockEng().mass) * 0.35) *
   (1 - 0.045*(S.weightStage||0)) * (S.rollCage ? 1.025 : 1) * (S.convertible && !S.topDown ? 1.015 : 1) + (S.pipeFit ? S.pipeFit.kg : 0);
-const effCdA  = () => eng().cdA * BODIES[S.bodyIdx].cdF * (window.BENT ? BENT.drag() : 1 + 0.0030 * (S.damage || 0)) *      /* bent panels catch the air */
+const effCdA  = () => stockEng().cdA * BODIES[S.bodyIdx].cdF * (window.BENT ? BENT.drag() : 1 + 0.0030 * (S.damage || 0)) *      /* bent panels catch the air */
   (1 + 0.05*(S.aeroAngle||0)*S.mod.aeroDrag) * S.mod.drag * (S.topDown ? 1.13 : 1) * (S.dirtLevel > 0.6 ? 1.02 : 1);
 function effRatio(g){
   const E = eng();
@@ -1042,7 +1043,7 @@ function wetGrip(){
   return 1 - Math.min(0.55, deep * (0.15 * gone + film * (0.08 + 0.25 * gone)));
 }
 /* 0 = the tires bite, 1 = ice: used by the steering and the rear end (35) */
-function slippery(){ const f = WEA.wetHere(), w = lerp(1, 0.71 - 0.08 * WEA.deep(), f) * lerp(1, S.tireSet === "winter" || S.chains ? 0.74 : 0.52, WEA.cover()); return clamp((0.93 - w * (S.tireSet === "rain" ? lerp(1, 1.12, Math.max(f, WEA.cover())) : 1) * wearGrip() * wetGrip()) / 0.58, 0, 1); }
+function slippery(){ const f = WEA.wetHere(), w = lerp(1, 0.71 - 0.08 * WEA.deep(), f) * lerp(1, S.tireSet === "winter" || S.chains ? 0.66 : 0.50, WEA.cover()); return clamp((0.93 - w * (S.tireSet === "rain" ? lerp(1, 1.12, Math.max(f, WEA.cover())) : 1) * wearGrip() * wetGrip()) / 0.58, 0, 1); }
 /* Rubber grips best warm. A street tire is nearly there when it's cold, a slick is hard plastic until it has heat in it,
    and winter rubber works cold but goes soft early. [grip stone cold, warm at, too hot from] */
 const TIRE_HEAT = { street:[0.86, 52, 112], sport:[0.80, 62, 118], slick:[0.64, 78, 128], rain:[0.90, 42, 88], winter:[0.95, 28, 80], offroad:[0.88, 45, 104] };
@@ -1050,19 +1051,25 @@ function tireHeatGrip(){
   const k = TIRE_HEAT[S.tireSet] || TIRE_HEAT.street, t = S.tireTemp;
   return t < k[1] ? lerp(k[0], 1, smooth(clamp(t / k[1], 0, 1))) : t > k[2] ? lerp(1, 0.80, clamp((t - k[2]) / 28, 0, 1)) : 1;
 }
+/* gravel and dirt: 1 loose, 0 tarmac, or packed snow on top of it */
+const looseRoad = () => S.mode === "offroad" || S.mode === "rally" ? 1 - WEA.cover() : 0;
+/* what rolling costs, as a share of the weight: stones and snow give way under the wheel */
+const rollDrag = () => (BODIES[S.bodyIdx].massKg > 3500 ? 0.008 : 0.011) + 0.014 * looseRoad() + 0.018 * WEA.cover();
+/* packed snow, as measured with one car on three sets: stopping at about .30 g on street tires, .35 on winter tires, .17 on summer tires */
+const SNOW = { winter:0.31, sport:0.15, slick:0.11, rain:0.20, offroad:0.27 };
 function gripFactor(){
   let g = TUNE.grip * DBG.grip * ((BODIES[S.bodyIdx] && BODIES[S.bodyIdx].grip) || 1);
   const film = WEA.wetHere(), snowy = WEA.cover();      /* 0 to 1: grip goes as the road gets wet and comes back as it dries. Rain is 0.65 of dry, a storm 0.54, and the first drops on a dusty road are greasy */
   if (film > 0) g *= lerp(1, 0.65 - 0.11 * WEA.deep(), film) * wetGrip() * (1 - 0.09 * WEA.oil * film);
   g *= 1 - 0.14 * WEA.fog; if (WEA.dust > 0) g *= 1 - 0.12 * WEA.dust;      /* sand on the road */
-  if (snowy > 0) g *= lerp(1, S.tireSet === "winter" ? 0.60 : S.chains ? 0.58 : 0.37, snowy);
+  if (snowy > 0) g *= lerp(1, S.chains ? 0.34 : SNOW[S.tireSet] || 0.26, snowy);
   g *= seasonGrip();
-  if (S.mode === "offroad" || S.mode === "rally") g *= (S.tireSet === "offroad" ? 0.92 : 0.68) * S.mod.rough;
+  if (S.mode === "offroad" || S.mode === "rally") g *= lerp(S.tireSet === "offroad" ? 0.80 : 0.64, 1, snowy) * S.mod.rough;
   else g *= S.mod.road;
-  if (S.tireSet === "rain") g *= lerp(0.97, 1.24, film);
+  if (S.tireSet === "rain") g *= lerp(0.97, 1.24, film * (1 - snowy));
   if (S.tireSet === "offroad" && S.mode !== "offroad" && S.mode !== "rally") g *= 0.95;
   if (S.tireSet === "sport") g *= lerp(1.10, 0.94, film);
-  if (S.tireSet === "slick") g *= lerp(1.16, 0.55, Math.max(film, snowy));
+  if (S.tireSet === "slick") g *= lerp(1.16, 0.55, film);
   if (S.tireSet === "winter") g *= lerp(0.94, 1, snowy);
   const psi = S.tirePressure || 32;
   g *= 1 - Math.abs(psi - 32) * 0.006;                    // tire pressure sweet spot
@@ -1385,7 +1392,10 @@ function bendAt(dist){
   return b.dir * smooth(clamp(Math.min(dist - b.start, b.end - dist) / 22, 0, 1));
 }
 /* wet, icy or loose roads bring the safe speed down */
-function bendSafe(b){ return b.safe * clamp(Math.sqrt(gripFactor() / 0.95), 0.72, 1.12); }
+/* K.safe is the speed at which a bend asks for BEND_G sideways, so it has a radius, and the pull grows with the square of the speed.
+   The sign says what this car holds there on this road with a fifth of its grip to spare */
+const BEND_G = 0.62, bendPull = (b, v) => BEND_G * v * v / b.safe / b.safe;
+function bendSafe(b){ return b.safe * clamp(Math.sqrt(CHASSIS.skid(1.04 * gripFactor() * S.mod.lat) * 0.8 / BEND_G), 0.4, 1.25); }
 function curveAt(dist){
   const m = S.mode;
   if (["topspeed","drag","dyno","parking","runway","meet","mechanic","pinkslip"].includes(m)) return 0;

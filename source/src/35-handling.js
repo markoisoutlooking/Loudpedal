@@ -13,9 +13,9 @@ function physics(dt){
   if (S.tiltOn) steerTarget += S.tiltSteer;
   if (S.padSteer) steerTarget += S.padSteer;
   steerTarget = clamp(steerTarget, -1, 1);
-  const AS = S.assist === "real"   ? { curve:1.18, dead:0.025, lockHi:0.34, tauIn:0.110, tauOut:0.075, grip:1.00, lane:0 }
-           : S.assist === "casual" ? { curve:1.50, dead:0.040, lockHi:0.50, tauIn:0.070, tauOut:0.050, grip:1.14, lane:1 }
-           :                         { curve:1.35, dead:0.030, lockHi:0.42, tauIn:0.085, tauOut:0.058, grip:1.05, lane:0.55 };
+  const AS = S.assist === "real"   ? { curve:1.18, dead:0.025, lockHi:0.34, tauIn:0.110, tauOut:0.075, grip:1.00, lane:0, feel:1 }
+           : S.assist === "casual" ? { curve:1.50, dead:0.040, lockHi:0.50, tauIn:0.070, tauOut:0.050, grip:1.14, lane:1, feel:1.7 }
+           :                         { curve:1.35, dead:0.030, lockHi:0.42, tauIn:0.085, tauOut:0.058, grip:1.05, lane:0.55, feel:1.25 };      /* feel: how much quicker than a real car it moves over. Real is real */
   S._assist = AS;
   if (Math.abs(steerTarget) < AS.dead) steerTarget = 0;            // deadzone: no twitch
   /* the car drives itself out of a place or into one (S.pull). What the wheel gets in that time must not
@@ -193,8 +193,8 @@ function physics(dt){
   let fxF = Math.max((bk.useF || 0) * stopUse, layout === "fwd" ? push : layout === "awd" ? push * 0.72 : 0);
   let fxR = Math.max((bk.useR || 0) * stopUse, layout === "rwd" ? push : layout === "awd" ? push * 0.80 : 0, S.handbrake && speedAbs > 3 ? 0.985 : 0, loose);
   if (S.spinW > 0.3){ if (layout !== "rwd") fxF = Math.max(fxF, 0.93); if (layout !== "fwd") fxR = Math.max(fxR, 0.95); }
-  const GAME_G = 1.9;                                            /* sideways feel is scaled up from real g */
-  let latAccel = 0, overR = 0; const steerN = clamp(S.steer / (S._lock || 1), -1.15, 1.15);     /* wheel, -1..1 of what this speed allows */
+  const GAME_G = AS.feel;
+  let latAccel = 0, overR = 0, bendG = 0; const steerN = clamp(S.steer / (S._lock || 1), -1.15, 1.15);     /* wheel, -1..1 of what this speed allows */
   const canTurn = !S.airborne && !S.wreck && S.mode !== "dyno" && S.mode !== "meet" && S.mode !== "mechanic";
   if (canTurn){
     const dirSign = Math.sign(S.speed || 1);
@@ -214,18 +214,18 @@ function physics(dt){
     if (WEA.wind > .3 && !S.inTunnel) wantLatVel += Math.sin(S.time*0.7) * clamp(speedAbs/30,0,1) * 0.45 * clamp((WEA.wind - .3) / .4, 0, 1); /* gusts */
     wantLatVel += SMASH.pull();                                   /* a burst tire drags to its own side: hold the wheel against it */
     if (S.hydro > 0) wantLatVel *= 0.22;
-    /* a bend pushes the car wide faster and faster with speed: hold the wheel
-       into it. Well above the safe speed even full lock is not enough. */
+    /* a bend pulls the car wide with the square of the speed: hold the wheel into it.
+       The tires have to hold that pull first. What they can't, carries the car out, whatever the wheel does. */
     const bend = S.speed > 1 ? bendAt(S.distance) : 0;
-    const over0 = bend ? speedAbs / bendSafe(nextBend(S.distance)) : 0;
-    if (bend) wantLatVel -= bend * 2.9 * Math.min(7, Math.pow(over0, over0 > 1 ? 3 : 2)) * (S.assist === "casual" ? 0.7 : 1);
+    const asks = bend ? bend * bendPull(nextBend(S.distance), speedAbs) : 0;                    /* g, toward the inside */
+    if (bend) wantLatVel -= rate * 0.58 * Math.min(3, Math.abs(asks) / BEND_G) * Math.sign(bend) * (S.assist === "casual" ? 0.7 : 1);
     /* how fast it gets there; letting go straightens the car up promptly */
     const easing = Math.abs(wantLatVel) < Math.abs(S.latVel) || Math.sign(wantLatVel) !== Math.sign(S.latVel);
     const heavy = clamp(Math.pow(massK / 1400, 0.42), 0.76, 2.1);
     const react = lerp(0.100, 0.180, smooth(clamp((speedAbs - 8) / 45, 0, 1))) * heavy * (easing ? 0.62 : 1) / S.mod.resp / Math.sqrt(clamp(gripMu, 0.3, 1.2)) * (1 + 1.5 * slickV);      /* slippery: late to turn in, and it keeps sliding when you let go */
     const raw = (wantLatVel - S.latVel) / react / GAME_G / 9.81;                                /* in g */
-    const T = CHASSIS.corner(raw, 1.04 * gripMu, S.mod.lat, clamp(S.mod.bal || 0, -1, 1), fxF, fxR, Math.abs(S.latAccel || 0) / 9.81);
-    latAccel = T.got * 9.81 * GAME_G;
+    const T = CHASSIS.corner(raw + asks, 1.04 * gripMu, S.mod.lat, clamp(S.mod.bal || 0, -1, 1), fxF, fxR, Math.abs(S.latAccel || 0) / 9.81);
+    bendG = asks; latAccel = (T.got - asks) * 9.81 * GAME_G;
     /* a held wheel keeps the car cornering, so the rear has to hold that as well. ABS leaves it some room while braking */
     const hold = Math.abs(steerN) * 0.80 * clamp(gripMu, 0.62, 1.3) * (1 + slickV * (tcNow() ? 0.42 : 0.80)) * (S.assist === "casual" ? 0.8 : 1) * clamp((speedAbs - 4) / 8, 0, 1);
     const fxHold = Math.max(absNow() && stopUse && !S.handbrake ? (bk.useR || 0) * 0.68 : fxR * (stopUse && !S.handbrake ? 1 : 0), layout === "rwd" ? push : layout === "awd" ? push * 0.72 : 0, S.handbrake ? 0.985 : 0, loose, S.spinW > 0.3 && layout !== "fwd" ? 0.95 : 0);
@@ -242,7 +242,7 @@ function physics(dt){
     S.lat += S.latVel * dt * 0.24;
   } else S.slideF = 0;
   S._rearUse = absNow() && S.brake > 0.02 && !S.handbrake ? Math.max(fxR * 0.68, layout === "rwd" ? push : 0) : fxR; S._overR = overR;
-  latAccel /= GAME_G;                                             /* report believable g to body roll, sound and HUD */
+  latAccel = latAccel / GAME_G + bendG * 9.81;                    /* what the body feels: the turn and the bend */
   S.latAccel = latAccel;
   /* the body leans on its springs: tall, soft cars lean far and rock back, low stiff ones barely move */
   const lean = (B0.roll || 1) * S.mod.roll, stiffN = clamp(S.suspStiff || 0.5, 0.05, 1);
