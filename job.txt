@@ -1,0 +1,69 @@
++ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'
++ sudo tee /etc/udev/rules.d/99-kvm4all.rules
+KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"
++ sudo udevadm control --reload-rules
++ sudo udevadm trigger --name-match=kvm
++ S=/usr/local/lib/android/sdk/cmdline-tools/latest/bin
++ I='system-images;android-36;google_apis;x86_64'
++ yes
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager 'system-images;android-36;google_apis;x86_64' emulator platform-tools
+yes: standard output: Broken pipe
++ echo no
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/avdmanager create avd -n p -k 'system-images;android-36;google_apis;x86_64' -d pixel_6
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
++++ find /home/runner -name p.ini -path '*avd*'
++++ head -1
+++ dirname /home/runner/.config/.android/avd/p.ini
++ export ANDROID_AVD_HOME=/home/runner/.config/.android/avd
++ ANDROID_AVD_HOME=/home/runner/.config/.android/avd
++ nohup /usr/local/lib/android/sdk/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4
++ sh android/try.sh apk
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+webview     versionName=133.0.6943.137
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.loudpedal.app.test/com.loudpedal.app.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.loudpedal.app.test/com.loudpedal.app.MainActivity
+TotalTime: 3822
+WaitTime: 3826
+Complete
+error: closed
+error: device offline
+adb: device offline
+1-poster: 
+adb: device offline
+adb: device offline
+error: no devices/emulators found
+adb: no devices/emulators found
+2-home: 
+adb: no devices/emulators found
+error: no devices/emulators found
+adb: no devices/emulators found
+3-back-from-home: 
+adb: no devices/emulators found
+error: no devices/emulators found
+adb: no devices/emulators found
+4-again: 
+adb: no devices/emulators found
+adb: no devices/emulators found
+error: no devices/emulators found
+adb: no devices/emulators found
+5-drive: 
+adb: no devices/emulators found
+adb: no devices/emulators found
+error: no devices/emulators found
+adb: no devices/emulators found
+6-gas: 
+adb: no devices/emulators found
+adb: no devices/emulators found
+error: no devices/emulators found
+adb: no devices/emulators found
+7-came-back-paused: 
+adb: no devices/emulators found
+error: no devices/emulators found
+adb: no devices/emulators found
+8-back-goes-on: 
+- waiting for device -

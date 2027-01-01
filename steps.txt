@@ -1,0 +1,19 @@
+webview     versionName=133.0.6943.137
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.loudpedal.app.test/com.loudpedal.app.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.loudpedal.app.test/com.loudpedal.app.MainActivity
+TotalTime: 3822
+WaitTime: 3826
+Complete
+size 
+1-poster: 
+2-home: 
+3-back-from-home: 
+4-again: 
+5-drive: 
+6-gas: 
+7-came-back-paused: 
+8-back-goes-on: 
