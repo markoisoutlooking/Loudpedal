@@ -1,0 +1,35 @@
++ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'
++ sudo tee /etc/udev/rules.d/99-kvm4all.rules
+KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"
++ sudo udevadm control --reload-rules
++ sudo udevadm trigger --name-match=kvm
++ S=/usr/local/lib/android/sdk/cmdline-tools/latest/bin
++ I='system-images;android-34;google_apis;x86_64'
++ yes
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager 'system-images;android-34;google_apis;x86_64' emulator platform-tools
+yes: standard output: Broken pipe
++ echo no
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/avdmanager create avd -n p -k 'system-images;android-34;google_apis;x86_64' -d pixel_6
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
++++ find /home/runner -name p.ini -path '*avd*'
++++ head -1
+++ dirname /home/runner/.config/.android/avd/p.ini
++ export ANDROID_AVD_HOME=/home/runner/.config/.android/avd
++ ANDROID_AVD_HOME=/home/runner/.config/.android/avd
++ nohup /usr/local/lib/android/sdk/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -skin 720x1600 -memory 4096 -cores 4
++ sh android/try.sh apk
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+webview     versionName=113.0.5672.136
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.loudpedal.app.test/com.loudpedal.app.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.loudpedal.app.test/com.loudpedal.app.MainActivity
+TotalTime: 3743
+WaitTime: 3900
+Complete
+0-starting:     topResumedActivity=ActivityRecord{ce8e7c u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t8}
+error: closed
+1-poster: the pretend phone is gone

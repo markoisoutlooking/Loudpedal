@@ -1,0 +1,13 @@
+webview     versionName=113.0.5672.136
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.loudpedal.app.test/com.loudpedal.app.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.loudpedal.app.test/com.loudpedal.app.MainActivity
+TotalTime: 3743
+WaitTime: 3900
+Complete
+0-starting:     topResumedActivity=ActivityRecord{ce8e7c u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t8}
+size 
+1-poster: the pretend phone is gone
