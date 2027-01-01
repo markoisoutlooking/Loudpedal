@@ -44,12 +44,13 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Starts the app on a pretend phone and puts pictures of it on the branch app-pictures
+  # Starts the app on a pretend phone and puts pictures of it on the branches app-pictures-34 and -36
   try-it:
     needs: build-apk
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
-    concurrency: { group: app-pictures, cancel-in-progress: true }
+    concurrency: { group: "app-pictures-${{ matrix.api }}", cancel-in-progress: true }
+    strategy: { fail-fast: false, matrix: { api: [34, 36] } }
     permissions: { contents: write }
     timeout-minutes: 15
     steps:
@@ -62,16 +63,16 @@ jobs:
           mkdir -p shots; exec > shots/job.txt 2>&1; set -x
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          S=$ANDROID_HOME/cmdline-tools/latest/bin; I="system-images;android-36;google_apis;x86_64"
+          S=$ANDROID_HOME/cmdline-tools/latest/bin; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
           yes | $S/sdkmanager "$I" emulator platform-tools > /dev/null
           echo no | $S/avdmanager create avd -n p -k "$I" -d pixel_6
           export ANDROID_AVD_HOME=$(dirname "$(find ~ -name p.ini -path '*avd*' | head -1)")
-          (nohup $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > shots/emulator.txt 2>&1 &)
+          (nohup $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -skin 720x1600 -dpi-device 280 -memory 4096 -cores 4 > shots/emulator.txt 2>&1 &)
           sh android/try.sh apk
       - name: Put the pictures on their own branch
         if: always()
         run: |
           [ -d shots ] || exit 0
-          cd shots; git init -q -b app-pictures; git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          cd shots; git init -q -b app-pictures-${{ matrix.api }}; git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add .; git commit -qm "The app on a pretend phone, run $GITHUB_RUN_NUMBER"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" app-pictures
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" app-pictures-${{ matrix.api }}
