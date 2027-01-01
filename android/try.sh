@@ -22,7 +22,8 @@ tap 80 68; sleep 2; tap 60 34; sleep 4; tap 49 24; sleep 5; shot 8-photo; echo "
 back; sleep 3; shot 9-back-from-photo
 $A shell am force-stop $ID; sleep 2; $A root > /dev/null; sleep 3
 echo "save on the phone: $($A shell grep -rlaE carsim /data/data/$ID/app_webview | tr '\n' ' ')" | tee -a shots/steps.txt
-$A install -r "$(ls $1/*.apk | head -1)" | tail -1; $A shell am start -n $ID/com.loudpedal.app.MainActivity; sleep 20; tap 50 60; sleep 8; shot 10-started-again
+$A install -r "$(ls $1/*.apk | head -1)" | tail -1; $A shell am start -n $ID/com.loudpedal.app.MainActivity; sleep 20; tap 50 60; sleep 25; shot 10-started-again
+back; sleep 12; shot 11-left
 $A logcat -d -s LoudPedal:V chromium:E AndroidRuntime:E ActivityManager:W | tail -200 > shots/log.txt
 $A shell dumpsys meminfo $ID | head -40 > shots/memory.txt
 grep -c FATAL shots/log.txt; exit 0
