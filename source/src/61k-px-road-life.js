@@ -77,21 +77,23 @@ function rlLightbar(c, r, L, t, on, low){
   if (!low){ c.fillStyle = "#14161b"; c.fillRect(Math.round(x - w - 1), Math.round(y) - 1, w * 2 + 2, h + 2); }
   [["#ff3b30", "#7a1414", "255,60,50"], ["#3b82f6", "#173a7a", "60,120,255"]].forEach((q, i) => { const lit = on && f === i, X = low ? x - i * w * 0.9 : x + (i ? 0 : -w); c.fillStyle = lit ? q[0] : q[1]; c.fillRect(Math.round(X), Math.round(y), low ? Math.max(2, w >> 1) : w, h); if (lit) rlGlow(c, X + w / 2, y + h / 2, L * 0.13, q[2], 0.30); });
 }
-/* stripes, cross, ladder and lights on the ambulance and the fire truck you drive for a job */
+/* the word on an ambulance's side. Never a red cross: that sign belongs to the Red Cross */
+function ambWord(c, r){ const D = PX.fine || 1, W = r.noseX - r.tailX, k = Math.max(1, Math.round(W * 0.0121 * D)) / D; c.save(); c.translate(Math.round((r.tailX + W * 0.06) * D) / D, Math.round((r.roofY + (r.wy - r.roofY) * 0.54) * D) / D - 6 * k); c.scale(k, k); PWS.text({ g:c, ax:0, ay:0 }, "AMBULANCE", 0, 0, "#d8251c"); c.restore(); }
+/* stripes, word, ladder and lights on the ambulance and the fire truck you drive for a job */
 function workMarks(c, r, L, kind, t){
   const fire = kind === "fire", W = r.noseX - r.tailX, H = r.wy - r.roofY, D = PX.fine || 1, q = Math.max(1, Math.round(L * 0.012 * D) / D), at = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x * D) / D, Math.round(y * D) / D, w, h); };
   if (fire){                                                     /* the white box in red: multiplied, so its edges and ribs stay */
     const pt = (x, y) => [r.tailX + W * x, r.roofY + H * y], poly = (col, a) => { c.fillStyle = col; c.beginPath(); a.forEach((p, i) => c[i ? "lineTo" : "moveTo"](...pt(...p))); c.fill(); };
     c.save(); c.globalCompositeOperation = "multiply"; poly("#d8281f", [[0.006, -0.29], [0.51, -0.345], [0.51, 0.665], [0.006, 0.70]]); poly("#a81a16", [[0.51, -0.345], [0.692, -0.38], [0.697, -0.23], [0.60, -0.20], [0.545, 0.04], [0.53, 0.665], [0.51, 0.665]]); c.restore();
     const y = r.roofY - q * 3.2, x = r.tailX + W * 0.06, w = W * 0.62; at(x, y, w, q, "#e3e7ee"); at(x, y + q * 2.2, w, q, "#aab2bd"); for (let i = 0; i <= 9; i++) at(x + w * i / 9.4, y, q, q * 3, "#c6ccd6"); at(r.tailX + W * 0.05, r.roofY + H * 0.52, W * 0.60, q * 2, "#f4f2ec"); at(r.tailX + W * 0.05, r.roofY + H * 0.52 + q * 2, W * 0.60, q * 0.8, "#f2b52a"); }
-  else { const X = r.tailX + W * 0.30, Y = r.roofY + H * 0.40; at(r.tailX + W * 0.05, r.roofY + H * 0.60, W * 0.56, q * 2, "#d8251c"); at(X - q * 1.1, Y - q * 3.2, q * 2.2, q * 6.4, "#d8251c"); at(X - q * 3.2, Y - q * 1.1, q * 6.4, q * 2.2, "#d8251c"); }
+  else { at(r.tailX + W * 0.05, r.roofY + H * 0.60, W * 0.56, q * 2, "#d8251c"); ambWord(c, r); }
   rlLightbar(c, fire ? Object.assign({}, r, { tailX:r.tailX + W * 0.62 }) : r, L, t, true, false);
 }
 function rlMovers(c, near, v){
   for (const m of S.movers){
     if ((m.lat > v.heroLat + 0.05) !== near) continue; const L = m.len * v.ppm * (1 + m.lat * 0.10), x = v.onX(m.dist) - L / 2; if (x + L < -30 || x > v.VW + 30) continue; const g = v.yOf(m.dist, m.lat), A = PXA.of(m, m.len);
     const r = pxCarFine(c, x, g, L, "van", "#f6f7f8", { fade:A.fade, grow:A.grow, spin:m, wheelRot:m.dist / 0.33, blink:BLINK.car(m), time:(S.time || v.now) + m.phase, night:v.night, lights:true, speed:m.speed, seed:4, lenM:m.len, yaw:Math.sin(m.yaw || 0), damage:0, hurt:m._hurt, wheelKind:"steelie", rim:"#aab2bd" });
-    if (A.fade > .6){ rlLightbar(c, r, L, v.now + m.phase, true, false); const D = PX.fine || 1, q = Math.max(1, Math.round(L * 0.018 * D) / D), X = Math.round((r.tailX + (r.noseX - r.tailX) * 0.30) * D) / D, Y = Math.round((r.roofY + (r.wy - r.roofY) * 0.42) * D) / D; c.fillStyle = "#d8251c"; c.fillRect(X - q * 0.75, Y - q * 2.2, q * 1.5, q * 4.4); c.fillRect(X - q * 2.2, Y - q * 0.75, q * 4.4, q * 1.5); }
+    if (A.fade > .6){ rlLightbar(c, r, L, v.now + m.phase, true, false); ambWord(c, r); }
   }
 }
 /* ---------------- in the air ---------------- */

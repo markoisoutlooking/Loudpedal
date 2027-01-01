@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.loudpedal.app'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.loudpedal.app'   // can never change once the game is in the store
+        minSdk 29                           // older phones no longer get a new WebView, which draws the game
+        targetSdk 36
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName '1.0'
+    }
+    buildTypes {
+        // the one to try: its own name and id, so the store app can sit beside it later
+        phone {
+            initWith release
+            matchingFallbacks = ['release']
+            applicationIdSuffix '.test'
+            versionNameSuffix '-test'
+            signingConfig signingConfigs.debug
+            resValue 'string', 'app_name', 'Loud Pedal Test'
+        }
+        // for the store. It comes out unsigned: the key never goes into this public repo
+        release { resValue 'string', 'app_name', 'Loud Pedal' }
+    }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }

@@ -1,0 +1,4 @@
+app/src/main/assets/www/
+build/
+app/build/
+.gradle/

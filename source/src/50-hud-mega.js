@@ -2022,7 +2022,7 @@ function initMegaUI(){
   $("photoSnapBtn").addEventListener("click",()=>{
     drawRoad();
     const a = document.createElement("a");
-    a.download = "the owner-car-" + S.camera + ".png";
+    a.download = "loud-pedal-" + S.camera + "-" + Date.now() + ".png";
     a.href = road.toDataURL("image/png");
     a.click();
     say("Photo saved — check your downloads.");

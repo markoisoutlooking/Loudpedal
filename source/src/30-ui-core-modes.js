@@ -921,7 +921,7 @@ ENGINES.push(
 );
 /* a car always comes with its own engine; any other has to be owned */
 /* cars that got a new engine of their own later on; an older save keeps the one it had */
-const OLD_ENGINE = { "Luxury Sedan":"v8", Vintage:"v8", "Dune Buggy":"flat6", "Drift Special":"rotary", Hyperion:"scv8", "Courier Box":"dsl", "City Bus":"dsl", "Armored SUV":"dsl", "Trail SUV":"dsl", "Metro Sedan":"i4t" };
+const OLD_ENGINE = { "Luxury Sedan":"v8", Vintage:"v8", "Dune Buggy":"flat6", "Drift Special":"rotary", Valdrion:"scv8", "Courier Box":"dsl", "City Bus":"dsl", "Armored SUV":"dsl", "Trail SUV":"dsl", "Metro Sedan":"i4t" };
 const factoryEngine = i => (BODIES[i] || BODIES[0]).sig;
 const engineMine = id => !!S.ownedEngines[id] || factoryEngine(S.bodyIdx) === id;
 const engineOk = id => engineFits(id) && engineMine(id);      /* yours, and it goes in what you drive (31b) */
@@ -957,7 +957,7 @@ const BODIES = [
   { name:"GT Coupe",      massF:1.02, cdF:0.92, w:1.04, h:0.96, style:"gt",       len:4.80, price:110000, tier:"Exotic",  massKg:1520, drive:"rwd", grip:1.10, lane:0.68, brake:1.18, roll:0.82, sig:"flat6",  trait:"Flat-6 howl, grand tourer",        snd:{exh:1.16,intake:1.22,cabin:0.98,lope:0.2,label:"GT flat-6"} },
   { name:"Track Special", massF:0.88, cdF:0.90, w:1.08, h:0.88, style:"track",    len:4.60, price:165000, tier:"Exotic",  massKg:1180, drive:"rwd", grip:1.20, lane:0.60, brake:1.30, roll:0.65, sig:"fpv8",  trait:"Wing, slicks, no compromise",      snd:{exh:1.28,intake:1.30,cabin:0.72,lope:0.3,label:"track flat-6"} },
   { name:"Vanta",         massF:0.90, cdF:0.84, w:1.11, h:0.82, style:"vanta",    len:4.70, price:320000, tier:"Exotic",  massKg:1320, drive:"awd", grip:1.22, lane:0.58, brake:1.34, roll:0.62, sig:"v12",    trait:"Blacked-out V12 weapon",           snd:{exh:1.30,intake:1.28,cabin:0.80,lope:0.3,label:"Vanta V10"} },
-  { name:"Hyperion",      massF:0.86, cdF:0.80, w:1.13, h:0.80, style:"hyperion", len:4.85, price:650000, tier:"Exotic",  massKg:1240, drive:"awd", grip:1.28, lane:0.54, brake:1.42, roll:0.58, sig:"w16",   trait:"The endgame. Sixteen cylinders",       snd:{exh:1.38,intake:1.34,cabin:0.76,lope:0.45,label:"Hyperion W16"} },
+  { name:"Valdrion",      massF:0.86, cdF:0.80, w:1.13, h:0.80, style:"hyperion", len:4.85, price:650000, tier:"Exotic",  massKg:1240, drive:"awd", grip:1.28, lane:0.54, brake:1.42, roll:0.58, sig:"w16",   trait:"The endgame. Sixteen cylinders",       snd:{exh:1.38,intake:1.34,cabin:0.76,lope:0.45,label:"Valdrion W16"} },
   { name:"Kei City",      massF:0.62, cdF:0.92, w:0.82, h:1.22, style:"kei",      len:3.40, price:3800,   tier:"Starter", massKg:720,  drive:"fwd", grip:0.88, lane:0.66, brake:0.92, roll:1.18, sig:"i3t",    trait:"Tiny, tall, sips fuel, parks anywhere", snd:{exh:0.66,intake:0.95,cabin:0.80,lope:0.15,label:"kei buzz"} },
   { name:"Classic",       massF:1.02, cdF:1.12, w:1.00, h:0.96, style:"classic",  len:4.85, price:18500,  tier:"Special", massKg:1480, drive:"rwd", grip:0.86, lane:0.96, brake:0.82, roll:1.22, sig:"bbv8",     trait:"Chrome, fins, whitewalls, soft ride", snd:{exh:1.18,intake:0.72,cabin:0.78,lope:0.8,label:"classic V8 burble"} },
   { name:"Roadster",      massF:0.86, cdF:0.96, w:1.00, h:0.86, style:"roadster", len:4.20, price:34000,  tier:"Sport",   massKg:1120, drive:"rwd", grip:1.06, lane:0.68, brake:1.10, roll:0.84, sig:"na4",    trait:"Open top, light, wind in your ears", snd:{exh:1.10,intake:1.30,cabin:0.62,lope:0.25,label:"roadster open intake"} },
