@@ -1010,7 +1010,10 @@ const PW_EX = {
     R(o, 0, top - 9 * z, W, 9 * z, T.c("#4a4e52")); for (let x = 0; x < W; x += 16 * z) for (let q = 0; q < 7 * z; q++) R(o, x + q, top - 9 * z + q, 8 * z, 1, T.c("#c8a040")); return o; }, 4)
 };
 /* a stationary car, drawn once and reused */
-function pwCarSprite(E, id, style, color, L, extra){ const D = PX.fine || 1; return pwTile(E, 4e7 + id + (D - 1) * 1e6, () => { L *= D; const o = pwS(L + 60, L * 0.62 + 24, 30, L * 0.62 + 8); pxCar(o.g, 30, o.ay, L, style, color, Object.assign({ wheelRot:0.6, px:D, time:0, night:E.night, lights:false, finish:"satin", seed:id * 3, speed:0 }, extra || {})); return o; }); }
+function pwCarSprite(E, id, style, color, L, extra){ const D = PX.fine || 1; return pwTile(E, 4e7 + id + (D - 1) * 1e6, () => { L *= D; const X = pwCarOpts(E, id, D, extra); const o = pwS(L + 60, L * 0.62 + 24, 30, L * 0.62 + 8); pxCar(o.g, 30, o.ay, L, style, color, X); return o; }); }
+const pwCarOpts = (E, id, D, extra) => Object.assign({ wheelRot:0.6, px:D, time:0, night:E.night, lights:false, finish:"satin", seed:id * 3, speed:0 }, extra || {});
+/* a parked car further down the road: have it painted bit by bit, or the frame it comes into view in takes ten times as long. True once it is there */
+function pwCarSoon(E, id, style, color, L){ const D = PX.fine || 1; if (E.tl.has(4e7 + id + (D - 1) * 1e6)) return true; const a = pxSolidAsk(style, color, Math.max(16, Math.round(L * D / 2) * 2), pwCarOpts(E, id, D)); if (P3_PIC.has(a.key)) return true; if (P3_JOBS.size < 12) pxSolidQueue(a); return false; }
 /* ================= ENVIRONMENT + CACHE ================= */
 function pwEnv(cond, V, mode){
   const th = PT[PW_MODE[mode] || "drive"];
@@ -1100,9 +1103,12 @@ function pwMoonPath(c, E, V, L, y0){          /* the broken reflection of the mo
   const h = E.by[L + 1] - y0 - 3; for (let i = 0; i < h; i += 2){ const r = pwH(i * 5 + L * 31, Math.floor(V.now * 3 + i * 0.4)), w = Math.round((3 + L * 3 + i / h * 4) * (0.4 + r) * (E.cond === "sunset" ? 2.2 : 1)); if (r < 0.22) continue; c.fillStyle = "rgba(" + col + "," + ((0.26 + r * 0.50) * str).toFixed(2) + ")"; c.fillRect(Math.round(mx - w / 2 + (r - 0.5) * (6 + L * 4)), y0 + 2 + i, w, 1); }
 }
 /* where one land runs into the next on a ride (99w): grass and sand reach into each other instead of meeting at a ruler line. x = the seam, w = how far they reach */
+/* never c.drawImage(c.canvas): each time the browser copies the whole picture first, and this does it for every third row. One copy of the strip is enough */
+const pwStrip = document.createElement("canvas");
 function pwFray(c, x, y, h, w, seed){
-  if (x < -w || x > PW.V.VW + w) return; const st = 3, src = c.canvas; x = Math.round(x);
-  for (let q = 0; q < h; q += st){ const r = Math.round(((pwVn(seed + q * 0.055, 3.5) - 0.5) * 1.5 + (pwH(q, seed + 7) - 0.5) * 0.55) * 2 * w), n = Math.min(st, h - q), a = Math.abs(r); if (a < 2) continue; const from = r > 0 ? x - a : x, to = r > 0 ? x : x - a, x0 = Math.max(0, -from, -to), x1 = Math.min(a, PW.V.VW - from, PW.V.VW - to); if (x1 - x0 < 2) continue; c.drawImage(src, from + x0, y + q, x1 - x0, n, to + x0, y + q, x1 - x0, n); }
+  if (x < -w || x > PW.V.VW + w) return; const st = 3; x = Math.round(x); y = Math.round(y); if (y + h > c.canvas.height) h = c.canvas.height - y; if (h < 1 || y < 0) return;
+  const m = Math.ceil(w * 3) + 4, sx = Math.max(0, x - m), sw = Math.min(c.canvas.width, x + m) - sx, src = pwStrip; if (sw < 2) return; if (src.width < sw || src.height < h){ src.width = Math.max(src.width, sw); src.height = Math.max(src.height, Math.ceil(h)); } const g = src.getContext("2d"); g.globalCompositeOperation = "copy"; g.drawImage(c.canvas, sx, y, sw, h, 0, 0, sw, h);
+  for (let q = 0; q < h; q += st){ const r = Math.round(((pwVn(seed + q * 0.055, 3.5) - 0.5) * 1.5 + (pwH(q, seed + 7) - 0.5) * 0.55) * 2 * w), n = Math.min(st, h - q), a = Math.abs(r); if (a < 2) continue; const from = r > 0 ? x - a : x, to = r > 0 ? x : x - a, x0 = Math.max(0, -from, -to), x1 = Math.min(a, PW.V.VW - from, PW.V.VW - to); if (x1 - x0 < 2) continue; if (from + x0 >= sx && from + x1 <= sx + sw) c.drawImage(src, from + x0 - sx, q, x1 - x0, n, to + x0, y + q, x1 - x0, n); }
 }
 function pwBands(c, E, V, L0, L1){
   const ppm = E.ppm, pX = V.playerX, sd = pwSunDir(E, V);
@@ -1209,5 +1215,5 @@ function pwSide(c, E, V){
   if (window.LIFE && LIFE.flow) LIFE.flow(c, E, V, y0, gy, off);
   for (let r = 0; r < 2; r++) for (let bi = 0; bi < E.th.b.length; bi++){ const bb = E.th.b[bi], g = bb.reg && bb.reg[r]; if (!g || E.th.b.indexOf(bb) !== bi) continue; for (let k = Math.floor(m0 / g[0]) - 1; k * g[0] < m1; k++){ const m = k * g[0], X = Math.round(m * ppm); if (!k && g[0] === 50 && S.mode === "topspeed") continue; if (pwBiome(E, m) !== bb || V.clear && V.clear(m)) continue; const o = pwGet(E, g[1], 4, g[1].n > 1 ? (k % g[1].n + g[1].n) % g[1].n : 0); if (o){ pwCast(c, o, X - off, y0 + gy(X) + g[2], sd && g[1] !== PD.pole && sd, roadW); if (g[1].b !== pwOverpass){ pwFoot(c, o, X - off, y0 + gy(X) + g[2]); if (mir) pwMirror(c, E, o, X - off, y0 + gy(X) + g[2], E.top + gy(X)); } pwPut(c, o, X - off, y0 + gy(X) + g[2]); } } }
 }
-return { vn:pwVn, bay:PW_BAY, hd:m => !!PT[PW_MODE[m] || "drive"].hd, trim:pwTrim, PW, X:PW_EX, P:PD, F:PW_F, env:pwEnv, sun:pwSunDir, scene:pwScene, sky:pwSkyLayer, road:pwRoad, get:pwGet, put:pwPut, tile:pwTile, biome:pwBiome, at:(mode, m) => pwBiome({ th:PT[PW_MODE[mode] || "drive"] }, (Math.floor(m / 20) + 0.5) * 20), ahead:pwAhead, drain:pwDrain, car:pwCarSprite, H:pwH, text:pwText, gradeDay:PW_GRADE.day, kit:{ pool:pwPool, front:pwFront, tree:pwTree, lit:PW_LIT, tone:pwTone, ink:pwInk, D, G$, PB, P:PD, G:PG, RD, ST:PW_ST, S:pwS, R, flush:pwFlush, rng:pwRng } };
+return { vn:pwVn, bay:PW_BAY, hd:m => !!PT[PW_MODE[m] || "drive"].hd, trim:pwTrim, PW, X:PW_EX, P:PD, F:PW_F, env:pwEnv, sun:pwSunDir, scene:pwScene, sky:pwSkyLayer, road:pwRoad, get:pwGet, put:pwPut, tile:pwTile, biome:pwBiome, at:(mode, m) => pwBiome({ th:PT[PW_MODE[mode] || "drive"] }, (Math.floor(m / 20) + 0.5) * 20), ahead:pwAhead, drain:pwDrain, car:pwCarSprite, carSoon:pwCarSoon, H:pwH, text:pwText, gradeDay:PW_GRADE.day, kit:{ pool:pwPool, front:pwFront, tree:pwTree, lit:PW_LIT, tone:pwTone, ink:pwInk, D, G$, PB, P:PD, G:PG, RD, ST:PW_ST, S:pwS, R, flush:pwFlush, rng:pwRng } };
 })();

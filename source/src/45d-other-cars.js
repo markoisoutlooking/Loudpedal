@@ -16,16 +16,19 @@ const OWNCAR = window.OWNCAR = (function(){
     if (!style) return "i4t"; if (sigs[style]) return sigs[style];
     const b = BODIES.find(q => q.style === style); let id = b ? b.sig : HEAVY.test(style) ? "dslv8" : /van|ambulance|semi/.test(style) ? "dsl" : /police/.test(style) ? "v8" : "i4t"; if (HEAVY.test(style) && !/foodtruck/.test(style)) id = "dslv8"; return sigs[style] = id; }
   /* a loop that closes: the end is laid over the start where the two fit best, a whole number of beats apart */
-  function closed(buf){
-    const sr = buf.sampleRate, x = buf.getChannelData(0), a = Math.round(0.06*sr), n = Math.round(0.09*sr), end = x.length - Math.round(0.05*sr); let best = -1e9, at = end - n;
-    for (let e = end - n; e > end - n - Math.round(0.17*sr); e -= 6){ let c = 0, p = 1e-6; for (let i=0;i<n;i+=5){ c += x[a+i]*x[e+i]; p += x[e+i]*x[e+i]; } c /= Math.sqrt(p); if (c > best){ best = c; at = e; } }
-    const L = at - a, o = AC.createBuffer(1, L, sr), y = o.getChannelData(0); y.set(x.subarray(a, a + L)); for (let i=0;i<n;i++){ const k = i/n; y[i] = x[a+i]*Math.sqrt(k) + x[at+i]*Math.sqrt(1-k); } return o; }
+  /* the loop is closed inside the decoded sound itself: from and to say where it runs. The place is looked for in big steps first, then finely round the best one */
+  function closed(b){ const buf = window.LPK && LPK.real ? LPK.real(b) : b; if (!buf) throw 0; if (buf.to) return buf;      /* in the split game b is only a stand-in of 32 samples: asking for a buffer from that failed, so nobody had a sound and every try stopped the game for half a second */
+    const sr = buf.sampleRate, x = buf.getChannelData(0), a = Math.round(0.06*sr), n = Math.round(0.09*sr), end = x.length - Math.round(0.05*sr) - n, low = end - Math.round(0.17*sr); let best = -1e9, at = end;
+    const look = (from, to, by, step) => { for (let e = from; e > to; e -= by){ let c = 0, p = 1e-6; for (let i=0;i<n;i+=step){ c += x[a+i]*x[e+i]; p += x[e+i]*x[e+i]; } c /= Math.sqrt(p); if (c > best){ best = c; at = e; } } };
+    look(end, low, 18, 20); const near = at; best = -1e9; look(Math.min(end, near + 18), Math.max(low, near - 18), 2, 5);
+    for (let i=0;i<n;i++){ const k = i/n; x[a+i] = x[a+i]*Math.sqrt(k) + x[at+i]*Math.sqrt(1-k); } buf.from = a/sr; buf.to = at/sr; return buf; }
   const bytes = s => { const q = atob(s), u = new Uint8Array(q.length); for (let i=0;i<q.length;i++) u[i] = q.charCodeAt(i); return u.buffer; };
   function need(id){
-    if (!AC || !A || id === "ev" || state[id]) return; state[id] = 1; order = order.filter(q => q !== id).concat(id);
+    if (!AC || !A || id === "ev" || state[id]) return; state[id] = 1; let idle; order = order.filter(q => q !== id).concat(id);
     (window.LPK && LPK.need ? LPK.need("car:" + id) : Promise.resolve()).then(() => { const V = window.CAR_VOICES || {}; if (!V[id + "_idle"]) throw 0;
       return Promise.all(CLIPS.map(n => new Promise((ok, no) => { const r = AC.decodeAudioData(bytes(V[id + "_" + n]), ok, no); if (r && r.catch) r.catch(no); }))); })
-      .then(l => { B[id] = { idle:closed(l[0]), cruise:closed(l[1]), pull:l[2], start:l[3] }; state[id] = 2; while (order.length > 4){ const o = order.find(q => !(A.trf || []).some(v => v.id === q)); if (!o) break; order = order.filter(q => q !== o); delete B[o]; delete state[o]; } })
+      .then(l => { idle = closed(l[0]); return new Promise(k => setTimeout(() => k(l), 40)); })
+      .then(l => { B[id] = { idle, cruise:closed(l[1]), pull:l[2], start:l[3] }; state[id] = 2; while (order.length > 4){ const o = order.find(q => !(A.trf || []).some(v => v.id === q)); if (!o) break; order = order.filter(q => q !== o); delete B[o]; delete state[o]; } })
       .catch(() => { state[id] = 0; order = order.filter(q => q !== id); state[id + "!"] = (state[id + "!"] || 0) + 1; if (state[id + "!"] > 2) state[id] = -1; }); }
   function play(id, clip, o){
     o = o || {}; if (!AC || !A || !S.sound) return false; if (!B[id]){ need(id); return false; }
@@ -33,7 +36,7 @@ const OWNCAR = window.OWNCAR = (function(){
     if (o.pan && AC.createStereoPanner){ const p = AC.createStereoPanner(); p.pan.value = o.pan; g.connect(p); out = p; } out.connect(o.bus || A.fxBus); s.onended = () => out.disconnect(); s.start(t, 0.03); order = order.filter(q => q !== id).concat(id); return true; }
   /* one car's two loops, tied together by its revs */
   function voice(id){
-    const b = B[id]; if (!b) return null; const mk = buf => { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; s.loop = true; g.gain.value = 0; s.connect(g); s.start(0, Math.random()*buf.duration); return { s, g }; };
+    const b = B[id]; if (!b) return null; const mk = buf => { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; s.loop = true; s.loopStart = buf.from; s.loopEnd = buf.to; g.gain.value = 0; s.connect(g); s.start(0, buf.from + Math.random()*(buf.to - buf.from)); return { s, g }; };
     const i = mk(b.idle), c = mk(b.cruise), f = AC.createBiquadFilter(), g = AC.createGain(), p = AC.createStereoPanner ? AC.createStereoPanner() : null; f.type = "lowpass"; g.gain.value = 0; i.g.connect(f); c.g.connect(f); f.connect(g); if (p){ g.connect(p); p.connect(A.scene); } else g.connect(A.scene);
     return { i, c, f, g, p, out:p || g }; }
   function stop(v){ if (!v) return; const t = AC.currentTime; v.g.gain._to = null; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.05); [v.i, v.c].forEach(q => { try{ q.s.stop(t + 0.35); }catch(e){} }); setTimeout(() => { try{ v.out.disconnect(); }catch(e){} }, 500); }

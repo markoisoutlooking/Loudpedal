@@ -54,7 +54,7 @@ function p3Paint(s, color, o, px){
   const st = kit.stripe, SC = st ? ramp(kit.stripeCol || "#f4f2ec") : s.stripe && o.factory !== false ? ramp(s.stripe(color)) : null, RC = kit.roofCol ? ramp(kit.roofCol) : null, LC = kit.lowCol ? ramp(kit.lowCol) : null, DC = s.decal && !st && !kit.wrap && ramp(s.decal(color)), num = kit.number ? String(kit.number).slice(0, 2) : "", numAt = num && p3Number(kit), stkAt = kit.stk && p3Stick(kit.stk, T(s,"sh",500) - s.sill);
   const nx = (s.ax[0]+s.ax[1])/2, roofed = s.cab ? s.cab.belt : 1e9;
   const look = (f, x, y, z, N, surf) => { const top = N[1] > .55, az = Math.abs(z), hw = T(s,"hw",x), sy = T(s,"sh",x), v = y > sy+4 && !top ? y : top ? sy+(hw-az)*.55 : y, h = (v-s.sill)/(sy-s.sill); let R = LC && !top && h < .46 ? LC : null;      /* two-tone: the lower half in its own color */
-    if (DC && !top) for (const q of s.decals) if (P3.inPoly(q, x, y)) R = DC;
+    if (DC && !top) for (const q of s.decals) if (!P3.far(q, x, y, 0) && P3.inPoly(q, x, y)) R = DC;
     if (pick){ if (kit.wrap === "carbon") return weave(f, x, y, z); R = pick(x, v, h, z < 0 && !top) || R; }
     if (st ? st === "centre" : SC) { const w = s.sw || [9, 44]; if (top && az > w[0] && az < w[1] && !(s.box && x < s.box)) R = SC; }
     if (st === "offset"){ const w = hw*.30, q = z - w*1.15; if (top && Math.abs(q) < w*.62 && Math.abs(q) > w*(.50) || top && Math.abs(q) < w*.36) R = SC; }
@@ -126,7 +126,7 @@ function p3Wrap(kit, s, A, B, px){
   const art = P3_ART[W] && p3Art(W, kit); if (art) return (u, v, h, far) => art(u, h, far);
   return (u, v, h) => {
     if (W === "fade"){ const t = 1-h*.86+((Math.floor(u/px)+Math.floor(v/px)*2)%4-1.5)*.07; return t > .50 ? A : null; }
-    if (W === "halftone"){ const c = 26, y = v + (Math.floor(u/c)&1)*c/2, dx = (u%c+c)%c-c/2, dy = (y%c+c)%c-c/2, k = clampD((760-u)/760); return u < 90 || Math.hypot(dx, dy) < c*.74*Math.pow(k, .8) ? A : null; }
+    if (W === "halftone"){ const c = 26, y = v + (Math.floor(u/c)&1)*c/2, dx = (u%c+c)%c-c/2, dy = (y%c+c)%c-c/2, k = clampD((760-u)/760); return u < 90 || P3.hyp(dx, dy) < c*.74*Math.pow(k, .8) ? A : null; }
     if (W === "topo"){ const n = (nz(u/120, v/74)*.72+nz(u/47+5, v/33)*.28)*15, f = Math.abs(n-Math.round(n)), w = Math.max(.10, px*.03); return f < w ? Math.round(n)%3 ? A : B : null; }
     if (W === "split") return u+v*.9 < 470 ? A : u+v*.9 < 500 ? B : null;
     if (W === "slash"){ const x = u-v*.9; return x > 120 && x < 300 ? A : x > 325 && x < 365 ? B : x > 390 && x < 410 ? A : null; }
@@ -137,7 +137,7 @@ function p3Wrap(kit, s, A, B, px){
     if (W === "digital"){ const c = 20, n = nz(Math.floor(u/c)*.42, Math.floor(v/c)*.52)*.7+hs(Math.floor(u/c)*3.1+Math.floor(v/c)*17.7)*.3; return n > .60 ? A : n < .37 ? B : null; }
     if (W === "checker"){ const c = 30, x = Math.floor(u/c), y = Math.floor((v-sill)/c); return u < 520-hs(x*3+y*11)*260 && (x+y&1) ? A : null; }
     if (W === "shards"){ const n = hs(Math.floor((u-v*1.1)/88)*5+Math.floor((u+v*1.6)/120)*23); return u < 640-n*160 ? n > .62 ? A : n > .34 ? B : null : null; }
-    if (W === "splash"){ for (const q of blobs) if (Math.hypot(u-q[0], v-q[1]) < q[2]) return q[3] ? B : A; return null; }
+    if (W === "splash"){ for (const q of blobs) if (P3.hyp(u-q[0], v-q[1]) < q[2]) return q[3] ? B : A; return null; }
     if (W === "waves"){ const y = h+.10*Math.sin(u/74); return y < .30 ? A : y < .40 ? B : y < .47 ? A : null; }
     if (W === "bomb"){ const X = Math.floor((u+(Math.floor(v/38)&1)*24)/52), n = hs(X*13.1+Math.floor(v/38)*5.7); return n < .24 ? A : n < .48 ? B : n < .62 ? EX[0] : n < .74 ? EX[1] : n < .86 ? EX[2] : null; }
     return null; };

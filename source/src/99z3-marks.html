@@ -1,0 +1,19 @@
+<script>
+/* MARKS. A CSS rule with :has() makes the browser work out the style of the whole page again each time anything on it changes: a gauge, a price, a lamp. That
+   cost 2 ms a change on a computer and far more on a phone, every frame. So no :has() in this game. What a rule wants to know about its inside is a class
+   here instead: hx-... , set before the next picture is drawn. A rule that needs the weight of an id says :is(.hx-name,#_.on). */
+(function(){
+"use strict";
+var body = document.body, $ = function(i){ return document.getElementById(i); };
+function mark(e, c, on){ if (e.classList.contains(c) !== on) e.classList.toggle(c, on); }
+/* one of these is open or lit: the page knows */
+function page(c, state, ids){ var l = ids.split(" ").map($).filter(Boolean), run = function(){ mark(body, c, l.some(function(e){ return e.classList.contains(state); })); }; l.forEach(function(e){ new MutationObserver(run).observe(e, { attributes:true, attributeFilter:["class"] }); }); run(); }
+page("hx-meet", "on", "meetBar"); page("hx-rc", "on", "rcBtn"); page("hx-rear", "show", "backupView"); page("hx-warn", "on", "warnX");
+page("hx-page", "open", "uiMyGarage uiGarage uiWorkshop uiStore uiDealer uiCheck uiUpClose uiYard uiAuction uiGas uiSettings uiCareer uiModes");
+/* what stands inside a box. who: the boxes in root that carry the mark, empty for root itself */
+function box(root, who, what, c){ var r = document.querySelector(root); if (!r) return; var run = function(){ (who ? r.querySelectorAll(who) : [r]).forEach(function(e){ mark(e, c, !!e.querySelector(what)); }); }; new MutationObserver(run).observe(r, { childList:true, subtree:true, attributes:true, attributeFilter:["class", "hidden"] }); run(); }
+box("#gBody", "", ".bk-now", "hx-bk"); box("#dBuy", "", "small", "hx-small"); box("#uiRoad", "", "#rcPhone.on", "hx-phone"); box("#gTop", "", ".hsOwe:not([hidden])", "hx-owe"); box("#gTop", ".gn", ".hsOwe:not([hidden])", "hx-owe");
+box("#uiCareer", ".mbody", "#carList", "hx-cars"); box("#bFoot", "", ":scope > :nth-child(3)", "hx-3"); box("#stageMsg", "", ".sg", "hx-sg"); box("#stageMsg", ".bx", ":scope > .sg", "hx-sg");
+box("#voice", "em", ":scope > .sg", "hx-sg"); box("#warnX", ".pic", ":scope > .sg", "hx-sg"); box("#phoneX", "em", ":scope > .sg", "hx-sg"); box("#realChip", "", ":scope > .sg", "hx-sg");
+})();
+</script>

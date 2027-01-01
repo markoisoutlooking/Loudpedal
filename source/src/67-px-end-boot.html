@@ -10,7 +10,14 @@
   const dw = VW * scale, dh = VH * scale;
   rctx2.drawImage(PX.hi, Math.round((RW - dw) / 2), Math.round((RH - dh) / 2), dw, dh);
 }
-drawRoad = drawPixelRoad;
+/* what lies under the solid part of the dash (96l) is never seen, so nothing is painted there: a fifth to a third of the picture on a phone */
+drawRoad = function(){
+  const h = window.DASH && DASH.solid ? DASH.solid() : 1; PX.seen = h;
+  if (h >= 1) return drawPixelRoad();
+  const l = [road, PX.cv, PX.hi].filter(Boolean).map(v => { const g = v.getContext("2d"); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(0, 0, v.width, Math.ceil(v.height * h)); g.clip(); return g; });
+  try{ drawPixelRoad(); } finally{ for (const g of l) g.restore(); }
+  const b = Math.ceil(12 * (window.devicePixelRatio || 1)); rctx.save(); rctx.setTransform(1, 0, 0, 1, 0, 0); rctx.globalAlpha = 1; rctx.globalCompositeOperation = "source-over"; rctx.fillStyle = "#101216"; rctx.fillRect(0, road.height - b, road.width, b); rctx.restore();      /* the dash shakes a little: under its lower edge it is dark, not a bit of old road */
+};
 /* seed opening traffic so the first frame already has cars to chase */
 if (!S.traffic.length && S.mode === "drive"){
   const seed = [[24,-0.66,9,"#8a939e","sedan",4.78],[46,0.66,8.5,"#7f1d1d","hatch",4.25],

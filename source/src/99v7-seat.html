@@ -8,7 +8,7 @@ body.seat-on:not(.ui-home) #seatX{ display:block; }
 #seatX.bike #seatWheel{ z-index:1; } #seatX.bike #seatMir,#seatX.bike #seatMir2{ display:block; z-index:2; } #seatX.round #seatMir,#seatX.round #seatMir2{ border-radius:50%; }
 body.seat-on #seatX #rlDash,body.seat-on #seatX #rlWarn{ position:absolute !important; left:var(--dl) !important; top:var(--dt) !important; width:var(--dw) !important; height:var(--dh) !important; bottom:auto !important; transform:none !important; z-index:4; }
 /* messages stand left of the mirror, so it stays free */
-body.seat-on{ --rl-h:0px; } body.seat-on:not(.ui-home) #warnX{ left:27% !important; top:calc(6px + var(--st)) !important; } body.seat-on.seat-on.seat-on .stage .stage-msg.stage-msg{ left:27% !important; top:calc(6px + var(--st)) !important; max-width:min(300px,40vw) !important; } body.seat-on:has(#warnX.on) .stage .stage-msg{ visibility:hidden; } body.seat-on .stage .objective{ top:calc(6px + var(--st)) !important; }
+body.seat-on{ --rl-h:0px; } body.seat-on:not(.ui-home) #warnX{ left:27% !important; top:calc(6px + var(--st)) !important; } body.seat-on.seat-on.seat-on .stage .stage-msg.stage-msg{ left:27% !important; top:calc(6px + var(--st)) !important; max-width:min(300px,40vw) !important; } body.seat-on:is(.hx-warn,#_.on) .stage .stage-msg{ visibility:hidden; } body.seat-on .stage .objective{ top:calc(6px + var(--st)) !important; }
 </style>
 <script>
 (function(){

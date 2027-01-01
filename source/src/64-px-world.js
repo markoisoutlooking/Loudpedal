@@ -38,7 +38,7 @@
         c.globalAlpha = 1 - t; c.drawImage(fc, 0, 0); c.globalAlpha = 1;
       }
     }
-    if (!jump){ if (window.TRAVEL && TRAVEL.world) TRAVEL.paint(E, dist); else if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, window.TRAVEL && TRAVEL.veiled() ? 30 : PWs.hurry ? 7 : PWs.slow ? 1.2 : window.TRAVEL && (TRAVEL.on || TRAVEL.turning()) ? E.q.length && E.q[0][0] || TRAVEL.turning() ? 7 : TRAVEL.was() ? 2 : 4 : 2); }
+    if (!jump){ if (window.TRAVEL && TRAVEL.world) TRAVEL.paint(E, dist); else if (!PWs.hurry) W3.ahead(E, W3.biome(E, dist + 190)); W3.drain(E, window.TRAVEL && TRAVEL.veiled() ? 30 : PWs.hurry ? 7 : PWs.slow ? 1.2 : window.TRAVEL && (TRAVEL.on || TRAVEL.turning()) ? E.q.length && E.q[0][0] || TRAVEL.turning() ? 7 : TRAVEL.was() ? 2 : 4 : SPARE.pool > 2 ? 2 : 1); }
     if (window.TRAVEL) TRAVEL.dawn(E, V, dist);
     { const nx = WEA.soon(cond), E2 = nx && W3.env(nx, V, S.mode); if (E2 && E2 !== E){ W3.ahead(E2, W3.biome(E2, dist)); W3.drain(E2, PWs.slow ? 1 : 2); } }      /* and the world of the weather that is coming */
     if (light === "cycle" && !WEA.front){                     /* paint the next light before it arrives */
@@ -105,6 +105,8 @@
     }
     /* parked cars on the far shoulder (solid in physics, same slots) */
     const L2 = Math.round(4.6 * ppm * 0.94);
+    const parked = idx => [(((idx % 6) + 6) % 6) * 3, parkedSlot(idx)], kind = pk => ["sedan","hatch","crossover"].indexOf(pk.style);
+    for (let idx = Math.ceil(((V.off + VW + 160) / ppm - 20) / 41), n = 0; n < 2; n++, idx++){ const [n0, pk] = parked(idx); if (pk) W3.carSoon(E, n0 + kind(pk), pk.style, pk.color, L2); }
     every(41, 20, 160, (x0, idx) => { const pk = parkedSlot(idx); if (!pk) return;
       /* its bay, cut into the sidewalk: tarmac, a curb at the back and a white line at each end, so it stands on the road and not on the sidewalk. The yellow line stops for it */
       { const cx = atX(pk.bay === undefined ? pk.dist : pk.bay), hw = Math.round(L2 * 0.66), h = Math.max(5, Math.round(lanePx * 0.52)), y0 = wRoadTop - h, tar = wT.c("#4b4d53", -0.04), sk = Math.round(h * 0.7);

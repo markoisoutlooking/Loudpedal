@@ -73,7 +73,7 @@ L.paint = function(k, look, night, soon){
   if (used > (soon ? 1 : 5)) return o;
   if (soon && J && J.id !== id) return o;
   if (J && J.id !== id){ step(J, 0); finish(J); }
-  if (!JOB) JOB = begin(id, k, look, night); if (!step(JOB, soon ? now + 1.2 : 0)){ used += performance.now() - now; return o; }
+  if (!JOB){ JOB = begin(id, k, look, night); if (soon){ used += performance.now() - now; return o; } } if (!step(JOB, soon ? now + 1.2 : 0)){ used += performance.now() - now; return o; }
   o = finish(JOB); used += performance.now() - now; return o; };
 function begin(id, k, look, night){
   var im = L.pic(k), p = LIFE_PICS[k], w = im.naturalWidth, h = im.naturalHeight, b = +k.match(/\d+/)[0], ref = REF[b], fw = p[0], fh = p[1], gy = p[3], tall = (LIFE_PICS["s" + b + "_walk"] || p)[3], x, y, i, j, z, v;

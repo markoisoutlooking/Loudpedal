@@ -28,7 +28,7 @@ const CRUSH = [0, 7, 30, 66, 112], REACH = [0, 60, 135, 215, 290], TENT = [0, 0,
 const mid = s => (s.ax[0] + s.ax[1]) / 2;
 /* the two places a side gets hit: the doors, and the panel behind them */
 const spots = (s, n) => [[mid(s) - 30, .52, RX[n], 1], [s.ax[0] + 130, .66, RX[n]*.7, n > 2 ? .8 : 0], [s.ax[1] - 120, .60, RX[n]*.6, n > 3 ? .7 : 0]];
-function dent(s, n, x, y){ let q = 0; const h = T(s,"sh",x) - s.sill; for (const [cx, cy, r, a] of spots(s, n)) if (a) q = Math.max(q, a * bell(Math.hypot((x - cx) / r, (y - s.sill - h*cy) / (h*.62)))); return q; }
+function dent(s, n, x, y){ let q = 0; const h = T(s,"sh",x) - s.sill; for (const [cx, cy, r, a] of spots(s, n)) if (a) q = Math.max(q, a * bell(P3.hyp((x - cx) / r, (y - s.sill - h*cy) / (h*.62)))); return q; }
 const hang = (n, z, hw, y) => n < 3 ? (n === 2 ? 7 * sm((z + hw) / (2*hw)) : 0) : Math.max(0, y - 16) * .86 * Math.pow(sm((z + hw) / (2*hw)), 1.3);
 function bend(s, h, x, y, z, part){
   if (part === "tyre") return [x, y, z]; let X = x, Y = y, Q = z; const hw = T(s,"hw",x) || 1, near = .76 + .24 * Math.tanh(z / 50), sh = T(s,"sh",x), up = y > sh - 5, own = SOLID[part];
@@ -58,7 +58,7 @@ function warp(M, s, h, key, kit){
 /* sharp folds in the metal: every little plate has its own tilt, with a crease between two of them */
 function folds(u, v, w){ const i = Math.floor(u), j = Math.floor(v); let a = 9, b = 9, id = 0; for (let p = i-1; p <= i+1; p++) for (let q = j-1; q <= j+1; q++){ const e = p + .12 + .76*h2(p + w, q) - u, f = q + .12 + .76*h2(p + w, q + 71) - v, d = Math.sqrt(e*e + f*f); if (d < a){ b = a; a = d; id = h2(p + w, q + 143); } else if (d < b) b = d; } return [id*2 - 1, b - a]; }
 /* cracks round the spot that was hit: 0 none, 1 a crack, 2 a loose piece */
-function crack(a, b, R, ln, seed){ const r = Math.hypot(a, b); if (r > R) return 0; const n = 11, g = (Math.atan2(b, a) / 6.2832 + 1) * n + seed, i = Math.floor(g), f = Math.abs(g - i - .5 - (hs(i + seed)-.5)*.6) * 6.2832 / n * r; if (f < ln*.62) return 1; const ring = R * (.16 + .20*Math.floor(r / (R*.22))) + (hs(i*3 + seed)-.5)*R*.09; return Math.abs(r - ring) < ln*.6 && hs(i*7 + Math.floor(r / (R*.22)) + seed) > .3 ? 1 : 0; }
+function crack(a, b, R, ln, seed){ const r = P3.hyp(a, b); if (r > R) return 0; const n = 11, g = (Math.atan2(b, a) / 6.2832 + 1) * n + seed, i = Math.floor(g), f = Math.abs(g - i - .5 - (hs(i + seed)-.5)*.6) * 6.2832 / n * r; if (f < ln*.62) return 1; const ring = R * (.16 + .20*Math.floor(r / (R*.22))) + (hs(i*3 + seed)-.5)*R*.09; return Math.abs(r - ring) < ln*.6 && hs(i*7 + Math.floor(r / (R*.22)) + seed) > .3 ? 1 : 0; }
 /* where the fire was: f = [1 sooty, 2 blistered, 3 burnt out, 4 to 6 the same at the back, 7 to 9 along the floor (battery)]. Paint goes black from the top of the engine down, bubbles and turns to ash and rust */
 function burnt(s, f, c, part, p, N, pane){
   const floor = f > 6, back = f > 3 && !floor, n = (f - 1) % 3 + 1, x = p[0], y = p[1], z = p[2], edge = back ? (s.deck > 0 ? Math.max(s.deck, 190) : 260) : s.cowl || 700, hw = T(s, "hw", x) || 1, top = N[1] > .5, sh = T(s, "sh", x), h0 = (y - s.sill) / Math.max(40, sh - s.sill), h = floor ? -h0 * .4 : h0, u = floor ? 1.25 - h0 * .95 : back ? (edge + 70 - x) / 190 : (x - edge + 70) / 190;
@@ -79,7 +79,7 @@ function dress(s, h, px, skin, isPane, kit){
     let c = skin(part, p, N); if (!c || part === "tyre" || part === "under") return c; const pane = isPane(), x = p[0], y = p[1], z = p[2], az = Math.abs(z), hw = T(s,"hw",x), near = z > 0;
     if (pane && g){
       const ws = x > g.ws - 2 && (N[1] > .66 && N[0] > .1 || N[0] > .5), rs = !ws && x < g.rs + 2 && N[0] < -.35, n = ws ? Math.max(F - 1, C) : rs ? Math.max(R - 1, C - 1) : near ? Math.max(D - 1, C) : 0; if (n < 2 && !(ws && C)) return c;
-      const hh = roofTop - g.belt, y0 = g.belt + hh*(ws ? .55 : .5), a = ws || rs ? z - (ws ? 40 : -20) : x - (x < M - 60 ? s.ax[0] + 70 : M + 40), b = (y - y0) * (ws ? 1.9 : 1), big = hh * (n > 2 ? 2.4 : 1.5), r = Math.hypot(a, b);
+      const hh = roofTop - g.belt, y0 = g.belt + hh*(ws ? .55 : .5), a = ws || rs ? z - (ws ? 40 : -20) : x - (x < M - 60 ? s.ax[0] + 70 : M + 40), b = (y - y0) * (ws ? 1.9 : 1), big = hh * (n > 2 ? 2.4 : 1.5), r = P3.hyp(a, b);
       if (s.open && ws && C > 1){ const q = nz(z/13 + 4, y/11), low = (y - g.belt) / hh; return q > .70 - (low < .22 || low > .86 ? .22 : 0) - (3 - C) * .10 ? mix(c, [206,220,228], q > .8 ? .55 : .22) : crack(a, b, big, px, 3) ? mix(c, [226,238,244], .6) : BLK[7]; }      /* its glass is out, with a few teeth left in the frame */
       if (n > 2 && !ws && r < hh * (.62 + .5*nz(Math.atan2(b, a)*2.2 + 9, 3))) return y < g.belt + hh*.34 && nz(x/16, z/16) > .5 ? BLK[4] : BLK[7];      /* no glass left: the dark cabin */
       const k = crack(a, b, big, px, ws ? 3 : 8); return k ? mix(c, [226,238,244], .78) : r < hh*.16 ? mix(c, [214,228,236], .62) : mix(c, [190,206,214], .10 + .10*nz(x/9 + z/9, y/9)); }

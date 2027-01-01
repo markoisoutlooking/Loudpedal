@@ -31,7 +31,10 @@ function pxDmgFar(a, b){ let n = 0; a = +a || 0; b = +b || 0; for (let i = 0; i 
 /* a car about to come into view: paint it before it is needed */
 function pxSolidAhead(L, style, color, o){ const a = pxSolidAsk(style, color, pxFineL(L), Object.assign({ px:PX.fine }, o)); if (!P3_PIC.has(a.key) && !P3_JOBS.has(a.key) && P3_JOBS.size < 12) P3_JOBS.set(a.key, a); }
 function pxSolidTick(){
-  const end = performance.now() + P3_VIEW.ms;
+  if (!P3_NOW && !P3_JOBS.size) return; SPARE.run(P3_VIEW.ms, 2.5, pxSolidWork);
+}
+function pxSolidWork(ms){
+  const end = performance.now() + ms;
   while (performance.now() < end){ if (!P3_NOW){ const k = [...P3_JOBS.keys()].pop(); if (!k) return; const a = P3_JOBS.get(k); P3_JOBS.delete(k); if (P3_PIC.has(k) && !P3_PIC.get(k).draft) continue; P3_NOW = { a, g:P3.slices(a.s, a.color, a.L, a.o) }; if (P3_JOBS.size > 12) P3_JOBS.delete(P3_JOBS.keys().next().value); }
     const r = P3_NOW.g.next(); if (r.done){ pxSolidKeep(P3_NOW.a, r.value); P3_NOW = null; } }
 }
@@ -40,8 +43,8 @@ const P3_WHEEL = new Map();
 function pxWheelDepth(c, r, rr, loose){
   const key = r + "|" + rr + (loose ? "|off" : ""); let v = P3_WHEEL.get(key);
   if (!v){ const R = r + 1, W = R * 2 + 1, q = (v = pxCanvas(W, W)).getContext("2d"), im = q.createImageData(W, W), D = im.data, e = r * Math.min(.88, rr);
-    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++){ const dx = x - R, dy = y - R, d = Math.hypot(dx, dy), j = (y * W + x) * 4; if (d > r) continue; let col = 0, a = 0; const n = (dx * -.5 + dy * .86) / (d || 1);
-      if (loose && d < e * .84) continue; if (d < e * .86){ const b = Math.hypot(dx - e * .10, dy - e * .16); if (b > e * .80) a = .62; else if (b > e * .70) a = .34; else if (dy < -e * .2) a = .16; }
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++){ const dx = x - R, dy = y - R, d = P3.hyp(dx, dy), j = (y * W + x) * 4; if (d > r) continue; let col = 0, a = 0; const n = (dx * -.5 + dy * .86) / (d || 1);
+      if (loose && d < e * .84) continue; if (d < e * .86){ const b = P3.hyp(dx - e * .10, dy - e * .16); if (b > e * .80) a = .62; else if (b > e * .70) a = .34; else if (dy < -e * .2) a = .16; }
       else if (d < e){ if (n > .90) { col = 255; a = .85; } else if (n < -.93){ col = 255; a = .55; } else if (n < -.2 && n > -.75) a = .30; }
       else { if (dy < -r * .10) a = Math.min(.55, (-dy / r - .10) * .9); else if (d > r * .93) a = .25; else if (n > .55 && d > r * .86){ col = 170; a = .22; } }
       D[j] = D[j+1] = D[j+2] = col; D[j+3] = a * 255; }
@@ -74,7 +77,7 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
   c.save(); if (sag){ if (!(o.own && o.own.a >= 1)){ const q = at(s.ax[sag.i], 0, -hw)[1] + U; c.beginPath(); c.rect(x - L, gy - L * 2, L * 3, q - gy + L * 2); c.clip(); }      /* the tire on the far side still has its air: it stands on the road and does not sink with the corner in front of it */ c.transform(1, sag.m, 0, 1, 0, -sag.m * sag.x); }
   c.translate(cx, gy + bob); if (pitch) c.transform(1, -pitch, 0, 1, 0, 0); c.translate(-cx, -gy);
   /* exhaust: flames start at the pipe ends and go behind the car when its tail points away */
-  const tips = p3Tips(s, a.o.kit).map(q => { const p = at(...q.p), e = at(q.p[0] + q.d[0] * 100, q.p[1] + q.d[1] * 100, q.p[2] + q.d[2] * 100), dx = e[0] - p[0], dy = e[1] - p[1], n = Math.hypot(dx, dy) || 1; return { p, u:[dx / n, dy / n], far:clamp(n / (100 * k), .7, 1), at:q.d[0] < -.9 ? a.o.turn > 0 ? 0 : 1 : q.d[1] < .5 ? 2 : 1, off:q.p[2] < 0 && q.d[1] < .5 }; });
+  const tips = p3Tips(s, a.o.kit).map(q => { const p = at(...q.p), e = at(q.p[0] + q.d[0] * 100, q.p[1] + q.d[1] * 100, q.p[2] + q.d[2] * 100), dx = e[0] - p[0], dy = e[1] - p[1], n = P3.hyp(dx, dy) || 1; return { p, u:[dx / n, dy / n], far:clamp(n / (100 * k), .7, 1), at:q.d[0] < -.9 ? a.o.turn > 0 ? 0 : 1 : q.d[1] < .5 ? 2 : 1, off:q.p[2] < 0 && q.d[1] < .5 }; });
   const fire = when => { if (o.flame && !o.plume) tips.forEach((q, i) => { if (q.at !== when || q.off) return; EXF.tongue(c, q.p[0], q.p[1], q.u[0], q.u[1], L, U, { far:q.far, i, night:o.night }); }); };
   fire(0); const own = o.own && { L, s, turn:a.o.turn, tilt:a.o.tilt, pers:a.o.pers, at }; if (!own || o.own.a < 1) c.drawImage(r.cv, px, py); if (own && o.own.a >= 1) o.own.draw(c, own, 1); if (o.driver) DRV.draw(c, r, s, px, py, false, o.night && !s.open ? .84 : 1); fire(1);
   const glow = (p, col, R) => { let ms = [1, .62, .3]; if (R * k > 14){ ms = [1, .9, .8, .7, .6, .5, .4, .3, .2]; col = col.replace(/,\s*([\d.]+)\)$/, (q, v) => "," + (v * .36).toFixed(3) + ")"); } for (const m of ms) pxDisc(c, Math.round(p[0]), Math.round(p[1]), Math.max(1, Math.round(R * k * m)), col); }, B = s.beam, tY = (s.tail.y0 + s.tail.y1) / 2, hT = P3.T(s, "hw", 14), front = a.o.turn > -.1;
