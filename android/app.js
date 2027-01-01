@@ -10,6 +10,7 @@ window.LP_BACK = function(){
   if (S.photoMode){ $("photoExitBtn").click(); return true; }
   if (S.replayActive){ $("replayExitBtn").click(); return true; }
   var d = document.querySelector(".drawer.open"); if (d && seen($("drawerClose"))){ $("drawerClose").click(); return true; }
+  if ($("uiMap") && $("uiMap").classList.contains("open")){ NAV.close(); return true; }
   var was = state(); document.body.dispatchEvent(new KeyboardEvent("keydown", { key:"Escape", code:"Escape", bubbles:true, cancelable:true })); if (state() !== was) return true;
   var at = document.elementFromPoint(innerWidth / 2, innerHeight / 2), all = open(), o = at && at.closest(".ui-overlay.open"); if (!o || o.id === "uiHome") o = all[all.length - 1];
   if (!o) return !document.body.classList.contains("ui-home");
