@@ -50,7 +50,7 @@ jobs:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency: { group: "app-pictures-${{ matrix.api }}", cancel-in-progress: true }
-    strategy: { fail-fast: false, matrix: { api: [34, 36] } }
+    strategy: { fail-fast: false, matrix: { include: [{ api: 34, gpu: swiftshader_indirect }, { api: 36, gpu: guest }] } }
     permissions: { contents: write }
     timeout-minutes: 15
     steps:
@@ -67,7 +67,7 @@ jobs:
           yes | $S/sdkmanager "$I" emulator platform-tools > /dev/null
           echo no | $S/avdmanager create avd -n p -k "$I" -d pixel_6
           export ANDROID_AVD_HOME=$(dirname "$(find ~ -name p.ini -path '*avd*' | head -1)")
-          (nohup $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -skin 720x1600 -dpi-device 280 -memory 4096 -cores 4 > shots/emulator.txt 2>&1 &)
+          (nohup $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${{ matrix.gpu }} -feature -Vulkan -skin 720x1600 -memory 4096 -cores 4 > shots/emulator.txt 2>&1 &)
           sh android/try.sh apk
       - name: Put the pictures on their own branch
         if: always()
