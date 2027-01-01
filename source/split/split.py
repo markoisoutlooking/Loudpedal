@@ -117,6 +117,15 @@ if os.path.exists(hooks):
     j = game.rfind('</body>'); h = open(hooks, encoding='utf-8').read(); game = game[:j] + h + game[j:] if j >= 0 else game + h
 # comments that fill whole lines stay in the source; the page does not need them (about 330 KB)
 game = re.sub(r'^[ \t]*/\*(?:(?!\*/).)*\*/[ \t]*\n', '', game, flags=re.S | re.M)
+# the long scripts become files of their own, at the same spot and in the same order. The browser reads those while the page still comes in, beside the
+# thread that draws, and keeps what it made of them for the next start. Text inside the page it reads on that one thread, every time again.
+# They sit in packs/ because whoever copies the game copies that folder.
+def code(m):
+    b = m.group(1)
+    if len(b) < cfg.get('code', 20000) or 'window.LPK = {' in b: return m.group(0)      # lpk.js stays in the page: it draws the loading picture
+    b = b.strip('\n') + '\n'; k = f'packs/code-{len(codes):02d}-{hashlib.sha256(b.encode()).hexdigest()[:8]}.js'; codes.append(k)
+    open(os.path.join(OUT, k), 'w', encoding='utf-8').write(b); return f'<script src="{k}" fetchpriority="{"high" if len(b) > 1e6 else "low"}"></script>'      # the big one runs first, so it comes first
+codes = []; game = re.sub(r'<script>(.*?)</script>', code, game, flags=re.S); listing += codes
 open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(game); listing.insert(0, 'index.html')
 rows = [{'as': n, 'bytes': os.path.getsize(os.path.join(OUT, n))} for n in listing]
 json.dump({'files': rows, 'total': sum(r['bytes'] for r in rows)}, open(os.path.join(OUT, 'files.json'), 'w'), indent=1)

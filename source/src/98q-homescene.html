@@ -19,16 +19,19 @@ var hash = function(n){ var s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return 
 var LONG = 1500, SHORE = 121, from0 = null, kept = {};
 function layer(k, key, w, h, paint){ var o = kept[k]; if (o && o.key === key) return o.cv; o = kept[k] = { key:key, cv:document.createElement("canvas") }; o.cv.width = w; o.cv.height = h; paint(o.cv.getContext("2d"), w, h); return o.cv; }
 /* a ridge line that meets itself at the end */
-function ridge(x, seed, amp){ var a = x / LONG * Math.PI * 2, y = 0, f, i; for (i = 0; i < 9; i++){ f = [1, 2, 3, 5, 8, 13, 21, 34, 55][i]; y += Math.sin(a * f + hash(seed + i) * 6.28) / Math.pow(f, .82); } return y * amp; }
-function hills(g, w, u, T, col, base, amp, seed, wood){
-  var x, y, r = rng(seed), top = []; for (x = 0; x < w + 2; x++) top[x] = Math.round((base + ridge(x / u, seed, amp)) * u);
+/* nine waves that come round after LONG. Worked out once for each seed, the hills ask for it at every dot: that was most of the wait at the start */
+var RN = 1 << 13, waves = {};
+function ridge(x, seed, amp){
+  var W = waves[seed]; if (!W){ var F = [1, 2, 3, 5, 8, 13, 21, 34, 55], i, j; W = waves[seed] = new Float32Array(RN + 1); for (i = 0; i < 9; i++){ var h = hash(seed + i) * 6.28, p = Math.pow(F[i], .82), k = Math.PI * 2 * F[i] / RN; for (j = 0; j <= RN; j++) W[j] += Math.sin(j * k + h) / p; } }
+  var q = x / LONG * RN, n = Math.floor(q), a = W[n &= RN - 1]; return (a + (W[n + 1] - a) * (q - Math.floor(q))) * amp; }
+/* B: a picture of all three rows of hills, filled in dot by dot and put down in one go */
+function hills(B, u, T, col, base, amp, seed, wood){
+  var ink = function(a, b){ var q = pxRGB(T.c(a, b)); return (255 << 24 | q[2] << 16 | q[1] << 8 | q[0]) >>> 0; }, w = B.w, D = B.d, x, y, r = rng(seed), top = [], body = ink(col), lit = ink(col, .12), dull = ink(col, -.05), dim = ink(col, -.10), pale = ink(col, .09), H = Math.min(B.h, Math.round(SHORE * u)), cap = Math.floor(1 + Math.round(u * .6)); for (x = 0; x < w + 2; x++) top[x] = Math.round((base + ridge(x / u, seed, amp)) * u);
   for (x = 0; x < w; x++){
-    var sl = top[x + 1] - top[Math.max(0, x - Math.round(2 * u))], y0 = top[x], y1 = Math.round(SHORE * u); if (y0 >= y1) continue;
-    g.fillStyle = T.c(col); g.fillRect(x, y0, 1, y1 - y0); g.fillStyle = T.c(col, sl < 0 ? .12 : -.05); g.fillRect(x, y0, 1, 1 + Math.round(u * .6));
-    /* folds: the slopes keep a lit and a shaded side all the way down */
-    for (y = y0 + 1; y < y1; y++){ var d = (y - y0) / u, n = ridge(x / u * 1.6 + d * 2.1 + Math.sin(d * .5 + x / u * .13) * 2.5, seed + 40, 1) + ridge(x / u * 2.2 - d * 2.7, seed + 60, .8), z = (x + y) % 2 ? .18 : 0; if (n > .7 + z){ g.fillStyle = T.c(col, -.10); g.fillRect(x, y, 1, 1); } else if (n < -.8 - z){ g.fillStyle = T.c(col, .09); g.fillRect(x, y, 1, 1); } }
+    var sl = top[x + 1] - top[Math.max(0, x - Math.round(2 * u))], y0 = top[x], y1 = Math.round(SHORE * u), e = sl < 0 ? lit : dull; if (y0 >= y1) continue;
+    for (y = Math.max(0, y0); y < H; y++){ var c = y < y0 + cap ? e : body; if (y > y0){ var d = (y - y0) / u, n = ridge(x / u * 1.6 + d * 2.1 + Math.sin(d * .5 + x / u * .13) * 2.5, seed + 40, 1) + ridge(x / u * 2.2 - d * 2.7, seed + 60, .8), z = (x + y) % 2 ? .18 : 0; if (n > .7 + z) c = dim; else if (n < -.8 - z) c = pale; } D[y * w + x] = c; }
   }
-  if (wood) for (x = 0; x < w * 3; x++){ var px = Math.floor(r() * w), d = r(); y = top[px] + Math.floor(d * d * (SHORE * u - top[px])); g.fillStyle = T.c(wood, r() * .24 - .16); g.fillRect(px, y, 1 + (r() * u | 0), 1 + (r() * u | 0)); }
+  if (wood) for (x = 0; x < w * 3; x++){ var px = Math.floor(r() * w), d = r(); y = top[px] + Math.floor(d * d * (SHORE * u - top[px])); var f = ink(wood, r() * .24 - .16), W = 1 + (r() * u | 0), V = 1 + (r() * u | 0), a, b; for (b = Math.max(0, y); b < Math.min(B.h, y + V); b++) for (a = px; a < Math.min(w, px + W); a++) D[b * w + a] = f; }
 }
 var WARM = ["#ffe0a0", "#ffd080", "#fff0cc", "#dfeaff", "#ffc060"];
 /* one building: a wide face in the light, a narrow one in the shade, floors, windows and what stands on the roof */
@@ -56,7 +59,7 @@ function tower(g, T, u, x, w, h, kind, seed, lit, low){
 var beacons = [];
 function shore(g, w, u, E){
   var T0 = E.T[0], T1 = E.T[1], T2 = E.T[2], lit = E.G.lit > .35, r = rng(7), i, x, b; beacons = [];
-  hills(g, w, u, T0, "#8798a4", 76, 15, 3); hills(g, w, u, T0, "#72877c", 97, 10, 12, "#5f7664"); hills(g, w, u, T1, "#6d8462", 113, 7, 21, "#56704e");
+  var im = g.createImageData(w, g.canvas.height), B = { w:w, h:im.height, d:new Uint32Array(im.data.buffer) }; hills(B, u, T0, "#8798a4", 76, 15, 3); hills(B, u, T0, "#72877c", 97, 10, 12, "#5f7664"); hills(B, u, T1, "#6d8462", 113, 7, 21, "#56704e"); g.putImageData(im, 0, 0);
   /* houses up the slopes, and streets of low blocks along the water */
   for (i = 0; i < 260; i++){ x = r() * LONG; var hy = 121 - r() * r() * 17; tower(g, T1, u, x, 2 + r() * 2.4, 2 + r() * 2, r() < .6 ? "white" : "brick", i + 900, lit && r() < .5, hy); g.fillStyle = T1.c("#9a6a56", r() * .2 - .1); g.fillRect(Math.round(x * u), Math.round((hy - 4) * u), Math.round(3 * u), 1); }
   var kinds = ["stone", "glass", "brick", "white", "dark", "glass", "stone"], place = function(n, seed, T, tall, wide){ r = rng(seed); for (var j = 0; j < n; j++){ var p = (j + .5 + (r() - .5) * .9) / n * LONG, d = Math.exp(-Math.pow((p - 560) / 135, 2)) + .55 * Math.exp(-Math.pow((p - 1230) / 85, 2)), hh = tall * (.10 + d * (.35 + r() * .65)); if (d < .04 && r() < .5 || p > 745 && p < 1090) continue; b = tower(g, T, u, p, wide * (.7 + r() * .7), hh, kinds[r() * 7 | 0], seed * 50 + j, lit); if (b) beacons.push(b); } };

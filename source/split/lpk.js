@@ -137,10 +137,15 @@ function paint(g, k, t, bad){
 
 /* ---------- the page itself is still coming in: the same picture, and no game frames before every part of the game is there ---------- */
 if (document.readyState === "loading"){ var RAF = window.requestAnimationFrame, CAF = window.cancelAnimationFrame, line0 = [], id0 = 0, t0 = now();
+  /* the screens behind the loading picture are not laid out and painted again for every part that comes in */
+  var calm = document.createElement("style"); calm.textContent = "#uiHome,#drawer,#uiDrive{content-visibility:hidden}"; document.head.appendChild(calm);
+  /* a part of the code that didn't arrive: the game can't run without it, so the page comes in once more (what did arrive is kept). After three times it waits for a tap */
+  var bad = 0, tries = function(v){ try{ if (v === undefined) return +sessionStorage.getItem("lpk.again") || 0; sessionStorage.setItem("lpk.again", v); }catch(e){} return 9; };
+  document.addEventListener("error", function(e){ var t = e.target, n; if (bad || !t || t.tagName !== "SCRIPT" || !t.src) return; n = tries(); if (n < 3){ bad = 1; tries(n + 1); setTimeout(function(){ location.reload(); }, 800 + n * 1500); } else { bad = 2; tries(0); document.addEventListener("click", function(){ location.reload(); }); } }, true);
   window.requestAnimationFrame = function(f){ if (!line0) return RAF.call(window, f); line0.push([--id0, f]); return id0; };
   window.cancelAnimationFrame = function(i){ if (i < 0){ if (line0) line0 = line0.filter(function(q){ return q[0] !== i; }); } else CAF.call(window, i); };
-  var boot = setInterval(function(){ if (now() - t0 < 250) return; make(); if (!box.parentNode){ document.documentElement.appendChild(box); box.classList.add("on"); box.querySelector("b").textContent = "Loud Pedal"; } var k = Math.min(1, document.getElementsByTagName("script").length / (M.scripts || 90)); box.querySelector("p").textContent = Math.round(k * 100) + "%"; paint(box.querySelector("canvas").getContext("2d"), k, (now() - t0) / 1000, 0); }, 70);
-  document.addEventListener("DOMContentLoaded", function(){ var l = line0; line0 = null; l.forEach(function(q){ RAF.call(window, q[1]); }); clearInterval(boot); if (box) RAF.call(window, function(){ if (!cur) box.classList.remove("on"); }); }); }
+  var boot = setInterval(function(){ if (now() - t0 < 250) return; make(); if (!box.parentNode){ document.documentElement.appendChild(box); box.classList.add("on"); box.querySelector("b").textContent = "Loud Pedal"; } var k = Math.min(1, document.getElementsByTagName("script").length / (M.scripts || 90)); box.querySelector("p").textContent = bad ? "The connection dropped. " + (bad > 1 ? "Tap to try again." : "Trying again by itself.") : Math.round(k * 100) + "%"; paint(box.querySelector("canvas").getContext("2d"), k, (now() - t0) / 1000, bad); }, 70);
+  document.addEventListener("DOMContentLoaded", function(){ if (bad) return; tries(0); calm.remove(); var l = line0; line0 = null; l.forEach(function(q){ RAF.call(window, q[1]); }); clearInterval(boot); if (box) RAF.call(window, function(){ if (!cur) box.classList.remove("on"); }); }); }
 
 /* ---------- quietly, while nothing else goes on: what is likely next, first to the browser's storage; into memory only when it is needed ---------- */
 var beat = 0, going = false, began = 0, fresh = 0;
@@ -157,7 +162,7 @@ var leave = [];
 function sweep(){ var h = here(), live = {}, t = now(); leave.forEach(function(q){ if (h.some(function(a){ return q.pl.indexOf(a) >= 0; }) || cur && q.pl.indexOf(cur.place) >= 0){ q.t = t; q.on = true; } else if (q.on && t - q.t > IDLE){ q.on = false; try{ q.f(); }catch(e){} } }); h.forEach(function(a){ uses(a).forEach(function(p){ live[p.n] = 1; p.used = t; if (p.st === 0) load(p); }); });      /* you are here and it is not: bring it, whichever way you came in */
   if (cur) cur.miss.forEach(function(p){ p.used = t; }); var all = 0, old = []; for (var k in P){ var p = P[k]; if (p.st !== 2) continue; all += p.size; if (p.job || p.keep || live[k] || t - p.used <= IDLE) continue; old.push(p); if (p.snd.size || !p.quiet){ p.quiet = true; p.snd.clear(); p.drops.forEach(function(f){ try{ f(); }catch(e){} }); } }
   old.sort(function(a, b){ return a.used - b.used; }); while (all > CAP && old.length){ all -= old[0].size; drop(old.shift()); } }
-function start(){ tidy().then(function(){ setInterval(function(){ sweep(); if (now() - began > 5000 && ++beat % 4 === 0) ahead(); }, 1000); }); began = now(); }
+function start(){ tidy().then(function(){ setInterval(function(){ sweep(); if (now() - began > 3000 && (++beat % 4 === 0 || document.body.classList.contains("ui-home"))) ahead();      /* in the menus one after the other, on the road with a pause between them */ }, 1000); }); began = now(); }
 if (document.readyState === "complete") start(); else window.addEventListener("load", function(){ setTimeout(start, 0); });
 
 /* the sound behind a stand-in, for code that reads or changes the samples themselves (45d) */

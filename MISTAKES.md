@@ -52,3 +52,4 @@ Read it before you start and once more before you hand over. When the owner poin
 - Placed the fuel doors by a formula and looked at three cars. On others they sat on a window, a wheel arch or a passenger door. A place on a body is looked at on every body.
 - Painted a standing car before your own, so from the upper lane the ambulance seemed to stand on the wreck. The nearer lane is in front, for things that stand still too, and what you see is where you hit it.
 - Made the dash prettier with style rules that restyled the whole page in every frame, and nobody measured. After anything that runs every frame, measure it in the city, on the highway and from the seat.
+- Went on painting the road under the garage, the shops and the menu pages, where nobody sees it, and kept every car picture's working sheets, 4 MB each. After a new screen or a new kind of picture, measure it standing still and look at the memory after three drives.

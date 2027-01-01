@@ -89,6 +89,11 @@ Can't open pull requests? Give the changed files and the same notes to the owner
   - Work that can wait goes through `SPARE.run()` (`60-px-base.js`), which shares out what is left of the frame.
   - Nothing is painted behind the dash: `DASH.solid()` says where it starts. A dash that lets you see through must say so in `hides()` (`96l-dashboard.html`).
   - A sound you cut or loop yourself needs `LPK.real(buffer)` first. Until then the buffer is a stand-in of 32 samples.
+- Loading and memory (`tests/faster-loading.html`):
+  - `split.py` puts every script over 20 KB into a file of its own (`packs/code-...js`), at the same spot. Nothing changes for you: keep writing in `source/src/`.
+  - A picture that is kept must not keep what it was made with. A function written inside a long one holds on to everything the others in there use, so make it outside (`placeOn` in `61d`).
+  - While a full screen hides the road, the road rests (`roadSeen()` in `30`). A new screen you can see through goes into `SEE_THROUGH`.
+  - A car outside a window uses `later:1` with `SHOP_ROOM.car`, so the room opens without waiting for it.
 - One ring road: every place has one fixed spot on a 9.7 km loop, kept in `36d-ring.js`. Ask `RING` where a place is, and never keep distances of your own. `99v3-nav.html` and `source/tools/mapgen.js` share the points of the loop, so change both.
 
 ## How to write code and draw screens

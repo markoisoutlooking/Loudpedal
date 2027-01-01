@@ -4,7 +4,7 @@ The game is still written as the numbered files in `src/`, exactly as before, an
 
     python3 split.py path/to/src out/
 
-`out/` then holds `index.html` (the code, start screen, icons), `packs/*.json` (pictures and sounds, one pack for one place), `img/*` (pictures that CSS uses) and `files.json` (what to publish, with sizes). Nothing in `src/` is changed. Lines that start with `!` are warnings: read them.
+`out/` then holds `index.html` (the code, start screen, icons), `packs/*.json` (pictures and sounds, one pack for one place), `packs/code-*.js` (the scripts over 20 KB, `code` in `packs.json`; the browser reads those beside the drawing and keeps what it made of them for the next start), `img/*` (pictures that CSS uses) and `files.json` (what to publish, with sizes). Nothing in `src/` is changed. Lines that start with `!` are warnings: read them.
 
 ## Add a place or a content pack
 1. **Make the data file as always**, a numbered file in `src/` with nothing but data: `window.RALLY_PICS = { day:"data:image/webp;base64,...", ... };` or sounds as `name:[loop seconds or 0, "mp3 in base64"]`. WebP, PNG, JPEG and MP3 only.
@@ -31,8 +31,9 @@ The game is still written as the numbered files in `src/`, exactly as before, an
 
 ## When things load and go
 - **Place opens:** its packs load, with the loading picture after 0.14 s. A dropped connection is tried again by itself, with buttons to try now or go back.
-- **Nothing going on:** the packs for likely next places are saved in the browser's own storage (IndexedDB), not in memory. Order: `next` in `packs.json`, then the places this player opens most. Nothing with data saver on, 5 MB at most on mobile data.
+- **Nothing going on:** the packs for likely next places are saved in the browser's own storage (IndexedDB), not in memory. Order: `next` in `packs.json`, then the places this player opens most. In the menus one after the other, on the road with a pause between them. Nothing with data saver on, 5 MB at most on mobile data.
 - **20 s after leaving:** unpacked sounds are let go (19 auction sounds are 17 MB unpacked). Pictures stay until the packs in memory pass 24 MB (12 MB on a phone with 4 GB or less), then the ones not used for the longest time go. Letting pictures go sooner made the browser unpack them again and again and used more, not less.
+- **A script that doesn't arrive:** the page comes in again by itself, three times at most, then it waits for a tap.
 - **Coming back** reads the saved copy, also without a connection.
 - `LPK.report()` in the console shows what is in memory. `LPK.why` lists packs that were needed in a place that did not name them: add that place to `for`.
 

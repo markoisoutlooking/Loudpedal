@@ -12,6 +12,9 @@
    PXL.n is how dark it is: 0 = day (all of this is skipped), 1 = night.
    ================================================================ */
 const PXL = { n:0, last:0, key:"", cars:[], pts:[], beams:[], spr:new Map(), pool:[], used:0, flash:0, cv:null, off:false };
+/* a phone that had to step down in two starts one after the other begins at that step the next time, instead of with five slow seconds. After a week it gets to try the full picture again, and two easy minutes at the full picture wipe the count */
+function pxPace(slow){ const K = "carsim.pace.v1"; try{ let q = JSON.parse(localStorage.getItem(K) || "{}") || {}; if (slow === undefined){ if (q.n > 1) PX.low = Date.now() - q.t < 6048e5; return; } localStorage.setItem(K, JSON.stringify(slow ? { n:Math.min(2, (+q.n || 0) + 1), t:Date.now() } : { n:0, t:0 })); }catch(e){} }
+pxPace();
 const PXL_DARK = { night:1, nrain:1, storm:.62, sunset:.42, rain:.40, fog:.36, snow:.14 };
 const PXL_AIR = { sunset:["255,132,74", .09], rain:["104,122,138", .20], nrain:["40,52,74", .16], storm:["66,82,102", .26], fog:["186,198,200", .16], snow:["190,208,234", .10] };      /* the color of the daylight on a car */
 /* one light for everything drawn after the world: the sun's color on paint, and the sky's color in shade (pxLightWorld sets PXL.sun) */
@@ -50,7 +53,7 @@ function pxlTick(cond, now){
   PXL.air = hall || m === "tunnel" && S.inTunnel ? null : PXL_AIR[cond]; PXL.wet = hall || m === "tunnel" && S.inTunnel ? 0 : document.body.classList.contains("ui-home") ? +/rain|storm/.test(cond) : WEA.wet; PXL.now = now;
   PXL.flash = WEA.flash;                                        /* the strikes: 36e */
   /* a phone that cannot keep up gets the bigger map pixels back for the rest of the drive */
-  if (!PX.low && PX.wq > 1 && !S.uiPaused && !document.body.classList.contains("ui-home")){ PXL.lag = (window.__fpsNow || 60) < 38 ? (PXL.lag || 0) + dt : 0; if (PXL.lag > 5) PX.low = true; }
+  if (!PX.low && PX.wq > 1 && !S.uiPaused && !document.body.classList.contains("ui-home")){ PXL.lag = (window.__fpsNow || 60) < 38 ? (PXL.lag || 0) + dt : 0; PXL.fine = (PXL.fine || 0) + dt; if (PXL.lag > 5){ PX.low = true; pxPace(1); } else if (PXL.fine > 120 && PXL.fine < 1e8){ PXL.fine = 1e9; pxPace(0); } }
   PXL.off = PXL.n < .03 && m !== "tunnel"; PXL.used = 0; PXL.pts.length = PXL.beams.length = 0;
 }
 /* the one answer to "are the player's headlights on": S.headlights is "auto", "on" or "off" */

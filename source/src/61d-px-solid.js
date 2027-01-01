@@ -82,6 +82,15 @@ const MESH = new Map();
 const DESK = [];
 /* painting is cut in slices so a car can be prepared over several frames */
 function render(...a){ const g = slices(...a); let r; do r = g.next(); while (!r.done); return r.value; }
+/* where a place on the car is in its picture. Made out here: written inside the long function below it held on to all of that one's working sheets, 4 MB and more for every picture kept */
+const placeOn = (V, ox, oy, px) => (x, y, z) => { const q = V.p(x, y, z); return [ox + q[0]*px, oy - q[1]*px]; };
+/* one triangle. In each row it starts and stops where the three edges say, a dot to spare. A function of its own, because the browser makes a small one fast after a few calls and the long one below only after a while */
+function fill3(W, X0, X1, Y0, Y1, x0, y0, z0, ax, ay, bx, by, ar, dz1, dz2, i, Z, ID, B1, B2){
+  for (let y = Y0; y <= Y1; y++){ const py = y+.5-y0; let l = X0, r = X1;
+    for (let e = 0; e < 3; e++){ /* u, v and 1-u-v each go up or down evenly along a row: k*px + m >= 0 */
+      const k = e === 0 ? by/ar : e === 1 ? -ay/ar : (ay-by)/ar, m = e === 0 ? -bx*py/ar : e === 1 ? ax*py/ar : 1 - (ax-bx)*py/ar;
+      if (k > 1e-9){ const q = Math.floor(x0 - .5 - (m + 3e-4)/k) - 1; if (q > l) l = q; } else if (k < -1e-9){ const q = Math.ceil(x0 - .5 - (m + 3e-4)/k) + 1; if (q < r) r = q; } else if (m < -3e-4) r = -1; }
+    for (let x = l, j = y*W+l; x <= r; x++, j++){ const px = x+.5-x0, u = (px*by - bx*py) / ar, v = (ax*py - px*ay) / ar; if (u < -1e-4 || v < -1e-4 || u+v > 1.0002) continue; const z = z0 + u*dz1 + v*dz2; if (z > Z[j]){ Z[j] = z; ID[j] = i; B1[j] = u; B2[j] = v; } } } }
 function* slices(s, color, L, o){
   const mk = s.id + "|" + (o.kitKey || ""); let M = MESH.get(mk); if (!M){ M = build(s, o.kit); if (MESH.size > 70) MESH.delete(MESH.keys().next().value); MESH.set(mk, M); yield; }
   const HU = o.hurt, WP = HU && P3D.warp(M, s, HU, mk, o.kit); if (WP) yield;      /* a damaged car: the same shape, bent (61d2) */
@@ -91,20 +100,21 @@ function* slices(s, color, L, o){
   const w = Math.ceil((a1-a0)*k/SS) + 6, h = Math.ceil((b1-b0)*k/SS) + 6, W = w*SS, H = h*SS, ox = 3*SS - a0*k, oy = H - 3*SS + b0*k, desk = DESK.pop() || {}, sheet = (k, A) => { let v = desk[k]; if (!v || v.length < W*H || v.length > W*H*6) v = desk[k] = new A(Math.ceil(W*H*1.2)); return v; }, Z = sheet("Z", Float32Array).fill(-1e9), ID = sheet("ID", Int32Array).fill(-1), B1 = sheet("B1", Float32Array), B2 = sheet("B2", Float32Array);
   for (let i = 0, q = 0; i < n; i++, q += 9){ if (i % 120 === 119) yield; const x0 = ox+Q[q]*k, y0 = oy-Q[q+1]*k, z0 = Q[q+2], x1 = ox+Q[q+3]*k, y1 = oy-Q[q+4]*k, x2 = ox+Q[q+6]*k, y2 = oy-Q[q+7]*k, ar = (x1-x0)*(y2-y0) - (x2-x0)*(y1-y0); if (ar < 1e-6 && ar > -1e-6) continue;
     const dz1 = Q[q+5]-z0, dz2 = Q[q+8]-z0, X0 = Math.max(0, Math.floor(Math.min(x0,x1,x2))), X1 = Math.min(W-1, Math.ceil(Math.max(x0,x1,x2))), Y0 = Math.max(0, Math.floor(Math.min(y0,y1,y2))), Y1 = Math.min(H-1, Math.ceil(Math.max(y0,y1,y2)));
-    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++){ const px = x+.5-x0, py = y+.5-y0, u = (px*(y2-y0) - (x2-x0)*py) / ar, v = ((x1-x0)*py - px*(y1-y0)) / ar; if (u < -1e-4 || v < -1e-4 || u+v > 1.0002) continue; const z = z0 + u*dz1 + v*dz2, j = y*W+x; if (z > Z[j]){ Z[j] = z; ID[j] = i; B1[j] = u; B2[j] = v; } } }
+    fill3(W, X0, X1, Y0, Y1, x0, y0, z0, x1-x0, y1-y0, x2-x0, y2-y0, ar, dz1, dz2, i, Z, ID, B1, B2); }
   const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const c = cv.getContext("2d"), im = c.createImageData(w, h), D = im.data, sh = shader(s, color, o, 1000 / L), P = [0,0,0], N = [0,0,0], GG = [0,0,0];
   const shade = i => { const t = M[ID[i]], u = B1[i], v = B2[i], e = 1-u-v; const p0 = t[0], p1 = t[1], p2 = t[2], n0 = t[3], n1 = t[4], n2 = t[5]; for (let q = 0; q < 3; q++){ P[q] = p0[q]*e + p1[q]*u + p2[q]*v; N[q] = n0[q]*e + n1[q]*u + n2[q]*v; } const l = hyp3(N[0],N[1],N[2]) || 1; N[0] /= l; N[1] /= l; N[2] /= l; const col = sh(t[6], P, N, WP && (GG[0] = WP.G[ID[i]*3], GG[1] = WP.G[ID[i]*3+1], GG[2] = WP.G[ID[i]*3+2], GG)); return col && o.dirt && t[6] !== "tyre" && t[6] !== "under" ? mud(col, P, o.dirt, s) : col; };
   for (let y = 0; y < h; y++){ yield; for (let x = 0; x < w; x++){ const i = y*SS*W + x*SS, a = ID[i], b = ID[i+e1], d = ID[i+e1*W], f = ID[i+e1*W+e1]; if (a < 0 && b < 0 && d < 0 && f < 0) continue;
+    if (o.bare){ if ((a >= 0) + (b >= 0) + (d >= 0) + (f >= 0) >= SS) D[(y*w+x)*4+3] = 255; continue; }      /* only where the car is, no colors: for its size (pxSolidBox) */
     if (!e1 && x & 1 && ID[i-1] >= 0 && a === ID[i-1]){ const j = (y*w+x)*4; if (D[j-1]){ D[j] = D[j-4]; D[j+1] = D[j-3]; D[j+2] = D[j-2]; D[j+3] = 255; continue; } }      /* a quick picture works out every second dot */
     const all = a >= 0 && b >= 0 && d >= 0 && f >= 0 && (a === b && a === d && a === f || M[a][6] === M[b][6] && M[a][6] === M[d][6] && M[a][6] === M[f][6]); let r = 0, g = 0, bl = 0, m = 0;
     for (let c4 = 0, n4 = !e1 ? 1 : all ? 2 : 4; c4 < n4; c4++){ const j = !c4 ? i : n4 === 2 ? i+W+1 : c4 === 1 ? i+1 : c4 === 2 ? i+W : i+W+1; if (ID[j] < 0) continue; const col = shade(j); if (!col) continue; r += col[0]; g += col[1]; bl += col[2]; m++; }
     if (m >= SS){ const j = (y*w+x)*4; D[j] = r/m; D[j+1] = g/m; D[j+2] = bl/m; D[j+3] = 255; } } }
-  if (s.hd){ const Z0 = -1e8, lim = 11 + 2600 / L;
+  if (s.hd && !o.bare){ const Z0 = -1e8, lim = 11 + 2600 / L;
     for (let y = 1; y < h-1; y++){ if (y % 6 === 5) yield; for (let x = 1; x < w-1; x++){ const j = (y*w+x)*4; if (!D[j+3]) continue; let i = y*SS*W + x*SS; if (ID[i] < 0) i++; if (ID[i] < 0) i += W; if (ID[i] < 0) continue; const q = ID[i]*9, ux = Q[q+3]-Q[q], uy = Q[q+4]-Q[q+1], uz = Q[q+5]-Q[q+2], vx = Q[q+6]-Q[q], vy = Q[q+7]-Q[q+1], vz = Q[q+8]-Q[q+2], de = ux*vy-uy*vx; if (Math.abs(de) < 1e-6) continue;
       const gx = clampN((uz*vy-uy*vz)/de, -9, 9), gy = clampN((ux*vz-uz*vx)/de, -9, 9), st = SS/k; let m = 0; for (let s4 = 0; s4 < 4; s4++){ const ax = s4 === 0 ? 1 : s4 === 1 ? -1 : 0, ay = s4 === 2 ? 1 : s4 === 3 ? -1 : 0; if (!D[j + (ay*w+ax)*4 + 3]){ m = Math.max(m, .78); continue; } const z = Z[i + (ay*W+ax)*SS]; if (z < Z0) continue; if (Z[i] + (gx*ax - gy*ay)*st - z > lim) m = Math.max(m, .62); }
       if (m){ D[j] += (9-D[j])*m; D[j+1] += (10-D[j+1])*m; D[j+2] += (15-D[j+2])*m; } } } }
-  c.putImageData(im, 0, 0); const px = L / 1000, at = (x, y, z) => { const q = V.p(x, y, z); return [ox/SS + q[0]*px, oy/SS - q[1]*px]; };
-  const cabin = o.cabin && s.id && typeof DRV !== "undefined" ? yield* DRV.mask(s, V, o, { ID, Z, W, H, SS, w, h, at, shade }) : null;      /* where you can see who drives (61t) */
+  c.putImageData(im, 0, 0); const px = L / 1000, at = placeOn(V, ox/SS, oy/SS, px);
+  const cabin = !o.bare && o.cabin && s.id && typeof DRV !== "undefined" ? yield* DRV.mask(s, V, o, { ID, Z, W, H, SS, w, h, at, shade }) : null;      /* where you can see who drives (61t) */
   const open = o.open && wheelsOpen(s, V, o, st, { M, ID, Z, B1, B2, D, w, h, W, H, SS, k, px, at }); if (DESK.length < 4) DESK.push(desk);
   return { cv, at, open, cabin, sa:V.sa, k:px, sq:V.ca, slope:V.res, wheels:s.ax.map(a => at(a, p3R(s, a), T(s,"hw",a) - 8 + (s.wz || 0) + p3Poke(s, o.kit)).concat(V.size(a, T(s,"hw",a)) * p3R(s, a) / s.r)) };
 }
