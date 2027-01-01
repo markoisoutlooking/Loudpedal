@@ -86,7 +86,7 @@ var CH = [
  { name:"Sideways", car:"Dustline Muscle", eng:"v8", ev:[
   { id:"c1", name:"Smoke Show", mode:"drift", cond:"night", type:"score", get:function(){ return S.driftScore - RUN.base; }, unit:"points", limit:50, s:[3000,7000,11000] },
   { id:"c2", name:"Cone Dance", mode:"autocross", cond:"day", type:"time", dist:620, clock:function(){ return S.autocrossTime; }, s:[48,38,32] },
-  { id:"c3", name:"Mud and Rain", mode:"rally", cond:"rain", type:"time", dist:1300, s:[72,60,53] },
+  { id:"c3", name:"Mud and Rain", mode:"rally", cond:"rain", type:"time", dist:1300, s:[78,65,57] },
   { id:"c4", name:"Dodge the Junk", mode:"drive", cond:"fog", type:"clean", dist:1000, limit:75, junk:1, s:[32,15,4] },
   { id:"c5", name:"Mountain Duel", boss:1, mode:"touge", cond:"night", type:"race", dist:1500, rivals:[["jdm",35]] } ] },
  { name:"Most Wanted", car:"Apex Supercar", eng:"v10", ev:[
@@ -99,7 +99,7 @@ var CH = [
   { id:"e1", name:"Desert Rocket", mode:"desert", cond:"sunset", type:"speed", limit:40, s:[58,68,78] },
   { id:"e2", name:"Storm Weave", mode:"weave", cond:"storm", type:"score", get:function(){ return S.weaveScore || 0; }, unit:"points", limit:60, s:[2500,7000,15000] },
   { id:"e3", name:"Twelve Seconds", mode:"drag", cond:"sunset", type:"drag", s:[14.2,13,12.3] },
-  { id:"e4", name:"Ice Rally", mode:"rally", cond:"snow", type:"time", dist:1700, s:[98,84,75] },
+  { id:"e4", name:"Ice Rally", mode:"rally", cond:"snow", type:"time", dist:1700, s:[120,101,89] },
   { id:"e5", name:"The Last Race", boss:1, mode:"airace", cond:"sunset", type:"race", dist:2200, rivals:[["supercar",64],["vanta",71],["hyperion",78]] } ] }
 ];
 if (window.MORE_CHAPTERS) CH = CH.concat(window.MORE_CHAPTERS);      /* chapters from other files. free: open from the start */

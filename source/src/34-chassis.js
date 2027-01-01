@@ -27,7 +27,8 @@ const CHASSIS = (function(){
     let c = cache.get(i); if (c) return c; const b = BODIES[i] || BODIES[0], st = b.like || b.style;
     const nose = b.nose || MID[st] || (b.sig === "flat6" ? .43 : b.drive === "fwd" ? .61 : b.drive === "awd" ? .55 : .53);
     const base = b.base || b.len * .58, cg = b.cg || clamp(.50 * Math.pow(b.h, 1.35), .33, 1.25), soft = clamp(b.roll || 1, .5, 1.6);
-    c = { nose, base, cg, lift:cg / base, soft, tier:b.brakeTier !== undefined ? clamp(b.brakeTier | 0, 0, 3) : { Exotic:3, Sport:/muscle|driftpickup/.test(st) ? 1 : 2 }[b.tier] || (/luxury|police|evhatch/.test(st) ? 1 : 0),
+    /* ssf: half the track against the height of the weight. Real cars have about 1.4, SUVs and pickups 1.2, vans 1.1 (NHTSA). A bike leans instead */
+    c = { nose, base, cg, lift:cg / base, ssf:onBike(i) ? 0 : .72 * (b.w || 1) / cg, soft, tier:b.brakeTier !== undefined ? clamp(b.brakeTier | 0, 0, 3) : { Exotic:3, Sport:/muscle|driftpickup/.test(st) ? 1 : 2 }[b.tier] || (/luxury|police|evhatch/.test(st) ? 1 : 0),
       tail:(b.drive === "rwd" ? 1.05 : 1.09) + (b.tier === "Exotic" ? .06 : 0) - (/muscle|drift|classic|vintage|lowrider/.test(st) ? .05 : 0) };
     cache.set(i, c); return c;
   }
@@ -41,6 +42,10 @@ const CHASSIS = (function(){
   }
   /* more weight gives more hold, but a little less for every extra kilo */
   const hold = (load, usual) => load * (1 - .11 * (load / usual - 1));
+  /* in a corner the weight goes to the outside tires, and they don't win all the grip the inside ones lose: the taller and narrower, the more is lost */
+  const SHIFT = .40, leaned = (c, lat) => c.ssf ? SHIFT * Math.min(1, lat * lat / c.ssf / c.ssf) : clamp(lat, 0, 1.6) * .07;
+  /* the most sideways pull it can hold, in g, as on a skidpad. mu: what the tires would hold without that */
+  function skid(mu, i){ const c = spec(i === undefined ? S.bodyIdx : i), q = c.ssf ? SHIFT * mu / c.ssf / c.ssf : 0; return q ? (Math.sqrt(1 + 4 * q * mu) - 1) / 2 / q : mu * .94; }
   const tyre = f => typeof SMASH === "object" ? SMASH.axle(f) : 1;          /* what a burst tire leaves of an axle: 39-smash.js */
   function front(){ const c = spec(S.bodyIdx); return hold(S.loadF || c.nose, c.nose); }
   function rear(){ const c = spec(S.bodyIdx); return hold(S.loadR || 1 - c.nose, 1 - c.nose); }
@@ -70,15 +75,18 @@ const CHASSIS = (function(){
   function stopGrip(){ const g = clamp(gripFactor(), .2, 1.9); return g > 1.05 ? 1.05 + (g - 1.05) * .45 : g; }
   /* pedal -> force. Returns the pull in g and what each axle did with it */
   function brakes(p, v, k, tf, tr, mu, f, abs){
-    const c = spec(S.bodyIdx), body = (BODIES[S.bodyIdx] && BODIES[S.bodyIdx].brake) || 1, most = 1.06 * body * k.pow * DBG.brake;
+    const c = spec(S.bodyIdx), body = (BODIES[S.bodyIdx] && BODIES[S.bodyIdx].brake) || 1, bike = !c.ssf, most = (bike || body < .72 ? 1.06 : 1.34) * body * k.pow * DBG.brake, dirt = looseRoad();      /* a car's pedal is stronger than its tires, a loaded truck's is not */
+    if (!bike && !carHasAids()) mu *= .84;                                                        /* the tires of its day */
     const r = 1 - f, cf = hold(f, c.nose) * MU * mu * tyre(true), cr = hold(r, 1 - c.nose) * MU * mu * tyre(false);
     const share = clamp(cf / (cf + cr) + k.bias, .30, .95), want = p * most;                       /* bias: 0 is ideal, + is more front */
     let bf = want * share * bite(tf, k.at, k.race), br = want * (1 - share) * bite(tr, k.at + 20, k.race), lf = 0, lr = 0, on = false;
     if (abs){
       /* it keeps each wheel just short of locking; better calipers let it work closer to the edge */
-      const near = .885 + k.feel;
+      const near = (.885 + k.feel) * (1 - .22 * dirt);
       if (bf > cf * near){ bf = cf * near; on = true; } if (br > cr * near){ br = cr * near; on = true; }
-    } else { const slide = lerp(.68, .80, clamp((mu - .55) / .30, 0, 1)); if (bf > cf){ bf = cf * slide; lf = 1; } if (br > cr){ br = cr * slide; lr = 1; } }      /* a sliding tire holds less, least of all in the wet */
+    } else { const slide = lerp(lerp(.72, .79, clamp((mu - .55) / .30, 0, 1)), .94, dirt);      /* on gravel a locked wheel digs in and stops sooner than ABS: NHTSA measured 27% */
+      if (bf > cf){ bf = cf * slide; lf = 1; } if (br > cr){ br = cr * slide; lr = 1; } }      /* a sliding tire holds less, least of all in the wet */
+    if (bike){ const lifts = .93 * (1 - c.nose) / c.lift; if (bf + br > lifts) bf = Math.max(0, lifts - br); }      /* any harder and the back wheel comes up */
     return { g:bf + br, f:bf, r:br, useF:clamp(bf / cf, 0, 1), useR:clamp(br / cr, 0, 1), lockF:lf, lockR:lr, abs:on };
   }
   /* pads run down to the steel, the steel eats the disc, and then a piston pops out and the fluid is gone.
@@ -110,7 +118,7 @@ const CHASSIS = (function(){
     S.brakeTempR = heat(S.brakeTempR || 40, rolling ? o.r * G * v * (o.lockR ? .15 : 1) : 0, v, k, dt);
     S.brakeHeat = clamp((S.brakeTemp - 40) / 960, 0, 1); S.absPulse = !!(o.abs && v > 5 && S.brake > .3);
     if (S.absPulse) S.absFlashUntil = S.time + .2;
-    if (!carHasAids() && S.lockF > .8 && S.brake > .3 && v > 6 && S.time - (S._lockSaid ?? -99) > 25){ S._lockSaid = S.time; say(rideWord("Wheels locked. No ABS in this car: ease off the brake until they roll.")); }
+    if (!carHasAids() && !looseRoad() && S.lockF > .8 && S.brake > .3 && v > 6 && S.time - (S._lockSaid ?? -99) > 25){ S._lockSaid = S.time; say(rideWord("Wheels locked. No ABS in this car: ease off the brake until they roll.")); }
     if (S.lockF > .5 || S.lockR > .5){ S.slip = Math.max(S.slip, .62); S.tireTemp = Math.min(150, S.tireTemp + dt * 9); S.tireWear = Math.min(1, S.tireWear + dt * .004); if (typeof addSkidMark === "function") addSkidMark(); }
     if (typeof window.carWear === "function" && rolling && S.brake > .02){ const w = o.g * G * v * dt * 1.6e-5; window.carWear("pads", w * (S.brakeTemp > k.at ? 4 : 1)); window.carWear("discs", w * .4 * (S.brakeTemp > k.at + 120 ? 4 : 1)); if (!DBG.god && !S.brakesOut) wearOut(w, S.brakeTemp > k.at, v, dt); }
     if (S.brakesOut && S.brake > .3 && v > 3) warnWorn("out", 14, "No brakes! " + SLOW());
@@ -135,12 +143,12 @@ const CHASSIS = (function(){
   /* ---- cornering: need is the sideways pull asked for, in g ----
      Returns what the tires really give, and how far each end is past its limit. */
   function corner(need, mu, latMod, bal, fxF, fxR, lat){
-    const c = spec(S.bodyIdx), a = Math.abs(need), roll = clamp(lat, 0, 1.6) * .07;                /* leaning moves weight off the inside wheels */
+    const c = spec(S.bodyIdx), a = Math.abs(need), roll = leaned(c, lat);
     const room = u => Math.sqrt(Math.max(.05, 1 - u * u * .96));
     const F = tyre(true) * hold(S.loadF, c.nose) / c.nose * mu * latMod * room(fxF) * (1 - roll * (1 - bal * .8)), R = tyre(false) * hold(S.loadR, 1 - c.nose) / (1 - c.nose) * mu * latMod * room(fxR) * c.tail * (1 - roll * (1 + bal * .8)) * (1 - bal * .07);
     const got = Math.min(a, F);
     return { got:Math.sign(need) * Math.min(got, R * 1.25), F, R, overF:F > 0 ? a / F : 9, overR:R > 0 ? got / R : 9 };
   }
-  return { G, MU, spec, loads, front, rear, driveCap, spinPush, rolling, brakes, brakeStep, sim, corner, kit, bite, heat, fail, THIN };
+  return { G, MU, spec, loads, front, rear, driveCap, spinPush, rolling, brakes, brakeStep, sim, corner, skid, kit, bite, heat, fail, THIN };
 })();
 Object.assign(S, { brakeTempR:40, brakeFadeAt:430, brakeHeat:0, brakeFade:0, shiftW:0, loadF:0, loadR:0, slideF:0, slideR:0, lockF:0, lockR:0, spinW:0, absPulse:false, looseUntil:-9 });

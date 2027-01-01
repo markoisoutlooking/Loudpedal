@@ -224,7 +224,7 @@ function bendScan(){
   const v = S.speed, b = v > 3 && !S.airborne ? nextBend(S.distance) : null; if (!b) return null;
   const gap = b.start - S.distance, safe = bendSafe(b), fast = v > safe * 1.12;
   /* metres needed to slow down, plus a second to react */
-  if (gap > Math.max(v * 1.5, fast ? v * 1.2 + (v * v - safe * safe) / 14 : 0) || S.distance > b.end - 8) return null;
+  if (gap > Math.max(v * 1.5, fast ? v * 1.2 + (v * v - safe * safe) / (14 * clamp(gripFactor(), 0.2, 1.1)) : 0) || S.distance > b.end - 8) return null;
   return { level:fast ? 2 : 1, label:b.name + (b.name === "Hairpin" ? " " : " bend ") + (b.dir > 0 ? "right" : "left"), gap:Math.max(0, gap), dir:fast && gap > 0 ? 0 : b.dir, bend:true, safe };
 }
 function aheadScan(){

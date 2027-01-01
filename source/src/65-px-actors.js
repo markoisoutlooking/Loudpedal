@@ -133,7 +133,7 @@
   const heroGY = roadY0 + (S.lat || 0) * lanePx - (S.airY || 0) * ppm * 0.7;
   const slope = (pxElev(dist + 3) - pxElev(dist - 3)) / 6;
   const feel = isHome ? { y:0, pitch:0 } : FEEL.body(), jolt = RUSH.body(), accelPitch = clamp((S.pitch || 0) * 1.25 + feel.pitch + jolt.pitch + (onDyno ? Math.round(DYR.load * 2) * 0.007 : 0), -0.034, 0.052);   /* nose lifts on power, dips on the brakes */
-  const lean = clamp((S.latAccel || 0) / 10, -1, 1);               /* body rolls on its springs in a turn */
+  const lean = onBike() ? 0 : clamp((S.roll || 0) * .8, -.07, .085) * ppm;      /* the body leans out of the turn on its springs, each car by its own (35): the side towards you sinks or comes up */
   const heave = Math.round(clamp(Math.abs(S.pitch || 0) / 0.024, 0, 1) * 2) / 2;
   const lowBounce = body.style === "lowrider" && S.hydraulicsOn ? Math.round(Math.abs(Math.sin(now * 2.4)) * 2.5) : 0;
   PX.dark = night || cond === "storm" || cond === "fog" || cond === "sunset" || Math.max(WEA.gloom, WEA.dust * 1.6) > .55; const beams = headlightsOn(PX.dark);
@@ -165,7 +165,7 @@
       plume: true, flame: (S.flameUntil || 0) > (S.time || 0) && !!BACKFIRE[eng().id],
       damage: S.damage || 0, dirt: S.dirtLevel || 0,
       pitch: accelPitch + (HF ? HF.hero.pitch : 0) + (window.BURN && !isHome ? BURN.kick() : 0), slopePitch: -slope * 0.5,
-      bounce: heave + (isHome || onDyno ? 0 : JUMP.sink * ppm) + feel.y + jolt.y + (S.hop || 0) * ppm + (window.LIFE && !isHome ? LIFE.dip : 0) + (window.BURN && !isHome ? BURN.hop(ppm) : 0) - lowBounce + lean * 0.9 + (onDyno ? Math.sin(now * 43) * DYR.load * 0.5 : 0), yaw: S.airborne ? 0 : (S.yaw || 0) + (S.burnSwing || 0), steer: S.steer || 0, lenM: body.len, brakeHeat: [pxHeatOf(S.brakeTempR || 0), pxHeatOf(S.brakeTemp || 0)]
+      bounce: heave + (isHome || onDyno ? 0 : JUMP.sink * ppm) + feel.y + jolt.y + (S.hop || 0) * ppm + (window.LIFE && !isHome ? LIFE.dip : 0) + (window.BURN && !isHome ? BURN.hop(ppm) : 0) - lowBounce + lean + (onDyno ? Math.sin(now * 43) * DYR.load * 0.5 : 0), yaw: S.airborne ? 0 : (S.yaw || 0) + (S.burnSwing || 0), steer: S.steer || 0, lenM: body.len, brakeHeat: [pxHeatOf(S.brakeTempR || 0), pxHeatOf(S.brakeTemp || 0)]
     }));
   if (inRoom) c.restore();
   if ((S.workCar === "ambulance" || S.workCar === "fire") && !S.wreck && !isHome && !onDyno) workMarks(c, hero, heroL, S.workCar, now, S.airborne ? 0 : (S.yaw || 0));
