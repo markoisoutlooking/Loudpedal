@@ -1,0 +1,40 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 255365 Realtime: 255365
+
+** MEMINFO in pid 5445 [com.loudpedal.app.test] **
+                   Pss  Private  Private     Swap      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    14806    14768        0        0    18548    28916    21282     3150
+  Dalvik Heap     1532     1424        0        0     9212     3341     2506      835
+ Dalvik Other     1044     1024        0        0     1904                           
+        Stack     1160     1160        0        0     1168                           
+       Ashmem     1336      192        0        0     3080                           
+    Other dev       14        0       12        0      256                           
+     .so mmap     2733      324      248        0    41712                           
+    .jar mmap     1133        0        0        0    37744                           
+    .apk mmap    38016      476    17588        0    70080                           
+    .dex mmap      103        0       56        0     1080                           
+    .oat mmap      354        0        0        0    11588                           
+    .art mmap     1079      648        0        0    32044                           
+   Other mmap     2147      144      712        0     4616                           
+      Unknown     9351     9348        0        0    10284                           
+        TOTAL    74808    29508    18616        0   243316    32257    23788     3985
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     2072                          41256
+         Native Heap:    14768                          18548
+                Code:    18692                         162232
+               Stack:     1160                           1168
+            Graphics:        0                              0
+       Private Other:    11432
+              System:    26684
+             Unknown:                                   20112
+ 
+           TOTAL PSS:    74808            TOTAL RSS:   243316      TOTAL SWAP (KB):        0
+ 
+ Objects
+               Views:        5         ViewRootImpl:        1
+         AppContexts:        6           Activities:        1

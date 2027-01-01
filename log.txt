@@ -1,0 +1,200 @@
+01-01 23:47:50.870   677  4388 E ActivityManager:     27% 4389/AnrAuxiliaryTas: 10% user + 17% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:     6.8% 736/PackageManagerB: 3.4% user + 3.4% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:     6.8% 2019/binder:677_19: 3.4% user + 3.4% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:     3.4% 677/system_server: 3.4% user + 0% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:     3.4% 1020/audioserver_lif: 3.4% user + 0% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:     3.4% 2000/binder:677_13: 3.4% user + 0% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:   60% 3150/com.google.android.gms.unstable: 60% user + 0% kernel / faults: 24 minor
+01-01 23:47:50.870   677  4388 E ActivityManager:     56% 3307/lowpool[2]: 56% user + 0% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:   39% 1398/com.google.android.gms.persistent: 28% user + 10% kernel / faults: 778 minor
+01-01 23:47:50.870   677  4388 E ActivityManager:     21% 1407/HeapTaskDaemon: 21% user + 0% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:     3.5% 2255/FlpThread: 3.5% user + 0% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:     3.5% 3026/GoogleLocationS: 0% user + 3.5% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:     3.5% 4317/-Executor] idle: 3.5% user + 0% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:    +0% 4403/AppOpsManagerNo: 0% user + 0% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:   29% 1951/com.google.android.googlequicksearchbox:search: 18% user + 10% kernel / faults: 581 minor 1 major
+01-01 23:47:50.870   677  4388 E ActivityManager:     10% 1963/HeapTaskDaemon: 7.2% user + 3.6% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:     10% 2222/BG Thread #0: 3.6% user + 7.2% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:     3.6% 2236/Lite Thread #1: 3.6% user + 0% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:   6.3% 56/kswapd0: 0% user + 6.3% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:   6.7% 606/logcat: 3.3% user + 3.3% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:   3.1% 26/ksoftirqd/1: 0% user + 3.1% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:   3.1% 38/ksoftirqd/3: 0% user + 3.1% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:   3.1% 79/kworker/0:1H-kblockd: 0% user + 3.1% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:   3.2% 221/logd: 0% user + 3.2% kernel / faults: 3 minor
+01-01 23:47:50.870   677  4388 E ActivityManager:     3.2% 231/logd.writer: 0% user + 3.2% kernel
+01-01 23:47:50.870   677  4388 E ActivityManager:   3.2% 233/kworker/0:2-virtio_vsock: 0% user + 3.2% kernel
+01-01 23:47:50.881   677  4388 E ActivityManager:   3.2% 286/jbd2/dm-55-8: 0% user + 3.2% kernel
+01-01 23:47:50.881   677  4388 E ActivityManager:   3.3% 463/netd: 0% user + 3.3% kernel / faults: 97 minor
+01-01 23:47:50.881   677  4388 E ActivityManager:   3.3% 465/statsd: 3.3% user + 0% kernel
+01-01 23:47:50.881   677  4388 E ActivityManager:     3.3% 469/statsd.writer: 0% user + 3.3% kernel
+01-01 23:47:50.881   677  4388 E ActivityManager:   3.3% 515/kworker/1:2-events: 0% user + 3.3% kernel
+01-01 23:47:50.881   677  4388 E ActivityManager:   3.4% 685/kworker/3:4H-kverityd: 0% user + 3.4% kernel
+01-01 23:47:50.881   677  4388 E ActivityManager:   3.4% 1196/com.android.networkstack.process: 3.4% user + 0% kernel / faults: 208 minor
+01-01 23:47:50.881   677  4388 E ActivityManager:     3.4% 1213/HeapTaskDaemon: 3.4% user + 0% kernel
+01-01 23:47:50.881   677  4388 E ActivityManager:     3.4% 2153/NetworkMonitor/: 3.4% user + 0% kernel
+01-01 23:47:50.881   677  4388 E ActivityManager:   3.4% 1249/com.android.phone: 3.4% user + 0% kernel / faults: 4 minor
+01-01 23:47:50.881   677  4388 E ActivityManager:   3.5% 1572/com.google.android.gms: 3.5% user + 0% kernel / faults: 20 minor
+01-01 23:47:50.881   677  4388 E ActivityManager:     3.5% 2904/binder:1572_8: 3.5% user + 0% kernel
+01-01 23:47:50.881   677  4388 E ActivityManager:   3.6% 2260/com.google.android.partnersetup: 3.6% user + 0% kernel / faults: 2 minor
+01-01 23:47:50.881   677  4388 E ActivityManager:   3.7% 2672/com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0: 3.7% user + 0% kernel / faults: 38 minor
+01-01 23:47:50.881   677  4388 E ActivityManager:     3.7% 3460/Realtime AudioW: 3.7% user + 0% kernel
+01-01 23:47:50.881   677  4388 E ActivityManager: 97% TOTAL: 50% user + 43% kernel + 0.9% iowait + 1.8% irq + 0.9% softirq
+01-01 23:47:50.943   677  1791 W ActivityManager: Slow operation: 52ms so far, now at attachApplicationLocked: immediately after bindApplication
+01-01 23:47:50.943   677  1791 W ActivityManager: Slow operation: 52ms so far, now at attachApplicationLocked: after updateLruProcessLocked
+01-01 23:47:50.944   677  1791 W ActivityManager: Slow operation: 53ms so far, now at attachApplicationLocked: after updateOomAdjLocked
+01-01 23:47:51.913   677  2000 W ActivityManager: Unable to start service Intent { act=grpc.io.action.BIND xflg=0x4 cmp=com.google.android.apps.stargate/.endpointservice.GrpcEndpointService } U=0: not found
+01-01 23:47:51.914   677  2000 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@3cf32ed
+01-01 23:47:58.308   677   712 W ActivityManager: Slow operation: 60ms so far, now at startProcess: returned from zygote!
+01-01 23:47:58.308   677   712 W ActivityManager: Slow operation: 60ms so far, now at startProcess: done updating battery stats
+01-01 23:47:58.308   677   712 W ActivityManager: Slow operation: 60ms so far, now at startProcess: building log message
+01-01 23:47:58.308   677   712 W ActivityManager: Slow operation: 60ms so far, now at startProcess: starting to update pids map
+01-01 23:47:58.308   677   712 W ActivityManager: Slow operation: 60ms so far, now at startProcess: done updating pids map
+01-01 23:48:00.753   677   763 W ActivityManager: Unable to start service Intent { act=grpc.io.action.BIND xflg=0x4 cmp=com.google.android.apps.stargate/.endpointservice.GrpcEndpointService } U=0: not found
+01-01 23:48:00.754   677  1305 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@a3cb76e
+01-01 23:48:01.763   677  1442 W ActivityManager: Slow operation: 150ms so far, now at startProcess: done updating battery stats
+01-01 23:48:01.763   677  1442 W ActivityManager: Slow operation: 150ms so far, now at startProcess: building log message
+01-01 23:48:01.763   677  1442 W ActivityManager: Slow operation: 150ms so far, now at startProcess: starting to update pids map
+01-01 23:48:01.765   677  1442 W ActivityManager: Slow operation: 152ms so far, now at startProcess: done updating pids map
+01-01 23:48:01.787   677   712 W ActivityManager: Slow operation: 174ms so far, now at startProcess: returned from zygote!
+01-01 23:48:15.338   677  1160 W ActivityManager: Unable to start service Intent { act=grpc.io.action.BIND xflg=0x4 cmp=com.google.android.apps.stargate/.endpointservice.GrpcEndpointService } U=0: not found
+01-01 23:48:15.339   677  1160 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@fb862b2
+01-01 23:48:36.079   677   705 W ActivityManager: setHasOverlayUi called on unknown pid: 2542
+01-01 23:48:37.473   677  1498 W ActivityManager: pid 677 system sent binder code 7 with flags 1 to frozen apps and got error -32
+01-01 23:48:39.030   677   712 W ActivityManager: Slow operation: 61ms so far, now at startProcess: returned from zygote!
+01-01 23:48:39.042   677   712 W ActivityManager: Slow operation: 74ms so far, now at startProcess: done updating battery stats
+01-01 23:48:39.043   677   712 W ActivityManager: Slow operation: 74ms so far, now at startProcess: building log message
+01-01 23:48:39.043   677   712 W ActivityManager: Slow operation: 74ms so far, now at startProcess: starting to update pids map
+01-01 23:48:39.043   677   712 W ActivityManager: Slow operation: 74ms so far, now at startProcess: done updating pids map
+01-01 23:48:39.404  4905  4924 E chromium: [0101/234839.372164:ERROR:variations_seed_loader.cc(39)] Seed missing signature.
+01-01 23:48:39.510   677  2024 W ActivityManager: Slow operation: 65ms so far, now at startProcess: done updating battery stats
+01-01 23:48:39.510   677  2024 W ActivityManager: Slow operation: 65ms so far, now at startProcess: building log message
+01-01 23:48:39.510   677  2024 W ActivityManager: Slow operation: 65ms so far, now at startProcess: starting to update pids map
+01-01 23:48:39.510   677  2024 W ActivityManager: Slow operation: 65ms so far, now at startProcess: done updating pids map
+01-01 23:48:39.529   677   712 W ActivityManager: Slow operation: 84ms so far, now at startProcess: returned from zygote!
+01-01 23:48:50.874   677  1070 W ActivityManager: pid 1869 com.google.android.googlequicksearchbox:interactor sent binder code 2 with flags 1 to frozen apps and got error -32
+01-01 23:48:50.896   677  2002 W ActivityManager: pid 677 system sent binder code 41 with flags 1 to frozen apps and got error -32
+01-01 23:48:50.898   677  1009 W ActivityManager: pid 677 system sent binder code 1 with flags 1 to frozen apps and got error -32
+01-01 23:48:50.903   677  2002 W ActivityManager: pid 677 system sent binder code 12 with flags 1 to frozen apps and got error -32
+01-01 23:48:50.912   677  2002 W ActivityManager: Exception when unbinding service com.google.android.googlequicksearchbox/com.google.frameworks.client.data.android.server.tiktok.GoogleappProcessEndpointService
+01-01 23:48:50.912   677  2002 W ActivityManager: android.os.DeadObjectException
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at android.os.BinderProxy.transactNative(Native Method)
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at android.os.BinderProxy.transact(BinderProxy.java:592)
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at android.app.IApplicationThread$Stub$Proxy.scheduleUnbindService(IApplicationThread.java:1751)
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at android.app.IApplicationThread$Delegator.scheduleUnbindService(IApplicationThread.java:271)
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at com.android.server.am.ActiveServices.removeConnectionLocked(ActiveServices.java:6673)
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at com.android.server.am.ActiveServices.killServicesLocked(ActiveServices.java:7234)
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at com.android.server.am.ActivityManagerService.cleanUpApplicationRecordLocked(ActivityManagerService.java:13544)
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at com.android.server.am.ActivityManagerService.handleAppDiedLocked(ActivityManagerService.java:3349)
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at com.android.server.am.ActivityManagerService.appDiedLocked(ActivityManagerService.java:3470)
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at com.android.server.am.ActivityManagerService$AppDeathRecipient.binderDied(ActivityManagerService.java:1526)
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at android.os.IBinder$DeathRecipient.binderDied(IBinder.java:340)
+01-01 23:48:50.912   677  2002 W ActivityManager: 	at android.os.BinderProxy.sendDeathNotice(BinderProxy.java:780)
+01-01 23:48:50.913   677  2002 W ActivityManager: pid 677 system sent binder code 31 with flags 1 to frozen apps and got error -32
+01-01 23:48:50.913   677  2002 W ActivityManager: pid 677 system sent binder code 41 with flags 1 to frozen apps and got error -32
+01-01 23:48:50.924   677  2002 W ActivityManager: pid 677 system sent binder code 31 with flags 1 to frozen apps and got error -32
+01-01 23:48:50.937   677  2018 W ActivityManager: pid 677 system sent binder code 54 with flags 1 to frozen apps and got error -32
+01-01 23:48:50.944   677  2018 W ActivityManager: pid 677 system sent binder code 41 with flags 1 to frozen apps and got error -32
+01-01 23:48:50.947   677  2018 W ActivityManager: pid 677 system sent binder code 12 with flags 1 to frozen apps and got error -32
+01-01 23:48:50.947   677  2018 W ActivityManager: Exception when unbinding service com.google.android.googlequicksearchbox/org.chromium.content.app.SandboxedProcessService0:0
+01-01 23:48:50.947   677  2018 W ActivityManager: android.os.DeadObjectException
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at android.os.BinderProxy.transactNative(Native Method)
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at android.os.BinderProxy.transact(BinderProxy.java:592)
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at android.app.IApplicationThread$Stub$Proxy.scheduleUnbindService(IApplicationThread.java:1751)
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at android.app.IApplicationThread$Delegator.scheduleUnbindService(IApplicationThread.java:271)
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at com.android.server.am.ActiveServices.removeConnectionLocked(ActiveServices.java:6673)
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at com.android.server.am.ActiveServices.killServicesLocked(ActiveServices.java:7234)
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at com.android.server.am.ActivityManagerService.cleanUpApplicationRecordLocked(ActivityManagerService.java:13544)
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at com.android.server.am.ActivityManagerService.handleAppDiedLocked(ActivityManagerService.java:3349)
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at com.android.server.am.ActivityManagerService.appDiedLocked(ActivityManagerService.java:3470)
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at com.android.server.am.ActivityManagerService$AppDeathRecipient.binderDied(ActivityManagerService.java:1526)
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at android.os.IBinder$DeathRecipient.binderDied(IBinder.java:340)
+01-01 23:48:50.947   677  2018 W ActivityManager: 	at android.os.BinderProxy.sendDeathNotice(BinderProxy.java:780)
+01-01 23:48:50.948   677  2018 W ActivityManager: pid 677 system sent binder code 31 with flags 1 to frozen apps and got error -32
+01-01 23:48:50.948   677  2018 W ActivityManager: pid 677 system sent binder code 41 with flags 1 to frozen apps and got error -32
+01-01 23:48:55.930   677  5043 E ActivityManager: ANR in com.loudpedal.app.test (com.loudpedal.app.test/com.loudpedal.app.MainActivity)
+01-01 23:48:55.930   677  5043 E ActivityManager: PID: 4905
+01-01 23:48:55.930   677  5043 E ActivityManager: Reason: Input dispatching timed out (3e7f21d com.loudpedal.app.test/com.loudpedal.app.MainActivity is not responding. Waited 5002ms for MotionEvent(deviceId=-1, eventTime=172091000000, source=TOUCHSCREEN, displayId=0, action=DOWN, actionButton=0x00000000, flags=0x00000000, metaState=0x00000000, buttonState=0x00000000, classification=NONE, edgeFlags=0x00000000, xPrecision=1.0, yPrecision=1.0, xCursorPosition=nan, yCursorPosition=nan, pointers=[0: (548.0, 784.0)]), policyFlags=0x6b000000).
+01-01 23:48:55.930   677  5043 E ActivityManager: Parent: com.loudpedal.app.test/com.loudpedal.app.MainActivity
+01-01 23:48:55.930   677  5043 E ActivityManager: ErrorId: 1fb9c8d5-29ef-43b2-b25f-5712863882d3
+01-01 23:48:55.930   677  5043 E ActivityManager: Frozen: false
+01-01 23:48:55.930   677  5043 E ActivityManager: Load: 18.83 / 11.25 / 4.45
+01-01 23:48:55.930   677  5043 E ActivityManager: ----- Output from /proc/pressure/memory -----
+01-01 23:48:55.930   677  5043 E ActivityManager: some avg10=0.21 avg60=0.50 avg300=0.26 total=1594257
+01-01 23:48:55.930   677  5043 E ActivityManager: full avg10=0.00 avg60=0.01 avg300=0.00 total=483668
+01-01 23:48:55.930   677  5043 E ActivityManager: ----- End output from /proc/pressure/memory -----
+01-01 23:48:55.930   677  5043 E ActivityManager: ----- Output from /proc/pressure/cpu -----
+01-01 23:48:55.930   677  5043 E ActivityManager: some avg10=28.78 avg60=53.00 avg300=26.62 total=103151262
+01-01 23:48:55.930   677  5043 E ActivityManager: full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+01-01 23:48:55.930   677  5043 E ActivityManager: ----- End output from /proc/pressure/cpu -----
+01-01 23:48:55.930   677  5043 E ActivityManager: ----- Output from /proc/pressure/io -----
+01-01 23:48:55.930   677  5043 E ActivityManager: some avg10=0.68 avg60=6.11 avg300=4.68 total=20820044
+01-01 23:48:55.930   677  5043 E ActivityManager: full avg10=0.07 avg60=0.57 avg300=0.73 total=4282304
+01-01 23:48:55.930   677  5043 E ActivityManager: ----- End output from /proc/pressure/io -----
+01-01 23:48:55.930   677  5043 E ActivityManager: 
+01-01 23:48:55.930   677  5043 E ActivityManager: CPU usage from 65425ms to 0ms ago (2027-01-01 23:47:49.978 to 2027-01-01 23:48:55.403):
+01-01 23:48:55.930   677  5043 E ActivityManager:   20% 677/system_server: 10% user + 9.6% kernel / faults: 60355 minor 198 major
+01-01 23:48:55.930   677  5043 E ActivityManager:   13% 1398/com.google.android.gms.persistent: 9% user + 4.4% kernel / faults: 91840 minor 11 major
+01-01 23:48:55.930   677  5043 E ActivityManager:   11% 1643/com.google.android.inputmethod.latin: 8.3% user + 3.1% kernel / faults: 51650 minor 4 major
+01-01 23:48:55.930   677  5043 E ActivityManager:   8.1% 497/android.hardware.graphics.composer3-service.ranchu: 0.9% user + 7.2% kernel / faults: 14 minor
+01-01 23:48:55.930   677  5043 E ActivityManager:   6% 540/surfaceflinger: 1% user + 4.9% kernel / faults: 653 minor 23 major
+01-01 23:48:55.930   677  5043 E ActivityManager:   5% 1852/com.google.android.as: 3.5% user + 1.5% kernel / faults: 5843 minor 10 major
+01-01 23:48:55.930   677  5043 E ActivityManager:   4.5% 2372/com.google.android.as.oss: 2.5% user + 2% kernel / faults: 43267 minor 2 major
+01-01 23:48:55.930   677  5043 E ActivityManager:   4.1% 1572/com.google.android.gms: 2.7% user + 1.3% kernel / faults: 21038 minor 13 major
+01-01 23:48:55.930   677  5043 E ActivityManager:   4.1% 1357/com.google.android.apps.nexuslauncher: 1% user + 3.1% kernel / faults: 3845 minor 1 major
+01-01 23:48:55.930   677  5043 E ActivityManager:   3.5% 1093/com.android.systemui: 1.2% user + 2.2% kernel / faults: 7525 minor
+01-01 23:48:55.930   677  5043 E ActivityManager: 78% TOTAL: 28% user + 43% kernel + 0.7% iowait + 4.4% irq + 1.2% softirq
+01-01 23:48:55.930   677  5043 E ActivityManager: CPU usage from 26ms to 371ms later (2027-01-01 23:48:55.429 to 2027-01-01 23:48:55.773):
+01-01 23:48:55.930   677  5043 E ActivityManager:   148% 4905/com.loudpedal.app.test: 30% user + 117% kernel / faults: 565 minor 2 major
+01-01 23:48:55.930   677  5043 E ActivityManager:     53% 4963/Chrome_InProcGp: 7.6% user + 45% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:     49% 4906/Signal Catcher: 19% user + 30% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:     30% 4919/RenderThread: 0% user + 30% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:     3.8% 4933/Chrome_IOThread: 3.8% user + 0% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:     3.8% 5000/AudioTrack: 0% user + 3.8% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:   34% 4936/com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0: 27% user + 6.8% kernel / faults: 2305 minor
+01-01 23:48:55.930   677  5043 E ActivityManager:     23% 4955/CrRendererMain: 20% user + 3.4% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:     6.8% 4967/ThreadPoolForeg: 3.4% user + 3.4% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:     3.4% 5002/Realtime AudioW: 3.4% user + 0% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:   23% 677/system_server: 11% user + 11% kernel / faults: 513 minor 12 major
+01-01 23:48:55.930   677  5043 E ActivityManager:     17% 5044/AnrAuxiliaryTas: 8.8% user + 8.8% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:     2.9% 775/SensorService: 2.9% user + 0% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:   13% 11/kworker/u8:1-ext4-rsv-conversion: 0% user + 13% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:   2.7% 10/kworker/u8:0-events_unbound: 0% user + 2.7% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:   2.8% 38/ksoftirqd/3: 0% user + 2.8% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:   2.8% 50/kworker/1:1-events: 0% user + 2.8% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:   2.8% 477/android.hardware.audio.service: 0% user + 2.8% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:   2.9% 536/audioserver: 2.9% user + 0% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:     2.9% 649/AudioOut_D: 2.9% user + 0% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:   2.9% 540/surfaceflinger: 2.9% user + 0% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager:     5.8% 635/binder:540_4: 2.9% user + 2.9% kernel
+01-01 23:48:55.930   677  5043 E ActivityManager: 85% TOTAL: 33% user + 48% kernel + 1% iowait + 2% irq + 1% softirq
+01-01 23:49:03.345   677   738 E ActivityManager: Unable to freeze binder for 3739: -11
+01-01 23:49:03.347   677   738 W ActivityManager: Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.appsearchindexing.impl.AppSearchIndexUpdateJobService in 1000ms for connection
+01-01 23:49:03.347   677   738 W ActivityManager: Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.RoutinesJobIntentService in 11000ms for connection
+01-01 23:49:03.438   677   778 W ActivityManager: ProcessRecord{283dae0 0:com.google.android.settings.intelligence/u0a136} is attached to a previous process 3739
+01-01 23:49:03.510   677   712 W ActivityManager: Slow operation: 72ms so far, now at startProcess: returned from zygote!
+01-01 23:49:03.515   677   712 W ActivityManager: Slow operation: 78ms so far, now at startProcess: done updating battery stats
+01-01 23:49:03.515   677   712 W ActivityManager: Slow operation: 78ms so far, now at startProcess: building log message
+01-01 23:49:03.516   677   712 W ActivityManager: Slow operation: 78ms so far, now at startProcess: starting to update pids map
+01-01 23:49:03.516   677   712 W ActivityManager: Slow operation: 78ms so far, now at startProcess: done updating pids map
+01-01 23:49:03.984   677  2018 W ActivityManager: pid 5138 com.google.android.settings.intelligence sent binder code 6 with flags 2 to frozen apps and got error -74
+01-01 23:49:05.566   677  2023 W ActivityManager: Unable to start service Intent { act=grpc.io.action.BIND xflg=0x4 cmp=com.google.android.apps.stargate/.endpointservice.GrpcEndpointService } U=0: not found
+01-01 23:49:05.567   677  2023 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@68f93d9
+01-01 23:49:05.985   677   705 W ActivityManager: setHasOverlayUi called on unknown pid: 4905
+01-01 23:49:07.344   677  1793 W ActivityManager: pid 677 system sent binder code 7 with flags 1 to frozen apps and got error -32
+01-01 23:49:13.184   677   710 W ActivityManager: pid 677 system sent binder code 2 with flags 1 to frozen apps and got error -32
+01-01 23:49:13.527   677   712 W ActivityManager: Slow operation: 110ms so far, now at startProcess: returned from zygote!
+01-01 23:49:13.532   677   712 W ActivityManager: Slow operation: 115ms so far, now at startProcess: done updating battery stats
+01-01 23:49:13.532   677   712 W ActivityManager: Slow operation: 115ms so far, now at startProcess: building log message
+01-01 23:49:13.532   677   712 W ActivityManager: Slow operation: 115ms so far, now at startProcess: starting to update pids map
+01-01 23:49:13.565   677   712 W ActivityManager: Slow operation: 148ms so far, now at startProcess: done updating pids map
+01-01 23:49:14.191  5445  5490 E chromium: [0101/234914.121837:ERROR:variations_seed_loader.cc(39)] Seed missing signature.
+01-01 23:49:14.567   677  1498 W ActivityManager: Slow operation: 136ms so far, now at startProcess: done creating new process record
+01-01 23:49:14.567   677  1498 W ActivityManager: Slow operation: 136ms so far, now at startProcess: stepping in to startProcess
+01-01 23:49:14.568   677  1498 W ActivityManager: Slow operation: 137ms so far, now at startProcess: done starting proc!
+01-01 23:49:14.662   677  1793 W ActivityManager: Slow operation: 95ms so far, now at startProcess: done updating battery stats
+01-01 23:49:14.664   677  1793 W ActivityManager: Slow operation: 97ms so far, now at startProcess: building log message
+01-01 23:49:14.669   677  1793 W ActivityManager: Slow operation: 102ms so far, now at startProcess: starting to update pids map
+01-01 23:49:14.676   677  1793 W ActivityManager: Slow operation: 109ms so far, now at startProcess: done updating pids map
+01-01 23:49:14.689   677   712 W ActivityManager: Slow operation: 122ms so far, now at startProcess: returned from zygote!
+01-01 23:49:57.667   677  2024 W ActivityManager: Unable to start service Intent { act=com.google.android.play.core.splitinstall.BIND_SPLIT_INSTALL_SERVICE xflg=0x4 pkg=com.android.vending } U=0: not found

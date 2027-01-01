@@ -1,0 +1,25 @@
+webview     versionName=133.0.6943.137
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.loudpedal.app.test/com.loudpedal.app.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.loudpedal.app.test/com.loudpedal.app.MainActivity
+TotalTime: 5391
+WaitTime: 5426
+Complete
+0-starting:     topResumedActivity=ActivityRecord{12270785 u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t8}
+size 1600x720
+1-poster:     topResumedActivity=ActivityRecord{12270785 u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t8}
+2-home:     topResumedActivity=ActivityRecord{12270785 u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t8}
+3-back-from-home:       topResumedActivity=ActivityRecord{129933506 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t6}
+4-again:     topResumedActivity=ActivityRecord{12270785 u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t8}
+5-drive:     topResumedActivity=ActivityRecord{12270785 u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t8}
+6-gas:     topResumedActivity=ActivityRecord{12270785 u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t8}
+7-came-back-paused:     topResumedActivity=ActivityRecord{34261216 u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t9}
+8-photo:     topResumedActivity=ActivityRecord{34261216 u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t9}
+photos: total 0 
+9-back-from-photo:     topResumedActivity=ActivityRecord{34261216 u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t9}
+save on the phone: /data/data/com.loudpedal.app.test/app_webview/Default/Local Storage/leveldb/000005.ldb /data/data/com.loudpedal.app.test/app_webview/Default/Local Storage/leveldb/000006.log /data/data/com.loudpedal.app.test/app_webview/Default/Local Storage/leveldb/MANIFEST-000004 
+10-started-again:     topResumedActivity=ActivityRecord{140206837 u0 com.loudpedal.app.test/com.loudpedal.app.MainActivity t10}
+11-left:       topResumedActivity=ActivityRecord{129933506 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t6}

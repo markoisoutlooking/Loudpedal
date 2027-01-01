@@ -1,0 +1,10 @@
+--------- beginning of main
+01-01 23:46:54.297  2542  2593 I chromium: [0101/234654.295643:INFO:variations_seed_loader.cc(67)] Failed to open file for reading.: No such file or directory (2)
+01-01 23:46:54.297  2542  2593 I chromium: [0101/234654.297889:INFO:variations_seed_loader.cc(67)] Failed to open file for reading.: No such file or directory (2)
+01-01 23:46:54.843  2542  2632 W chromium: [WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
+01-01 23:46:54.901  2542  2639 E chromium: [ERROR:simple_version_upgrade.cc(151)] Failed to write a new fake index.
+01-01 23:46:55.280  2542  2698 W chromium: [WARNING:viz_main_impl.cc(85)] VizNullHypothesis is disabled (not a warning)
+01-01 23:46:55.454  2672  2722 W chromium: [WARNING:runtime_features.cc(560)] Fenced frames cannot be enabled in this configuration. Use --enable-features=FencedFrames instead.
+01-01 23:46:55.454  2672  2722 W chromium: [WARNING:runtime_features.cc(585)] Topics cannot be enabled in this configuration. Use --enable-features=BrowsingTopics in addition.
+01-01 23:46:55.454  2672  2722 W chromium: [WARNING:runtime_features.cc(606)] SharedStorage cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI in addition.
+01-01 23:46:58.835  2797  2797 E chromium: [0101/234658.835547:ERROR:aw_component_update_service.cc(285)] No directory found for component llkgjffcdpffmhiakmfcdcblohccpfmo
