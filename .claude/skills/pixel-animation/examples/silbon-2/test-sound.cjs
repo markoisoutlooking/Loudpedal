@@ -1,6 +1,6 @@
 // node examples/silbon-2/test-sound.cjs out.wav
 "use strict";
-const A = require("../../kit/sound.cjs"), E = require("../../kit/engine.cjs"), T = require("./test.cjs"), { curve, lerp, clamp, beast, rnd } = A, [c0, c1, c2, c3, END] = T.CUT, m = new A.Mix(T.dur);
+const A = require("../../kit/sound.cjs"), E = require("../../kit/engine.cjs"), T = require("./test.cjs"), { RUN } = require("../../kit/creature.cjs"), { curve, lerp, clamp, beast, rnd } = A, [c0, c1, c2, c3, END] = T.CUT, m = new A.Mix(T.dur);
 const shot = t => t < c1 ? 0 : t < c2 ? 1 : t < c3 ? 2 : 3, per = (...v) => t => t >= END ? 0 : v[shot(t)], near = curve([[0, .05], [2.6, .6], [c1, 1]]), heard = t => t >= END ? 0 : shot(t) ? 1 : near(t);
 // ---- the Classic's own V8: third gear, then the driver's foot goes down ----
 const rpm = curve([[0, 2380], [5.45, 2460], [5.62, 3350], [7.3, 4150], [9.72, 4750], [12, 4800]]), thr = curve([[0, .28], [5.42, .30], [5.5, 1], [12, 1]]), eng = E.engine("bbv8", END + .02, t => ({ rpm: rpm(t) * (1 + .004 * Math.sin(t * 9)), thr: thr(t), map: .25 + .75 * thr(t), open: .95, mode: 2, room: .2 })).data;
@@ -9,8 +9,8 @@ m.put(eng, 0, { gain: per(0, .42, 0, 0), pan: .05, cut: 520, wet: .02 }); m.put(
 // tires and air
 const r0 = A.band(), road = A.make(END, (s) => { const x = rnd(); return r0(x, 310, .8).b * (.8 + .2 * Math.sin(s * 31) * Math.sin(s * 7.3)); }), r1 = A.band(), air = A.make(END, s => r1(rnd(), 900 + 260 * Math.sin(s * 1.7), .5).b * (.7 + .3 * Math.sin(s * 2.9)));
 m.put(road, 0, { gain: per(.13, .10, .34, .10), pan: per(-.2, 0, -.4, 0), wet: .03 }); m.put(air, 0, { gain: per(.05, .018, .07, .05), pan: per(.2, -.5, .3, 0), wet: .03 });
-// ---- him. Hands and feet land when they land in the picture ----
-const TT = .44, pan = t => per(lerp(.75, .1, near(t)), -.35, .25, lerp(.3, 0, clamp((t - c3) * .5)))(t); for (let i = -1; i < 24; i++) [[.02, 1], [.15, 1], [.52, 0], [.64, 0]].forEach(([ph, hand], j) => { const t = (i - ph) * TT; if (t < .1 || t > END) return; const k = heard(t) * [1, .5, 1.75, 1.5][shot(t)]; m.put(beast.slap(hand), t, { gain: k * (hand ? .62 : .46) * (.85 + .15 * rnd()), pan: pan(t) + .08 * rnd(), rate: .92 + .12 * rnd(), cut: shot(t) === 1 ? 900 : 0, wet: .12 }); });
+// ---- him. His feet land when they land in the picture ----
+const TT = RUN.T, pan = t => per(lerp(.75, .1, near(t)), -.35, .25, lerp(.3, 0, clamp((t - c3) * .5)))(t); for (let i = -1; i < 24; i++) RUN.ph.forEach((ph, hand) => { const t = (i - ph) * TT; if (t < .1 || t > END) return; const k = heard(t) * [1, .5, 1.75, 1.5][shot(t)]; m.put(beast.slap(hand), t, { gain: k * .78 * (.85 + .15 * rnd()), pan: pan(t) + .08 * rnd(), rate: .84 + .08 * rnd(), cut: shot(t) === 1 ? 900 : 0, wet: .12 }); });
 for (let t = .6; t < END; t += TT) { const k = heard(t) * [.5, .22, .6, .5][shot(t)]; A.rattle(m, t + .05, .20 * k, 4, { pan: pan(t), wet: .2 }); // the sack
   const b = beast.growl(.34, { f0: s => 62 + 26 * Math.sin(Math.PI * s / .34), force: s => Math.sin(Math.PI * clamp(s / .33)) ** 1.3, air: 1.5, size: .8, open: s => s * 2 }); m.put(b, t + .10, { gain: heard(t) * [.30, .40, .62, .70][shot(t)], pan: pan(t), cut: shot(t) === 1 ? 1300 : 0, wet: .14 }); A.breath(m, t + .29, .17, .5 * heard(t) * per(.5, .35, .6, .5)(t), { f0: 1500, f1: 2300, pan: pan(t) }); }
 // his tune, far and loud. Then, outside the window, quiet
