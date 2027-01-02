@@ -1,5 +1,5 @@
 {
- "min": 400,
+ "min": 400, "code": 20000,
  "inline": ["98n-*", "98-*", "99-*", "97a-*"],
  "packs": [
   {"name":"engine", "files":["57b-*"], "keep":true, "for":["uiMyGarage","uiGarage","uiWorkshop","uiStore","uiEngInfo","uiYard","uiBiz","uiCheck","uiCut"]},
@@ -28,7 +28,7 @@
  ],
  "places": {},
  "next": {
-  "home": ["uiMyGarage","uiGarage","mode:drive"],
+  "home": ["uiMyGarage","uiGarage","mode:drive","uiDealer","uiStore"],
   "uiMyGarage": ["uiWorkshop","uiStore"],
   "uiWorkshop": ["uiStore"],
   "uiModes": ["mode:drag","uiBiz","uiCrews","uiAuction","mode:trip"],

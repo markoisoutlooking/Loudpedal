@@ -109,8 +109,9 @@ function finish(fade){
 function key(e){ if (e.key === "Tab" || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); close(true); }
 el.addEventListener("click", function(){ close(true); }); addEventListener("keydown", key, true);
 window.__title = { close:close, drive:function(){ return { speed:v, road:road }; }, step:step };
-/* the start screen underneath does not need drawing until the title is gone */
-var under = drawRoad; drawRoad = function(){ if (window.__title && !done) return; return under.apply(this, arguments); };
+/* the start screen underneath does not need drawing until the title is gone. Only once, right after the poster shows: its first picture takes
+   half a second or more, and that used to stop the flag in the middle of the screen */
+var under = drawRoad, ahead = 0; drawRoad = function(){ if (window.__title && !done && (!t0 || go || ++ahead !== 3)) return; return under.apply(this, arguments); };
 addEventListener("resize", again); addEventListener("orientationchange", function(){ setTimeout(again, 350); });
 again();
 })();

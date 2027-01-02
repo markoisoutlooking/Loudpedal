@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Faster loading checks</title>
+<pre id="result">Running…</pre>
+<script>
+/* The code comes in beside the page, the road rests while a full screen hides it, and only a phone that was slow twice in a row starts at the lower step. */
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html", result = document.getElementById("result");
+const frame = document.createElement("iframe"); frame.style.cssText = "width:870px;height:400px;border:0"; frame.title = "Game under test";
+frame.addEventListener("load", async function(){
+  const run = code => this.contentWindow.eval(code), assert = (ok, message) => { if (!ok) throw new Error(message); }, wait = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    for (let i = 0; i < 100; i++){ try { if (run("typeof S !== 'undefined' && !!window.__tune && !!window.REAL && !!window.DSEAT")) break; } catch (error) {} await wait(50); }
+    const big = run(`[...document.scripts].filter(e => !e.src && e.text.length > 20000 && !/window\\.LPK = /.test(e.text)).map(e => e.text.slice(0, 40))`).length, out = run(`[...document.scripts].filter(e => /packs\\/code-/.test(e.src)).length`);
+    assert(out > 20 && !big, "The long scripts are inside the page again (" + out + " outside, " + big + " long ones inside): split.py takes them out");
+    run(`self.__drawn = 0; { const f = drawPixelRoad; drawPixelRoad = function(){ __drawn++; return f.apply(this, arguments); }; } self.__t = performance.now(); self.__run = n => { __drawn = 0; for (let i = 0; i < n; i++) loop(__t += 16); return __drawn; };`);
+    run(`if (window.__title && __title.close) __title.close(); driveNow("city"); if (window.OUT && OUT.skip) OUT.skip(); S.uiPaused = true`); await wait(200);
+    const open = run("__run(120)"); assert(open > 110, "The road stopped though nothing covers it: " + open + " of 120 frames");
+    for (const id of ["uiMyGarage", "uiSettings", "uiStore"]){
+      run(`document.getElementById("${id}").classList.add("open"); S.uiPaused = true; __run(80)`); const n = run("S.uiPaused = true, __run(120)"); assert(n > 0 && n < 9, id + " hides the road, and it was still painted in " + n + " of 120 frames");
+      run(`document.getElementById("${id}").classList.remove("open")`); const back = run("S.uiPaused = true, __run(20)"); assert(back > 17, "The road came back late after " + id + ": " + back + " of 20 frames"); }
+    run(`document.getElementById("uiPause").classList.add("open")`); const half = run("S.uiPaused = true, __run(120)"); assert(half > 50 && half < 70, "Behind the pause screen the road goes at half the pace, not " + half + " of 120"); run(`document.getElementById("uiPause").classList.remove("open")`);
+    const pace = run(`(() => { const d = {}, was = PX.low; Object.assign(localStorage, { getItem:k => d[k] || null, setItem:(k, v) => { d[k] = v; } }); const o = []; PX.low = false; pxPace(1); pxPace(); o.push(PX.low); pxPace(1); pxPace(); o.push(PX.low); pxPace(0); PX.low = false; pxPace(); o.push(PX.low); PX.low = was; return o.join(); })()`);
+    assert(pace === "false,true,false", "Slow once, slow twice, then easy should give false,true,false, not " + pace);
+    result.textContent = "PASS: the code comes in beside the page, the road rests behind " + 3 + " full screens, and the lower step is kept only after two slow starts";
+  } catch (error) { result.textContent = "FAIL: " + error.message; }
+});
+fetch(gameSrc, { cache:"no-store" }).then(r => { if (!r.ok) throw new Error("Could not load the game"); return r.text(); }).then(html => {
+  const base = new URL(".", new URL(gameSrc, location.href)).href;
+  frame.srcdoc = html.replace("<head>", '<head><base href="' + base + '"><script>Object.defineProperty(window,"localStorage",{value:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});window.requestAnimationFrame = () => 0;<\/script>');
+  document.body.appendChild(frame);
+}).catch(error => { result.textContent = "FAIL: " + error.message; });
+</script>

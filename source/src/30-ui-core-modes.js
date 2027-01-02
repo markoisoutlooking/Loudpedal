@@ -681,6 +681,17 @@ function restoreInterp(saved){
 }
 window.__simTiming = { step: SIM_STEP,
   alpha: () => simAlpha, stepsLast: () => simStepsLast, acc: () => simAcc };
+/* A garage, a shop or a page of the menu hides the road completely. Nobody sees it then, and painting it on and on under there took
+   as much as the room itself and made the phone warm. So it rests: twice a second keeps its clocks and the waiting jobs going.
+   Behind the dark glass of the pause screen it goes on at half the pace */
+const SEE_THROUGH = /^(uiHome|uiPause|uiLearn|uiResults|uiDebug|uiLeave)$/; let roadLid = null, lidAt = 0, lidDrawn = 0;
+function roadSeen(now){
+  if (roadLid && !roadLid.classList.contains("open")) roadLid = null;
+  if (!roadLid && frame % 6 === 0){ for (const e of document.querySelectorAll(".ui-overlay.open")) if (!SEE_THROUGH.test(e.id)){ roadLid = e; lidAt = now; } }
+  if (!roadLid) return !(frame & 1) || !$("uiPause").classList.contains("open");
+  if (now - lidAt > 900 && now - lidDrawn < 500) return false;      /* not while the page still slides in */
+  lidDrawn = now; return true;
+}
 function loop(now){
   requestAnimationFrame(loop);
   const rawDt = Math.min(Math.max((now - lastT)/1000, 0), 0.10);
@@ -689,7 +700,7 @@ function loop(now){
   if (typeof pollGamepad === "function") pollGamepad();
   if (S.uiPaused || S.photoMode) S.shake = 0;      /* the physics fades a shake out, and it stands still here: the start screen kept shaking after a crash */
   if (S.uiPaused){ simAcc = 0; simPrev = simCurr = null;
-    drawRoad(); if ((frame % 4) === 0) refreshHUD(); return; }
+    if (roadSeen(now)) drawRoad(); if ((frame % 4) === 0) refreshHUD(); return; }
   if (S.photoMode){ simAcc = 0; simPrev = simCurr = null;
     drawRoad(); refreshHUD(); return; }
   if (S.replayActive){

@@ -118,7 +118,7 @@ function pxCarSolid(c, x, gy, L0, style, color, o){
 /* how far the picture reaches around a car drawn at x with length 1: left, right, height */
 const P3_BOX = new Map();
 function pxSolidBox(style, o, yaw){
-  const a = pxSolidAsk(style, "#808080", 120, Object.assign({}, o, { yaw:yaw || 0, dirt:0, damage:0 })); a.o.finish = ""; const key = style + "|" + a.o.kitKey + "|" + a.o.turn.toFixed(2); let b = P3_BOX.get(key); if (b) return b;
+  const a = pxSolidAsk(style, "#808080", 120, Object.assign({}, o, { yaw:yaw || 0, dirt:0, damage:0 })); a.o.finish = ""; a.o.bare = 1; const key = style + "|" + a.o.kitKey + "|" + a.o.turn.toFixed(2); let b = P3_BOX.get(key); if (b) return b;
   const r = P3.render(a.s, a.color, 120, a.o), w = r.cv.width, h = r.cv.height, d = r.cv.getContext("2d").getImageData(0, 0, w, h).data; let x0 = w, x1 = 0, y0 = h;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; }
   const px = 120 * (a.s.ax[0] + a.s.ax[1]) / 2000 - (r.wheels[0][0] + r.wheels[1][0]) / 2, ground = a.s.r * .06 * ((r.wheels[0][2] || 1) + (r.wheels[1][2] || 1)) + (r.wheels[0][1] + r.wheels[1][1]) / 2;
