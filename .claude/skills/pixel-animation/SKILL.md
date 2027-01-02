@@ -11,7 +11,9 @@ Every clip we make looks and sounds like it came from the same hand. Use the kit
 A small 3D world in plain Node, drawn as pixel art. So the camera can move, lamps throw real shadows, and the car is the game's own car.
 - `kit/scene.cjs`: the renderer. `look(eye, at, fov)` sets the camera, `render(out, S)` draws `S.list` with the lamps in `S.lights` and smoke, glare and dust in `S.puffs`. Meters, y up, the road along x. `loadCar`, `putCar` (doors, wheels, steering), `text`. `mm` multiplies two matrices, not three.
 - `kit/creature.cjs`: El Silbón as a skeleton with skin. `stand` and `run` give a pose, `build` the body, `put` sets it in the world. `boneMesh` makes one bone.
-- `kit/land.cjs`: grass, palms, fence, cattle, the person at the wheel.
+- `kit/land.cjs`: grass, palms, fence, cattle.
+- `kit/person.cjs`: the driver, with a face that blinks, whistles, laughs and screams (`face`) and hands that grip the wheel.
+- `examples/silbon-2/test.cjs`: a short cut of the film, picture and sound, to show before the whole film is rendered.
 - `kit/engine.cjs`: the game's own engine simulation and its recorded-in-code sounds (`sfx`). `kit/sound.cjs`: `Mix`, his voice (`beast`), whistle, bones, dog, breath, heart, insects, wind, strings.
 - `kit/get-car.cjs` takes any car out of the built game. `car-classic.gz` is the old Classic, `car-wreck.gz` the same car crashed.
 - `kit/make.cjs`: stills on one sheet, or the whole film with sound on all cores. Needs node and ffmpeg.
