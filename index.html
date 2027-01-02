@@ -112,7 +112,9 @@ function paint(g, k, t, bad){
 if (document.readyState === "loading"){ var RAF = window.requestAnimationFrame, CAF = window.cancelAnimationFrame, line0 = [], id0 = 0, t0 = now();
   var calm = document.createElement("style"); calm.textContent = "#uiHome,#drawer,#uiDrive{content-visibility:hidden}"; document.head.appendChild(calm);
   var bad = 0, tries = function(v){ try{ if (v === undefined) return +sessionStorage.getItem("lpk.again") || 0; sessionStorage.setItem("lpk.again", v); }catch(e){} return 9; };
-  document.addEventListener("error", function(e){ var t = e.target, n; if (bad || !t || t.tagName !== "SCRIPT" || !t.src) return; n = tries(); if (n < 3){ bad = 1; tries(n + 1); setTimeout(function(){ location.reload(); }, 800 + n * 1500); } else { bad = 2; tries(0); document.addEventListener("click", function(){ location.reload(); }); } }, true);
+  var lock = function(){ try{ window.Storage.prototype.setItem = window.Storage.prototype.removeItem = function(){}; }catch(e){} }, lost = function(){ if (bad) return; var n = tries(); if (n < 3){ bad = 1; tries(n + 1); setTimeout(function(){ location.reload(); }, 800 + n * 1500); } else { bad = 2; tries(0); document.addEventListener("click", function(){ location.reload(); }, true); } lock(); };
+  document.addEventListener("error", function(e){ var t = e.target; if (line0 && t && t.tagName === "SCRIPT" && t.src) lost(); }, true);
+  window.addEventListener("error", function(e){ if (line0 && /SyntaxError/.test(e.message) && /\/code-\d/.test(e.filename)) lost(); });      /* something else came in its place, like a sign-in page */
   window.requestAnimationFrame = function(f){ if (!line0) return RAF.call(window, f); line0.push([--id0, f]); return id0; };
   window.cancelAnimationFrame = function(i){ if (i < 0){ if (line0) line0 = line0.filter(function(q){ return q[0] !== i; }); } else CAF.call(window, i); };
   var boot = setInterval(function(){ if (now() - t0 < 250) return; make(); if (!box.parentNode){ document.documentElement.appendChild(box); box.classList.add("on"); box.querySelector("b").textContent = "Loud Pedal"; } var k = Math.min(1, document.getElementsByTagName("script").length / (M.scripts || 90)); box.querySelector("p").textContent = bad ? "The connection dropped. " + (bad > 1 ? "Tap to try again." : "Trying again by itself.") : Math.round(k * 100) + "%"; paint(box.querySelector("canvas").getContext("2d"), k, (now() - t0) / 1000, bad); }, 70);
@@ -4608,7 +4610,7 @@ function column(c, x, gy, m, up, k, back){ var a = more("col"), b = more("colc")
 return { get level(){ return look; }, get own(){ return own; }, get lamps(){ return lamps; }, set lamps(v){ lamps = !!v; save(); }, LV:LV, cost:cost, buy:buy, use:use, has:has, bring:bring, more:more, room:room, thing:thing, behind:behind, live:live, HOLES:HOLES, OUT:OUT, lift:lift, raise:raise, shade:shade, shiny:shiny, heavy:heavy, column:column, lit:lit, im:im, forget:forget, PM:PM, MID:MID, FLOOR:FLOOR, LOW:LOW, HIGH:HIGH, set own(v){ own = Math.max(1, Math.min(4, v)); look = Math.min(look, own); save(); } };
 })();
 </script>
-<script src="packs/code-17-b48ad556.js" fetchpriority="low"></script>
+<script src="packs/code-17-3b4cd821.js" fetchpriority="low"></script>
 <script>
 SHOP_ROOM.bikeLift = (function(){
 "use strict";
@@ -4670,7 +4672,7 @@ body.rot #mgCount{ z-index:4; left:46%; top:auto; bottom:calc(11px + var(--bo));
   <button class="mga" id="mgPrev" aria-label="Previous car"><i></i></button><button class="mga" id="mgNext" aria-label="Next car"><i></i></button>
   <div id="mgBar"><div id="mgCar"><b></b><span></span></div><button id="mgFix"></button><button id="mgGo">DRIVE</button></div>
 </div>
-<script src="packs/code-18-7eb13b3b.js" fetchpriority="low"></script>
+<script src="packs/code-18-ecfd780c.js" fetchpriority="low"></script>
 <script>
 (function(){ var P = window.GAR_PICS = window.GAR_PICS || {}, Q = {
 "day":"data:image/webp;base64,~lpk~garage~0~",

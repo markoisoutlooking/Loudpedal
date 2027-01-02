@@ -96,7 +96,8 @@ function back(c, w, h, o, t){
 }
 var late = -1;      /* a car whose picture wasn't ready when it came by stays away this time */
 function passing(c, x, y, W, H, s, t){
-  var turn = Math.floor(t / 7), u = t % 7 / 2.3; if (still || u > 1 || turn % 4 === 3) return; var back = turn % 2, id = turn * 7 % BODIES.length, L = 250 * s, lights = /night|storm|rain|sunset/.test(RM.sky()), q = RM.car(Math.round(L * 1.5), { i:id, paint:["#c22d25", "#dfe6ee", "#2f6db3", "#e8b62c", "#3a414b"][id % 5], lit:lights, rot:Math.floor(t * 12) % 2 * 3, later:1 }), z, px, gy; if (!q) late = turn; if (late === turn) return; z = L / q.cv.width; px = back ? x + W - u * (W + L) : x - L + u * (W + L); gy = y + H * (back ? .925 : .985); c.imageSmoothingEnabled = true; c.save(); if (back){ c.translate(px * 2 + L, 0); c.scale(-1, 1); }
+  var turn = Math.floor(t / 7), u = t % 7 / 2.3, out = u <= 1; if (still || (out ? turn : turn + 1) % 4 === 3) return; var back = turn % 2, id = (out ? turn : turn + 1) * 7 % BODIES.length, L = 250 * s, lights = /night|storm|rain|sunset/.test(RM.sky()), q = RM.car(Math.round(L * 1.5), { i:id, paint:["#c22d25", "#dfe6ee", "#2f6db3", "#e8b62c", "#3a414b"][id % 5], lit:lights, rot:Math.floor(t * 12) % 2 * 3, later:1 }), z, px, gy; if (!out) return;      /* while the street is empty the next one gets painted */
+  if (!q) late = turn; if (late === turn) return; z = L / q.cv.width; px = back ? x + W - u * (W + L) : x - L + u * (W + L); gy = y + H * (back ? .925 : .985); c.imageSmoothingEnabled = true; c.save(); if (back){ c.translate(px * 2 + L, 0); c.scale(-1, 1); }
   c.globalAlpha = .4; c.drawImage(spotOf("6,7,12"), px, gy - 7 * s, L, 14 * s); c.globalAlpha = 1; c.drawImage(q.cv, px, gy - q.h * z, L, q.cv.height * z); if (lights){ c.globalCompositeOperation = "lighter"; c.globalAlpha = .55; c.drawImage(spotOf("255,240,205"), px + L * .7, gy - L * .32, L * .8, L * .4); } c.restore(); c.imageSmoothingEnabled = false;
 }
 var ap = null, apKey = "";

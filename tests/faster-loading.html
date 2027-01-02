@@ -10,10 +10,10 @@ frame.addEventListener("load", async function(){
   const run = code => this.contentWindow.eval(code), assert = (ok, message) => { if (!ok) throw new Error(message); }, wait = ms => new Promise(r => setTimeout(r, ms));
   try {
     for (let i = 0; i < 100; i++){ try { if (run("typeof S !== 'undefined' && !!window.__tune && !!window.REAL && !!window.DSEAT")) break; } catch (error) {} await wait(50); }
-    const big = run(`[...document.scripts].filter(e => !e.src && e.text.length > 60000).map(e => e.text.slice(0, 40))`).length, out = run(`[...document.scripts].filter(e => /packs\\/code-/.test(e.src)).length`);
-    assert(out > 20 && big < 2, "The long scripts are inside the page again (" + out + " outside, " + big + " long ones inside): split.py takes them out");
+    const big = run(`[...document.scripts].filter(e => !e.src && e.text.length > 20000 && !/window\\.LPK = /.test(e.text)).map(e => e.text.slice(0, 40))`).length, out = run(`[...document.scripts].filter(e => /packs\\/code-/.test(e.src)).length`);
+    assert(out > 20 && !big, "The long scripts are inside the page again (" + out + " outside, " + big + " long ones inside): split.py takes them out");
     run(`self.__drawn = 0; { const f = drawPixelRoad; drawPixelRoad = function(){ __drawn++; return f.apply(this, arguments); }; } self.__t = performance.now(); self.__run = n => { __drawn = 0; for (let i = 0; i < n; i++) loop(__t += 16); return __drawn; };`);
-    run(`driveNow("city"); if (window.OUT && OUT.skip) OUT.skip(); S.uiPaused = true`); await wait(200);
+    run(`if (window.__title && __title.close) __title.close(); driveNow("city"); if (window.OUT && OUT.skip) OUT.skip(); S.uiPaused = true`); await wait(200);
     const open = run("__run(120)"); assert(open > 110, "The road stopped though nothing covers it: " + open + " of 120 frames");
     for (const id of ["uiMyGarage", "uiSettings", "uiStore"]){
       run(`document.getElementById("${id}").classList.add("open"); S.uiPaused = true; __run(80)`); const n = run("S.uiPaused = true, __run(120)"); assert(n > 0 && n < 9, id + " hides the road, and it was still painted in " + n + " of 120 frames");

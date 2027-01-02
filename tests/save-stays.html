@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A lost code file leaves the save alone</title>
+<pre id="result">Running…</pre>
+<script>
+/* One of the files with the game's code never comes. The page tries again by itself, and the saved money and cars must still be there as they were. Your own save is put back at the end. */
+const gameSrc = new URLSearchParams(location.search).get("game") || "../index.html", result = document.getElementById("result"), KEY = "carsim.save.v1";
+const mine = {}; for (const k of Object.keys(localStorage)) mine[k] = localStorage.getItem(k);
+const seed = JSON.stringify({ v:1, eng:0, body:0, auto:true, units:"mph", s:{ money:77777, ownedBodies:{ 0:true, 5:true } } });
+(async () => {
+  const frame = document.createElement("iframe"); frame.style.cssText = "width:870px;height:400px;border:0"; frame.title = "Game under test"; let loads = 0; frame.addEventListener("load", () => loads++);
+  try {
+    const r = await fetch(gameSrc, { cache:"no-store" }); if (!r.ok) throw new Error("Could not load the game"); const html = await r.text(), base = new URL(".", new URL(gameSrc, location.href)).href, broken = html.replace(/packs\/code-02-/g, "packs/not-there-");
+    if (broken === html) throw new Error("There is no packs/code-02 file to lose");
+    localStorage.setItem(KEY, seed); sessionStorage.removeItem("lpk.again"); frame.srcdoc = broken.replace("<head>", '<head><base href="' + base + '">'); document.body.appendChild(frame);
+    for (let i = 0; i < 60 && loads < 3; i++) await new Promise(f => setTimeout(f, 250));
+    if (localStorage.getItem(KEY) !== seed) throw new Error("The save was written over: " + String(localStorage.getItem(KEY)).slice(0, 160)); if (loads < 2) throw new Error("The page did not try again by itself");
+    result.textContent = "PASS: the page came in " + loads + " times without one of its files, and the save stayed as it was";
+  } catch (error) { result.textContent = "FAIL: " + error.message; }
+  frame.remove(); sessionStorage.removeItem("lpk.again"); localStorage.clear(); for (const k in mine) localStorage.setItem(k, mine[k]);
+})();
+</script>
