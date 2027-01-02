@@ -1,7 +1,7 @@
 // The plain: grass that waves, moriche palms, leaning fence, moths, and the person at the wheel. Built round where the camera is.
 "use strict";
 const K = require("./scene.cjs"), { Mesh, add, sub, mul, norm, cross, lerp, clamp, noise, fbm, hash } = K, SIN = Math.sin, COS = Math.cos;
-const GR = 0, TR = 1, LF = 2, WD = 3, WI = 4, SK = 5, JK = 6, HR = 7, DN = 8;
+const GR = 0, TR = 1, LF = 2, WD = 3, WI = 4, SK = 5, JK = 6, HR = 7, DN = 8, CW = 9, CD = 10;
 function mat(m, a, b, o, far) { let r, g, l, s = 0;
   if (m === GR) { const n = .55 + .6 * hash(a * 97 | 0, 5), k = (.28 + .95 * b) * n; r = .165 * k; g = .150 * k; l = .062 * k; o[5] = 1; }
   else if (m === TR) { const k = (.6 + .6 * noise(a * 20, b * 60)) * (((b * 40) % 1) < .2 ? .6 : 1); r = .125 * k; g = .105 * k; l = .08 * k; }
@@ -11,6 +11,8 @@ function mat(m, a, b, o, far) { let r, g, l, s = 0;
   else if (m === SK) { const k = .85 + .25 * noise(a * 20, b * 20); r = .42 * k; g = .245 * k; l = .155 * k; s = .12; }
   else if (m === JK) { const w = ((a * 150 | 0) + (b * 110 | 0)) & 1, k = (.75 + .4 * fbm(a * 9, b * 9)) * (w ? 1.08 : .92); r = .075 * k; g = .095 * k; l = .135 * k; }
   else if (m === HR) { const k = .6 + .8 * noise(a * 60, b * 5); r = .028 * k; g = .02 * k; l = .015 * k; s = .35; }
+  else if (m === CW) { const k = (.7 + .5 * fbm(a * 5, b * 5)) * (fbm(a * 3 + 8, b * 4) > .56 ? .62 : 1); r = .33 * k; g = .29 * k; l = .24 * k; }
+  else if (m === CD) { r = .045; g = .036; l = .03; s = .3; }
   else { r = .05; g = .045; l = .04; }
   o[0] = r; o[1] = g; o[2] = l; o[3] = s; }
 // grass in front of this camera, t moves it, gust(x,z) pushes it aside
@@ -32,6 +34,13 @@ function put(list, x, t, o = {}) {
   if (Wi.m.length) list.push({ o: Wi.done(mat), X: null, flat: 1 });
   for (let i = Math.floor((x - 170) / 17); i <= (x + 170) / 17; i++) for (const sd of [-1, 1]) { const q = hash(i, sd + 300); if (q < .35) continue; const z = sd * (13 + 62 * hash(i, sd + 310) ** 1.3); list.push({ o: palm(1 + (q * 50 | 0) % 5), X: K.mm(K.move((i + hash(i, sd + 320)) * 17, 0, z), K.mm(K.turn("y", q * 9), K.scale(.8 + .4 * q))), flat: Math.abs(z) > 40 }); }
 }
+// a zebu of the plain: hump, long ears, loose skin under the neck. It looks along +x. Returns the mesh and where the eyes are
+function cow(s) { const k0 = "cow" + s; if (baked[k0]) return baked[k0]; const M = new Mesh(), up = .10 * (hash(s, 1) - .5), ring = (x, y, rx, ry, q) => ({ c: [x, y, 0], u: [0, 0, 1], v: [0, 1, 0], r: a => 1 / Math.hypot(COS(a) / rx, SIN(a) / ry), s: q, m: CW });
+  M.loft([ring(-.86, 1.14, .07, .10, 0), ring(-.82, 1.12, .22, .26, .1), ring(-.55, 1.07, .30, .34, .3), ring(-.1, 1.02, .34, .36, .5), ring(.35, 1.05, .30, .37, .7), ring(.62, 1.10, .22, .30, .85), ring(.80, 1.18, .13, .20, 1)], 16, CW); M.ball([.36, 1.44, 0], .17, CW, 7, [[1.1, 0, 0], [0, .9, 0], [0, 0, .62]]);
+  const hd = [1.16, 1.42 + up, 0], nz = [1.50, 1.20 + up, 0]; M.tube([[.55, 1.18, 0], [.86, 1.30, 0], hd], [.20, .15, .12], 10, CW, { shape: a => 1 + .25 * Math.max(0, -SIN(a)) }); M.tube([add(hd, [-.05, .03, 0]), [1.24, 1.38 + up, 0], [1.38, 1.28 + up, 0], nz], [.11, .125, .09, .075], 10, CW); M.ball(add(nz, [.01, -.005, 0]), .066, CD, 5);
+  for (const d of [-1, 1]) { M.tube([add(hd, [0, .03, d * .10]), add(hd, [-.03, -.05, d * .24]), add(hd, [-.03, -.17, d * .31])], [.03, .055, .012], 6, CW); M.tube([add(hd, [-.02, .10, d * .07]), add(hd, [-.05, .20, d * .17]), add(hd, [-.03, .34, d * .19])], [.032, .024, .006], 6, CD); M.ball(add(hd, [.10, .02, d * .105]), .018, CD, 4);
+    for (const [x, h] of [[-.62, 1], [.46, 0]]) { const st = .07 * (hash(s, x * 50 + d * 3) - .5); M.tube([[x, .98, d * .17], [x + (h ? -.08 : 0), .55, d * .18], [x + st, .30, d * .17], [x + st, .08, d * .17]], [.13, .065, .042, .038], 7, CW); M.tube([[x + st, .08, d * .17], [x + st + .02, 0, d * .17]], [.045, .055], 6, CD); } }
+  M.tube([[-.85, 1.24, 0], [-.95, .9, .02], [-.93, .55, .03]], [.03, .018, .035], 5, CW); return baked[k0] = { o: M.done(mat), eyes: [-1, 1].map(d => add(hd, [.11, .02, d * .11])) }; }
 /* the person at the wheel, in the car's own space. C: the car. o: yaw (head, - is to the left), pitch, steer, lean */
 function driver(C, o = {}) {
   const M = new Mesh(), e = C.eye, hz = e[2], hip = [e[0] - .10, e[1] - .68, hz], ch = [e[0] - .09 + (o.lean || 0) * .5, e[1] - .25, hz], y = o.yaw || 0, pt = o.pitch || 0, nk = [e[0] - .05 + (o.lean || 0), e[1] - .125, hz], F = [COS(y) * COS(pt), -SIN(pt), SIN(y) * COS(pt)], U = [SIN(pt) * COS(y), COS(pt), SIN(pt) * SIN(y)], S = cross(F, U);
@@ -44,4 +53,4 @@ function driver(C, o = {}) {
   for (const d of [-1, 1]) { const g = o.hand && o.hand[d < 0 ? 0 : 1] || rim(d * 1.15 + st * 3.5), A = add(ch, [.01, .03, d * .20]), l1 = .29, l2 = .30, v = sub(g, A), L = Math.min(.585, K.len(v)), u = mul(v, 1 / (K.len(v) || 1)), c = (l1 * l1 + L * L - l2 * l2) / (2 * L), hh = Math.sqrt(Math.max(0, l1 * l1 - c * c)), n0 = [0, -1, d * .45], n = norm(sub(n0, mul(u, K.dot(n0, u)))), E = add(add(A, u, c), n, hh), G = add(A, u, L); M.tube([add(A, [0, .01, -d * .03]), A, add(A, mul(sub(E, A), .5)), E, add(E, mul(sub(G, E), .5)), add(E, mul(sub(G, E), .86))], [.07, .072, .056, .050, .045, .038], 12, JK, { shape: (a, k) => 1 + .06 * SIN(a * 3 + k * 22) }); M.tube([add(E, mul(sub(G, E), .84)), add(E, mul(sub(G, E), .93)), G, add(G, u, .035)], [.026, .030, .038, .024], 9, SK); for (let i = 0; i < 4; i++) { const b = add(add(G, u, .02), [0, .02 - i * .017, 0]); M.tube([b, add(add(b, u, .03), [-.012, 0, -d * .01]), add(add(b, u, .018), [-.035, 0, -d * .02])], [.010, .010, .008], 5, SK); } }
   return M.done(mat);
 }
-module.exports = { grass, put, palm, driver, mat };
+module.exports = { grass, put, palm, cow, driver, mat };
