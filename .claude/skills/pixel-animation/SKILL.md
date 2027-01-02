@@ -1,49 +1,57 @@
 ---
 name: pixel-animation
-description: Animate characters, creatures and effects for Loud Pedal in its 2D pixel style, drawn in code. Use when asked for an animation, a walk cycle, a ghost or creature on the road, a cutscene, or an animated preview of something before it goes in the game.
+description: Our own animation style and kit - 2D pixel films and creatures, drawn, lit and scored in code. Use when asked for an animation, a clip with sound, a scary story, a walk cycle, a ghost or creature on the road, a cutscene, or a preview of something before it goes in the game.
 ---
 
-# Pixel animation for Loud Pedal
+# Our animation style
 
-Everything is drawn by us, in code, on a small canvas that is scaled up with hard edges. No Figma, no AI pictures, no sprite sheets from elsewhere. Read `LOOK.md` and the "Don't break" list in `AGENTS.md` first.
+Every clip we make looks and sounds like it came from the same hand. Use the kit; when a clip needs something new (a creature, a place, a sound), add it **to the kit**, so the next one has it too. All pictures and sounds are made here, in code. No Figma, no AI pictures, no borrowed recordings.
 
-## 1. Before you draw: a preview first
-The owner sees how it will come out before it goes in the game.
-1. Build a standalone page in `.claude/skills/pixel-animation/examples/<name>.html` that draws the whole thing from one function `render(t)`, where `t` is seconds. Nothing in it may depend on the frame before (no `Math.random()` per frame, no state that piles up), so any moment can be drawn again, exactly.
-2. Render it with `render.cjs` in this folder: a key-frame sheet (PNG), a cycle strip (PNG) and the clip (MP4 and GIF) at game size, 870 x 300. Don't shrink the files.
-3. Send the pictures and the clip. Only after the owner says yes, move it into the game in the right area's files.
+## The kit
+- `kit/paint.cjs`: shapes, light, letters, and the sets and bodies we have: `side` (the road from the side), `cabin` (from the back seat), `mirror`, `lid`, `palm`, `sky`, `bone`, `silbon`.
+- `kit/sound.cjs`: `Mix` and the sounds we have: whistle, engine, starter, insects, wind, bones, dog, breath, heart, steps, strings (`dread`), low hits.
+- `kit/make.cjs`: key frames on one sheet, or the whole film with sound. Needs node and ffmpeg, nothing else.
+- A film is two files in `examples/<name>/`: `film.cjs` (`frame(out, t)`, `LEN`) and `sound.cjs`, on the same times. Copy `examples/whistler`.
 
-## 2. Canvas and pixels
-- Draw at a third of the screen: 290 x 100, and scale 3x with `image-rendering: pixelated`. One art pixel is 3 screen pixels, as on the road.
-- Round every coordinate (`x|0`) before `fillRect`. Never use `arc`, `stroke` or rotated images: they blur. Lines are Bresenham, 1 or 2 art pixels thick.
-- Road scale: 10 art pixels to a metre. A car is about 14 high, a person 17 to 18. Real proportions, unless the thing itself is supposed to be wrong (a ghost that is 3.2 m tall).
-- Light from the top left. An object has 3 to 5 colors: dark, mid, light, and one accent if it needs one. Color from `LOOK.md`; green, red and yellow only when they mean something.
+```sh
+node kit/make.cjs stills examples/whistler/film.cjs /tmp/a.png 11 45 64 96
+node examples/whistler/sound.cjs /tmp/w.wav
+node kit/make.cjs film examples/whistler/film.cjs /tmp/film.mp4 /tmp/w.wav
+```
+Don't commit films, they are tens of MB and the code makes them again. Don't shrink them for the owner.
 
-## 3. Bodies move by joints, not by frames
-- Build a figure as a skeleton: hip, knees, feet, spine, shoulders, elbows, hands, head. Angles come from the walk phase `p` (0 to 1).
-- Keep the feet on the ground: work out the feet from the hip, then set the hip height so the lowest foot touches `y = ground`. It then bobs by itself.
-- A walk: thighs swing `±0.4 rad` in opposite phase, the knee bends while the leg swings forward (`cos(2πp) > 0`), arms swing against the legs.
-- Follow-through: what hangs (a sack, a coat, hair, a tail) swings behind the body, a quarter cycle late, twice per step. Work it out from `p` with a phase lag instead of a spring, so `render(t)` stays repeatable.
-- Cloth and tatters blow with the wind of the scene, the same wind as the dust and the grass.
-- Timing: a normal walk is about 1 s a cycle; slow, heavy or scary is 1.4 to 2 s. Hold a key pose for 0.3 to 0.6 s before something big happens. Anticipate: lean back before a lunge, stop before turning the head.
+## The look: keep all of these
+1. **Size:** 320 x 180 art pixels, shown 6 times as big with hard edges (1920 x 1080), 24 frames a second. In the game's own screens: a third of the screen.
+2. **Real light:** a shape only says its color and which way it faces. Lamps do the rest (`shade`). Nothing is painted bright or dark by hand. Moonlight is blue and weak, from the top left; headlights are warm (`WARM`); red (`RED`) comes only from a tail or brake lamp.
+3. **One thing lit:** most of the frame is dark and quiet, and the eye has one place to go.
+4. **Few levels of color**, mixed with a fixed dot pattern (`develop`). It is part of our look, so never leave it out. No blur, no noise that crawls.
+5. **Muted, real colors:** straw, rust, burlap, bone, faded green paint. Dawn is the only warm sky.
+6. **Bodies are limbs, not pictures:** round limbs that get thinner, moved by joints. Feet stand on the ground because the hip is set from the lowest foot. What hangs swings a little late.
+7. **Something always moves, for a reason:** wind, insects going quiet, mist, a flicker.
+8. **Letters:** the one pixel alphabet (`text`), pale bone color, short lines, no exclamation marks.
 
-## 4. Light and the scene
-- Mix each color between its dark and its lit version by how much light falls on that spot (`mix(dark, lit, k)`). In headlights a figure goes from silhouette to color; keep a 1 px rim on the moon side.
-- Nothing is still: grass, dust, stars, a palm, the road lines. Everything that moves has a reason (wind, the car, the creature).
-- Things go away the way real things do: dust blown by the wind, a light going out, a door closing. No hard cuts, no pops.
-- Breaking up a figure: draw it to a second small canvas, read its pixels, and let each one drift with the wind, starting at one side, by a hash of its position (not random).
+## How we scare
+- Hide him. A shape, then a part, then the hat. Never a face: only the dark under the brim. No glowing eyes, no skull, no blood.
+- Sound comes before the picture, and silence before both. Insects stop when he listens.
+- Set a rule early, then use it against the viewer.
+- Give relief, then take it away. Show the same camera angle three times before something is in it.
+- Cut on the worst moment and let the viewer finish it. The last picture proves what happened.
+- At most one or two sudden loud moments in a clip. Flashes are single and short, never a strobe.
 
-## 5. Sound
-Made by us with Web Audio (oscillators, noise, filters), started by a tap. Measure it against a running engine: heard, never sharp.
+## The sound
+- Everything that is seen moving is heard, on the same frame.
+- Quiet parts are really quiet. Check with ffmpeg `ebur128`: about -18 LUFS, peak under -0.5 dB. Look at `showspectrumpic`: wind and engine must not cover bones, whistle or breath.
+- Left and right follow the picture. Near is dry, far has room.
 
-## 6. Moving it into the game
-- Pick the area from the table in `AGENTS.md` (a roadside creature or event is area 4, world) and a new file number from that area.
-- Whatever builds up over time goes by `PX.air` (added up per frame), never time x speed.
-- Paint heavy pictures once and keep them; slow painting goes through `SPARE.run()` or `later()` jobs, never in one frame. A canvas is never painted onto itself.
-- A figure on the road stands on the far side unless it is under 0.9 m (`SET`, `nearAt` in `99c-stuff.html`), and it takes the weather tint (`PXL.air`).
-- A sound you cut or loop needs `LPK.real(buffer)` first.
-- An addition to the game brings at least 1 MB of new content.
-- Words on screen are for touch, short, no exclamation marks.
+## Before you hand over
+Read the key frames large, then a row of neighboring frames from every walk or gesture, and one sheet of the whole film. Look for: letters over the moon or a palm, a hand that seems to wave, a thing that pops in, light with a hard edge. Say what you could not check: nobody has *heard* it but ffmpeg.
 
-## Example
-`examples/silbon.html`: El Silbón, the tall whistler of the Llanos, with his sack of bones, on a night road. It shows a far walk, the headlights finding him, a stop and a head turn, and him blowing away as dust. Tap "Sound" for his whistle: loud when he is far, faint when he is close, as the legend says.
+## El Silbón, as told
+Very tall and thin, 3 to 6 m, as high as the palms. Worn llanero clothes, a palm straw hat (sombrero de cogollo), a tattered sack with his father's bones. His whistle climbs do re mi fa sol la si: loud means far, faint means beside you. He counts the bones at night; if nobody hears it, someone is dead by morning. Dogs, a whip and chili drive him off. No telling describes his face. The father's killing stays off screen. Don't copy the 2018 film, Universal's haunted house or Dámaso Delgado's recording.
+
+## Moving something into the game
+- Preview first. Only after the owner says yes, and in the files of the right area (`AGENTS.md`, a creature on the road is area 4).
+- Read `LOOK.md`, `MISTAKES.md` and "Don't break". Paint heavy pictures once and keep them (`SPARE.run()`), what builds up goes by `PX.air`, a sound you cut needs `LPK.real(buffer)`.
+- On the road he stands on the far side and takes the weather's tint (`PXL.air`). Words are for touch. New content is at least 1 MB.
+
+`examples/silbon.html` and `render.cjs` are the first sketch, from before this style. Don't copy their look.
